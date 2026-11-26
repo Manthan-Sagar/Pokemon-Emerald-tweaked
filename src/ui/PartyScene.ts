@@ -1,0 +1,786 @@
+import { MAX_PARTY_SIZE, addItem, consumeItem, healPokemon } from '../core';
+import {
+  GBA_HEIGHT,
+  GBA_WIDTH,
+  type GameScene,
+  type InputState,
+  type PokemonInstance,
+} from '../types';
+import { DialogueOverlay } from './DialogueOverlay';
+import {
+  EMERALD_PALETTE,
+  drawCursorArrow,
+  drawExpBar,
+  drawGenderSymbol,
+  drawHpBar,
+  drawPixelText,
+  drawStatusBadge,
+  drawTypeBadge,
+  drawWindow,
+  renderPokemonSprite,
+  wrapPixelText,
+} from './primitives';
+import {
+  getItemDisplayName,
+  getMoveDisplayName,
+  getPokemonDisplayName,
+  safePlaySfx,
+  type UiContext,
+} from './types';
+
+export type PartySceneMode =
+  | 'menu'
+  | 'battle_switch'
+  | 'forced_switch'
+  | 'item_target'
+  | 'battle_item_target'
+  | 'give_item'
+  | 'move_teach';
+
+export interface PartyScenePayload {
+  mode?: PartySceneMode;
+  activePartyIndices?: number[];
+  itemId?: string;
+  moveId?: string;
+  onSelect?: (partyIndex: number) => void;
+  onCancel?: () => void;
+}
+
+/** Gen 3 Emerald Party Screen + 2-Tab Summary View + Switch/Item/Heal support. */
+export class PartyScene implements GameScene<'party'> {
+  readonly mode = 'party' as const;
+
+  private readonly context: UiContext;
+  private readonly messageOverlay: DialogueOverlay;
+  private sceneMode: PartySceneMode = 'menu';
+  private payload: PartyScenePayload = {};
+  private cursorIndex = 0; // 0..party.length (last index is CANCEL when cancelable)
+  private swapSourceIndex: number | null = null;
+  private subMenuOpen = false;
+  private subMenuOptions: string[] = [];
+  private subMenuCursor = 0;
+  private summaryOpen = false;
+  private summaryTab: 0 | 1 = 0;
+
+  constructor(context: UiContext) {
+    this.context = context;
+    this.messageOverlay = new DialogueOverlay(context);
+  }
+
+  enter(payload?: PartyScenePayload): void;
+  enter(payload?: unknown): void;
+  enter(payload?: unknown): void {
+    this.payload =
+      payload && typeof payload === 'object' ? (payload as PartyScenePayload) : {};
+    this.sceneMode = this.payload.mode ?? 'menu';
+    this.cursorIndex = 0;
+    this.swapSourceIndex = null;
+    this.subMenuOpen = false;
+    this.subMenuOptions = [];
+    this.subMenuCursor = 0;
+    this.summaryOpen = false;
+    this.summaryTab = 0;
+    this.messageOverlay.close();
+  }
+
+  exit(): void {
+    this.messageOverlay.close();
+  }
+
+  getCursorIndex(): number {
+    return this.cursorIndex;
+  }
+
+  isSummaryOpen(): boolean {
+    return this.summaryOpen;
+  }
+
+  isSubMenuOpen(): boolean {
+    return this.subMenuOpen;
+  }
+
+  private isCancelable(): boolean {
+    return this.sceneMode !== 'forced_switch';
+  }
+
+  private getParty(): PokemonInstance[] {
+    return this.context.getSaveState()?.party ?? [];
+  }
+
+  private closeScene(): void {
+    safePlaySfx(this.context, 'cancel');
+    if (this.payload.onCancel) {
+      this.payload.onCancel();
+    } else {
+      this.context.setScreen?.('overworld');
+    }
+  }
+
+  private isMonActiveInBattle(idx: number): boolean {
+    return this.payload.activePartyIndices?.includes(idx) ?? false;
+  }
+
+  private applyItemFallback(partyIndex: number, itemId: string): { used: boolean; message: string } {
+    const save = this.context.getSaveState();
+    const mon = save?.party[partyIndex];
+    const item = this.context.data.getItem(itemId);
+    if (!save || !mon || !item) {
+      return { used: false, message: "It won't have any effect." };
+    }
+    const name = getPokemonDisplayName(mon, this.context.data);
+    const eff = item.effect;
+
+    if (eff.kind === 'heal_hp') {
+      if (mon.currentHp <= 0 || mon.currentHp >= mon.stats.hp) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      const amt = eff.amount === 'full' ? mon.stats.hp : eff.amount;
+      mon.currentHp = Math.min(mon.stats.hp, mon.currentHp + amt);
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name}'s HP was restored!` };
+    }
+
+    if (eff.kind === 'heal_status') {
+      if (mon.currentHp <= 0 || mon.status === 'none') {
+        return { used: false, message: "It won't have any effect." };
+      }
+      if (eff.status !== 'all' && mon.status !== eff.status) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      mon.status = 'none';
+      delete mon.sleepTurns;
+      delete mon.toxicCounter;
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name} was cured of its status!` };
+    }
+
+    if (eff.kind === 'heal_hp_status') {
+      if (
+        mon.currentHp <= 0 ||
+        (mon.currentHp >= mon.stats.hp && mon.status === 'none')
+      ) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      if (eff.hp === 'full') {
+        mon.currentHp = mon.stats.hp;
+      } else {
+        mon.currentHp = Math.min(mon.stats.hp, mon.currentHp + eff.hp);
+      }
+      mon.status = 'none';
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name} was restored to full health!` };
+    }
+
+    if (eff.kind === 'revive') {
+      if (mon.currentHp > 0) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      mon.currentHp = Math.max(1, Math.floor(mon.stats.hp * eff.hpFraction));
+      mon.status = 'none';
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name} recovered from fainting!` };
+    }
+
+    if (eff.kind === 'restore_pp') {
+      let restored = false;
+      for (const move of mon.moves) {
+        if (move.pp < move.maxPp) {
+          move.pp =
+            eff.amount === 'full'
+              ? move.maxPp
+              : Math.min(move.maxPp, move.pp + eff.amount);
+          restored = true;
+          if (!eff.allMoves) break;
+        }
+      }
+      if (!restored) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name}'s PP was restored!` };
+    }
+
+    if (eff.kind === 'rare_candy') {
+      if (mon.level >= 100) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      mon.level++;
+      healPokemon(mon);
+      consumeItem(save, itemId, 1);
+      return { used: true, message: `${name} grew to Lv. ${mon.level}!` };
+    }
+
+    return { used: false, message: "It won't have any effect." };
+  }
+
+  private handleSelectPokemon(partyIndex: number): void {
+    const save = this.context.getSaveState();
+    const party = this.getParty();
+    const mon = party[partyIndex];
+    if (!save || !mon) return;
+
+    if (this.swapSourceIndex !== null) {
+      if (this.swapSourceIndex !== partyIndex) {
+        const tmp = party[this.swapSourceIndex];
+        party[this.swapSourceIndex] = party[partyIndex];
+        party[partyIndex] = tmp;
+        safePlaySfx(this.context, 'confirm');
+      } else {
+        safePlaySfx(this.context, 'cancel');
+      }
+      this.swapSourceIndex = null;
+      return;
+    }
+
+    if (this.sceneMode === 'item_target' && this.payload.itemId) {
+      const res = this.context.useBagItem
+        ? this.context.useBagItem(save, this.payload.itemId, partyIndex)
+        : this.applyItemFallback(partyIndex, this.payload.itemId);
+      if (res.used) {
+        safePlaySfx(this.context, 'heal');
+        this.messageOverlay.open([res.message], {
+          textSpeed: 'fast',
+          instant: true,
+          onComplete: () => {
+            this.payload.onSelect?.(partyIndex);
+          },
+        });
+      } else {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open([res.message], { textSpeed: 'fast', instant: true });
+      }
+      return;
+    }
+
+    if (this.sceneMode === 'give_item' && this.payload.itemId) {
+      const itemId = this.payload.itemId;
+      const monName = getPokemonDisplayName(mon, this.context.data);
+      const itemName = getItemDisplayName(itemId, this.context.data);
+      if (this.context.giveHeldItem) {
+        const res = this.context.giveHeldItem(save, itemId, partyIndex);
+        safePlaySfx(this.context, res.ok ? 'confirm' : 'bump');
+        this.messageOverlay.open([res.message], {
+          textSpeed: 'fast',
+          instant: true,
+          onComplete: () => {
+            if (res.ok) this.payload.onSelect?.(partyIndex);
+          },
+        });
+        return;
+      }
+      if (!consumeItem(save, itemId, 1)) {
+        safePlaySfx(this.context, 'bump');
+        return;
+      }
+      let msg = `${monName} was given ${itemName} to hold.`;
+      if (mon.heldItemId) {
+        const prevName = getItemDisplayName(mon.heldItemId, this.context.data);
+        addItem(save, mon.heldItemId, 1);
+        msg = `Swapped ${prevName} for ${itemName}!`;
+      }
+      mon.heldItemId = itemId;
+      safePlaySfx(this.context, 'confirm');
+      this.messageOverlay.open([msg], {
+        textSpeed: 'fast',
+        instant: true,
+        onComplete: () => this.payload.onSelect?.(partyIndex),
+      });
+      return;
+    }
+
+    if (this.sceneMode === 'move_teach' || this.sceneMode === 'battle_item_target') {
+      safePlaySfx(this.context, 'confirm');
+      this.payload.onSelect?.(partyIndex);
+      return;
+    }
+
+    // Open contextual action menu
+    safePlaySfx(this.context, 'confirm');
+    this.subMenuOpen = true;
+    this.subMenuCursor = 0;
+    if (this.sceneMode === 'battle_switch' || this.sceneMode === 'forced_switch') {
+      this.subMenuOptions = ['SHIFT', 'SUMMARY', 'CANCEL'];
+    } else {
+      this.subMenuOptions = ['SUMMARY', 'SWITCH', 'TAKE ITEM', 'CANCEL'];
+    }
+  }
+
+  private handleSubMenuConfirm(): void {
+    const save = this.context.getSaveState();
+    const party = this.getParty();
+    const idx = this.cursorIndex;
+    const mon = party[idx];
+    const choice = this.subMenuOptions[this.subMenuCursor];
+    this.subMenuOpen = false;
+    if (!save || !mon) return;
+
+    if (choice === 'CANCEL') {
+      safePlaySfx(this.context, 'cancel');
+      return;
+    }
+
+    if (choice === 'SUMMARY') {
+      safePlaySfx(this.context, 'confirm');
+      this.summaryOpen = true;
+      this.summaryTab = 0;
+      this.context.playCry?.(mon.speciesId);
+      return;
+    }
+
+    if (choice === 'SWITCH') {
+      if (party.length <= 1) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(['You need at least 2 POKéMON to switch!'], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
+      safePlaySfx(this.context, 'confirm');
+      this.swapSourceIndex = idx;
+      return;
+    }
+
+    if (choice === 'TAKE ITEM') {
+      if (!mon.heldItemId) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(['This POKéMON is not holding any item.'], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
+      const itemName = getItemDisplayName(mon.heldItemId, this.context.data);
+      addItem(save, mon.heldItemId, 1);
+      mon.heldItemId = null;
+      safePlaySfx(this.context, 'confirm');
+      this.messageOverlay.open([`Took ${itemName} and placed it in the BAG.`], {
+        textSpeed: 'fast',
+      });
+      return;
+    }
+
+    if (choice === 'SHIFT') {
+      const name = getPokemonDisplayName(mon, this.context.data);
+      if (mon.currentHp <= 0) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open([`${name} has no energy left to battle!`], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
+      if (this.isMonActiveInBattle(idx)) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open([`${name} is already in battle!`], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
+      safePlaySfx(this.context, 'confirm');
+      this.payload.onSelect?.(idx);
+    }
+  }
+
+  private updateSummary(input: InputState): void {
+    const party = this.getParty();
+    if (input.justPressed.left || input.justPressed.right) {
+      this.summaryTab = this.summaryTab === 0 ? 1 : 0;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.up && party.length > 0) {
+      this.cursorIndex = (this.cursorIndex + party.length - 1) % party.length;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.down && party.length > 0) {
+      this.cursorIndex = (this.cursorIndex + 1) % party.length;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.b || input.justPressed.a) {
+      safePlaySfx(this.context, 'cancel');
+      this.summaryOpen = false;
+    }
+  }
+
+  update(dtMs: number, input: InputState): void {
+    if (this.messageOverlay.isActive()) {
+      this.messageOverlay.update(dtMs, input);
+      return;
+    }
+
+    if (this.summaryOpen) {
+      this.updateSummary(input);
+      return;
+    }
+
+    if (this.subMenuOpen) {
+      if (input.justPressed.up) {
+        this.subMenuCursor =
+          (this.subMenuCursor + this.subMenuOptions.length - 1) %
+          this.subMenuOptions.length;
+        safePlaySfx(this.context, 'cursor');
+        return;
+      }
+      if (input.justPressed.down) {
+        this.subMenuCursor = (this.subMenuCursor + 1) % this.subMenuOptions.length;
+        safePlaySfx(this.context, 'cursor');
+        return;
+      }
+      if (input.justPressed.a) {
+        this.handleSubMenuConfirm();
+        return;
+      }
+      if (input.justPressed.b) {
+        safePlaySfx(this.context, 'cancel');
+        this.subMenuOpen = false;
+      }
+      return;
+    }
+
+    const party = this.getParty();
+    const totalSlots = party.length + (this.isCancelable() ? 1 : 0);
+    if (totalSlots === 0) {
+      if (input.justPressed.b || input.justPressed.a) {
+        this.closeScene();
+      }
+      return;
+    }
+
+    if (input.justPressed.up) {
+      this.cursorIndex = (this.cursorIndex + totalSlots - 1) % totalSlots;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.down) {
+      this.cursorIndex = (this.cursorIndex + 1) % totalSlots;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.left && this.cursorIndex > 0) {
+      this.cursorIndex = 0;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+    if (input.justPressed.right && this.cursorIndex === 0 && totalSlots > 1) {
+      this.cursorIndex = 1;
+      safePlaySfx(this.context, 'cursor');
+      return;
+    }
+
+    if (input.justPressed.a) {
+      if (this.cursorIndex >= party.length) {
+        this.closeScene();
+      } else {
+        this.handleSelectPokemon(this.cursorIndex);
+      }
+      return;
+    }
+
+    if (input.justPressed.b) {
+      if (this.swapSourceIndex !== null) {
+        safePlaySfx(this.context, 'cancel');
+        this.swapSourceIndex = null;
+      } else if (this.isCancelable()) {
+        this.closeScene();
+      } else {
+        safePlaySfx(this.context, 'bump');
+      }
+    }
+  }
+
+  private renderSummary(ctx: CanvasRenderingContext2D, mon: PokemonInstance): void {
+    const species = this.context.data.getSpecies(mon.speciesId);
+    const name = getPokemonDisplayName(mon, this.context.data);
+
+    ctx.fillStyle = '#185060';
+    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+
+    // Header tabs
+    drawWindow(ctx, 4, 4, 232, 20, { style: 'emerald' });
+    drawPixelText(
+      ctx,
+      this.summaryTab === 0 ? 'POKéMON INFO (L/R)' : 'STATS & MOVES (L/R)',
+      12,
+      11,
+      { color: EMERALD_PALETTE.emeraldDeep },
+    );
+    drawPixelText(ctx, `Lv${mon.level}`, 226, 11, {
+      color: EMERALD_PALETTE.textDark,
+      align: 'right',
+    });
+
+    // Left sprite card
+    drawWindow(ctx, 4, 26, 86, 94, { style: 'standard' });
+    renderPokemonSprite(
+      ctx,
+      this.context.sprites,
+      species,
+      mon.speciesId,
+      24,
+      36,
+      46,
+      { shiny: mon.shiny },
+    );
+    drawPixelText(ctx, name, 47, 86, {
+      color: EMERALD_PALETTE.textDark,
+      align: 'center',
+    });
+    drawGenderSymbol(ctx, mon.gender, 78, 86);
+    if (species) {
+      drawTypeBadge(ctx, species.types[0], 10, 99, 36);
+      if (species.types[1]) {
+        drawTypeBadge(ctx, species.types[1], 49, 99, 36);
+      }
+    }
+
+    // Right panel
+    drawWindow(ctx, 92, 26, 144, 128, { style: 'standard' });
+    if (this.summaryTab === 0) {
+      drawPixelText(ctx, `DEX No.${species?.dexNumber ?? '???'}`, 100, 34, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, `NATURE: ${mon.nature.toUpperCase()}`, 100, 46, {
+        color: EMERALD_PALETTE.textBlue,
+      });
+      drawPixelText(
+        ctx,
+        `ABILITY: ${mon.ability.replace(/_/g, ' ').toUpperCase().slice(0, 12)}`,
+        100,
+        58,
+        { color: EMERALD_PALETTE.emeraldDeep },
+      );
+      drawPixelText(ctx, `OT: ${mon.otName.toUpperCase()}`, 100, 70, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, `EXP: ${mon.exp}`, 100, 82, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawExpBar(ctx, 100, 92, 120, 0.5);
+      const held = mon.heldItemId
+        ? getItemDisplayName(mon.heldItemId, this.context.data)
+        : 'NONE';
+      drawPixelText(ctx, `ITEM: ${held.slice(0, 15)}`, 100, 102, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      const metLines = wrapPixelText(`MET AT ${mon.metLocation.toUpperCase()} (Lv${mon.metLevel})`, 21);
+      drawPixelText(ctx, metLines[0] ?? '', 100, 116, {
+        color: EMERALD_PALETTE.borderMid,
+      });
+      drawPixelText(ctx, metLines[1] ?? '', 100, 127, {
+        color: EMERALD_PALETTE.borderMid,
+      });
+    } else {
+      drawPixelText(
+        ctx,
+        `HP:${mon.currentHp}/${mon.stats.hp}  ATK:${mon.stats.atk}`,
+        100,
+        34,
+        { color: EMERALD_PALETTE.textDark },
+      );
+      drawPixelText(
+        ctx,
+        `DEF:${mon.stats.def}  SPA:${mon.stats.spa}`,
+        100,
+        45,
+        { color: EMERALD_PALETTE.textDark },
+      );
+      drawPixelText(
+        ctx,
+        `SPD:${mon.stats.spd}  SPE:${mon.stats.spe}`,
+        100,
+        56,
+        { color: EMERALD_PALETTE.textDark },
+      );
+
+      ctx.fillStyle = EMERALD_PALETTE.borderInner;
+      ctx.fillRect(98, 67, 132, 1);
+
+      for (let i = 0; i < MAX_PARTY_SIZE && i < mon.moves.length; i++) {
+        const slot = mon.moves[i];
+        const move = this.context.data.getMove(slot.moveId);
+        const my = 72 + i * 19;
+        if (move) {
+          drawTypeBadge(ctx, move.type, 99, my, 36);
+        }
+        drawPixelText(
+          ctx,
+          getMoveDisplayName(slot.moveId, this.context.data).slice(0, 11),
+          138,
+          my + 1,
+          { color: EMERALD_PALETTE.textDark },
+        );
+        drawPixelText(ctx, `PP ${slot.pp}/${slot.maxPp}`, 228, my + 10, {
+          color: EMERALD_PALETTE.borderMid,
+          align: 'right',
+        });
+      }
+    }
+
+    drawWindow(ctx, 4, 122, 86, 32, { style: 'hud' });
+    drawPixelText(ctx, 'UP/DN: MON', 10, 128, { color: EMERALD_PALETTE.textDark });
+    drawPixelText(ctx, 'B: BACK', 10, 140, { color: EMERALD_PALETTE.textRed });
+  }
+
+  render(ctx: CanvasRenderingContext2D): void {
+    const party = this.getParty();
+    if (this.summaryOpen && party[this.cursorIndex]) {
+      this.renderSummary(ctx, party[this.cursorIndex]);
+      return;
+    }
+
+    ctx.fillStyle = '#185058';
+    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+
+    // Lead slot (left)
+    const lead = party[0];
+    const leadSelected = this.cursorIndex === 0;
+    const leadSwapping = this.swapSourceIndex === 0;
+    drawWindow(ctx, 4, 10, 88, 72, {
+      style: leadSelected ? 'emerald' : 'standard',
+      fill: leadSwapping
+        ? '#fff2c8'
+        : lead && lead.currentHp <= 0
+          ? '#e8d0d0'
+          : leadSelected
+            ? '#e8fff2'
+            : '#d0e4e8',
+    });
+
+    if (lead) {
+      const species = this.context.data.getSpecies(lead.speciesId);
+      renderPokemonSprite(
+        ctx,
+        this.context.sprites,
+        species,
+        lead.speciesId,
+        8,
+        16,
+        28,
+        { shiny: lead.shiny },
+      );
+      drawPixelText(
+        ctx,
+        getPokemonDisplayName(lead, this.context.data).slice(0, 9),
+        38,
+        16,
+        { color: EMERALD_PALETTE.textDark },
+      );
+      drawPixelText(ctx, `Lv${lead.level}`, 38, 28, {
+        color: EMERALD_PALETTE.emeraldDeep,
+      });
+      drawGenderSymbol(ctx, lead.gender, 76, 28);
+      drawHpBar(ctx, 10, 48, 60, lead.currentHp, lead.stats.hp, true);
+      drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 84, 57, {
+        color: EMERALD_PALETTE.textDark,
+        align: 'right',
+      });
+      drawStatusBadge(ctx, lead.status, 10, 66);
+      if (lead.heldItemId) {
+        drawPixelText(ctx, 'ITM', 84, 67, {
+          color: EMERALD_PALETTE.textBlue,
+          align: 'right',
+        });
+      }
+      if (leadSelected) {
+        drawCursorArrow(ctx, 4, 12);
+      }
+    } else {
+      drawPixelText(ctx, 'NO POKéMON', 48, 42, {
+        color: EMERALD_PALETTE.borderMid,
+        align: 'center',
+      });
+    }
+
+    // Slots 1..5 (right column)
+    for (let i = 1; i < MAX_PARTY_SIZE; i++) {
+      const mon = party[i];
+      const ry = 6 + (i - 1) * 25;
+      const selected = this.cursorIndex === i;
+      const swapping = this.swapSourceIndex === i;
+
+      drawWindow(ctx, 96, ry, 140, 23, {
+        style: selected ? 'emerald' : 'standard',
+        fill: !mon
+          ? '#204850'
+          : swapping
+            ? '#fff2c8'
+            : mon.currentHp <= 0
+              ? '#e8d0d0'
+              : selected
+                ? '#e8fff2'
+                : '#d8e8ec',
+      });
+
+      if (mon) {
+        if (selected) {
+          drawCursorArrow(ctx, 99, ry + 7);
+        }
+        drawPixelText(
+          ctx,
+          getPokemonDisplayName(mon, this.context.data).slice(0, 9),
+          107,
+          ry + 5,
+          { color: EMERALD_PALETTE.textDark },
+        );
+        drawPixelText(ctx, `Lv${mon.level}`, 107, ry + 14, {
+          color: EMERALD_PALETTE.emeraldDeep,
+        });
+        drawGenderSymbol(ctx, mon.gender, 138, ry + 14);
+        drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
+        drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
+        if (mon.status !== 'none') {
+          drawStatusBadge(ctx, mon.status, 146, ry + 12);
+        }
+      }
+    }
+
+    // Bottom prompt / CANCEL button
+    const cancelSelected = this.cursorIndex >= party.length;
+    drawWindow(ctx, 4, 132, 162, 24, { style: 'standard' });
+    const promptText =
+      this.swapSourceIndex !== null
+        ? 'MOVE TO WHERE?'
+        : this.sceneMode === 'forced_switch'
+          ? 'CHOOSE NEXT POKéMON!'
+          : 'CHOOSE A POKéMON.';
+    drawPixelText(ctx, promptText, 12, 140, {
+      color: EMERALD_PALETTE.textDark,
+    });
+
+    if (this.isCancelable()) {
+      drawWindow(ctx, 170, 132, 66, 24, {
+        style: cancelSelected ? 'emerald' : 'standard',
+        fill: cancelSelected ? '#ffe8e8' : '#e8ecee',
+      });
+      if (cancelSelected) {
+        drawCursorArrow(ctx, 176, 140);
+      }
+      drawPixelText(ctx, 'CANCEL', 186, 140, {
+        color: EMERALD_PALETTE.textRed,
+      });
+    }
+
+    if (this.subMenuOpen) {
+      const h = this.subMenuOptions.length * 13 + 10;
+      const sx = 152;
+      const sy = 130 - h;
+      drawWindow(ctx, sx, sy, 84, h, { style: 'standard' });
+      for (let i = 0; i < this.subMenuOptions.length; i++) {
+        const oy = sy + 7 + i * 13;
+        if (i === this.subMenuCursor) {
+          drawCursorArrow(ctx, sx + 6, oy);
+        }
+        drawPixelText(ctx, this.subMenuOptions[i], sx + 15, oy, {
+          color: EMERALD_PALETTE.textDark,
+        });
+      }
+    }
+
+    if (this.messageOverlay.isActive()) {
+      this.messageOverlay.render(ctx);
+    }
+  }
+}
