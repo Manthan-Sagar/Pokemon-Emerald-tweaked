@@ -790,7 +790,7 @@ export const TRAINERS_BY_ID: Record<string, TrainerConfig> = {
       {
         speciesId: 'voltorb',
         level: 20,
-        moves: ['rollout', 'spark', 'self_destruct', 'shock_wave'],
+        moves: ['rollout', 'spark', 'selfdestruct', 'shock_wave'],
         ability: 'soundproof',
       },
       {

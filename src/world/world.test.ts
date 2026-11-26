@@ -454,8 +454,45 @@ describe('src/world map integrity & Emerald story checks', () => {
   });
 
   it('verifies Emerald-specific progression details (Birch Zigzagoon Lv.2, Roxanne, Brawly, Wattson, Rivals, Rayquaza)', () => {
-    const r101Trigger = getTriggerAt(MAPS_BY_ID.route_101, 9, 13, {});
+    const r101 = MAPS_BY_ID.route_101;
+    const r101Trigger = getTriggerAt(r101, 9, 16, {});
     expect(r101Trigger?.scriptId).toBe('script_birch_rescue');
+
+    // Regression: entering route_101 from littleroot_town cannot reach any tall grass
+    // before crossing trigger_birch_rescue.
+    const seenBeforeBirch = new Set<string>(['9,18', '10,18']);
+    const q: [number, number][] = [
+      [9, 18],
+      [10, 18],
+    ];
+    while (q.length > 0) {
+      const [cx, cy] = q.shift()!;
+      expect(getTileAt(r101, cx, cy)).not.toBe('tall_grass');
+      expect(getTileAt(r101, cx, cy)).not.toBe('long_grass');
+      for (const [dir, dx, dy] of [
+        ['up', 0, -1],
+        ['down', 0, 1],
+        ['left', -1, 0],
+        ['right', 1, 0],
+      ] as const) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        const key = `${nx},${ny}`;
+        if (seenBeforeBirch.has(key)) continue;
+        if (!isTilePassable(getTileAt(r101, nx, ny), dir)) continue;
+        if (getTriggerAt(r101, nx, ny, {})?.scriptId === 'script_birch_rescue') continue;
+        seenBeforeBirch.add(key);
+        q.push([nx, ny]);
+      }
+    }
+
+    // Regression: Wattson Voltorb uses 'selfdestruct' (matching src/data/moves.ts)
+    expect(TRAINERS_BY_ID.leader_wattson.party[0].moves).toContain('selfdestruct');
+    for (const trainer of Object.values(TRAINERS_BY_ID)) {
+      for (const mon of trainer.party) {
+        expect(mon.moves ?? []).not.toContain('self_destruct');
+      }
+    }
 
     const rival1T = getRivalTrainerForStarter(1, 'treecko');
     expect(rival1T.party[0]).toMatchObject({ speciesId: 'torchic', level: 5 });
