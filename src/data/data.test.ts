@@ -148,6 +148,30 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
     expect(getMove('giga_drain')).toMatchObject({ type: 'grass', category: 'special', power: 60, pp: 5 });
     expect(getMove('fly')).toMatchObject({ type: 'flying', category: 'physical', power: 70, accuracy: 95 });
     expect(getMove('surf')).toMatchObject({ type: 'water', category: 'special', power: 95, pp: 15 });
+    expect(getMove('selfdestruct')).toMatchObject({
+      type: 'normal',
+      category: 'physical',
+      power: 200,
+      effect: { kind: 'custom', id: 'selfdestruct' },
+    });
+    expect(getMove('explosion')).toMatchObject({
+      type: 'normal',
+      category: 'physical',
+      power: 250,
+      effect: { kind: 'custom', id: 'explosion' },
+    });
+    expect(getMove('fury_cutter')).toMatchObject({
+      type: 'bug',
+      category: 'physical',
+      power: 10,
+      effect: { kind: 'custom', id: 'fury_cutter' },
+    });
+    expect(getMove('splash')).toMatchObject({
+      type: 'normal',
+      category: 'status',
+      power: 0,
+      effect: { kind: 'custom', id: 'splash' },
+    });
   });
 
   it('matches exact Gen 3 starter, gym boss, and Rayquaza specs from #12', () => {
@@ -301,13 +325,28 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
     expect(getItem('sitrus_berry')?.effect).toEqual({ kind: 'heal_hp', amount: 30 });
     expect(getItem('miracle_seed')?.effect).toEqual({
       kind: 'held_boost',
-      boostType: 'type_grass',
+      boostType: 'grass',
       value: 1.1,
     });
     expect(getItem('silk_scarf')?.effect).toEqual({
       kind: 'held_boost',
-      boostType: 'type_normal',
+      boostType: 'normal',
       value: 1.1,
+    });
+    expect(getItem('net_ball')?.effect).toEqual({
+      kind: 'pokeball',
+      catchMultiplier: 1,
+      ballType: 'net',
+    });
+    expect(getItem('timer_ball')?.effect).toEqual({
+      kind: 'pokeball',
+      catchMultiplier: 1,
+      ballType: 'timer',
+    });
+    expect(getItem('master_ball')?.effect).toEqual({
+      kind: 'pokeball',
+      catchMultiplier: 255,
+      ballType: 'master',
     });
     expect(getItem('tm39_rock_tomb')?.effect).toEqual({
       kind: 'tm_hm',

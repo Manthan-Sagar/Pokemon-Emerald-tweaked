@@ -82,7 +82,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     200,
     'A tool used for catching wild Pokémon.',
-    { kind: 'pokeball', catchMultiplier: 1, ballType: 'poke_ball' },
+    { kind: 'pokeball', catchMultiplier: 1, ballType: 'poke' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -91,7 +91,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     600,
     'A good Ball with a higher catch rate than a Poké Ball.',
-    { kind: 'pokeball', catchMultiplier: 1.5, ballType: 'great_ball' },
+    { kind: 'pokeball', catchMultiplier: 1.5, ballType: 'great' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -100,7 +100,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     1200,
     'A better Ball with a higher catch rate than a Great Ball.',
-    { kind: 'pokeball', catchMultiplier: 2, ballType: 'ultra_ball' },
+    { kind: 'pokeball', catchMultiplier: 2, ballType: 'ultra' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -109,7 +109,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     0,
     'The best Ball that catches a Pokémon without fail.',
-    { kind: 'pokeball', catchMultiplier: 255, ballType: 'master_ball' },
+    { kind: 'pokeball', catchMultiplier: 255, ballType: 'master' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -118,7 +118,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     200,
     'A rare Ball made in commemoration of some event.',
-    { kind: 'pokeball', catchMultiplier: 1, ballType: 'premier_ball' },
+    { kind: 'pokeball', catchMultiplier: 1, ballType: 'premier' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -127,7 +127,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     1000,
     'A Ball that works well on Pokémon caught before.',
-    { kind: 'pokeball', catchMultiplier: 1, ballType: 'repeat_ball' },
+    { kind: 'pokeball', catchMultiplier: 1, ballType: 'repeat' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -136,7 +136,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     1000,
     'A Ball that works well on Water- and Bug-type Pokémon.',
-    { kind: 'pokeball', catchMultiplier: 1, ballType: 'net_ball' },
+    { kind: 'pokeball', catchMultiplier: 1, ballType: 'net' },
     { usableInBattle: true },
   ),
   makeItem(
@@ -145,7 +145,7 @@ const RAW_ITEMS: ItemData[] = [
     'pokeballs',
     1000,
     'A Ball that gains power in battles taking many turns.',
-    { kind: 'pokeball', catchMultiplier: 1, ballType: 'timer_ball' },
+    { kind: 'pokeball', catchMultiplier: 1, ballType: 'timer' },
     { usableInBattle: true },
   ),
 
@@ -457,7 +457,7 @@ const RAW_ITEMS: ItemData[] = [
     'items',
     100,
     'A hold item that raises the power of Grass-type moves by 10%.',
-    { kind: 'held_boost', boostType: 'type_grass', value: 1.1 },
+    { kind: 'held_boost', boostType: 'grass', value: 1.1 },
   ),
   makeItem(
     'silk_scarf',
@@ -465,7 +465,7 @@ const RAW_ITEMS: ItemData[] = [
     'items',
     100,
     'A hold item that raises the power of Normal-type moves by 10%.',
-    { kind: 'held_boost', boostType: 'type_normal', value: 1.1 },
+    { kind: 'held_boost', boostType: 'normal', value: 1.1 },
   ),
   makeItem(
     'quick_claw',
