@@ -1,0 +1,660 @@
+import {
+  GBA_WIDTH,
+  type PokemonType,
+  type SpeciesData,
+  type SpeciesVisualHint,
+  type WeatherType,
+} from '../types';
+import { drawWeatherOverlay } from './overworldRenderer';
+import { hexWithAlpha } from './pixelCanvas';
+import { PokemonSpriteRenderer, type PokeballFrame } from './pokemonSprites';
+
+export type BattleBackgroundKind =
+  | 'grass'
+  | 'tall_grass'
+  | 'sand'
+  | 'water'
+  | 'cave'
+  | 'gym'
+  | 'indoor'
+  | 'sky_pillar';
+
+export type AttackEffectKind =
+  | 'slash'
+  | 'fire'
+  | 'water'
+  | 'grass'
+  | 'electric'
+  | 'rock'
+  | 'fighting'
+  | 'dark'
+  | 'psychic'
+  | 'status';
+
+export interface BattleFighterRenderState {
+  speciesId?: string;
+  trainerKey?: string;
+  shiny?: boolean;
+  visualHint?: SpeciesVisualHint;
+  types?: readonly PokemonType[];
+  visible?: boolean;
+  offsetX?: number;
+  offsetY?: number;
+  flash?: boolean;
+  alpha?: number;
+  /** 0..1 faint drop progress clipping rows from bottom. */
+  faintProgress?: number;
+  /** 0..1 shiny entry sparkle progress. */
+  shinySparkleProgress?: number;
+  /** Scale multiplier relative to default 2x (64x64) battle sprite size. */
+  scaleMultiplier?: number;
+}
+
+export interface BattleAttackEffectState {
+  kind?: AttackEffectKind;
+  moveType?: PokemonType;
+  targetSide: 'player' | 'enemy';
+  /** Normalized progress in 0..1. */
+  progress: number;
+}
+
+export interface BattlePokeballAnimationState {
+  ballId: string;
+  phase: 'throw' | 'open' | 'drop' | 'shake' | 'caught' | 'broke';
+  /** Normalized progress within current phase (0..1). */
+  progress: number;
+}
+
+export interface BattleSceneRenderState {
+  bgKey: string;
+  player?: BattleFighterRenderState | null;
+  enemy?: BattleFighterRenderState | null;
+  weather?: WeatherType;
+  timeMs?: number;
+  attackEffect?: BattleAttackEffectState | null;
+  pokeball?: BattlePokeballAnimationState | null;
+  arenaHeight?: number;
+}
+
+interface BgPalette {
+  skyTop: string;
+  skyMid: string;
+  skyHorizon: string;
+  ridge: string;
+  ground: string;
+  groundStripe: string;
+  baseOuter: string;
+  baseInner: string;
+  baseHighlight: string;
+}
+
+const BATTLE_BG_PALETTES: Record<BattleBackgroundKind, BgPalette> = {
+  grass: {
+    skyTop: '#68b8f8',
+    skyMid: '#a0dcff',
+    skyHorizon: '#dcf4e8',
+    ridge: '#50a848',
+    ground: '#98e068',
+    groundStripe: '#84cc58',
+    baseOuter: '#50a444',
+    baseInner: '#78d058',
+    baseHighlight: '#a8ec78',
+  },
+  tall_grass: {
+    skyTop: '#307058',
+    skyMid: '#589c68',
+    skyHorizon: '#98cc80',
+    ridge: '#205c30',
+    ground: '#58a848',
+    groundStripe: '#448c38',
+    baseOuter: '#24642c',
+    baseInner: '#44983c',
+    baseHighlight: '#70c458',
+  },
+  sand: {
+    skyTop: '#58b0f0',
+    skyMid: '#a8dcff',
+    skyHorizon: '#f8f0d0',
+    ridge: '#d0a858',
+    ground: '#f0d890',
+    groundStripe: '#e0c070',
+    baseOuter: '#b89048',
+    baseInner: '#e4c478',
+    baseHighlight: '#f8e4a8',
+  },
+  water: {
+    skyTop: '#4898ec',
+    skyMid: '#94d0fc',
+    skyHorizon: '#d8f4ff',
+    ridge: '#387488',
+    ground: '#3488e0',
+    groundStripe: '#48a0f4',
+    baseOuter: '#1c54a8',
+    baseInner: '#4094e8',
+    baseHighlight: '#98e0ff',
+  },
+  cave: {
+    skyTop: '#281c14',
+    skyMid: '#483424',
+    skyHorizon: '#684c34',
+    ridge: '#342418',
+    ground: '#a88050',
+    groundStripe: '#90683c',
+    baseOuter: '#583c24',
+    baseInner: '#8c643c',
+    baseHighlight: '#c09464',
+  },
+  gym: {
+    skyTop: '#1c3040',
+    skyMid: '#2c485c',
+    skyHorizon: '#446878',
+    ridge: '#284450',
+    ground: '#c0d0dc',
+    groundStripe: '#aebec8',
+    baseOuter: '#486070',
+    baseInner: '#8098a8',
+    baseHighlight: '#dce8f0',
+  },
+  indoor: {
+    skyTop: '#889cb0',
+    skyMid: '#b4c4d4',
+    skyHorizon: '#dce4ec',
+    ridge: '#98a8b8',
+    ground: '#d8c49c',
+    groundStripe: '#c8b088',
+    baseOuter: '#846c4c',
+    baseInner: '#bc9c74',
+    baseHighlight: '#e8d4b0',
+  },
+  sky_pillar: {
+    skyTop: '#143830',
+    skyMid: '#246858',
+    skyHorizon: '#58a888',
+    ridge: '#1c483c',
+    ground: '#708478',
+    groundStripe: '#586c60',
+    baseOuter: '#2c4038',
+    baseInner: '#5c786c',
+    baseHighlight: '#98c4b0',
+  },
+};
+
+/** Maps arbitrary map battleBgKey strings to canonical Emerald battle backgrounds. */
+export function resolveBattleBackgroundKind(bgKey: string): BattleBackgroundKind {
+  const key = bgKey.trim().toLowerCase();
+  if (key in BATTLE_BG_PALETTES) {
+    return key as BattleBackgroundKind;
+  }
+  if (key.includes('tall') || key.includes('woods') || key.includes('forest')) {
+    return 'tall_grass';
+  }
+  if (key.includes('sand') || key.includes('beach') || key.includes('desert')) {
+    return 'sand';
+  }
+  if (key.includes('water') || key.includes('surf') || key.includes('sea')) {
+    return 'water';
+  }
+  if (key.includes('cave') || key.includes('tunnel')) {
+    return 'cave';
+  }
+  if (key.includes('gym')) {
+    return 'gym';
+  }
+  if (key.includes('indoor') || key.includes('lab') || key.includes('house')) {
+    return 'indoor';
+  }
+  if (key.includes('sky') || key.includes('pillar') || key.includes('legend')) {
+    return 'sky_pillar';
+  }
+  return 'grass';
+}
+
+/** Maps a Gen 3 Pokémon move type into a crisp battle particle animation category. */
+export function resolveAttackEffectKind(moveType: PokemonType): AttackEffectKind {
+  switch (moveType) {
+    case 'fire':
+      return 'fire';
+    case 'water':
+    case 'ice':
+      return 'water';
+    case 'grass':
+    case 'bug':
+      return 'grass';
+    case 'electric':
+      return 'electric';
+    case 'rock':
+    case 'ground':
+      return 'rock';
+    case 'fighting':
+      return 'fighting';
+    case 'dark':
+    case 'ghost':
+      return 'dark';
+    case 'psychic':
+    case 'poison':
+    case 'dragon':
+      return 'psychic';
+    case 'normal':
+    case 'flying':
+    case 'steel':
+    default:
+      return 'slash';
+  }
+}
+
+function drawOvalBase(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  pal: BgPalette,
+): void {
+  for (let dy = -ry; dy <= ry; dy++) {
+    const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
+    if (span <= 0) continue;
+    ctx.fillStyle = pal.baseOuter;
+    ctx.fillRect(cx - span, cy + dy, span * 2, 1);
+
+    const innerSpan = Math.max(0, span - 3);
+    if (Math.abs(dy) <= ry - 2 && innerSpan > 0) {
+      ctx.fillStyle = pal.baseInner;
+      ctx.fillRect(cx - innerSpan, cy + dy, innerSpan * 2, 1);
+    }
+
+    const hiSpan = Math.max(0, span - 8);
+    if (dy <= 0 && Math.abs(dy) <= ry - 4 && hiSpan > 0) {
+      ctx.fillStyle = pal.baseHighlight;
+      ctx.fillRect(cx - hiSpan, cy + dy, hiSpan * 2, 1);
+    }
+  }
+}
+
+function drawShinySparkles(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  progress: number,
+): void {
+  const p = Math.max(0, Math.min(1, progress));
+  const offsets: readonly [number, number][] = [
+    [-16, -18],
+    [16, -14],
+    [-12, 8],
+    [14, 10],
+  ];
+  for (let i = 0; i < offsets.length; i++) {
+    const [ox, oy] = offsets[i];
+    const phase = (p * 1.4 - i * 0.14);
+    if (phase <= 0 || phase >= 1) continue;
+    const sx = Math.round(cx + ox * (0.6 + phase * 0.6));
+    const sy = Math.round(cy + oy - phase * 6);
+    ctx.fillStyle = i % 2 === 0 ? '#f8e048' : '#ffffff';
+    ctx.fillRect(sx - 2, sy, 5, 1);
+    ctx.fillRect(sx, sy - 2, 1, 5);
+  }
+}
+
+/** Draws crisp particle VFX for an attack at target center (tx, ty). */
+export function drawAttackParticles(
+  ctx: CanvasRenderingContext2D,
+  kind: AttackEffectKind,
+  tx: number,
+  ty: number,
+  progress: number,
+): void {
+  const p = Math.max(0, Math.min(1, progress));
+  if (p <= 0 || p >= 1) return;
+
+  switch (kind) {
+    case 'slash': {
+      const len = Math.round(28 * Math.min(1, p * 1.6));
+      for (let i = 0; i < len; i += 2) {
+        ctx.fillStyle = i % 4 === 0 ? '#ffffff' : '#a8e8ff';
+        ctx.fillRect(tx - 14 + i, ty - 14 + i, 3, 2);
+        if (p > 0.3) {
+          ctx.fillStyle = '#f85858';
+          ctx.fillRect(tx + 14 - i, ty - 12 + i, 3, 2);
+        }
+      }
+      break;
+    }
+
+    case 'fire': {
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + p * 3;
+        const r = 6 + p * 14;
+        const fx = Math.round(tx + Math.cos(angle) * r);
+        const fy = Math.round(ty + Math.sin(angle) * (r * 0.6) - p * 12);
+        ctx.fillStyle = i % 3 === 0 ? '#fff488' : i % 2 === 0 ? '#f89828' : '#e03820';
+        ctx.fillRect(fx - 2, fy - 2, 4, 5);
+      }
+      break;
+    }
+
+    case 'water': {
+      const radius = Math.round(6 + p * 18);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const wx = Math.round(tx + Math.cos(a) * radius);
+        const wy = Math.round(ty + Math.sin(a) * (radius * 0.65) - Math.sin(p * Math.PI) * 8);
+        ctx.fillStyle = i % 2 === 0 ? '#a8ecff' : '#3088f0';
+        ctx.fillRect(wx - 2, wy - 2, 4, 4);
+      }
+      break;
+    }
+
+    case 'grass': {
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + p * 5;
+        const lx = Math.round(tx + Math.cos(a) * (18 * (1 - p * 0.3)));
+        const ly = Math.round(ty + Math.sin(a) * 11 - p * 4);
+        ctx.fillStyle = i % 2 === 0 ? '#60e058' : '#289838';
+        ctx.fillRect(lx - 3, ly - 1, 6, 2);
+        ctx.fillRect(lx - 1, ly - 2, 2, 4);
+      }
+      break;
+    }
+
+    case 'electric': {
+      // Jagged lightning bolt from top into target + sparks
+      ctx.fillStyle = p % 0.25 < 0.12 ? '#ffffff' : '#f8e030';
+      let bx = tx - 4;
+      for (let seg = 0; seg < 6; seg++) {
+        const by = ty - 34 + seg * 7;
+        const nextX = tx + (seg % 2 === 0 ? 5 : -5);
+        ctx.fillRect(Math.min(bx, nextX), by, Math.abs(nextX - bx) + 2, 3);
+        ctx.fillRect(nextX - 1, by, 3, 7);
+        bx = nextX;
+      }
+      for (let i = 0; i < 4; i++) {
+        const sx = tx + (i % 2 === 0 ? -12 : 12);
+        const sy = ty + (i < 2 ? -8 : 8);
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+      break;
+    }
+
+    case 'rock': {
+      for (let i = 0; i < 5; i++) {
+        const rx = Math.round(tx - 16 + i * 8);
+        const ry = Math.round(ty - 24 + p * 32 + (i % 2) * 5);
+        ctx.fillStyle = '#503820';
+        ctx.fillRect(rx - 3, ry - 3, 7, 7);
+        ctx.fillStyle = i % 2 === 0 ? '#a87848' : '#c89c68';
+        ctx.fillRect(rx - 2, ry - 2, 5, 5);
+      }
+      break;
+    }
+
+    case 'fighting': {
+      const burst = Math.round(Math.sin(p * Math.PI) * 16);
+      ctx.fillStyle = '#f85830';
+      ctx.fillRect(tx - burst, ty - 2, burst * 2, 4);
+      ctx.fillRect(tx - 2, ty - burst, 4, burst * 2);
+      ctx.fillStyle = '#fff068';
+      ctx.fillRect(tx - Math.round(burst * 0.5), ty - Math.round(burst * 0.5), burst, burst);
+      break;
+    }
+
+    case 'dark': {
+      ctx.fillStyle = '#201830';
+      ctx.fillRect(tx - 16, ty - 14, 32, 28);
+      ctx.fillStyle = '#9048b8';
+      const bite = Math.round(p * 10);
+      for (let t = 0; t < 4; t++) {
+        const fx = tx - 12 + t * 7;
+        ctx.fillRect(fx, ty - 12 + bite, 3, 6);
+        ctx.fillRect(fx, ty + 6 - bite, 3, 6);
+      }
+      break;
+    }
+
+    case 'psychic': {
+      const r1 = Math.round(4 + p * 18);
+      const r2 = Math.max(2, r1 - 6);
+      ctx.fillStyle = '#f068c8';
+      ctx.fillRect(tx - r1, ty - 1, r1 * 2, 2);
+      ctx.fillRect(tx - 1, ty - r1, 2, r1 * 2);
+      ctx.fillStyle = '#98ecff';
+      ctx.fillRect(tx - r2, ty - r2, r2 * 2, 2);
+      ctx.fillRect(tx - r2, ty + r2 - 2, r2 * 2, 2);
+      break;
+    }
+
+    case 'status':
+    default: {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + p * 4;
+        const sx = Math.round(tx + Math.cos(a) * 12);
+        const sy = Math.round(ty + Math.sin(a) * 8 - p * 10);
+        ctx.fillStyle = i % 2 === 0 ? '#f8e858' : '#a8f0c8';
+        ctx.fillRect(sx - 1, sy - 1, 3, 3);
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * Renders the GBA Pokémon Emerald battle arena:
+ * backgrounds, elliptical pedestals, Pokémon/Trainer sprites, hit flash/shake,
+ * weather overlays, attack particles, and Poké Ball catch sequences.
+ */
+export class BattleSceneRenderer {
+  private readonly sprites: PokemonSpriteRenderer;
+
+  constructor(sprites: PokemonSpriteRenderer = new PokemonSpriteRenderer()) {
+    this.sprites = sprites;
+  }
+
+  /** Renders just the Emerald battle background & bases onto the upper arena. */
+  renderBackground(
+    ctx: CanvasRenderingContext2D,
+    bgKey: string,
+    timeMs = 0,
+    arenaHeight = 114,
+  ): void {
+    ctx.imageSmoothingEnabled = false;
+    const kind = resolveBattleBackgroundKind(bgKey);
+    const pal = BATTLE_BG_PALETTES[kind];
+
+    const horizonY = Math.round(arenaHeight * 0.48);
+    const topBand = Math.round(horizonY * 0.45);
+    const midBand = Math.round(horizonY * 0.8);
+
+    // Banded GBA sky gradient
+    ctx.fillStyle = pal.skyTop;
+    ctx.fillRect(0, 0, GBA_WIDTH, topBand);
+    ctx.fillStyle = pal.skyMid;
+    ctx.fillRect(0, topBand, GBA_WIDTH, midBand - topBand);
+    ctx.fillStyle = pal.skyHorizon;
+    ctx.fillRect(0, midBand, GBA_WIDTH, horizonY - midBand);
+
+    // Distant ridge / pillars / tree line silhouette
+    ctx.fillStyle = pal.ridge;
+    for (let x = 0; x < GBA_WIDTH; x += 24) {
+      const h = kind === 'gym' ? 16 : 6 + ((x * 7) % 9);
+      ctx.fillRect(x, horizonY - h, 20, h);
+    }
+
+    // Arena ground floor
+    ctx.fillStyle = pal.ground;
+    ctx.fillRect(0, horizonY, GBA_WIDTH, arenaHeight - horizonY);
+
+    // Subtle perspective stripes across ground
+    ctx.fillStyle = pal.groundStripe;
+    for (let y = horizonY + 4; y < arenaHeight; y += 9) {
+      const shift = kind === 'water' ? Math.round(Math.sin(timeMs / 400 + y) * 6) : 0;
+      ctx.fillRect(Math.max(0, shift), y, GBA_WIDTH, 3);
+    }
+
+    // Enemy (top-right) & Player (bottom-left) battle pedestals
+    drawOvalBase(ctx, 176, 62, 42, 12, pal);
+    drawOvalBase(ctx, 62, Math.min(arenaHeight - 8, 108), 50, 14, pal);
+  }
+
+  render(ctx: CanvasRenderingContext2D, state: BattleSceneRenderState): void {
+    const timeMs = state.timeMs ?? 0;
+    const arenaHeight = state.arenaHeight ?? 114;
+
+    this.renderBackground(ctx, state.bgKey, timeMs, arenaHeight);
+
+    // Enemy fighter (top-right pedestal, centered at x=176, bottom near y=64)
+    if (state.enemy && state.enemy.visible !== false) {
+      this.renderFighter(ctx, state.enemy, 176, 64, false, timeMs);
+    }
+
+    // Player fighter (bottom-left pedestal, centered at x=62, bottom near y=110)
+    if (state.player && state.player.visible !== false) {
+      this.renderFighter(ctx, state.player, 62, Math.min(arenaHeight - 2, 110), true, timeMs);
+    }
+
+    // Poké Ball throw / shake / catch burst
+    if (state.pokeball) {
+      this.renderPokeballSequence(ctx, state.pokeball);
+    }
+
+    // Attack move particles
+    if (state.attackEffect) {
+      const tx = state.attackEffect.targetSide === 'enemy' ? 176 : 62;
+      const ty = state.attackEffect.targetSide === 'enemy' ? 42 : 84;
+      const kind =
+        state.attackEffect.kind ??
+        resolveAttackEffectKind(state.attackEffect.moveType ?? 'normal');
+      drawAttackParticles(ctx, kind, tx, ty, state.attackEffect.progress);
+    }
+
+    // Weather overlay clipped to battle arena area
+    if (state.weather && state.weather !== 'none') {
+      drawWeatherOverlay(ctx, state.weather, timeMs, GBA_WIDTH, arenaHeight);
+    }
+  }
+
+  private renderFighter(
+    ctx: CanvasRenderingContext2D,
+    fighter: BattleFighterRenderState,
+    pedestalX: number,
+    pedestalBottomY: number,
+    isPlayerSide: boolean,
+    timeMs: number,
+  ): void {
+    const scale = Math.max(1, Math.round(2 * (fighter.scaleMultiplier ?? 1)));
+    const sprite = fighter.trainerKey
+      ? this.sprites.getTrainerSprite(fighter.trainerKey, { back: isPlayerSide })
+      : this.sprites.getPokemonSprite(fighter.speciesId ?? 'treecko', {
+          view: isPlayerSide ? 'back' : 'front',
+          shiny: fighter.shiny,
+          visualHint: fighter.visualHint,
+          types: fighter.types,
+        });
+
+    const w = sprite.width * scale;
+    const h = sprite.height * scale;
+    const faintDrop = Math.round((fighter.faintProgress ?? 0) * sprite.height);
+    const drawX = Math.round(pedestalX - w / 2 + (fighter.offsetX ?? 0));
+    const drawY = Math.round(
+      pedestalBottomY - h + (fighter.offsetY ?? 0) + faintDrop * scale,
+    );
+
+    const flashTint = fighter.flash ? '#ffffff' : undefined;
+    const alpha =
+      fighter.alpha !== undefined
+        ? fighter.alpha
+        : fighter.faintProgress
+          ? Math.max(0, 1 - fighter.faintProgress)
+          : 1;
+
+    if (fighter.trainerKey) {
+      this.sprites.drawTrainer(ctx, fighter.trainerKey, drawX, drawY, {
+        back: isPlayerSide,
+        scale,
+        tintColor: flashTint,
+        alpha,
+        clipBottomRows: faintDrop,
+      });
+    } else {
+      this.sprites.drawPokemon(ctx, fighter.speciesId ?? 'treecko', drawX, drawY, {
+        view: isPlayerSide ? 'back' : 'front',
+        shiny: fighter.shiny,
+        visualHint: fighter.visualHint,
+        types: fighter.types,
+        scale,
+        flipX: isPlayerSide,
+        tintColor: flashTint,
+        alpha,
+        clipBottomRows: faintDrop,
+      });
+    }
+
+    if (fighter.shiny && fighter.shinySparkleProgress !== undefined) {
+      drawShinySparkles(
+        ctx,
+        pedestalX + (fighter.offsetX ?? 0),
+        pedestalBottomY - h / 2,
+        fighter.shinySparkleProgress,
+      );
+    }
+    void timeMs;
+  }
+
+  private renderPokeballSequence(
+    ctx: CanvasRenderingContext2D,
+    anim: BattlePokeballAnimationState,
+  ): void {
+    const p = Math.max(0, Math.min(1, anim.progress));
+    let bx = 176;
+    let by = 52;
+    let frame: PokeballFrame = 'closed';
+
+    if (anim.phase === 'throw') {
+      bx = Math.round(64 + (176 - 64) * p);
+      const linearY = 92 + (40 - 92) * p;
+      const arc = Math.sin(p * Math.PI) * 34;
+      by = Math.round(linearY - arc);
+      frame = p > 0.7 ? 'tilt_right' : 'closed';
+    } else if (anim.phase === 'open') {
+      bx = 176;
+      by = 42;
+      frame = 'open';
+      ctx.fillStyle = hexWithAlpha('#fff8a8', 0.45 * (1 - p));
+      ctx.fillRect(156, 30, 40, 36);
+    } else if (anim.phase === 'drop') {
+      bx = 176;
+      const bounce = Math.abs(Math.sin(p * Math.PI * 2)) * (1 - p) * 10;
+      by = Math.round(42 + 12 * Math.min(1, p * 1.4) - bounce);
+      frame = 'closed';
+    } else if (anim.phase === 'shake') {
+      const wave = Math.sin(p * Math.PI * 2);
+      bx = Math.round(176 + wave * 4);
+      by = 54;
+      frame = wave < -0.35 ? 'tilt_left' : wave > 0.35 ? 'tilt_right' : 'closed';
+    } else if (anim.phase === 'caught') {
+      bx = 176;
+      by = 54;
+      frame = 'sparkle';
+      drawShinySparkles(ctx, 176, 52, p);
+    } else if (anim.phase === 'broke') {
+      bx = 176;
+      by = 48;
+      frame = 'open';
+      ctx.fillStyle = hexWithAlpha('#ffffff', 0.65 * (1 - p));
+      ctx.fillRect(152, 24, 48, 44);
+    }
+
+    this.sprites.drawPokeball(ctx, anim.ballId, bx - 8, by - 8, { frame, scale: 1 });
+  }
+
+  /** Helper accepting a SpeciesData directly when building a fighter state. */
+  static fighterFromSpecies(
+    species: SpeciesData,
+    overrides: Partial<BattleFighterRenderState> = {},
+  ): BattleFighterRenderState {
+    return {
+      speciesId: species.id,
+      visualHint: species.palette,
+      types: species.types,
+      ...overrides,
+    };
+  }
+}
