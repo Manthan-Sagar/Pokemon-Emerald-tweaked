@@ -1,0 +1,1227 @@
+import {
+  GBA_HEIGHT,
+  GBA_WIDTH,
+  type Direction,
+  type MapData,
+  type MapItemBall,
+  type MapNpc,
+  type PlayerGender,
+  type TileType,
+  type WeatherType,
+} from '../types';
+import {
+  CompiledSprite,
+  drawCompiledSprite,
+  hexWithAlpha,
+  PixelGrid,
+  shadeColor,
+} from './pixelCanvas';
+import { drawOverworldTile, TILE_SIZE } from './overworldTiles';
+
+/** Runtime entity override for smooth NPC interpolation/visibility during scripts. */
+export interface OverworldNpcOverride {
+  x?: number;
+  y?: number;
+  visualX?: number;
+  visualY?: number;
+  facing?: Direction;
+  hidden?: boolean;
+  stepFrame?: number;
+}
+
+/** Floating emote bubble state above player or an NPC. */
+export interface OverworldEmote {
+  target: 'player' | string;
+  emote: 'exclamation' | 'question' | 'heart' | 'music';
+  progress?: number;
+}
+
+/** Screen transition overlay descriptor. */
+export interface OverworldTransition {
+  kind: 'fade_black' | 'fade_white' | 'encounter_flash' | 'wipe';
+  /** Normalized progress in 0..1. */
+  progress: number;
+}
+
+/** Complete frame snapshot consumed by OverworldRenderer.render(). */
+export interface OverworldRenderState {
+  map: MapData;
+  player: {
+    x: number;
+    y: number;
+    visualX?: number;
+    visualY?: number;
+    facing: Direction;
+    gender: PlayerGender;
+    moving?: boolean;
+    running?: boolean;
+    surfing?: boolean;
+    biking?: boolean;
+    stepFrame?: number;
+  };
+  npcs?: MapNpc[];
+  npcOverrides?: Record<string, OverworldNpcOverride>;
+  flags?: Record<string, boolean>;
+  emotes?: OverworldEmote[];
+  weather?: WeatherType;
+  timeMs?: number;
+  transition?: OverworldTransition | null;
+  clampCamera?: boolean;
+  connectedMaps?: Partial<Record<Direction, MapData>>;
+}
+
+interface CharacterAppearance {
+  skin: string;
+  hair: string;
+  hat?: string;
+  hatAccent?: string;
+  shirt: string;
+  shirtAccent?: string;
+  pants: string;
+  shoes: string;
+  hatStyle?: 'none' | 'beanie' | 'bandana' | 'cap' | 'straw' | 'nurse' | 'hood' | 'sailor' | 'bun';
+  glasses?: boolean;
+  beard?: string;
+  short?: boolean;
+}
+
+const CHARACTER_APPEARANCES: Record<string, CharacterAppearance> = {
+  boy: {
+    skin: '#f4c494',
+    hair: '#e8ecf0',
+    hat: '#209060',
+    hatAccent: '#f8f8f8',
+    shirt: '#d03838',
+    shirtAccent: '#283038',
+    pants: '#284888',
+    shoes: '#d83838',
+    hatStyle: 'beanie',
+  },
+  brendan: {
+    skin: '#f4c494',
+    hair: '#e8ecf0',
+    hat: '#209060',
+    hatAccent: '#f8f8f8',
+    shirt: '#d03838',
+    shirtAccent: '#283038',
+    pants: '#284888',
+    shoes: '#d83838',
+    hatStyle: 'beanie',
+  },
+  girl: {
+    skin: '#f8c89c',
+    hair: '#7c4828',
+    hat: '#28a068',
+    hatAccent: '#f8f8f8',
+    shirt: '#e04040',
+    shirtAccent: '#f8c848',
+    pants: '#283868',
+    shoes: '#f0b830',
+    hatStyle: 'bandana',
+  },
+  may: {
+    skin: '#f8c89c',
+    hair: '#7c4828',
+    hat: '#28a068',
+    hatAccent: '#f8f8f8',
+    shirt: '#e04040',
+    shirtAccent: '#f8c848',
+    pants: '#283868',
+    shoes: '#f0b830',
+    hatStyle: 'bandana',
+  },
+  rival: {
+    skin: '#f8c89c',
+    hair: '#7c4828',
+    hat: '#28a068',
+    hatAccent: '#f8f8f8',
+    shirt: '#e04040',
+    shirtAccent: '#f8c848',
+    pants: '#283868',
+    shoes: '#f0b830',
+    hatStyle: 'bandana',
+  },
+  rival_girl: {
+    skin: '#f8c89c',
+    hair: '#7c4828',
+    hat: '#28a068',
+    hatAccent: '#f8f8f8',
+    shirt: '#e04040',
+    shirtAccent: '#f8c848',
+    pants: '#283868',
+    shoes: '#f0b830',
+    hatStyle: 'bandana',
+  },
+  rival_boy: {
+    skin: '#f4c494',
+    hair: '#e8ecf0',
+    hat: '#209060',
+    hatAccent: '#f8f8f8',
+    shirt: '#d03838',
+    shirtAccent: '#283038',
+    pants: '#284888',
+    shoes: '#d83838',
+    hatStyle: 'beanie',
+  },
+  birch: {
+    skin: '#ecc090',
+    hair: '#6c482c',
+    shirt: '#f4f4f0',
+    shirtAccent: '#388878',
+    pants: '#b89868',
+    shoes: '#684428',
+    hatStyle: 'none',
+    beard: '#5c3c24',
+  },
+  nurse: {
+    skin: '#f8d0b0',
+    hair: '#f07898',
+    hat: '#ffffff',
+    hatAccent: '#e85078',
+    shirt: '#f8a8c0',
+    shirtAccent: '#ffffff',
+    pants: '#f8d8e4',
+    shoes: '#f07090',
+    hatStyle: 'nurse',
+  },
+  mart: {
+    skin: '#f4c498',
+    hair: '#3c3028',
+    hat: '#2868c8',
+    hatAccent: '#ffffff',
+    shirt: '#3078d8',
+    shirtAccent: '#f8f8f8',
+    pants: '#283858',
+    shoes: '#283038',
+    hatStyle: 'cap',
+  },
+  clerk: {
+    skin: '#f4c498',
+    hair: '#3c3028',
+    hat: '#2868c8',
+    hatAccent: '#ffffff',
+    shirt: '#3078d8',
+    shirtAccent: '#f8f8f8',
+    pants: '#283858',
+    shoes: '#283038',
+    hatStyle: 'cap',
+  },
+  aqua_grunt: {
+    skin: '#ecc094',
+    hair: '#283848',
+    hat: '#2454a8',
+    hatAccent: '#e8f4ff',
+    shirt: '#2c60b8',
+    shirtAccent: '#f4f8ff',
+    pants: '#1c2848',
+    shoes: '#283040',
+    hatStyle: 'bandana',
+  },
+  magma_grunt: {
+    skin: '#ecc094',
+    hair: '#382020',
+    hat: '#b82828',
+    hatAccent: '#282020',
+    shirt: '#c83030',
+    shirtAccent: '#282020',
+    pants: '#282028',
+    shoes: '#302424',
+    hatStyle: 'hood',
+  },
+  youngster: {
+    skin: '#f4c498',
+    hair: '#483424',
+    hat: '#e05830',
+    hatAccent: '#f8d848',
+    shirt: '#f0c838',
+    shirtAccent: '#e87828',
+    pants: '#3068b8',
+    shoes: '#d84040',
+    hatStyle: 'cap',
+    short: true,
+  },
+  bug_catcher: {
+    skin: '#f4c498',
+    hair: '#5c4028',
+    hat: '#e0b858',
+    hatAccent: '#388838',
+    shirt: '#48a048',
+    shirtAccent: '#c8a050',
+    pants: '#705838',
+    shoes: '#584028',
+    hatStyle: 'straw',
+    short: true,
+  },
+  lass: {
+    skin: '#f8ccaa',
+    hair: '#884c28',
+    shirt: '#f0f0f8',
+    shirtAccent: '#d85078',
+    pants: '#3068b8',
+    shoes: '#c83858',
+    hatStyle: 'bun',
+  },
+  hiker: {
+    skin: '#e0a878',
+    hair: '#4c3420',
+    hat: '#785028',
+    hatAccent: '#d88838',
+    shirt: '#587840',
+    shirtAccent: '#986c38',
+    pants: '#484030',
+    shoes: '#503018',
+    hatStyle: 'beanie',
+    beard: '#3c2818',
+  },
+  roxanne: {
+    skin: '#f8cca8',
+    hair: '#5c3424',
+    hat: '#d83848',
+    hatAccent: '#f8f8f8',
+    shirt: '#2c4478',
+    shirtAccent: '#e04040',
+    pants: '#243050',
+    shoes: '#5c3428',
+    hatStyle: 'bun',
+  },
+  brawly: {
+    skin: '#d8986c',
+    hair: '#2868c8',
+    shirt: '#203048',
+    shirtAccent: '#f08030',
+    pants: '#203048',
+    shoes: '#f08030',
+    hatStyle: 'none',
+  },
+  wattson: {
+    skin: '#f4c498',
+    hair: '#dce4ec',
+    shirt: '#f0b828',
+    shirtAccent: '#305080',
+    pants: '#584838',
+    shoes: '#403428',
+    hatStyle: 'none',
+    beard: '#dce4ec',
+  },
+  wally: {
+    skin: '#f8d4b8',
+    hair: '#70c888',
+    shirt: '#f4f8f4',
+    shirtAccent: '#389858',
+    pants: '#2c6848',
+    shoes: '#388858',
+    hatStyle: 'none',
+  },
+  steven: {
+    skin: '#f4d0b8',
+    hair: '#98b4d8',
+    shirt: '#283458',
+    shirtAccent: '#c83848',
+    pants: '#202840',
+    shoes: '#1c202c',
+    hatStyle: 'none',
+  },
+  mom: {
+    skin: '#f8ccaa',
+    hair: '#985030',
+    shirt: '#d078b0',
+    shirtAccent: '#f8f0e8',
+    pants: '#685078',
+    shoes: '#884868',
+    hatStyle: 'bun',
+  },
+  briney: {
+    skin: '#f0be90',
+    hair: '#eef2f6',
+    hat: '#f4f8fc',
+    hatAccent: '#2868b8',
+    shirt: '#2c5898',
+    shirtAccent: '#f0c840',
+    pants: '#243858',
+    shoes: '#382c24',
+    hatStyle: 'sailor',
+    beard: '#eef2f6',
+  },
+  aide: {
+    skin: '#f4c498',
+    hair: '#483424',
+    shirt: '#f0f4f8',
+    shirtAccent: '#4888b8',
+    pants: '#384458',
+    shoes: '#30343c',
+    glasses: true,
+  },
+  twin: {
+    skin: '#f8ccaa',
+    hair: '#f0c850',
+    shirt: '#f86890',
+    shirtAccent: '#f8e050',
+    pants: '#f08840',
+    shoes: '#e04868',
+    hatStyle: 'bun',
+    short: true,
+  },
+  gentleman: {
+    skin: '#f0be94',
+    hair: '#c8d0dc',
+    shirt: '#2c3444',
+    shirtAccent: '#e0d8c0',
+    pants: '#242834',
+    shoes: '#1c1c24',
+    beard: '#c8d0dc',
+  },
+  fisherman: {
+    skin: '#ecc090',
+    hair: '#483828',
+    hat: '#e8a828',
+    hatAccent: '#385888',
+    shirt: '#3068a8',
+    shirtAccent: '#e0a830',
+    pants: '#385060',
+    shoes: '#304048',
+    hatStyle: 'straw',
+  },
+  sailor: {
+    skin: '#ecc090',
+    hair: '#382c24',
+    hat: '#f4f8fc',
+    hatAccent: '#285090',
+    shirt: '#f4f8fc',
+    shirtAccent: '#2858a8',
+    pants: '#203c78',
+    shoes: '#20242c',
+    hatStyle: 'sailor',
+  },
+  rich_boy: {
+    skin: '#f8ccaa',
+    hair: '#c89840',
+    shirt: '#2858a8',
+    shirtAccent: '#f4cc48',
+    pants: '#e8e0c8',
+    shoes: '#583c24',
+    short: true,
+  },
+  lady: {
+    skin: '#f8d0b0',
+    hair: '#d09c48',
+    shirt: '#f4a0c8',
+    shirtAccent: '#fff0f8',
+    pants: '#b84070',
+    shoes: '#c04878',
+    hatStyle: 'bun',
+  },
+  picnicker: {
+    skin: '#f8c89c',
+    hair: '#884c28',
+    hat: '#389848',
+    hatAccent: '#f8f8f8',
+    shirt: '#58b858',
+    shirtAccent: '#f8d848',
+    pants: '#3060a0',
+    shoes: '#c84838',
+    hatStyle: 'cap',
+  },
+  camper: {
+    skin: '#f4c498',
+    hair: '#483424',
+    hat: '#288040',
+    hatAccent: '#f8d848',
+    shirt: '#389850',
+    shirtAccent: '#e0b048',
+    pants: '#705838',
+    shoes: '#503820',
+    hatStyle: 'cap',
+  },
+  triathlete: {
+    skin: '#ecc090',
+    hair: '#382820',
+    hat: '#2888d8',
+    hatAccent: '#f8f8f8',
+    shirt: '#3098e8',
+    shirtAccent: '#f8e040',
+    pants: '#202838',
+    shoes: '#e84848',
+    hatStyle: 'cap',
+  },
+  guitarist: {
+    skin: '#f4c498',
+    hair: '#f0c030',
+    shirt: '#9038c8',
+    shirtAccent: '#f8d840',
+    pants: '#242838',
+    shoes: '#483058',
+    glasses: true,
+  },
+  black_belt: {
+    skin: '#ecc090',
+    hair: '#242020',
+    hat: '#f4f4f4',
+    hatAccent: '#d83838',
+    shirt: '#f4f0e8',
+    shirtAccent: '#202028',
+    pants: '#e8e4dc',
+    shoes: '#242020',
+    hatStyle: 'bandana',
+  },
+  battle_girl: {
+    skin: '#f4c498',
+    hair: '#b84028',
+    hat: '#f8f8f8',
+    hatAccent: '#d83838',
+    shirt: '#d84040',
+    shirtAccent: '#f8e050',
+    pants: '#283048',
+    shoes: '#f0f0f0',
+    hatStyle: 'bandana',
+  },
+  aroma_lady: {
+    skin: '#f8d0b0',
+    hair: '#689848',
+    shirt: '#f4b0c8',
+    shirtAccent: '#68b858',
+    pants: '#88c868',
+    shoes: '#688848',
+    hatStyle: 'straw',
+    hat: '#f0d878',
+    hatAccent: '#f06088',
+  },
+  poke_fan: {
+    skin: '#f4c498',
+    hair: '#684830',
+    shirt: '#e888a8',
+    shirtAccent: '#f8d848',
+    pants: '#486098',
+    shoes: '#583828',
+  },
+  school_kid: {
+    skin: '#f4c498',
+    hair: '#382c24',
+    shirt: '#386098',
+    shirtAccent: '#f8f8f8',
+    pants: '#2c3c58',
+    shoes: '#403028',
+    short: true,
+  },
+  tuber: {
+    skin: '#f4c498',
+    hair: '#583824',
+    shirt: '#f8c838',
+    shirtAccent: '#f86830',
+    pants: '#3890d8',
+    shoes: '#f4c498',
+    short: true,
+  },
+  beauty: {
+    skin: '#f8d0b0',
+    hair: '#c87838',
+    shirt: '#d84898',
+    shirtAccent: '#f8d0e0',
+    pants: '#402850',
+    shoes: '#a02860',
+  },
+  collector: {
+    skin: '#f0be94',
+    hair: '#504068',
+    shirt: '#586898',
+    shirtAccent: '#f0c048',
+    pants: '#383c4c',
+    shoes: '#282834',
+    glasses: true,
+  },
+};
+
+function resolveAppearance(spriteKey: string): CharacterAppearance {
+  const key = spriteKey.trim().toLowerCase();
+  if (CHARACTER_APPEARANCES[key]) {
+    return CHARACTER_APPEARANCES[key];
+  }
+  if (key.includes('aqua')) return CHARACTER_APPEARANCES.aqua_grunt;
+  if (key.includes('magma')) return CHARACTER_APPEARANCES.magma_grunt;
+  if (key.includes('nurse')) return CHARACTER_APPEARANCES.nurse;
+  if (key.includes('mart') || key.includes('shop')) return CHARACTER_APPEARANCES.mart;
+  if (key.includes('rival')) return CHARACTER_APPEARANCES.rival;
+  if (key.includes('girl') || key.includes('may')) return CHARACTER_APPEARANCES.girl;
+  if (key.includes('boy') || key.includes('brendan')) return CHARACTER_APPEARANCES.boy;
+
+  // Deterministic colorful townsperson fallback for any custom key
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  }
+  const shirts = ['#4088c8', '#d05050', '#48a058', '#d89830', '#8858b8'];
+  const hairs = ['#483020', '#784828', '#282830', '#b88038', '#904030'];
+  return {
+    skin: '#f4c498',
+    hair: hairs[Math.abs(hash) % hairs.length],
+    shirt: shirts[Math.abs(hash >> 3) % shirts.length],
+    shirtAccent: '#f0ece4',
+    pants: '#304058',
+    shoes: '#3c2c20',
+  };
+}
+
+function buildCharacterSprite(
+  spriteKey: string,
+  facing: Direction,
+  stepFrame: number,
+  running: boolean,
+): CompiledSprite {
+  const app = resolveAppearance(spriteKey);
+  const grid = new PixelGrid(16, 22);
+  const stride = stepFrame % 4;
+  const leftLead = stride === 1;
+  const rightLead = stride === 3;
+  const bobY = (leftLead || rightLead) ? (running ? -1 : 0) : 0;
+  const top = (app.short ? 2 : 0) + bobY;
+
+  const outline = '#182028';
+  const skinShadow = shadeColor(app.skin, 0.85);
+  const hairShadow = shadeColor(app.hair, 0.78);
+  const shirtShadow = shadeColor(app.shirt, 0.8);
+  const pantsShadow = shadeColor(app.pants, 0.78);
+  const hatColor = app.hat ?? app.hair;
+  const hatAccent = app.hatAccent ?? '#f8f8f8';
+
+  // --- Head (y: top+1 .. top+9) ---
+  if (facing === 'down' || facing === 'up') {
+    grid.fillRect(4, top + 1, 8, 8, app.hair);
+    if (facing === 'down') {
+      grid.fillRect(4, top + 4, 8, 5, app.skin);
+      grid.fillRect(4, top + 4, 1, 2, app.hair);
+      grid.fillRect(11, top + 4, 1, 2, app.hair);
+      grid.fillRect(5, top + 8, 6, 1, skinShadow);
+      // Crisp eyes
+      grid.set(5, top + 6, '#182028');
+      grid.set(6, top + 6, '#182028');
+      grid.set(9, top + 6, '#182028');
+      grid.set(10, top + 6, '#182028');
+      if (app.glasses) {
+        grid.fillRect(4, top + 5, 3, 2, '#98d8f8');
+        grid.fillRect(9, top + 5, 3, 2, '#98d8f8');
+        grid.set(7, top + 6, '#384858');
+        grid.set(8, top + 6, '#384858');
+      }
+      if (app.beard) {
+        grid.fillRect(5, top + 8, 6, 2, app.beard);
+      }
+    } else {
+      // Back of head
+      grid.fillRect(4, top + 2, 8, 7, app.hair);
+      grid.fillRect(5, top + 7, 6, 2, hairShadow);
+    }
+
+    // Headwear styling
+    if (app.hatStyle === 'beanie') {
+      grid.fillRect(3, top + 1, 10, 3, hatColor);
+      grid.fillRect(4, top + 0, 8, 2, hatColor);
+      grid.fillRect(4, top + 3, 8, 1, hatAccent);
+      if (facing === 'down') {
+        grid.fillRect(5, top + 4, 2, 1, app.hair);
+        grid.fillRect(9, top + 4, 2, 1, app.hair);
+      }
+    } else if (app.hatStyle === 'bandana') {
+      grid.fillRect(3, top + 1, 10, 3, hatColor);
+      grid.fillRect(5, top + 1, 6, 1, hatAccent);
+      grid.set(3, top + 2, hatAccent);
+      grid.set(12, top + 2, hatAccent);
+    } else if (app.hatStyle === 'cap') {
+      grid.fillRect(4, top + 0, 8, 3, hatColor);
+      grid.fillRect(5, top + 2, 6, 1, hatAccent);
+      if (facing === 'down') {
+        grid.fillRect(4, top + 3, 8, 1, shadeColor(hatColor, 0.75));
+      }
+    } else if (app.hatStyle === 'straw') {
+      grid.fillRect(2, top + 2, 12, 2, hatColor);
+      grid.fillRect(4, top + 0, 8, 2, hatColor);
+      grid.fillRect(4, top + 2, 8, 1, hatAccent);
+    } else if (app.hatStyle === 'nurse') {
+      grid.fillRect(5, top + 0, 6, 3, hatColor);
+      grid.fillRect(7, top + 0, 2, 2, hatAccent);
+    } else if (app.hatStyle === 'sailor') {
+      grid.fillRect(4, top + 0, 8, 3, hatColor);
+      grid.fillRect(4, top + 2, 8, 1, hatAccent);
+    } else if (app.hatStyle === 'hood') {
+      grid.fillRect(3, top + 0, 10, 4, hatColor);
+      grid.set(3, top + 0, hatAccent);
+      grid.set(12, top + 0, hatAccent);
+    } else if (app.hatStyle === 'bun') {
+      grid.fillRect(2, top + 2, 2, 3, app.hair);
+      grid.fillRect(12, top + 2, 2, 3, app.hair);
+      if (app.hat) {
+        grid.set(3, top + 2, app.hat);
+        grid.set(12, top + 2, app.hat);
+      }
+    }
+  } else {
+    // Side profile (left or right, authored facing right then flipped if left)
+    const side = new PixelGrid(16, 22);
+    side.fillRect(4, top + 1, 8, 8, app.hair);
+    side.fillRect(6, top + 4, 6, 5, app.skin);
+    side.fillRect(4, top + 4, 3, 4, app.hair);
+    side.fillRect(10, top + 6, 1, 2, '#182028');
+    if (app.glasses) {
+      side.fillRect(9, top + 5, 3, 2, '#98d8f8');
+    }
+    if (app.beard) {
+      side.fillRect(8, top + 8, 4, 2, app.beard);
+    }
+    if (app.hatStyle && app.hatStyle !== 'none' && app.hatStyle !== 'bun') {
+      side.fillRect(4, top + 0, 8, 3, hatColor);
+      side.fillRect(5, top + 2, 7, 1, hatAccent);
+      if (app.hatStyle === 'cap' || app.hatStyle === 'straw') {
+        side.fillRect(9, top + 3, 5, 1, shadeColor(hatColor, 0.78));
+      }
+    }
+    const compiledHead = side.compile();
+    for (const s of compiledHead.spans) {
+      for (let k = 0; k < s.w; k++) {
+        const px = facing === 'left' ? 15 - (s.x + k) : s.x + k;
+        grid.set(px, s.y, s.color);
+      }
+    }
+  }
+
+  // --- Torso & Arms (y: top+10 .. top+15) ---
+  const torsoTop = top + 10;
+  if (facing === 'down' || facing === 'up') {
+    grid.fillRect(5, torsoTop, 6, 5, app.shirt);
+    grid.fillRect(5, torsoTop + 4, 6, 1, shirtShadow);
+    if (app.shirtAccent) {
+      if (facing === 'down') {
+        grid.fillRect(7, torsoTop, 2, 4, app.shirtAccent);
+      } else {
+        grid.fillRect(6, torsoTop + 1, 4, 2, app.shirtAccent);
+      }
+    }
+    // Arms swing with stride
+    const leftArmY = torsoTop + (leftLead ? 1 : 0);
+    const rightArmY = torsoTop + (rightLead ? 1 : 0);
+    grid.fillRect(3, leftArmY, 2, 4, app.shirt);
+    grid.fillRect(3, leftArmY + 3, 2, 2, app.skin);
+    grid.fillRect(11, rightArmY, 2, 4, app.shirt);
+    grid.fillRect(11, rightArmY + 3, 2, 2, app.skin);
+  } else {
+    grid.fillRect(5, torsoTop, 6, 5, app.shirt);
+    if (app.shirtAccent) {
+      grid.fillRect(facing === 'right' ? 9 : 5, torsoTop + 1, 2, 3, app.shirtAccent);
+    }
+    // Side arm swing
+    const armShift = leftLead ? 2 : rightLead ? -2 : 0;
+    grid.fillRect(7 + armShift, torsoTop + 1, 2, 3, shirtShadow);
+    grid.fillRect(7 + armShift, torsoTop + 4, 2, 2, app.skin);
+  }
+
+  // --- Legs & Shoes (y: top+15 .. top+20) ---
+  const legTop = top + 15;
+  if (facing === 'down' || facing === 'up') {
+    const leftY = legTop + (leftLead ? -1 : 0);
+    const rightY = legTop + (rightLead ? -1 : 0);
+    grid.fillRect(5, leftY, 3, 3, app.pants);
+    grid.fillRect(8, rightY, 3, 3, pantsShadow);
+    grid.fillRect(5, leftY + 3, 3, 2, app.shoes);
+    grid.fillRect(8, rightY + 3, 3, 2, app.shoes);
+  } else {
+    const strideShift = leftLead ? 2 : rightLead ? -2 : 0;
+    grid.fillRect(6 - strideShift, legTop, 3, 3, pantsShadow);
+    grid.fillRect(6 - strideShift, legTop + 3, 3, 2, app.shoes);
+    grid.fillRect(6 + strideShift, legTop, 3, 3, app.pants);
+    grid.fillRect(6 + strideShift, legTop + 3, 3, 2, app.shoes);
+  }
+
+  grid.applyOutline(outline);
+  return grid.compile();
+}
+
+function buildOverworldItemBallSprite(): CompiledSprite {
+  const grid = new PixelGrid(12, 12);
+  grid.fillCircle(6, 6, 4.3, '#e83838');
+  grid.fillRect(2, 6, 8, 4, '#f8f8f8');
+  grid.fillRect(3, 9, 6, 1, '#c8d4e0');
+  grid.fillRect(2, 5, 8, 2, '#242830');
+  grid.fillRect(5, 5, 2, 2, '#ffffff');
+  grid.set(4, 3, '#ff9898');
+  grid.applyOutline('#182028');
+  return grid.compile();
+}
+
+const ITEM_BALL_SPRITE = buildOverworldItemBallSprite();
+
+/** Draws a crisp floating GBA emote bubble (!, ?, ♥, ♪). */
+export function drawOverworldEmote(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  topY: number,
+  emote: OverworldEmote['emote'],
+  progress = 0.5,
+): void {
+  const bounce = progress < 0.35 ? Math.round(Math.sin((progress / 0.35) * Math.PI) * 3) : 0;
+  const bx = Math.round(centerX - 6);
+  const by = Math.round(topY - 14 - bounce);
+
+  // Dark border & white interior bubble
+  ctx.fillStyle = '#182430';
+  ctx.fillRect(bx + 1, by, 10, 11);
+  ctx.fillRect(bx, by + 1, 12, 9);
+  ctx.fillRect(bx + 5, by + 11, 2, 2);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(bx + 1, by + 1, 10, 9);
+
+  if (emote === 'exclamation') {
+    ctx.fillStyle = '#e03038';
+    ctx.fillRect(bx + 5, by + 2, 2, 4);
+    ctx.fillRect(bx + 5, by + 7, 2, 2);
+  } else if (emote === 'question') {
+    ctx.fillStyle = '#2870d8';
+    ctx.fillRect(bx + 4, by + 2, 4, 1);
+    ctx.fillRect(bx + 7, by + 3, 1, 2);
+    ctx.fillRect(bx + 5, by + 5, 2, 1);
+    ctx.fillRect(bx + 5, by + 7, 2, 2);
+  } else if (emote === 'heart') {
+    ctx.fillStyle = '#f04878';
+    ctx.fillRect(bx + 3, by + 3, 2, 2);
+    ctx.fillRect(bx + 7, by + 3, 2, 2);
+    ctx.fillRect(bx + 3, by + 4, 6, 2);
+    ctx.fillRect(bx + 4, by + 6, 4, 1);
+    ctx.fillRect(bx + 5, by + 7, 2, 1);
+  } else {
+    ctx.fillStyle = '#e89820';
+    ctx.fillRect(bx + 5, by + 2, 4, 1);
+    ctx.fillRect(bx + 5, by + 3, 1, 4);
+    ctx.fillRect(bx + 8, by + 3, 1, 3);
+    ctx.fillRect(bx + 3, by + 6, 3, 2);
+    ctx.fillRect(bx + 6, by + 5, 3, 2);
+  }
+}
+
+/** Draws an atmospheric overworld or battle weather overlay. */
+export function drawWeatherOverlay(
+  ctx: CanvasRenderingContext2D,
+  weather: WeatherType,
+  timeMs: number,
+  width = GBA_WIDTH,
+  height = GBA_HEIGHT,
+): void {
+  if (weather === 'none') return;
+
+  if (weather === 'rain') {
+    ctx.fillStyle = hexWithAlpha('#2858a8', 0.14);
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#b8e8ff';
+    const step = Math.floor(timeMs / 25);
+    for (let i = 0; i < 28; i++) {
+      const rx = ((i * 37 + step * 3) % (width + 20)) - 10;
+      const ry = ((i * 23 + step * 7) % (height + 16)) - 8;
+      ctx.fillRect(rx, ry, 1, 3);
+      ctx.fillRect(rx - 1, ry + 3, 1, 3);
+    }
+    return;
+  }
+
+  if (weather === 'sun') {
+    const pulse = 0.1 + 0.05 * Math.sin(timeMs / 450);
+    ctx.fillStyle = hexWithAlpha('#ffe480', pulse);
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = hexWithAlpha('#fff8c0', 0.12);
+    for (let i = 0; i < 4; i++) {
+      const x0 = 20 + i * 52;
+      ctx.fillRect(x0, 0, 14, height);
+    }
+    return;
+  }
+
+  if (weather === 'sandstorm') {
+    ctx.fillStyle = hexWithAlpha('#c89c58', 0.22);
+    ctx.fillRect(0, 0, width, height);
+    const step = Math.floor(timeMs / 30);
+    for (let i = 0; i < 32; i++) {
+      const sx = (i * 29 + step * 6) % width;
+      const sy = (i * 19 + step * 2) % height;
+      ctx.fillStyle = i % 2 === 0 ? '#f0d898' : '#b88448';
+      ctx.fillRect(sx, sy, 3, 1);
+    }
+    return;
+  }
+
+  if (weather === 'hail') {
+    ctx.fillStyle = hexWithAlpha('#a8d8f8', 0.12);
+    ctx.fillRect(0, 0, width, height);
+    const step = Math.floor(timeMs / 35);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 24; i++) {
+      const hx = (i * 31 + step * 2) % width;
+      const hy = (i * 27 + step * 5) % height;
+      ctx.fillRect(hx, hy, 2, 2);
+    }
+  }
+}
+
+/** Draws a screen transition (fade black/white, encounter flash + shutter, or wipe). */
+export function drawScreenTransition(
+  ctx: CanvasRenderingContext2D,
+  transition: OverworldTransition,
+  width = GBA_WIDTH,
+  height = GBA_HEIGHT,
+): void {
+  const p = Math.max(0, Math.min(1, transition.progress));
+  if (p <= 0) return;
+
+  if (transition.kind === 'fade_black') {
+    const stepped = Math.min(1, Math.ceil(p * 6) / 6);
+    ctx.fillStyle = hexWithAlpha('#000000', stepped);
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+
+  if (transition.kind === 'fade_white') {
+    const stepped = Math.min(1, Math.ceil(p * 6) / 6);
+    ctx.fillStyle = hexWithAlpha('#ffffff', stepped);
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+
+  if (transition.kind === 'wipe') {
+    const coverH = Math.round((height / 2) * p);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, coverH);
+    ctx.fillRect(0, height - coverH, width, coverH);
+    return;
+  }
+
+  // encounter_flash: rapid white flashes (0..0.42), then alternating horizontal shutter bars (0.42..1.0)
+  if (p < 0.42) {
+    const flashWave = Math.abs(Math.sin((p / 0.42) * Math.PI * 3));
+    ctx.fillStyle = hexWithAlpha('#ffffff', Math.min(0.9, flashWave));
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    const barProgress = (p - 0.42) / 0.58;
+    const barW = Math.round(width * barProgress);
+    const barH = 16;
+    ctx.fillStyle = '#080c10';
+    for (let row = 0; row < Math.ceil(height / barH); row++) {
+      const y = row * barH;
+      if (row % 2 === 0) {
+        ctx.fillRect(0, y, barW, barH);
+      } else {
+        ctx.fillRect(width - barW, y, barW, barH);
+      }
+    }
+  }
+}
+
+/**
+ * Renders the complete GBA Emerald 240x160 overworld scene:
+ * camera-centered map tiles, overlay tiles, item balls, depth-sorted NPCs and player,
+ * emote bubbles, weather particles, and screen transitions.
+ */
+export class OverworldRenderer {
+  private readonly spriteCache = new Map<string, CompiledSprite>();
+
+  getCharacterSprite(
+    spriteKey: string,
+    facing: Direction,
+    stepFrame = 0,
+    running = false,
+  ): CompiledSprite {
+    const normalizedFrame = stepFrame % 4;
+    const cacheKey = `${spriteKey}:${facing}:${normalizedFrame}:${running ? 1 : 0}`;
+    let sprite = this.spriteCache.get(cacheKey);
+    if (!sprite) {
+      sprite = buildCharacterSprite(spriteKey, facing, normalizedFrame, running);
+      this.spriteCache.set(cacheKey, sprite);
+    }
+    return sprite;
+  }
+
+  private resolveOutOfBoundsTile(map: MapData): TileType {
+    if (map.mapType === 'indoor' || map.mapType === 'gym') return 'void';
+    if (map.mapType === 'cave') return 'cave_wall';
+    return 'tree';
+  }
+
+  private resolveTileAt(
+    map: MapData,
+    tx: number,
+    ty: number,
+    connectedMaps?: Partial<Record<Direction, MapData>>,
+  ): { tile: TileType; overlay: TileType | null; sourceMap: MapData; localX: number; localY: number } {
+    if (tx >= 0 && ty >= 0 && tx < map.width && ty < map.height) {
+      return {
+        tile: map.tiles[ty]?.[tx] ?? 'ground',
+        overlay: map.overlayTiles?.[ty]?.[tx] ?? null,
+        sourceMap: map,
+        localX: tx,
+        localY: ty,
+      };
+    }
+
+    if (connectedMaps) {
+      if (ty < 0 && connectedMaps.up) {
+        const up = connectedMaps.up;
+        const cx = tx;
+        const cy = up.height + ty;
+        if (cx >= 0 && cx < up.width && cy >= 0 && cy < up.height) {
+          return {
+            tile: up.tiles[cy]?.[cx] ?? 'ground',
+            overlay: up.overlayTiles?.[cy]?.[cx] ?? null,
+            sourceMap: up,
+            localX: cx,
+            localY: cy,
+          };
+        }
+      } else if (ty >= map.height && connectedMaps.down) {
+        const down = connectedMaps.down;
+        const cx = tx;
+        const cy = ty - map.height;
+        if (cx >= 0 && cx < down.width && cy >= 0 && cy < down.height) {
+          return {
+            tile: down.tiles[cy]?.[cx] ?? 'ground',
+            overlay: down.overlayTiles?.[cy]?.[cx] ?? null,
+            sourceMap: down,
+            localX: cx,
+            localY: cy,
+          };
+        }
+      } else if (tx < 0 && connectedMaps.left) {
+        const left = connectedMaps.left;
+        const cx = left.width + tx;
+        const cy = ty;
+        if (cx >= 0 && cx < left.width && cy >= 0 && cy < left.height) {
+          return {
+            tile: left.tiles[cy]?.[cx] ?? 'ground',
+            overlay: left.overlayTiles?.[cy]?.[cx] ?? null,
+            sourceMap: left,
+            localX: cx,
+            localY: cy,
+          };
+        }
+      } else if (tx >= map.width && connectedMaps.right) {
+        const right = connectedMaps.right;
+        const cx = tx - map.width;
+        const cy = ty;
+        if (cx >= 0 && cx < right.width && cy >= 0 && cy < right.height) {
+          return {
+            tile: right.tiles[cy]?.[cx] ?? 'ground',
+            overlay: right.overlayTiles?.[cy]?.[cx] ?? null,
+            sourceMap: right,
+            localX: cx,
+            localY: cy,
+          };
+        }
+      }
+    }
+
+    return {
+      tile: this.resolveOutOfBoundsTile(map),
+      overlay: null,
+      sourceMap: map,
+      localX: tx,
+      localY: ty,
+    };
+  }
+
+  render(ctx: CanvasRenderingContext2D, state: OverworldRenderState): void {
+    ctx.imageSmoothingEnabled = false;
+
+    const timeMs = state.timeMs ?? 0;
+    const map = state.map;
+    const flags = state.flags ?? {};
+    const playerVisualX = state.player.visualX ?? state.player.x;
+    const playerVisualY = state.player.visualY ?? state.player.y;
+
+    let camX = Math.round(playerVisualX * TILE_SIZE + TILE_SIZE / 2 - GBA_WIDTH / 2);
+    let camY = Math.round(playerVisualY * TILE_SIZE + TILE_SIZE / 2 - GBA_HEIGHT / 2);
+
+    if (state.clampCamera) {
+      const maxCamX = Math.max(0, map.width * TILE_SIZE - GBA_WIDTH);
+      const maxCamY = Math.max(0, map.height * TILE_SIZE - GBA_HEIGHT);
+      if (map.width * TILE_SIZE >= GBA_WIDTH) {
+        camX = Math.max(0, Math.min(maxCamX, camX));
+      }
+      if (map.height * TILE_SIZE >= GBA_HEIGHT) {
+        camY = Math.max(0, Math.min(maxCamY, camY));
+      }
+    }
+
+    // 1. Clear background & draw visible tile grid
+    ctx.fillStyle = '#101820';
+    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+
+    const startTileX = Math.floor(camX / TILE_SIZE);
+    const endTileX = Math.floor((camX + GBA_WIDTH) / TILE_SIZE);
+    const startTileY = Math.floor(camY / TILE_SIZE);
+    const endTileY = Math.floor((camY + GBA_HEIGHT) / TILE_SIZE);
+
+    for (let ty = startTileY; ty <= endTileY; ty++) {
+      for (let tx = startTileX; tx <= endTileX; tx++) {
+        const px = tx * TILE_SIZE - camX;
+        const py = ty * TILE_SIZE - camY;
+        const resolved = this.resolveTileAt(map, tx, ty, state.connectedMaps);
+
+        drawOverworldTile(ctx, resolved.tile, px, py, {
+          timeMs,
+          tileX: resolved.localX,
+          tileY: resolved.localY,
+          mapType: resolved.sourceMap.mapType,
+          mapId: resolved.sourceMap.id,
+          isOverlay: false,
+        });
+
+        if (resolved.overlay) {
+          drawOverworldTile(ctx, resolved.overlay, px, py, {
+            timeMs,
+            tileX: resolved.localX,
+            tileY: resolved.localY,
+            mapType: resolved.sourceMap.mapType,
+            mapId: resolved.sourceMap.id,
+            isOverlay: true,
+          });
+        }
+      }
+    }
+
+    // 2. Draw visible item balls
+    for (const itemBall of map.itemBalls) {
+      if (!this.isItemBallVisible(itemBall, flags)) continue;
+      const sx = itemBall.x * TILE_SIZE - camX + 2;
+      const sy = itemBall.y * TILE_SIZE - camY + 3;
+      if (sx < -16 || sy < -16 || sx > GBA_WIDTH + 16 || sy > GBA_HEIGHT + 16) continue;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(sx + 2, sy + 10, 8, 2);
+      drawCompiledSprite(ctx, ITEM_BALL_SPRITE, sx, sy);
+    }
+
+    // 3. Gather & depth-sort NPCs + Player by visual Y
+    interface DrawableActor {
+      id: string;
+      sortY: number;
+      screenX: number;
+      screenY: number;
+      sprite: CompiledSprite;
+      surfing?: boolean;
+      grassOverlay?: boolean;
+    }
+
+    const actors: DrawableActor[] = [];
+    const npcList = state.npcs ?? map.npcs;
+
+    for (const npc of npcList) {
+      const ov = state.npcOverrides?.[npc.id];
+      if (ov?.hidden) continue;
+      if (npc.visibleFlag && !flags[npc.visibleFlag]) continue;
+      if (npc.hiddenFlag && flags[npc.hiddenFlag]) continue;
+
+      const vx = ov?.visualX ?? ov?.x ?? npc.x;
+      const vy = ov?.visualY ?? ov?.y ?? npc.y;
+      const facing = ov?.facing ?? npc.facing;
+      const stepFrame = ov?.stepFrame ?? 0;
+
+      if (npc.spriteKey === 'item_ball') {
+        const sx = Math.round(vx * TILE_SIZE - camX + 2);
+        const sy = Math.round(vy * TILE_SIZE - camY + 3);
+        actors.push({
+          id: npc.id,
+          sortY: vy,
+          screenX: sx,
+          screenY: sy,
+          sprite: ITEM_BALL_SPRITE,
+        });
+        continue;
+      }
+
+      const sprite = this.getCharacterSprite(npc.spriteKey, facing, stepFrame, false);
+      actors.push({
+        id: npc.id,
+        sortY: vy,
+        screenX: Math.round(vx * TILE_SIZE - camX),
+        screenY: Math.round(vy * TILE_SIZE - camY - 6),
+        sprite,
+      });
+    }
+
+    const playerStep = state.player.moving
+      ? (state.player.stepFrame ?? Math.floor(timeMs / (state.player.running ? 105 : 150)) % 4)
+      : 0;
+    const playerSprite = this.getCharacterSprite(
+      state.player.gender,
+      state.player.facing,
+      playerStep,
+      Boolean(state.player.running),
+    );
+    const standingTile = map.tiles[Math.round(state.player.y)]?.[Math.round(state.player.x)];
+    actors.push({
+      id: 'player',
+      sortY: playerVisualY + 0.001,
+      screenX: Math.round(playerVisualX * TILE_SIZE - camX),
+      screenY: Math.round(playerVisualY * TILE_SIZE - camY - 6),
+      sprite: playerSprite,
+      surfing: state.player.surfing,
+      grassOverlay: standingTile === 'tall_grass' || standingTile === 'long_grass',
+    });
+
+    actors.sort((a, b) => a.sortY - b.sortY);
+
+    for (const actor of actors) {
+      if (
+        actor.screenX < -16 ||
+        actor.screenY < -24 ||
+        actor.screenX > GBA_WIDTH + 16 ||
+        actor.screenY > GBA_HEIGHT + 24
+      ) {
+        continue;
+      }
+
+      if (actor.surfing) {
+        // Surf creature raft underneath player
+        ctx.fillStyle = '#3870c8';
+        ctx.fillRect(actor.screenX + 2, actor.screenY + 15, 12, 6);
+        ctx.fillStyle = '#78b8f8';
+        ctx.fillRect(actor.screenX + 3, actor.screenY + 16, 10, 3);
+      }
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(actor.screenX + 4, actor.screenY + 20, 8, 2);
+      drawCompiledSprite(ctx, actor.sprite, actor.screenX, actor.screenY);
+
+      if (actor.grassOverlay) {
+        // Lower-body tall-grass blade fringe for authentic GBA depth
+        ctx.fillStyle = '#288438';
+        ctx.fillRect(actor.screenX + 3, actor.screenY + 18, 2, 3);
+        ctx.fillRect(actor.screenX + 7, actor.screenY + 19, 2, 2);
+        ctx.fillRect(actor.screenX + 11, actor.screenY + 18, 2, 3);
+      }
+    }
+
+    // 4. Emote bubbles above target sprite heads
+    if (state.emotes && state.emotes.length > 0) {
+      for (const emote of state.emotes) {
+        const actor = actors.find((a) => a.id === emote.target);
+        if (!actor) continue;
+        drawOverworldEmote(
+          ctx,
+          actor.screenX + 8,
+          actor.screenY,
+          emote.emote,
+          emote.progress ?? 0.5,
+        );
+      }
+    }
+
+    // 5. Weather overlay
+    const activeWeather = state.weather ?? map.weather ?? 'none';
+    if (activeWeather !== 'none') {
+      drawWeatherOverlay(ctx, activeWeather, timeMs, GBA_WIDTH, GBA_HEIGHT);
+    }
+
+    // 6. Screen fade / encounter flash transition
+    if (state.transition) {
+      drawScreenTransition(ctx, state.transition, GBA_WIDTH, GBA_HEIGHT);
+    }
+  }
+
+  private isItemBallVisible(itemBall: MapItemBall, flags: Record<string, boolean>): boolean {
+    if (itemBall.hidden) return false;
+    return !flags[itemBall.flag];
+  }
+}
