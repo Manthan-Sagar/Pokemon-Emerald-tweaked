@@ -1,0 +1,1488 @@
+import type { DialogueScript, ScriptAction } from '../types';
+
+function makeBrineySailChoices(): ScriptAction {
+  return {
+    type: 'choice',
+    prompt: 'MR. BRINEY: Where shall we set sail today?',
+    options: [
+      {
+        label: 'ROUTE 104',
+        actions: [
+          { type: 'dialogue', lines: ['Aye-aye! Anchors aweigh for ROUTE 104!'] },
+          { type: 'fade', kind: 'out', ms: 250 },
+          { type: 'warp', mapId: 'route_104', x: 7, y: 27, facing: 'up' },
+          { type: 'fade', kind: 'in', ms: 250 },
+        ],
+      },
+      {
+        label: 'DEWFORD TOWN',
+        actions: [
+          { type: 'dialogue', lines: ['Aye-aye! Full speed ahead to DEWFORD TOWN!'] },
+          { type: 'fade', kind: 'out', ms: 250 },
+          { type: 'warp', mapId: 'dewford_town', x: 16, y: 12, facing: 'left' },
+          { type: 'fade', kind: 'in', ms: 250 },
+        ],
+      },
+      {
+        label: 'SLATEPORT CITY',
+        actions: [
+          {
+            type: 'check_flag',
+            flag: 'delivered_steven_letter',
+            ifTrue: [
+              { type: 'dialogue', lines: ['Aye-aye! Setting course for SLATEPORT CITY!'] },
+              { type: 'fade', kind: 'out', ms: 250 },
+              { type: 'warp', mapId: 'slateport_city', x: 9, y: 20, facing: 'up' },
+              { type: 'fade', kind: 'in', ms: 250 },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                lines: [
+                  'Wait a tick! STEVEN is still waiting in GRANITE CAVE near DEWFORD.',
+                  'Deliver MR. STONE’s LETTER first, then we’ll sail to SLATEPORT!',
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        label: 'SKY PILLAR',
+        actions: [
+          {
+            type: 'check_flag',
+            flag: 'dynamo_badge',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                lines: [
+                  'With the DYNAMO BADGE, you’re ready for the ancient spire!',
+                  'Hold onto your hat—we’re sailing to SKY PILLAR SUMMIT!',
+                ],
+              },
+              { type: 'fade', kind: 'out', ms: 300 },
+              { type: 'warp', mapId: 'sky_pillar_summit', x: 7, y: 13, facing: 'up' },
+              { type: 'fade', kind: 'in', ms: 300 },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                lines: [
+                  'The seas around SKY PILLAR are far too fierce right now.',
+                  'Prove yourself against WATTSON in MAUVILLE GYM first!',
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        label: 'NEVER MIND',
+        actions: [{ type: 'dialogue', lines: ['MR. BRINEY: Holler whenever you want to sail!'] }],
+      },
+    ],
+  };
+}
+
+/**
+ * Complete story, trainer boss, shop, healing, PC, ferry, and bonus scripts.
+ */
+export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
+  script_pokecenter_nurse: {
+    id: 'script_pokecenter_nurse',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'NURSE JOY',
+        lines: [
+          'Welcome to our POKéMON CENTER!',
+          'Would you like me to restore your tired POKéMON to full health?',
+        ],
+      },
+      {
+        type: 'choice',
+        prompt: 'Heal your POKéMON?',
+        options: [
+          {
+            label: 'YES',
+            actions: [
+              { type: 'dialogue', speaker: 'NURSE JOY', lines: ['Okay, I’ll take your POKéMON for a few seconds.'] },
+              { type: 'play_sfx', sfx: 'heal' },
+              { type: 'heal_party' },
+              { type: 'wait', ms: 400 },
+              {
+                type: 'dialogue',
+                speaker: 'NURSE JOY',
+                lines: ['Thank you for waiting! Your POKéMON are fighting fit!'],
+              },
+            ],
+          },
+          {
+            label: 'NO',
+            actions: [{ type: 'dialogue', speaker: 'NURSE JOY', lines: ['We hope to see you again!'] }],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_pc_terminal: {
+    id: 'script_pc_terminal',
+    actions: [
+      { type: 'play_sfx', sfx: 'confirm' },
+      { type: 'dialogue', lines: ['Booted up the POKéMON Storage System!'] },
+      { type: 'open_pc' },
+    ],
+  },
+
+  script_mart_oldale: {
+    id: 'script_mart_oldale',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'oldale_free_potion',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'CLERK',
+            lines: [
+              'Hi! I work at the OLDALE POKé MART.',
+              'Here, please take this POTION as a free promotional sample!',
+            ],
+          },
+          { type: 'give_item', itemId: 'potion', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'oldale_free_potion', value: true },
+        ],
+      },
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome! How may I serve you?'] },
+      { type: 'open_shop', items: ['poke_ball', 'potion', 'antidote', 'paralyz_heal'] },
+    ],
+  },
+
+  script_mart_petalburg: {
+    id: 'script_mart_petalburg',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to PETALBURG MART!'] },
+      {
+        type: 'open_shop',
+        items: ['poke_ball', 'potion', 'antidote', 'paralyz_heal', 'awakening', 'repel'],
+      },
+    ],
+  },
+
+  script_mart_rustboro: {
+    id: 'script_mart_rustboro',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to RUSTBORO MART!'] },
+      {
+        type: 'open_shop',
+        items: [
+          'poke_ball',
+          'great_ball',
+          'potion',
+          'super_potion',
+          'antidote',
+          'paralyz_heal',
+          'escape_rope',
+          'repel',
+        ],
+      },
+    ],
+  },
+
+  script_mart_slateport: {
+    id: 'script_mart_slateport',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to SLATEPORT MART!'] },
+      {
+        type: 'open_shop',
+        items: [
+          'poke_ball',
+          'great_ball',
+          'potion',
+          'super_potion',
+          'antidote',
+          'paralyz_heal',
+          'burn_heal',
+          'ice_heal',
+          'awakening',
+          'repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
+
+  script_mart_mauville: {
+    id: 'script_mart_mauville',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to MAUVILLE MART!'] },
+      {
+        type: 'open_shop',
+        items: [
+          'poke_ball',
+          'great_ball',
+          'ultra_ball',
+          'super_potion',
+          'hyper_potion',
+          'full_heal',
+          'revive',
+          'antidote',
+          'paralyz_heal',
+          'super_repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
+
+  script_mom_house: {
+    id: 'script_mom_house',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_pokedex',
+        ifTrue: [
+          {
+            type: 'check_flag',
+            flag: 'got_running_shoes',
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'MOM',
+                lines: [
+                  'Oh! PROF. BIRCH gave you a POKéDEX? How exciting!',
+                  'Take these RUNNING SHOES so you can sprint across HOENN!',
+                ],
+              },
+              { type: 'give_item', itemId: 'running_shoes', quantity: 1 },
+              { type: 'play_sfx', sfx: 'item_get' },
+              { type: 'set_flag', flag: 'got_running_shoes', value: true },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'check_flag',
+        flag: 'rescued_birch',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MOM',
+            lines: ['Welcome home, sweetheart! Take a quick rest!'],
+          },
+          { type: 'play_sfx', sfx: 'heal' },
+          { type: 'heal_party' },
+          {
+            type: 'dialogue',
+            speaker: 'MOM',
+            lines: ['There! Both you and your POKéMON look refreshed!'],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'MOM',
+            lines: [
+              'Oh, you’re ready for adventure!',
+              'PROF. BIRCH lives next door, and I heard he went north up to ROUTE 101.',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_birch_rescue: {
+    id: 'script_birch_rescue',
+    actions: [
+      { type: 'emote', target: 'route_101_birch', emote: 'exclamation' },
+      { type: 'play_sfx', sfx: 'exclamation' },
+      {
+        type: 'dialogue',
+        speaker: 'PROF. BIRCH',
+        lines: [
+          'H-help me! A wild ZIGZAGOON is chasing me!',
+          'Over there—open my BAG and grab a POKé BALL to rescue me!',
+        ],
+      },
+      { type: 'starter_select' },
+      {
+        type: 'start_battle',
+        config: {
+          type: 'wild',
+          wildSpeciesId: 'zigzagoon',
+          wildLevel: 2,
+          canRun: false,
+          canCatch: false,
+          bgKey: 'tall_grass',
+          bgmKey: 'wild_battle',
+        },
+      },
+      { type: 'set_flag', flag: 'rescued_birch', value: true },
+      { type: 'heal_party' },
+      {
+        type: 'dialogue',
+        speaker: 'PROF. BIRCH',
+        lines: [
+          'Whew! That wild ZIGZAGOON nearly had me!',
+          'You battled brilliantly! Let’s head back to my LAB in LITTLEROOT TOWN.',
+        ],
+      },
+      { type: 'fade', kind: 'out', ms: 250 },
+      { type: 'warp', mapId: 'littleroot_birch_lab', x: 6, y: 6, facing: 'up' },
+      { type: 'fade', kind: 'in', ms: 250 },
+      {
+        type: 'dialogue',
+        speaker: 'PROF. BIRCH',
+        lines: [
+          'Please keep the POKéMON you chose from my BAG as a thank-you!',
+          'Head north past OLDALE TOWN to ROUTE 103 to meet my kid, then report back!',
+        ],
+      },
+    ],
+  },
+
+  script_birch_lab: {
+    id: 'script_birch_lab',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rescued_birch',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'PROF. BIRCH',
+            lines: ['PROF. BIRCH is out doing fieldwork on ROUTE 101 north of town!'],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'check_flag',
+            flag: 'defeated_rival_1',
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'PROF. BIRCH',
+                lines: [
+                  'How’s your new partner doing?',
+                  'Go up to ROUTE 103 north of OLDALE TOWN to meet my kid, then come right back!',
+                ],
+              },
+            ],
+            ifTrue: [
+              {
+                type: 'check_flag',
+                flag: 'got_pokedex',
+                ifFalse: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'PROF. BIRCH',
+                    lines: [
+                      'So you already battled on ROUTE 103! Amazing progress!',
+                      'Here—take this POKéDEX and 5 POKé BALLs to record every species across HOENN!',
+                    ],
+                  },
+                  { type: 'give_item', itemId: 'pokedex', quantity: 1 },
+                  { type: 'give_item', itemId: 'poke_ball', quantity: 5 },
+                  { type: 'play_sfx', sfx: 'item_get' },
+                  { type: 'set_flag', flag: 'got_pokedex', value: true },
+                  {
+                    type: 'dialogue',
+                    speaker: 'PROF. BIRCH',
+                    lines: [
+                      'Say bye to MOM before setting out west toward PETALBURG CITY!',
+                    ],
+                  },
+                ],
+                ifTrue: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'PROF. BIRCH',
+                    lines: [
+                      'Keep filling that POKéDEX and aim for the HOENN GYM BADGEs!',
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_rival_1: {
+    id: 'script_rival_1',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'defeated_rival_1',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: ['Let’s both head back to PROF. BIRCH’s LAB in LITTLEROOT!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'emote', target: 'route_103_rival', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'check_flag',
+            flag: 'chose_torchic',
+            ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_1_torchic' } }],
+            ifFalse: [
+              {
+                type: 'check_flag',
+                flag: 'chose_mudkip',
+                ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_1_mudkip' } }],
+                ifFalse: [{ type: 'start_battle', config: { trainerId: 'rival_1_treecko' } }],
+              },
+            ],
+          },
+          { type: 'set_flag', flag: 'defeated_rival_1', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: [
+              'You’re a natural trainer!',
+              'Let’s go back to PROF. BIRCH’s LAB—he has something special for you.',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_norman_gym: {
+    id: 'script_norman_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'wally_tutorial_done',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'DAD (NORMAN)',
+            lines: [
+              'So you’ve finally come to visit my GYM in PETALBURG CITY!',
+              'Wait—here comes WALLY. He’s moving away soon and wants to catch a POKéMON.',
+            ],
+          },
+          {
+            type: 'dialogue',
+            speaker: 'WALLY',
+            lines: [
+              'Excuse me, MR. NORMAN... Could I borrow a POKéMON to catch my very first partner?',
+            ],
+          },
+          {
+            type: 'dialogue',
+            speaker: 'DAD (NORMAN)',
+            lines: [
+              'Of course, WALLY! Take this ZIGZAGOON Lv. 7 and a POKé BALL.',
+              'Watch closely so you can see how catching works!',
+            ],
+          },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'tutorial',
+              wildSpeciesId: 'ralts',
+              wildLevel: 5,
+              canRun: false,
+              canCatch: true,
+              bgKey: 'tall_grass',
+              bgmKey: 'wild_battle',
+              tutorialScriptId: 'script_norman_gym',
+            },
+          },
+          { type: 'set_flag', flag: 'wally_tutorial_done', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'WALLY',
+            lines: ['I caught a RALTS! Thank you so much! I’ll train hard!'],
+          },
+          {
+            type: 'dialogue',
+            speaker: 'DAD (NORMAN)',
+            lines: [
+              'Go west through ROUTE 104 and PETALBURG WOODS to RUSTBORO CITY!',
+              'Earn the STONE, KNUCKLE, and DYNAMO BADGEs to prove your strength!',
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'check_flag',
+            flag: 'dynamo_badge',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'DAD (NORMAN)',
+                lines: [
+                  'Three BADGEs already—including WATTSON’s DYNAMO BADGE!',
+                  'I’m so proud of you. Keep reaching for the sky!',
+                ],
+              },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'DAD (NORMAN)',
+                lines: [
+                  'Keep challenging the GYM LEADERs in RUSTBORO, DEWFORD, and MAUVILLE!',
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_scott_petalburg: {
+    id: 'script_scott_petalburg',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'SCOTT',
+        lines: [
+          'Hey there! Name’s SCOTT. I travel HOENN scouting talented TRAINERs.',
+          'Something tells me I’ll be hearing your name a lot!',
+        ],
+      },
+      { type: 'set_flag', flag: 'scott_petalburg_done', value: true },
+    ],
+  },
+
+  script_petalburg_woods_aqua: {
+    id: 'script_petalburg_woods_aqua',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'woods_aqua_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'DEVON RESEARCHER',
+            lines: ['Thank you again for driving off that TEAM AQUA GRUNT!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'emote', target: 'woods_aqua_grunt', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'dialogue',
+            speaker: 'DEVON RESEARCHER',
+            lines: ['Eek! This TEAM AQUA member is trying to steal my DEVON documents!'],
+          },
+          { type: 'start_battle', config: { trainerId: 'aqua_grunt_woods' } },
+          { type: 'set_flag', flag: 'woods_aqua_defeated', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'DEVON RESEARCHER',
+            lines: [
+              'Phew, that was close! Please take this GREAT BALL as my thanks!',
+            ],
+          },
+          { type: 'give_item', itemId: 'great_ball', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+      },
+    ],
+  },
+
+  script_woods_miracle_seed: {
+    id: 'script_woods_miracle_seed',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'woods_miracle_seed',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            lines: ['The forest air is refreshing! Give this MIRACLE SEED to a GRASS POKéMON!'],
+          },
+          { type: 'give_item', itemId: 'miracle_seed', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'woods_miracle_seed', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['MIRACLE SEED boosts the power of GRASS-type moves!'] },
+        ],
+      },
+    ],
+  },
+
+  script_flower_shop_pail: {
+    id: 'script_flower_shop_pail',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'flower_shop_pail',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'FLORIST',
+            lines: [
+              'Welcome to the PRETTY PETAL FLOWER SHOP!',
+              'Please take this WAILMER PAIL to water BERRIES you find across HOENN!',
+            ],
+          },
+          { type: 'give_item', itemId: 'wailmer_pail', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'flower_shop_pail', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'FLORIST',
+            lines: ['Healthy BERRIES grow strong when watered with the WAILMER PAIL!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_r104_bullet_seed: {
+    id: 'script_r104_bullet_seed',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'r104_bullet_seed',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            lines: ['Rapid-fire seeds are awesome! Here, take TM09 BULLET SEED!'],
+          },
+          { type: 'give_item', itemId: 'tm09_bullet_seed', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'r104_bullet_seed', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['BULLET SEED strikes 2 to 5 times in one turn!'] },
+        ],
+      },
+    ],
+  },
+
+  script_briney_cottage: {
+    id: 'script_briney_cottage',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rescued_peeko',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'MR. BRINEY',
+            lines: [
+              'Oh, woe is me! A TEAM AQUA scoundrel stole my darling PEEKO!',
+              'He ran east past RUSTBORO CITY toward RUSTURF TUNNEL!',
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MR. BRINEY',
+            lines: ['Aha! My hero! Whenever you’re ready to set sail, just say the word!'],
+          },
+          makeBrineySailChoices(),
+        ],
+      },
+    ],
+  },
+
+  script_briney_route104: {
+    id: 'script_briney_route104',
+    actions: [makeBrineySailChoices()],
+  },
+
+  script_rustboro_school_claw: {
+    id: 'script_rustboro_school_claw',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rustboro_quick_claw',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'TEACHER',
+            lines: [
+              'Welcome to the POKéMON TRAINERS’ SCHOOL!',
+              'Take this QUICK CLAW—held items can occasionally let slower POKéMON move first!',
+            ],
+          },
+          { type: 'give_item', itemId: 'quick_claw', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'rustboro_quick_claw', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'TEACHER',
+            lines: ['Remember: STEEL resists GHOST and DARK moves in HOENN!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_cutter_hm01: {
+    id: 'script_cutter_hm01',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rustboro_hm01_cut',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'CUTTER',
+            lines: [
+              'They call me the CUTTER! Take this HM01 CUT!',
+              'Once you earn the STONE BADGE, you can slice down small obstructing trees!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm01_cut', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'rustboro_hm01_cut', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', speaker: 'CUTTER', lines: ['Slash away with HM01 CUT!'] },
+        ],
+      },
+    ],
+  },
+
+  script_roxanne_gym: {
+    id: 'script_roxanne_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'stone_badge',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_roxanne' } },
+          { type: 'award_badge', badge: 'stone' },
+          { type: 'set_flag', flag: 'stone_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            speaker: 'ROXANNE',
+            lines: [
+              'You defeated me! I present to you the official STONE BADGE!',
+              'Please also accept TM39 ROCK TOMB as a keepsake!',
+            ],
+          },
+          { type: 'give_item', itemId: 'tm39_rock_tomb', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'ROXANNE',
+            lines: ['With the STONE BADGE, continue your journey east onto ROUTE 116!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_devon_robbed_aide: {
+    id: 'script_devon_robbed_aide',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'DEVON RESEARCHER',
+        lines: [
+          'Help! A TEAM AQUA GRUNT just stole our DEVON GOODS!',
+          'He sprinted east onto ROUTE 116 toward RUSTURF TUNNEL!',
+        ],
+      },
+    ],
+  },
+
+  script_rusturf_aqua: {
+    id: 'script_rusturf_aqua',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'recovered_devon_goods',
+        ifFalse: [
+          { type: 'emote', target: 'rusturf_aqua_grunt', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          { type: 'start_battle', config: { trainerId: 'aqua_grunt_tunnel' } },
+          { type: 'set_flag', flag: 'recovered_devon_goods', value: true },
+          { type: 'set_flag', flag: 'rescued_peeko', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'DEVON GOODS',
+            lines: ['Recovered the DEVON GOODS!'],
+          },
+          { type: 'give_item', itemId: 'devon_goods', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          {
+            type: 'dialogue',
+            speaker: 'MR. BRINEY',
+            lines: [
+              'PEEEKO! You saved my sweet PEEKO and the DEVON GOODS!',
+              'Take this REPEAT BALL, and visit me on ROUTE 104 whenever you want to sail to DEWFORD!',
+            ],
+          },
+          { type: 'give_item', itemId: 'repeat_ball', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            lines: ['The tunnel echoes softly with the cries of wild WHISMUR.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_mr_stone: {
+    id: 'script_mr_stone',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'delivered_steven_letter',
+        ifTrue: [
+          {
+            type: 'check_flag',
+            flag: 'got_exp_share',
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'MR. STONE',
+                lines: [
+                  'You delivered my LETTER to STEVEN in GRANITE CAVE?! Splendid!',
+                  'Take DEVON’s pride and joy—the EXP. SHARE!',
+                ],
+              },
+              { type: 'give_item', itemId: 'exp_share', quantity: 1 },
+              { type: 'play_sfx', sfx: 'item_get' },
+              { type: 'set_flag', flag: 'got_exp_share', value: true },
+            ],
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'MR. STONE',
+                lines: ['May DEVON’s inventions aid you all the way to the POKéMON LEAGUE!'],
+              },
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'got_steven_letter',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'MR. STONE',
+                lines: ['Please deliver that LETTER to STEVEN inside GRANITE CAVE in DEWFORD!'],
+              },
+            ],
+            ifFalse: [
+              {
+                type: 'check_flag',
+                flag: 'recovered_devon_goods',
+                ifTrue: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'MR. STONE',
+                    lines: [
+                      'Ah! You recovered our DEVON GOODS from RUSTURF TUNNEL!',
+                      'Take this GREAT BALL, a POKéNAV, and a LETTER for STEVEN in DEWFORD!',
+                    ],
+                  },
+                  { type: 'remove_item', itemId: 'devon_goods', quantity: 1 },
+                  { type: 'give_item', itemId: 'great_ball', quantity: 1 },
+                  { type: 'give_item', itemId: 'pokenav', quantity: 1 },
+                  { type: 'give_item', itemId: 'letter', quantity: 1 },
+                  { type: 'play_sfx', sfx: 'item_get' },
+                  { type: 'set_flag', flag: 'got_steven_letter', value: true },
+                ],
+                ifFalse: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'MR. STONE',
+                    lines: [
+                      'I am MR. STONE, President of DEVON CORP.',
+                      'We are counting on you once you earn the STONE BADGE!',
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_dewford_fisherman: {
+    id: 'script_dewford_fisherman',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'dewford_old_rod',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'FISHERMAN',
+            lines: [
+              'Hey, youngster! Want to fish the bright blue waters of DEWFORD?',
+              'Take this OLD ROD and reel in MAGIKARP and TENTACOOL!',
+            ],
+          },
+          { type: 'give_item', itemId: 'old_rod', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'dewford_old_rod', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'FISHERMAN',
+            lines: ['Good luck hooking a big catch with that OLD ROD!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_dewford_silk_scarf: {
+    id: 'script_dewford_silk_scarf',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'dewford_silk_scarf',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            lines: ['This SILK SCARF is the trendiest item in DEWFORD HALL! It’s yours!'],
+          },
+          { type: 'give_item', itemId: 'silk_scarf', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'dewford_silk_scarf', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['SILK SCARF powers up NORMAL-type attacks!'] },
+        ],
+      },
+    ],
+  },
+
+  script_brawly_gym: {
+    id: 'script_brawly_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'knuckle_badge',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_brawly' } },
+          { type: 'award_badge', badge: 'knuckle' },
+          { type: 'set_flag', flag: 'knuckle_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            speaker: 'BRAWLY',
+            lines: [
+              'What a wave! The KNUCKLE BADGE and TM08 BULK UP belong to you!',
+            ],
+          },
+          { type: 'give_item', itemId: 'tm08_bulk_up', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'BRAWLY',
+            lines: ['Head into GRANITE CAVE north of town—STEVEN was looking inside!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_granite_flash: {
+    id: 'script_granite_flash',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'granite_hm05_flash',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'HIKER',
+            lines: [
+              'It gets dark down in GRANITE CAVE! Take HM05 FLASH to light your way!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm05_flash', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'granite_hm05_flash', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'HIKER',
+            lines: ['Rumor has it ARON and SABLEYE lurk in the lower floor B1F!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_steven_granite: {
+    id: 'script_steven_granite',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'delivered_steven_letter',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: [
+              'Thank you again for delivering my father’s LETTER.',
+              'MR. BRINEY can take you to SLATEPORT CITY now! Don’t forget to revisit MR. STONE too.',
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'got_steven_letter',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'STEVEN',
+                lines: [
+                  'My name is STEVEN. Are you looking for me? Oh—a LETTER from DEVON!',
+                  'Please accept TM47 STEEL WING in gratitude!',
+                ],
+              },
+              { type: 'remove_item', itemId: 'letter', quantity: 1 },
+              { type: 'give_item', itemId: 'tm47_steel_wing', quantity: 1 },
+              { type: 'play_sfx', sfx: 'item_get' },
+              { type: 'set_flag', flag: 'delivered_steven_letter', value: true },
+              {
+                type: 'dialogue',
+                speaker: 'STEVEN',
+                lines: [
+                  'MR. BRINEY can sail you on to SLATEPORT CITY now, and my father has a gift at DEVON CORP!',
+                ],
+              },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'STEVEN',
+                lines: [
+                  'I’m STEVEN, collecting rare stones in GRANITE CAVE.',
+                  'If you visit DEVON CORP in RUSTBORO CITY, tell MR. STONE I say hello!',
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_briney_dewford: {
+    id: 'script_briney_dewford',
+    actions: [makeBrineySailChoices()],
+  },
+
+  script_briney_slateport: {
+    id: 'script_briney_slateport',
+    actions: [makeBrineySailChoices()],
+  },
+
+  script_museum_thief_grunt: {
+    id: 'script_museum_thief_grunt',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'museum_thief_received',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'AQUA GRUNT',
+            lines: [
+              'Ack! You’re the kid from PETALBURG WOODS and RUSTURF TUNNEL?!',
+              'T-take TM46 THIEF and pretend you never saw me!',
+            ],
+          },
+          { type: 'give_item', itemId: 'tm46_thief', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'museum_thief_received', value: true },
+        ],
+      },
+    ],
+  },
+
+  script_museum_aqua_1: {
+    id: 'script_museum_aqua_1',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'museum_grunt1_done',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'aqua_grunt_museum_1' } },
+          { type: 'set_flag', flag: 'museum_grunt1_done', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', speaker: 'AQUA GRUNT', lines: ['Outta my way!'] },
+        ],
+      },
+    ],
+  },
+
+  script_museum_aqua_2: {
+    id: 'script_museum_aqua_2',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'museum_grunt2_done',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'aqua_grunt_museum_2' } },
+          { type: 'set_flag', flag: 'museum_grunt2_done', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', speaker: 'AQUA GRUNT', lines: ['Boss ARCHIE is on the move...'] },
+        ],
+      },
+    ],
+  },
+
+  script_capt_stern_museum: {
+    id: 'script_capt_stern_museum',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'museum_aqua_done',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'CAPT. STERN',
+            lines: ['Thanks again! Head north onto ROUTE 110 toward MAUVILLE CITY!'],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'museum_grunt1_done',
+            ifTrue: [
+              {
+                type: 'check_flag',
+                flag: 'museum_grunt2_done',
+                ifTrue: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'ARCHIE',
+                    lines: [
+                      'So you’re the meddling trainer ruining TEAM AQUA’s plans.',
+                      'We seek to expand the seas for POKéMON! Remember my name: ARCHIE!',
+                    ],
+                  },
+                  { type: 'set_flag', flag: 'museum_aqua_done', value: true },
+                  {
+                    type: 'dialogue',
+                    speaker: 'CAPT. STERN',
+                    lines: [
+                      'That was TEAM AQUA’s leader, ARCHIE! Thanks for keeping the DEVON PARTS safe!',
+                      'The road north through ROUTE 110 to MAUVILLE CITY is now clear!',
+                    ],
+                  },
+                ],
+                ifFalse: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'CAPT. STERN',
+                    lines: ['Watch out! There is still a TEAM AQUA GRUNT guarding the exhibit!'],
+                  },
+                ],
+              },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'CAPT. STERN',
+                lines: ['Please help clear the TEAM AQUA GRUNTs blocking the museum hall!'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_slateport_battle_tent: {
+    id: 'script_slateport_battle_tent',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'BATTLE TENT HOST',
+        lines: [
+          'Welcome to the SLATEPORT BATTLE TENT showcase!',
+          'Challenge our Lv. 30 Factory Ace to earn a FULL HEAL!',
+        ],
+      },
+      {
+        type: 'choice',
+        prompt: 'Take the Lv. 30 Battle Tent exhibition challenge?',
+        options: [
+          {
+            label: 'CHALLENGE',
+            actions: [
+              { type: 'start_battle', config: { trainerId: 'slateport_battle_tent_ace' } },
+              {
+                type: 'check_flag',
+                flag: 'battle_tent_reward',
+                ifFalse: [
+                  { type: 'give_item', itemId: 'full_heal', quantity: 1 },
+                  { type: 'play_sfx', sfx: 'item_get' },
+                  { type: 'set_flag', flag: 'battle_tent_reward', value: true },
+                ],
+              },
+            ],
+          },
+          {
+            label: 'NOT NOW',
+            actions: [{ type: 'dialogue', lines: ['Come back whenever your party is ready!'] }],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_rival_2: {
+    id: 'script_rival_2',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'defeated_rival_2',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: ['Good luck against WATTSON in MAUVILLE GYM!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'emote', target: 'route_110_rival', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'check_flag',
+            flag: 'chose_torchic',
+            ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_2_torchic' } }],
+            ifFalse: [
+              {
+                type: 'check_flag',
+                flag: 'chose_mudkip',
+                ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_2_mudkip' } }],
+                ifFalse: [{ type: 'start_battle', config: { trainerId: 'rival_2_treecko' } }],
+              },
+            ],
+          },
+          { type: 'set_flag', flag: 'defeated_rival_2', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: ['Take this ITEMFINDER! See you in MAUVILLE CITY!'],
+          },
+          { type: 'give_item', itemId: 'itemfinder', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+      },
+    ],
+  },
+
+  script_mauville_rock_smash: {
+    id: 'script_mauville_rock_smash',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'mauville_rock_smash',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'ROCK SMASH GUY',
+            lines: [
+              'Crush cracked boulders with HM06 ROCK SMASH!',
+              'Here, take a copy—once you beat WATTSON, you can smash rocks outside battle!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm06_rock_smash', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'mauville_rock_smash', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'ROCK SMASH GUY',
+            lines: ['With the DYNAMO BADGE, cracked boulders are no match for ROCK SMASH!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_rydel_bike: {
+    id: 'script_rydel_bike',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'mauville_mach_bike',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'RYDEL',
+            lines: [
+              'Welcome to RYDEL’S CYCLES! Those RUNNING SHOES look worn out!',
+              'Let me sponsor you with our blazing fast MACH BIKE!',
+            ],
+          },
+          { type: 'give_item', itemId: 'mach_bike', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'mauville_mach_bike', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'RYDEL',
+            lines: ['Zoom through HOENN’s sandy slopes with the MACH BIKE!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_wally_mauville: {
+    id: 'script_wally_mauville',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'defeated_wally_mauville',
+        ifFalse: [
+          { type: 'emote', target: 'mauville_wally', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          { type: 'start_battle', config: { trainerId: 'wally_mauville' } },
+          { type: 'set_flag', flag: 'defeated_wally_mauville', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLY',
+            lines: ['Good luck inside MAUVILLE GYM!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_wattson_gym: {
+    id: 'script_wattson_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'dynamo_badge',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_wattson' } },
+          { type: 'award_badge', badge: 'dynamo' },
+          { type: 'set_flag', flag: 'dynamo_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            speaker: 'WATTSON',
+            lines: [
+              'Wahahaha! You’ve earned the DYNAMO BADGE and TM34 SHOCK WAVE!',
+              'Seek out MR. BRINEY at the SLATEPORT or DEWFORD harbor—the legendary SKY PILLAR awaits!',
+            ],
+          },
+          { type: 'give_item', itemId: 'tm34_shock_wave', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WATTSON',
+            lines: [
+              'Wahahaha! Sail with MR. BRINEY from SLATEPORT or DEWFORD to challenge SKY PILLAR SUMMIT!',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_rayquaza_encounter: {
+    id: 'script_rayquaza_encounter',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rayquaza_encountered',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          {
+            type: 'dialogue',
+            speaker: 'RAYQUAZA',
+            lines: ['Gyaaaaooooh!! The Sky High POKéMON descends from the ozone layer!'],
+          },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'rayquaza',
+              wildLevel: 70,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'cave',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'rayquaza_encountered', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            lines: ['The summit winds blow calmly across SKY PILLAR.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_sky_pillar_return: {
+    id: 'script_sky_pillar_return',
+    actions: [
+      {
+        type: 'choice',
+        prompt: 'Sail back to SLATEPORT CITY?',
+        options: [
+          {
+            label: 'YES',
+            actions: [
+              { type: 'fade', kind: 'out', ms: 250 },
+              { type: 'warp', mapId: 'slateport_city', x: 9, y: 20, facing: 'up' },
+              { type: 'fade', kind: 'in', ms: 250 },
+            ],
+          },
+          {
+            label: 'STAY',
+            actions: [{ type: 'dialogue', lines: ['Remaining atop SKY PILLAR SUMMIT.'] }],
+          },
+        ],
+      },
+    ],
+  },
+};
