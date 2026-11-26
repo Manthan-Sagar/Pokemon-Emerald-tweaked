@@ -1,0 +1,612 @@
+import { describe, expect, it } from 'vitest';
+import { createNewGameState, createSeededRng } from '../core';
+import type { Direction, MapData, ScriptAction } from '../types';
+import {
+  ALL_MAPS,
+  MAPS_BY_ID,
+  SCRIPTS_BY_ID,
+  TRAINERS_BY_ID,
+  canStepTo,
+  getActiveItemBalls,
+  getActiveNpcs,
+  getLedgeDirection,
+  getRivalTrainerForStarter,
+  getSignAt,
+  getTileAt,
+  getTrainerSightHit,
+  getTriggerAt,
+  getWarpAt,
+  isCutTree,
+  isInBounds,
+  isRockSmash,
+  isTilePassable,
+  rollWildEncounter,
+} from './index';
+
+const EXPECTED_CORE_MAP_IDS = [
+  'littleroot_player_house_2f',
+  'littleroot_player_house_1f',
+  'littleroot_rival_house',
+  'littleroot_birch_lab',
+  'littleroot_town',
+  'route_101',
+  'oldale_town',
+  'oldale_pokecenter',
+  'oldale_mart',
+  'route_103',
+  'route_102',
+  'petalburg_city',
+  'petalburg_pokecenter',
+  'petalburg_mart',
+  'petalburg_gym',
+  'route_104',
+  'petalburg_woods',
+  'rustboro_city',
+  'rustboro_pokecenter',
+  'rustboro_mart',
+  'rustboro_gym',
+  'rustboro_devon_corp',
+  'cutter_house',
+  'rustboro_school',
+  'route_116',
+  'rusturf_tunnel',
+  'dewford_town',
+  'dewford_pokecenter',
+  'dewford_gym',
+  'granite_cave_1f',
+  'granite_cave_b1f',
+  'slateport_city',
+  'slateport_pokecenter',
+  'slateport_mart',
+  'oceanic_museum',
+  'route_110',
+  'mauville_city',
+  'mauville_pokecenter',
+  'mauville_mart',
+  'rydel_cycles',
+  'mauville_gym',
+  'sky_pillar_summit',
+] as const;
+
+const KNOWN_SPECIES_IDS = new Set([
+  'treecko', 'grovyle', 'sceptile',
+  'torchic', 'combusken', 'blaziken',
+  'mudkip', 'marshtomp', 'swampert',
+  'poochyena', 'mightyena',
+  'zigzagoon', 'linoone',
+  'wurmple', 'silcoon', 'beautifly', 'cascoon', 'dustox',
+  'lotad', 'lombre',
+  'seedot', 'nuzleaf',
+  'taillow', 'swellow',
+  'wingull', 'pelipper',
+  'ralts', 'kirlia', 'gardevoir',
+  'surskit', 'shroomish', 'breloom',
+  'slakoth', 'vigoroth', 'nincada',
+  'whismur', 'skitty',
+  'makuhita', 'hariyama', 'meditite', 'machop',
+  'abra', 'kadabra',
+  'geodude', 'graveler', 'nosepass',
+  'zubat', 'golbat', 'aron', 'lairon', 'sableye',
+  'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'carvanha',
+  'slugma', 'electrike', 'manectric', 'voltorb', 'magnemite', 'magneton',
+  'gulpin', 'oddish', 'plusle', 'minun', 'rayquaza',
+]);
+
+const KNOWN_ITEM_IDS = new Set([
+  'poke_ball', 'great_ball', 'ultra_ball', 'premier_ball', 'repeat_ball', 'net_ball', 'timer_ball',
+  'potion', 'super_potion', 'hyper_potion', 'max_potion', 'full_restore',
+  'antidote', 'paralyz_heal', 'awakening', 'burn_heal', 'ice_heal', 'full_heal', 'revive',
+  'oran_berry', 'sitrus_berry', 'pecha_berry', 'cheri_berry', 'chesto_berry',
+  'repel', 'super_repel', 'escape_rope',
+  'miracle_seed', 'silk_scarf', 'quick_claw', 'exp_share',
+  'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav',
+  'old_rod', 'wailmer_pail', 'mach_bike', 'itemfinder',
+  'hm01_cut', 'hm05_flash', 'hm06_rock_smash',
+  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm39_rock_tomb', 'tm46_thief', 'tm47_steel_wing',
+]);
+
+function flattenScriptActions(actions: readonly ScriptAction[]): ScriptAction[] {
+  const flat: ScriptAction[] = [];
+  for (const action of actions) {
+    flat.push(action);
+    if (action.type === 'choice') {
+      for (const opt of action.options) {
+        flat.push(...flattenScriptActions(opt.actions));
+      }
+    } else if (action.type === 'check_flag') {
+      if (action.ifTrue) flat.push(...flattenScriptActions(action.ifTrue));
+      if (action.ifFalse) flat.push(...flattenScriptActions(action.ifFalse));
+    }
+  }
+  return flat;
+}
+
+describe('src/world map integrity & Emerald story checks', () => {
+  it('contains all required Hoenn maps from Littleroot through Mauville + Sky Pillar', () => {
+    for (const id of EXPECTED_CORE_MAP_IDS) {
+      expect(MAPS_BY_ID[id], `Missing map ${id}`).toBeDefined();
+    }
+    expect(ALL_MAPS.length).toBe(Object.keys(MAPS_BY_ID).length);
+  });
+
+  it('matches every map tile grid dimensions with width and height', () => {
+    for (const map of ALL_MAPS) {
+      expect(map.width).toBeGreaterThan(0);
+      expect(map.height).toBeGreaterThan(0);
+      expect(map.tiles.length, `${map.id} row count`).toBe(map.height);
+      for (let y = 0; y < map.height; y++) {
+        expect(map.tiles[y].length, `${map.id} row ${y} width`).toBe(map.width);
+      }
+    }
+  });
+
+  it('keeps core/gameState start position and lastHeal walkable and unobstructed', () => {
+    const newGame = createNewGameState();
+    const startMap = MAPS_BY_ID[newGame.mapId];
+    expect(startMap).toBeDefined();
+    expect(isInBounds(startMap, newGame.x, newGame.y)).toBe(true);
+    expect(isTilePassable(getTileAt(startMap, newGame.x, newGame.y))).toBe(true);
+    expect(canStepTo(startMap, newGame.x, newGame.y, {})).toBe(true);
+    expect(getWarpAt(startMap, newGame.x, newGame.y, {})).toBeUndefined();
+
+    const healMap = MAPS_BY_ID[newGame.lastHeal.mapId];
+    expect(healMap).toBeDefined();
+    expect(isInBounds(healMap, newGame.lastHeal.x, newGame.lastHeal.y)).toBe(true);
+    expect(
+      isTilePassable(getTileAt(healMap, newGame.lastHeal.x, newGame.lastHeal.y)),
+    ).toBe(true);
+    expect(canStepTo(healMap, newGame.lastHeal.x, newGame.lastHeal.y, {})).toBe(true);
+    expect(
+      getWarpAt(healMap, newGame.lastHeal.x, newGame.lastHeal.y, {}),
+    ).toBeUndefined();
+  });
+
+  it('has valid, passable, non-looping warps across every map', () => {
+    for (const map of ALL_MAPS) {
+      for (const warp of map.warps) {
+        expect(
+          isInBounds(map, warp.x, warp.y),
+          `${map.id} warp (${warp.x},${warp.y}) out of bounds`,
+        ).toBe(true);
+        expect(
+          isTilePassable(getTileAt(map, warp.x, warp.y)),
+          `${map.id} warp (${warp.x},${warp.y}) sits on impassable tile`,
+        ).toBe(true);
+
+        const targetMap = MAPS_BY_ID[warp.targetMapId];
+        expect(
+          targetMap,
+          `${map.id} warp targetMapId '${warp.targetMapId}' missing`,
+        ).toBeDefined();
+        expect(
+          isInBounds(targetMap, warp.targetX, warp.targetY),
+          `${map.id} -> ${warp.targetMapId} (${warp.targetX},${warp.targetY}) out of bounds`,
+        ).toBe(true);
+        expect(
+          isTilePassable(
+            getTileAt(targetMap, warp.targetX, warp.targetY),
+            warp.targetFacing,
+          ),
+          `${map.id} -> ${warp.targetMapId} (${warp.targetX},${warp.targetY}) not passable`,
+        ).toBe(true);
+        expect(
+          getWarpAt(targetMap, warp.targetX, warp.targetY, {}),
+          `${map.id} -> ${warp.targetMapId} (${warp.targetX},${warp.targetY}) lands directly on a return warp`,
+        ).toBeUndefined();
+      }
+    }
+  });
+
+  it('validates all NPCs, item balls, signs, triggers, scripts, and trainers', () => {
+    for (const map of ALL_MAPS) {
+      for (const npc of map.npcs) {
+        expect(
+          isInBounds(map, npc.x, npc.y),
+          `${map.id} NPC ${npc.id} out of bounds`,
+        ).toBe(true);
+        if (npc.scriptId) {
+          expect(
+            SCRIPTS_BY_ID[npc.scriptId],
+            `${map.id} NPC ${npc.id} missing script ${npc.scriptId}`,
+          ).toBeDefined();
+        }
+        if (npc.shopItems) {
+          for (const itemId of npc.shopItems) {
+            expect(
+              KNOWN_ITEM_IDS.has(itemId),
+              `${map.id} NPC ${npc.id} unknown shop item ${itemId}`,
+            ).toBe(true);
+          }
+        }
+        if (npc.trainerConfig) {
+          expect(
+            TRAINERS_BY_ID[npc.trainerConfig.trainerId],
+            `${map.id} NPC ${npc.id} trainer missing in TRAINERS_BY_ID`,
+          ).toBeDefined();
+        }
+      }
+
+      for (const ball of map.itemBalls) {
+        expect(isInBounds(map, ball.x, ball.y)).toBe(true);
+        expect(
+          isTilePassable(getTileAt(map, ball.x, ball.y)),
+          `${map.id} itemBall ${ball.id} on impassable tile`,
+        ).toBe(true);
+        expect(
+          KNOWN_ITEM_IDS.has(ball.itemId),
+          `${map.id} itemBall ${ball.id} unknown item ${ball.itemId}`,
+        ).toBe(true);
+      }
+
+      for (const sign of map.signs ?? []) {
+        expect(isInBounds(map, sign.x, sign.y)).toBe(true);
+      }
+
+      for (const trigger of map.triggers ?? []) {
+        expect(isInBounds(map, trigger.x, trigger.y)).toBe(true);
+        expect(
+          isInBounds(
+            map,
+            trigger.x + (trigger.width ?? 1) - 1,
+            trigger.y + (trigger.height ?? 1) - 1,
+          ),
+        ).toBe(true);
+        expect(
+          SCRIPTS_BY_ID[trigger.scriptId],
+          `${map.id} trigger ${trigger.id} missing script ${trigger.scriptId}`,
+        ).toBeDefined();
+      }
+
+      // Check wild encounters species validity & positive weights
+      if (map.encounters) {
+        const pools = [
+          map.encounters.land,
+          map.encounters.surf,
+          map.encounters.oldRod,
+          map.encounters.goodRod,
+          map.encounters.superRod,
+          map.encounters.rockSmash,
+        ];
+        for (const pool of pools) {
+          if (!pool) continue;
+          for (const entry of pool) {
+            expect(
+              KNOWN_SPECIES_IDS.has(entry.speciesId),
+              `${map.id} encounter unknown species ${entry.speciesId}`,
+            ).toBe(true);
+            expect(entry.weight).toBeGreaterThan(0);
+            expect(entry.maxLevel).toBeGreaterThanOrEqual(entry.minLevel);
+          }
+        }
+      }
+    }
+
+    // Verify TRAINERS_BY_ID species & held items
+    for (const trainer of Object.values(TRAINERS_BY_ID)) {
+      expect(trainer.party.length).toBeGreaterThan(0);
+      for (const mon of trainer.party) {
+        expect(
+          KNOWN_SPECIES_IDS.has(mon.speciesId),
+          `Trainer ${trainer.trainerId} unknown species ${mon.speciesId}`,
+        ).toBe(true);
+        if (mon.heldItemId) {
+          expect(KNOWN_ITEM_IDS.has(mon.heldItemId)).toBe(true);
+        }
+      }
+      if (trainer.rewardItemId) {
+        expect(KNOWN_ITEM_IDS.has(trainer.rewardItemId)).toBe(true);
+      }
+    }
+
+    // Verify SCRIPTS_BY_ID references
+    for (const script of Object.values(SCRIPTS_BY_ID)) {
+      const actions = flattenScriptActions(script.actions);
+      for (const act of actions) {
+        if (act.type === 'give_item' || act.type === 'remove_item') {
+          expect(
+            KNOWN_ITEM_IDS.has(act.itemId),
+            `Script ${script.id} unknown item ${act.itemId}`,
+          ).toBe(true);
+        }
+        if (act.type === 'open_shop') {
+          for (const itemId of act.items) {
+            expect(
+              KNOWN_ITEM_IDS.has(itemId),
+              `Script ${script.id} shop unknown item ${itemId}`,
+            ).toBe(true);
+          }
+        }
+        if (act.type === 'warp') {
+          const targetMap = MAPS_BY_ID[act.mapId];
+          expect(targetMap, `Script ${script.id} warp map ${act.mapId}`).toBeDefined();
+          expect(
+            isTilePassable(getTileAt(targetMap, act.x, act.y), act.facing),
+            `Script ${script.id} warp target ${act.mapId} (${act.x},${act.y}) not passable`,
+          ).toBe(true);
+        }
+        if (act.type === 'start_battle') {
+          if (act.config.trainerId) {
+            expect(
+              TRAINERS_BY_ID[act.config.trainerId],
+              `Script ${script.id} trainer ${act.config.trainerId}`,
+            ).toBeDefined();
+          }
+          if (act.config.wildSpeciesId) {
+            expect(
+              KNOWN_SPECIES_IDS.has(act.config.wildSpeciesId),
+              `Script ${script.id} wild species ${act.config.wildSpeciesId}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('reaches EVERY map in MAPS_BY_ID via BFS through warps from littleroot_player_house_2f', () => {
+    const visited = new Set<string>(['littleroot_player_house_2f']);
+    const queue: string[] = ['littleroot_player_house_2f'];
+
+    while (queue.length > 0) {
+      const currentId = queue.shift()!;
+      const map = MAPS_BY_ID[currentId];
+      for (const warp of map.warps) {
+        if (!visited.has(warp.targetMapId)) {
+          visited.add(warp.targetMapId);
+          queue.push(warp.targetMapId);
+        }
+      }
+    }
+
+    const unreachable = ALL_MAPS.map((m) => m.id).filter((id) => !visited.has(id));
+    expect(unreachable).toEqual([]);
+  });
+
+  it('verifies internal tile walkability from entry points to all warps within each map', () => {
+    const entryPointsByMap = new Map<string, { x: number; y: number }[]>();
+    entryPointsByMap.set('littleroot_player_house_2f', [{ x: 3, y: 4 }]);
+    for (const map of ALL_MAPS) {
+      for (const warp of map.warps) {
+        const list = entryPointsByMap.get(warp.targetMapId) ?? [];
+        list.push({ x: warp.targetX, y: warp.targetY });
+        entryPointsByMap.set(warp.targetMapId, list);
+      }
+    }
+
+    const dirs: Direction[] = ['up', 'down', 'left', 'right'];
+    const deltas: Record<Direction, [number, number]> = {
+      up: [0, -1],
+      down: [0, 1],
+      left: [-1, 0],
+      right: [1, 0],
+    };
+
+    for (const map of ALL_MAPS) {
+      const starts = entryPointsByMap.get(map.id) ?? [];
+      expect(starts.length, `${map.id} has no entry points`).toBeGreaterThan(0);
+
+      const seen = new Set<string>();
+      const q: [number, number][] = [];
+      for (const s of starts) {
+        const key = `${s.x},${s.y}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          q.push([s.x, s.y]);
+        }
+      }
+      while (q.length > 0) {
+        const [cx, cy] = q.shift()!;
+        for (const d of dirs) {
+          const [dx, dy] = deltas[d];
+          const nx = cx + dx;
+          const ny = cy + dy;
+          const key = `${nx},${ny}`;
+          if (seen.has(key)) continue;
+          const tile = getTileAt(map, nx, ny);
+          if (
+            isTilePassable(tile, {
+              direction: d,
+              canCut: true,
+              canRockSmash: true,
+            })
+          ) {
+            seen.add(key);
+            q.push([nx, ny]);
+          }
+        }
+      }
+
+      for (const warp of map.warps) {
+        expect(
+          seen.has(`${warp.x},${warp.y}`),
+          `${map.id} warp (${warp.x},${warp.y}) -> ${warp.targetMapId} is not walkable from map entries`,
+        ).toBe(true);
+      }
+
+      for (const npc of map.npcs) {
+        const adj = dirs.some((d) => {
+          const [dx, dy] = deltas[d];
+          return seen.has(`${npc.x + dx},${npc.y + dy}`);
+        });
+        expect(
+          adj || seen.has(`${npc.x},${npc.y}`),
+          `${map.id} NPC ${npc.id} at (${npc.x},${npc.y}) is unreachable`,
+        ).toBe(true);
+      }
+
+      for (const ball of map.itemBalls) {
+        const adj = dirs.some((d) => {
+          const [dx, dy] = deltas[d];
+          return seen.has(`${ball.x + dx},${ball.y + dy}`);
+        });
+        expect(
+          adj,
+          `${map.id} itemBall ${ball.id} at (${ball.x},${ball.y}) is unreachable`,
+        ).toBe(true);
+      }
+
+      for (const trigger of map.triggers ?? []) {
+        expect(
+          seen.has(`${trigger.x},${trigger.y}`),
+          `${map.id} trigger ${trigger.id} at (${trigger.x},${trigger.y}) is unreachable`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('verifies Emerald-specific progression details (Birch Zigzagoon Lv.2, Roxanne, Brawly, Wattson, Rivals, Rayquaza)', () => {
+    const r101 = MAPS_BY_ID.route_101;
+    const r101Trigger = getTriggerAt(r101, 9, 16, {});
+    expect(r101Trigger?.scriptId).toBe('script_birch_rescue');
+
+    // Regression: entering route_101 from littleroot_town cannot reach any tall grass
+    // before crossing trigger_birch_rescue.
+    const seenBeforeBirch = new Set<string>(['9,18', '10,18']);
+    const q: [number, number][] = [
+      [9, 18],
+      [10, 18],
+    ];
+    while (q.length > 0) {
+      const [cx, cy] = q.shift()!;
+      expect(getTileAt(r101, cx, cy)).not.toBe('tall_grass');
+      expect(getTileAt(r101, cx, cy)).not.toBe('long_grass');
+      for (const [dir, dx, dy] of [
+        ['up', 0, -1],
+        ['down', 0, 1],
+        ['left', -1, 0],
+        ['right', 1, 0],
+      ] as const) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        const key = `${nx},${ny}`;
+        if (seenBeforeBirch.has(key)) continue;
+        if (!isTilePassable(getTileAt(r101, nx, ny), dir)) continue;
+        if (getTriggerAt(r101, nx, ny, {})?.scriptId === 'script_birch_rescue') continue;
+        seenBeforeBirch.add(key);
+        q.push([nx, ny]);
+      }
+    }
+
+    // Regression: Wattson Voltorb uses 'selfdestruct' (matching src/data/moves.ts)
+    expect(TRAINERS_BY_ID.leader_wattson.party[0].moves).toContain('selfdestruct');
+    for (const trainer of Object.values(TRAINERS_BY_ID)) {
+      for (const mon of trainer.party) {
+        expect(mon.moves ?? []).not.toContain('self_destruct');
+      }
+    }
+
+    const rival1T = getRivalTrainerForStarter(1, 'treecko');
+    expect(rival1T.party[0]).toMatchObject({ speciesId: 'torchic', level: 5 });
+    const rival1F = getRivalTrainerForStarter(1, 'torchic');
+    expect(rival1F.party[0]).toMatchObject({ speciesId: 'mudkip', level: 5 });
+    const rival1W = getRivalTrainerForStarter(1, 'mudkip');
+    expect(rival1W.party[0]).toMatchObject({ speciesId: 'treecko', level: 5 });
+
+    const rival2T = getRivalTrainerForStarter(2, 'treecko');
+    expect(rival2T.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'wingull:18',
+      'lombre:18',
+      'combusken:20',
+    ]);
+    const rival2F = getRivalTrainerForStarter(2, 'torchic');
+    expect(rival2F.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'lombre:18',
+      'slugma:18',
+      'marshtomp:20',
+    ]);
+    const rival2W = getRivalTrainerForStarter(2, 'mudkip');
+    expect(rival2W.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'slugma:18',
+      'wingull:18',
+      'grovyle:20',
+    ]);
+
+    expect(TRAINERS_BY_ID.leader_roxanne.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'geodude:12',
+      'geodude:12',
+      'nosepass:15',
+    ]);
+    expect(TRAINERS_BY_ID.leader_brawly.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'machop:16',
+      'meditite:16',
+      'makuhita:19',
+    ]);
+    expect(TRAINERS_BY_ID.leader_wattson.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'voltorb:20',
+      'electrike:20',
+      'magneton:22',
+      'manectric:24',
+    ]);
+  });
+
+  it('verifies collision, ledge, HM tile, flag visibility, sight, and encounter helpers', () => {
+    const r101 = MAPS_BY_ID.route_101;
+    expect(getTileAt(r101, -1, 0)).toBeNull();
+    expect(getTileAt(r101, 9, 5)).toBe('path');
+    expect(getTileAt(r101, 3, 5)).toBe('ledge_down');
+    expect(getLedgeDirection('ledge_down')).toBe('down');
+    expect(getLedgeDirection('ledge_left')).toBe('left');
+    expect(getLedgeDirection('ledge_right')).toBe('right');
+    expect(getLedgeDirection('ground')).toBeNull();
+
+    expect(isTilePassable('ledge_down', 'down')).toBe(true);
+    expect(isTilePassable('ledge_down', 'up')).toBe(false);
+    expect(isTilePassable('ledge_down')).toBe(false);
+    expect(isTilePassable('water')).toBe(false);
+    expect(isTilePassable('water', { canSurf: true })).toBe(true);
+    expect(isCutTree('cut_tree')).toBe(true);
+    expect(isTilePassable('cut_tree')).toBe(false);
+    expect(isTilePassable('cut_tree', { canCut: true })).toBe(true);
+    expect(isRockSmash('rock_smash')).toBe(true);
+    expect(isTilePassable('rock_smash')).toBe(false);
+    expect(isTilePassable('rock_smash', { canRockSmash: true })).toBe(true);
+
+    // Flag-gated NPCs and item balls
+    expect(getActiveNpcs(r101, {}).some((n) => n.id === 'route_101_birch')).toBe(true);
+    expect(
+      getActiveNpcs(r101, { rescued_birch: true }).some(
+        (n) => n.id === 'route_101_birch',
+      ),
+    ).toBe(false);
+
+    const r103 = MAPS_BY_ID.route_103;
+    expect(getActiveItemBalls(r103, {})).toHaveLength(1);
+    expect(getActiveItemBalls(r103, { item_r103_potion: true })).toHaveLength(0);
+
+    // Signs & warps
+    expect(getSignAt(MAPS_BY_ID.littleroot_town, 7, 15)?.text[0]).toContain(
+      'LITTLEROOT TOWN',
+    );
+    expect(
+      getWarpAt(MAPS_BY_ID.route_104, 6, 29, {}),
+    ).toBeUndefined();
+    expect(
+      getWarpAt(MAPS_BY_ID.route_104, 6, 29, { rescued_peeko: true })?.targetMapId,
+    ).toBe('dewford_town');
+
+    // Trainer line-of-sight
+    const r102 = MAPS_BY_ID.route_102;
+    const hit = getTrainerSightHit(r102, 22, 8, {}, []);
+    expect(hit?.trainer.trainerId).toBe('r102_youngster_calvin');
+    expect(hit?.distance).toBe(2);
+    expect(
+      getTrainerSightHit(r102, 22, 8, {}, ['r102_youngster_calvin']),
+    ).toBeNull();
+
+    // Deterministic wild encounter rolling
+    const rngA = createSeededRng(12345);
+    const rngB = createSeededRng(12345);
+    const encA = rollWildEncounter(r101.encounters, 'land', rngA);
+    const encB = rollWildEncounter(r101.encounters, 'land', rngB);
+    expect(encA).toEqual(encB);
+    expect(encA).not.toBeNull();
+    expect(['poochyena', 'zigzagoon', 'wurmple']).toContain(encA!.speciesId);
+    expect(encA!.level).toBeGreaterThanOrEqual(2);
+    expect(encA!.level).toBeLessThanOrEqual(3);
+    expect(rollWildEncounter(undefined, 'land', rngA)).toBeNull();
+    expect(rollWildEncounter(r101.encounters, 'surf', rngA)).toBeNull();
+
+    // Dummy usage check on MapData type
+    const sampleMap: MapData = r101;
+    expect(sampleMap.id).toBe('route_101');
+  });
+});
