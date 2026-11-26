@@ -1946,4 +1946,150 @@ describe('Gen 3 Battle Engine', () => {
     };
     expect(runBattle()).toEqual(runBattle());
   });
+
+  it('emits both faint events and EXP on simultaneous double-battle spread KO and handles Spikes switch-in KO', () => {
+    const p1 = makeMon('mudkip', 30, ['surf'], {
+      stats: { hp: 100, atk: 60, def: 60, spa: 120, spd: 60, spe: 100 },
+    });
+    const p2 = makeMon('treecko', 30, ['absorb']);
+    const e1 = makeMon('torchic', 5, ['scratch'], { currentHp: 1 });
+    const e2 = makeMon('geodude', 5, ['tackle'], { currentHp: 1 });
+
+    const { state } = createBattleState(
+      {
+        type: 'double',
+        enemyParty: [e1, e2],
+        canRun: false,
+        canCatch: false,
+        bgKey: 'grass',
+        bgmKey: 'trainer_battle',
+      },
+      [p1, p2],
+      DATA,
+      createSeededRng(50),
+    );
+
+    const koTurn = executeTurn(
+      state,
+      { type: 'fight', moveIndex: 0, actorIndex: 0 }, // Surf hits both foes
+      DATA,
+      createSeededRng(50),
+    );
+    expect(koTurn.state.outcome).toBe('player_win');
+    const faintEvents = koTurn.events.filter(
+      (ev): ev is Extract<typeof ev, { type: 'faint' }> =>
+        ev.type === 'faint' && ev.side === 'enemy',
+    );
+    expect(faintEvents).toHaveLength(2);
+    expect(faintEvents.map((ev) => ev.partyIndex)).toEqual([0, 1]);
+    const expEvents = koTurn.events.filter((ev) => ev.type === 'exp_gain');
+    // Both player slots participated -> each gets 2 exp_gain events (one per defeated foe)
+    expect(expEvents.length).toBe(4);
+
+    // Trainer replacement fainting immediately from entry Spikes is processed cleanly
+    const attacker = makeMon('treecko', 40, ['absorb'], {
+      stats: { hp: 120, atk: 80, def: 80, spa: 120, spd: 80, spe: 100 },
+    });
+    const leadFoe = makeMon('zigzagoon', 5, ['splash'], { currentHp: 1 });
+    const spikeVictim = makeMon('torchic', 5, ['scratch'], {
+      stats: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 },
+      currentHp: 2, // 3 layers of Spikes deals 20/4 = 5 damage -> instant KO!
+    });
+    const thirdFoe = makeMon('geodude', 10, ['tackle']);
+    const spikeBattle = createBattleState(
+      {
+        type: 'trainer',
+        enemyParty: [leadFoe, spikeVictim, thirdFoe],
+        trainer: {
+          id: 'spiker',
+          name: 'TEST',
+          trainerClass: 'Cooltrainer',
+          spriteKey: 'rival',
+          prizeMoney: 400,
+          defeatDialogue: ['Ouch!'],
+          aiLevel: 'basic',
+        },
+        canRun: false,
+        canCatch: false,
+        bgKey: 'grass',
+        bgmKey: 'trainer_battle',
+      },
+      [attacker],
+      DATA,
+      createSeededRng(51),
+    ).state;
+    spikeBattle.enemy.spikesLayers = 3;
+
+    const spikeRes = executeTurn(
+      spikeBattle,
+      { type: 'fight', moveIndex: 0 },
+      DATA,
+      createSeededRng(51),
+      { type: 'fight', moveIndex: 0 },
+    );
+    const enemyFaints = spikeRes.events.filter(
+      (ev): ev is Extract<typeof ev, { type: 'faint' }> =>
+        ev.type === 'faint' && ev.side === 'enemy',
+    );
+    expect(enemyFaints.map((ev) => ev.partyIndex)).toEqual([0, 1]);
+    expect(spikeRes.state.enemy.activeIndices[0]).toBe(2);
+    expect(spikeRes.state.outcome).toBe('ongoing');
+  });
+
+  it('clears chargingMove and semiInvulnerable when a two-turn move is interrupted on turn 2', () => {
+    const flyer = makeMon('rayquaza', 50, ['fly', 'tackle'], {
+      stats: { hp: 150, atk: 120, def: 90, spa: 120, spd: 90, spe: 150 },
+    });
+    const foe = makeMon('zigzagoon', 20, ['splash'], {
+      stats: { hp: 200, atk: 40, def: 80, spa: 40, spd: 80, spe: 20 },
+    });
+
+    const { state } = createBattleState(
+      makeWildConfig(foe),
+      [flyer],
+      DATA,
+      createSeededRng(77),
+    );
+
+    // Turn 1: Rayquaza charges Fly -> semiInvulnerable: 'fly', chargingMove: 'fly'
+    const t1 = executeTurn(
+      state,
+      { type: 'fight', moveIndex: 0 },
+      DATA,
+      createSeededRng(77),
+      { type: 'fight', moveIndex: 0 },
+    );
+    expect(t1.state.player.volatiles[0].chargingMove).toBe('fly');
+    expect(t1.state.player.volatiles[0].semiInvulnerable).toBe('fly');
+
+    // Inject paralysis/sleep interruption on turn 2 before Fly executes
+    t1.state.player.party[0].status = 'sleep';
+    t1.state.player.party[0].sleepTurns = 3;
+
+    const t2 = executeTurn(
+      t1.state,
+      { type: 'fight', moveIndex: 0 },
+      DATA,
+      createSeededRng(77),
+      { type: 'fight', moveIndex: 0 },
+    );
+    expect(t2.state.player.volatiles[0].chargingMove).toBeUndefined();
+    expect(t2.state.player.volatiles[0].semiInvulnerable).toBeUndefined();
+
+    // Wake up and verify Rayquaza can select Tackle (moveIndex 1) cleanly instead of being locked into Fly
+    t2.state.player.party[0].status = 'none';
+    delete t2.state.player.party[0].sleepTurns;
+    const t3 = executeTurn(
+      t2.state,
+      { type: 'fight', moveIndex: 1 },
+      DATA,
+      createSeededRng(77),
+      { type: 'fight', moveIndex: 0 },
+    );
+    expect(
+      t3.events.some(
+        (ev) => ev.type === 'use_move' && ev.side === 'player' && ev.moveId === 'tackle',
+      ),
+    ).toBe(true);
+  });
 });

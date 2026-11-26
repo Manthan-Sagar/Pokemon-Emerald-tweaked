@@ -1045,56 +1045,75 @@ function handleFaints(
   data: BattleDataProvider,
   rng: Rng,
 ): void {
-  // Check enemy faints first
-  for (let slot = 0; slot < state.enemy.activeIndices.length; slot++) {
-    const partyIdx = state.enemy.activeIndices[slot];
-    const enemyMon = state.enemy.party[partyIdx];
-    const processedKey = `faintProcessed_${partyIdx}`;
-    if (enemyMon && enemyMon.currentHp <= 0 && !state.enemy.volatiles[slot]?.[processedKey]) {
-      if (state.enemy.volatiles[slot]) {
-        state.enemy.volatiles[slot][processedKey] = true;
-      }
-      const enemyName = getMonName(enemyMon, 'enemy', data);
-      events.push({
-        type: 'faint',
-        side: 'enemy',
-        partyIndex: partyIdx,
-        name: enemyName,
-      });
-      events.push({ type: 'sfx', sfx: 'faint' });
-      pushMessage(state, events, `${enemyName} fainted!`);
+  // Check enemy faints first (process all newly fainted slots before ending/switching;
+  // loop handles replacements that immediately faint to entry Spikes).
+  while (true) {
+    const slotsNeedingReplacement: number[] = [];
 
-      awardExpAndLevelUps({
-        state,
-        events,
-        defeatedEnemy: enemyMon,
-        data,
-      });
-
-      if (!isSideAlive(state.enemy)) {
-        state.outcome = 'player_win';
-        state.phase = 'ended';
-        const prizeMoney = state.config.trainer?.prizeMoney ?? 0;
-        if (state.config.trainer) {
-          pushMessage(
-            state,
-            events,
-            `Player defeated ${state.config.trainer.trainerClass} ${state.config.trainer.name}!`,
-          );
-          for (const line of state.config.trainer.defeatDialogue) {
-            pushMessage(state, events, line);
-          }
+    for (let slot = 0; slot < state.enemy.activeIndices.length; slot++) {
+      const partyIdx = state.enemy.activeIndices[slot];
+      const enemyMon = state.enemy.party[partyIdx];
+      const processedKey = `faintProcessed_${partyIdx}`;
+      if (
+        enemyMon &&
+        enemyMon.currentHp <= 0 &&
+        !state.enemy.volatiles[slot]?.[processedKey]
+      ) {
+        if (state.enemy.volatiles[slot]) {
+          state.enemy.volatiles[slot][processedKey] = true;
         }
+        const enemyName = getMonName(enemyMon, 'enemy', data);
         events.push({
-          type: 'battle_end',
-          outcome: 'player_win',
-          prizeMoney: prizeMoney > 0 ? prizeMoney : undefined,
+          type: 'faint',
+          side: 'enemy',
+          partyIndex: partyIdx,
+          name: enemyName,
         });
-        return;
-      }
+        events.push({ type: 'sfx', sfx: 'faint' });
+        pushMessage(state, events, `${enemyName} fainted!`);
 
+        awardExpAndLevelUps({
+          state,
+          events,
+          defeatedEnemy: enemyMon,
+          data,
+        });
+
+        slotsNeedingReplacement.push(slot);
+      }
+    }
+
+    if (slotsNeedingReplacement.length === 0) {
+      break;
+    }
+
+    if (!isSideAlive(state.enemy)) {
+      state.outcome = 'player_win';
+      state.phase = 'ended';
+      const prizeMoney = state.config.trainer?.prizeMoney ?? 0;
+      if (state.config.trainer) {
+        pushMessage(
+          state,
+          events,
+          `Player defeated ${state.config.trainer.trainerClass} ${state.config.trainer.name}!`,
+        );
+        for (const line of state.config.trainer.defeatDialogue) {
+          pushMessage(state, events, line);
+        }
+      }
+      events.push({
+        type: 'battle_end',
+        outcome: 'player_win',
+        prizeMoney: prizeMoney > 0 ? prizeMoney : undefined,
+      });
+      return;
+    }
+
+    let switchedAny = false;
+    for (const slot of slotsNeedingReplacement) {
       const nextEnemyIdx = chooseTrainerSwitchIndex(state, data, rng);
       if (nextEnemyIdx !== null) {
+        switchedAny = true;
         switchInSlot({
           state,
           events,
@@ -1103,12 +1122,17 @@ function handleFaints(
           newPartyIndex: nextEnemyIdx,
           data,
         });
-        // Reset participants to active alive player slots for the new foe
-        state.participants = state.player.activeIndices.filter((idx) => {
-          const p = state.player.party[idx];
-          return p && p.currentHp > 0;
-        });
       }
+    }
+
+    if (switchedAny) {
+      // Reset participants to active alive player slots for the new foe(s)
+      state.participants = state.player.activeIndices.filter((idx) => {
+        const p = state.player.party[idx];
+        return p && p.currentHp > 0;
+      });
+    } else {
+      break;
     }
   }
 
@@ -1157,6 +1181,13 @@ const STRUGGLE_MOVE: MoveData = {
   flags: ['contact'],
 };
 
+function clearTwoTurnCharge(
+  volatiles: Record<string, number | boolean | string>,
+): void {
+  delete volatiles.chargingMove;
+  delete volatiles.semiInvulnerable;
+}
+
 function executeSingleMove(params: {
   state: BattleState;
   events: BattleEvent[];
@@ -1193,6 +1224,7 @@ function executeSingleMove(params: {
   // 1. Recharging turn (Hyper Beam)
   if (attackerVols.recharging) {
     delete attackerVols.recharging;
+    clearTwoTurnCharge(attackerVols);
     pushMessage(state, events, `${attackerName} must recharge!`);
     return;
   }
@@ -1211,6 +1243,7 @@ function executeSingleMove(params: {
         `${attackerName} woke up!`,
       );
     } else {
+      clearTwoTurnCharge(attackerVols);
       pushMessage(state, events, `${attackerName} is fast asleep.`);
       return;
     }
@@ -1228,6 +1261,7 @@ function executeSingleMove(params: {
         `${attackerName} thawed out!`,
       );
     } else {
+      clearTwoTurnCharge(attackerVols);
       pushMessage(state, events, `${attackerName} is frozen solid!`);
       return;
     }
@@ -1237,6 +1271,7 @@ function executeSingleMove(params: {
   if (attackerAbility === 'truant') {
     if (attackerVols.truantLoafing) {
       attackerVols.truantLoafing = false;
+      clearTwoTurnCharge(attackerVols);
       events.push({
         type: 'ability_trigger',
         side: attackerSideKey,
@@ -1265,6 +1300,7 @@ function executeSingleMove(params: {
         `${attackerName} won't flinch because of its Inner Focus!`,
       );
     } else {
+      clearTwoTurnCharge(attackerVols);
       pushMessage(state, events, `${attackerName} flinched!`);
       return;
     }
@@ -1272,6 +1308,7 @@ function executeSingleMove(params: {
 
   // 6. Paralysis full-para check (25%)
   if (attacker.status === 'paralysis' && rng.chance(0.25)) {
+    clearTwoTurnCharge(attackerVols);
     pushMessage(
       state,
       events,
@@ -1289,6 +1326,7 @@ function executeSingleMove(params: {
     } else {
       pushMessage(state, events, `${attackerName} is confused!`);
       if (rng.chance(0.5)) {
+        clearTwoTurnCharge(attackerVols);
         const stages = attackerSide.statStages[attackerSlot];
         const atkMult =
           stages.atk >= 0 ? (2 + stages.atk) / 2 : 2 / (2 - stages.atk);
