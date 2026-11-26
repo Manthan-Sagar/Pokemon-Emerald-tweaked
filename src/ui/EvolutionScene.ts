@@ -1,3 +1,4 @@
+import { recomputePokemonStats, recordPokedexCaught } from '../core';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -111,6 +112,15 @@ export class EvolutionScene implements GameScene<'evolution'> {
     const partyIdx = this.payload.partyIndex ?? 0;
     if (save && this.context.evolvePokemon) {
       this.context.evolvePokemon(save, partyIdx, this.toSpeciesId);
+    } else {
+      this.payload.pokemon.speciesId = this.toSpeciesId;
+      const targetSpecies = this.context.data.getSpecies(this.toSpeciesId);
+      if (targetSpecies) {
+        recomputePokemonStats(this.payload.pokemon, targetSpecies);
+      }
+      if (save) {
+        recordPokedexCaught(save, this.toSpeciesId);
+      }
     }
 
     const oldName = getPokemonDisplayName(this.payload.pokemon, this.context.data);

@@ -97,6 +97,30 @@ export class PokedexScene implements GameScene<'pokedex'> {
     }
   }
 
+  private isSpeciesSeen(species: SpeciesData): boolean {
+    const save = this.context.getSaveState();
+    return Boolean(
+      save?.pokedexSeen.includes(species.id) ||
+        save?.pokedexCaught.includes(species.id),
+    );
+  }
+
+  private moveDetailToAdjacentSeen(delta: -1 | 1): void {
+    const len = this.speciesList.length;
+    if (len === 0) return;
+    for (let step = 1; step <= len; step++) {
+      const candidate = (this.cursorIndex + delta * step + len * 2) % len;
+      if (this.isSpeciesSeen(this.speciesList[candidate])) {
+        if (candidate !== this.cursorIndex) {
+          this.cursorIndex = candidate;
+          this.clampScroll();
+          safePlaySfx(this.context, 'cursor');
+        }
+        return;
+      }
+    }
+  }
+
   update(dtMs: number, input: InputState): void {
     this.timerMs += dtMs;
 
@@ -113,23 +137,18 @@ export class PokedexScene implements GameScene<'pokedex'> {
       }
       if (input.justPressed.a) {
         const current = this.speciesList[this.cursorIndex];
-        if (current) {
+        if (current && this.isSpeciesSeen(current)) {
           safePlaySfx(this.context, 'cry');
           this.context.playCry?.(current.id);
         }
         return;
       }
       if (input.justPressed.up && this.speciesList.length > 0) {
-        this.cursorIndex =
-          (this.cursorIndex + this.speciesList.length - 1) % this.speciesList.length;
-        this.clampScroll();
-        safePlaySfx(this.context, 'cursor');
+        this.moveDetailToAdjacentSeen(-1);
         return;
       }
       if (input.justPressed.down && this.speciesList.length > 0) {
-        this.cursorIndex = (this.cursorIndex + 1) % this.speciesList.length;
-        this.clampScroll();
-        safePlaySfx(this.context, 'cursor');
+        this.moveDetailToAdjacentSeen(1);
       }
       return;
     }
@@ -250,8 +269,9 @@ export class PokedexScene implements GameScene<'pokedex'> {
   }
 
   render(ctx: CanvasRenderingContext2D): void {
-    if (this.detailOpen && this.speciesList[this.cursorIndex]) {
-      this.renderDetail(ctx, this.speciesList[this.cursorIndex]);
+    const activeDetail = this.speciesList[this.cursorIndex];
+    if (this.detailOpen && activeDetail && this.isSpeciesSeen(activeDetail)) {
+      this.renderDetail(ctx, activeDetail);
       return;
     }
 

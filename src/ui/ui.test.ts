@@ -352,6 +352,48 @@ const TEST_ITEMS: Record<string, ItemData> = {
     effect: { kind: 'tm_hm', tmId: 'tm09', moveId: 'absorb', isHm: false },
     usableInOverworld: true,
   },
+  hm01: {
+    id: 'hm01',
+    name: 'HM01',
+    pocket: 'tms_hms',
+    price: 0,
+    sellPrice: 0,
+    description: 'Cuts down thin trees with sharp claws.',
+    effect: { kind: 'tm_hm', tmId: 'hm01', moveId: 'scratch', isHm: true },
+    usableInOverworld: true,
+  },
+  protein: {
+    id: 'protein',
+    name: 'PROTEIN',
+    pocket: 'items',
+    price: 9800,
+    sellPrice: 4900,
+    description: 'Raises base ATTACK of one POKéMON.',
+    effect: { kind: 'vitamin', stat: 'atk', amount: 10 },
+    holdable: true,
+  },
+  rare_candy: {
+    id: 'rare_candy',
+    name: 'RARE CANDY',
+    pocket: 'items',
+    price: 4800,
+    sellPrice: 2400,
+    description: 'Raises the level of one POKéMON by 1.',
+    effect: { kind: 'rare_candy' },
+    usableInOverworld: true,
+    holdable: true,
+  },
+  leaf_stone: {
+    id: 'leaf_stone',
+    name: 'LEAF STONE',
+    pocket: 'items',
+    price: 2100,
+    sellPrice: 1050,
+    description: 'Makes certain species of POKéMON evolve.',
+    effect: { kind: 'evolution_stone', stoneId: 'leaf_stone' },
+    usableInOverworld: true,
+    holdable: true,
+  },
   oran_berry: {
     id: 'oran_berry',
     name: 'ORAN BERRY',
@@ -1349,5 +1391,171 @@ describe('src/ui scenes and menus', () => {
     expect(intro.getName()).toBe('ASH');
     stepKey(input, intro, 'a'); // Confirm OK
     expect(onIntroDone).toHaveBeenCalledWith({ name: 'ASH', gender: 'boy' });
+  });
+
+  it('BagScene TM/HM teaching handles compatibility, 4-move MoveLearnScene, and HM retention', () => {
+    const input = createInputManager();
+    const ctx2d = createMockCanvasContext();
+    const rng = createSeededRng(41);
+    const save = createNewGameState({ rng });
+    const compatTreecko = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 5,
+      rng,
+      moves: ['pound', 'leer'],
+      moveDataById: TEST_MOVES,
+    });
+    const fullTreecko = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 8,
+      rng,
+      moves: ['pound', 'leer', 'quick_attack', 'pursuit'],
+      moveDataById: TEST_MOVES,
+    });
+    const incompZig = createPokemonInstance({
+      species: TEST_SPECIES.zigzagoon,
+      level: 3,
+      rng,
+      moves: ['tackle'],
+      moveDataById: TEST_MOVES,
+    });
+    save.party.push(incompZig, compatTreecko, fullTreecko);
+    save.bag = { tm09: 2 };
+
+    const { context } = createTestContext(save);
+    const bag = new BagScene(context);
+    bag.enter({ initialPocket: 'tms_hms' });
+
+    // 1. Incompatible target (slot 0 = zigzagoon) -> blocked, TM not consumed
+    stepKey(input, bag, 'a'); // Action menu
+    stepKey(input, bag, 'a'); // USE -> party move_teach
+    bag.render(ctx2d);
+    stepKey(input, bag, 'a'); // Pick zigzagoon
+    stepKey(input, bag, 'a'); // Dismiss "cannot learn"
+    expect(save.bag.tm09).toBe(2);
+    expect(incompZig.moves.some((m) => m.moveId === 'absorb')).toBe(false);
+
+    // 2. Compatible with < 4 moves (slot 1 = compatTreecko) -> learns directly & consumes TM
+    stepKey(input, bag, 'a'); // Action menu
+    stepKey(input, bag, 'a'); // USE
+    stepKey(input, bag, 'down'); // Slot 1
+    stepKey(input, bag, 'a'); // Pick compatTreecko
+    stepKey(input, bag, 'a'); // Dismiss "learned ABSORB"
+    expect(compatTreecko.moves.map((m) => m.moveId)).toContain('absorb');
+    expect(save.bag.tm09).toBe(1);
+
+    // 3. Compatible with 4 moves (slot 2 = fullTreecko) -> opens MoveLearnScene & replaces slot
+    stepKey(input, bag, 'a'); // Action menu
+    stepKey(input, bag, 'a'); // USE
+    stepKey(input, bag, 'down');
+    stepKey(input, bag, 'down'); // Slot 2
+    stepKey(input, bag, 'a'); // Opens MoveLearnScene
+    bag.render(ctx2d);
+    stepKey(input, bag, 'down'); // Select slot 1 (LEER)
+    stepKey(input, bag, 'a'); // Prompt confirm
+    stepKey(input, bag, 'a'); // YES
+    stepKey(input, bag, 'a'); // Skip "forgot LEER..."
+    stepKey(input, bag, 'a'); // Dismiss
+    expect(fullTreecko.moves[1].moveId).toBe('absorb');
+    expect(save.bag.tm09 ?? 0).toBe(0);
+
+    // 4. HM is NOT consumed when used
+    TEST_SPECIES.treecko.tmCompatibility = ['tm09', 'hm01'];
+    save.bag = { hm01: 1 };
+    bag.enter({ initialPocket: 'tms_hms' });
+    stepKey(input, bag, 'a');
+    stepKey(input, bag, 'a');
+    stepKey(input, bag, 'down'); // compatTreecko (3 moves)
+    stepKey(input, bag, 'a');
+    stepKey(input, bag, 'a');
+    expect(compatTreecko.moves.map((m) => m.moveId)).toContain('scratch');
+    expect(save.bag.hm01).toBe(1);
+    TEST_SPECIES.treecko.tmCompatibility = ['tm09'];
+  });
+
+  it('PartyScene & BagScene handle bad_poison Antidote, Vitamins, and overworld triggerEvolution', () => {
+    const input = createInputManager();
+    const ctx2d = createMockCanvasContext();
+    const rng = createSeededRng(52);
+    const save = createNewGameState({ rng });
+    const mon = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 15,
+      rng,
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+    });
+    mon.status = 'bad_poison';
+    mon.toxicCounter = 3;
+    save.party.push(mon);
+    save.bag = { antidote: 1, protein: 1, rare_candy: 1 };
+
+    const { context } = createTestContext(save);
+    const bag = new BagScene(context);
+
+    // 1. Antidote cures bad_poison
+    bag.enter({ initialPocket: 'items' });
+    stepKey(input, bag, 'a'); // antidote menu
+    stepKey(input, bag, 'a'); // USE
+    stepKey(input, bag, 'a'); // slot 0
+    stepKey(input, bag, 'a'); // dismiss toast
+    expect(mon.status).toBe('none');
+    expect(mon.toxicCounter).toBeUndefined();
+    expect(save.bag.antidote ?? 0).toBe(0);
+
+    // 2. Protein vitamin is usable in overworld & raises Atk EV
+    const atkBefore = mon.evs.atk;
+    stepKey(input, bag, 'a'); // protein menu
+    stepKey(input, bag, 'a'); // USE
+    stepKey(input, bag, 'a'); // slot 0
+    stepKey(input, bag, 'a'); // dismiss toast
+    expect(mon.evs.atk).toBe(atkBefore + 10);
+    expect(save.bag.protein ?? 0).toBe(0);
+
+    // 3. Rare Candy Lv.15 -> Lv.16 triggers overworld EvolutionScene
+    stepKey(input, bag, 'a'); // rare_candy menu
+    stepKey(input, bag, 'a'); // USE
+    stepKey(input, bag, 'a'); // slot 0
+    expect(mon.level).toBe(16);
+    stepKey(input, bag, 'a'); // Dismiss "grew to Lv. 16!" -> opens EvolutionScene
+    bag.render(ctx2d);
+    stepKey(input, bag, 'a'); // Skip "What? TREECKO is evolving!"
+    stepKey(input, bag, 'a'); // Start morphing
+    stepKey(input, bag, undefined, 2300); // Finish morph
+    stepKey(input, bag, 'a'); // Skip "Congratulations!"
+    stepKey(input, bag, 'a'); // Dismiss -> finishes evolution
+    expect(mon.speciesId).toBe('grovyle');
+    expect(save.pokedexCaught).toContain('grovyle');
+  });
+
+  it('PokedexScene detail view skips unseen species when cycling with Up/Down', () => {
+    const input = createInputManager();
+    const ctx2d = createMockCanvasContext();
+    const save = createNewGameState({ rng: createSeededRng(63) });
+    // Treecko (#1 Hoenn) and Mudkip (#7 Hoenn) seen; Grovyle (#2), Torchic (#4), Zigzagoon (#12) unseen
+    save.pokedexSeen = ['treecko', 'mudkip'];
+    save.pokedexCaught = ['treecko'];
+
+    const { context } = createTestContext(save);
+    const pokedex = new PokedexScene(context);
+    pokedex.enter();
+
+    // Open Treecko (index 0) detail view
+    stepKey(input, pokedex, 'a');
+    expect(pokedex.isDetailOpen()).toBe(true);
+    expect(pokedex.getSpeciesList()[pokedex.getCursorIndex()].id).toBe('treecko');
+
+    // Pressing Down must skip Grovyle & Torchic and jump straight to Mudkip
+    stepKey(input, pokedex, 'down');
+    expect(pokedex.getSpeciesList()[pokedex.getCursorIndex()].id).toBe('mudkip');
+    pokedex.render(ctx2d);
+
+    // Pressing Down again wraps back to Treecko (skipping Zigzagoon)
+    stepKey(input, pokedex, 'down');
+    expect(pokedex.getSpeciesList()[pokedex.getCursorIndex()].id).toBe('treecko');
+
+    // With only 1 seen species, Up/Down never lands on an unseen entry
+    save.pokedexSeen = ['treecko'];
+    stepKey(input, pokedex, 'up');
+    expect(pokedex.getSpeciesList()[pokedex.getCursorIndex()].id).toBe('treecko');
   });
 });

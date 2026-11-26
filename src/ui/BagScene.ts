@@ -6,8 +6,10 @@ import {
   type InputState,
   type ItemData,
   type ItemPocket,
+  type SpeciesData,
 } from '../types';
 import { DialogueOverlay } from './DialogueOverlay';
+import { MoveLearnScene } from './MoveLearnScene';
 import { PartyScene } from './PartyScene';
 import {
   EMERALD_PALETTE,
@@ -17,7 +19,13 @@ import {
   drawWindow,
   wrapPixelText,
 } from './primitives';
-import { getItemDisplayName, safePlaySfx, type UiContext } from './types';
+import {
+  getItemDisplayName,
+  getMoveDisplayName,
+  getPokemonDisplayName,
+  safePlaySfx,
+  type UiContext,
+} from './types';
 
 export const BAG_POCKETS: readonly ItemPocket[] = [
   'items',
@@ -55,6 +63,7 @@ export class BagScene implements GameScene<'bag'> {
   private readonly context: UiContext;
   private readonly messageOverlay: DialogueOverlay;
   private readonly partySubScene: PartyScene;
+  private readonly moveLearnSubScene: MoveLearnScene;
   private bagMode: 'overworld' | 'battle' = 'overworld';
   private pocketIndex = 0;
   private cursorIndex = 0;
@@ -63,6 +72,7 @@ export class BagScene implements GameScene<'bag'> {
   private actionOptions: string[] = [];
   private actionCursor = 0;
   private partyOpen = false;
+  private moveLearnOpen = false;
   private timerMs = 0;
   private payload: BagScenePayload = {};
 
@@ -72,6 +82,7 @@ export class BagScene implements GameScene<'bag'> {
     this.context = context;
     this.messageOverlay = new DialogueOverlay(context);
     this.partySubScene = new PartyScene(context);
+    this.moveLearnSubScene = new MoveLearnScene(context);
   }
 
   enter(payload?: BagScenePayload): void;
@@ -90,6 +101,7 @@ export class BagScene implements GameScene<'bag'> {
     this.actionOptions = [];
     this.actionCursor = 0;
     this.partyOpen = false;
+    this.moveLearnOpen = false;
     this.timerMs = 0;
     this.messageOverlay.close();
   }
@@ -97,6 +109,7 @@ export class BagScene implements GameScene<'bag'> {
   exit(): void {
     this.messageOverlay.close();
     this.partyOpen = false;
+    this.moveLearnOpen = false;
   }
 
   getActivePocket(): ItemPocket {
@@ -173,6 +186,7 @@ export class BagScene implements GameScene<'bag'> {
       k === 'repel' ||
       k === 'rare_candy' ||
       k === 'evolution_stone' ||
+      k === 'vitamin' ||
       k === 'tm_hm' ||
       k === 'key_item'
     );
@@ -226,6 +240,112 @@ export class BagScene implements GameScene<'bag'> {
     this.actionCursor = 0;
     this.actionOpen = true;
     safePlaySfx(this.context, 'confirm');
+  }
+
+  private isSpeciesCompatibleWithTm(
+    species: SpeciesData | undefined,
+    itemId: string,
+    tmId: string,
+    moveId: string,
+  ): boolean {
+    if (!species) return false;
+    const normTm = tmId.toLowerCase();
+    const normItem = itemId.toLowerCase();
+    const normMove = moveId.toLowerCase();
+    return species.tmCompatibility.some((entry) => {
+      const e = entry.toLowerCase();
+      return (
+        e === normTm ||
+        e === normItem ||
+        e === normMove ||
+        e.startsWith(`${normTm}_`)
+      );
+    });
+  }
+
+  private handleTmHmTarget(slot: BagSlotView, partyIndex: number): void {
+    const save = this.context.getSaveState();
+    const item = slot.data;
+    if (!save || !item || item.effect.kind !== 'tm_hm') {
+      this.partyOpen = false;
+      return;
+    }
+    const { tmId, moveId, isHm } = item.effect;
+    const mon = save.party[partyIndex];
+    if (!mon) {
+      this.partyOpen = false;
+      return;
+    }
+
+    const species = this.context.data.getSpecies(mon.speciesId);
+    const monName = getPokemonDisplayName(mon, this.context.data);
+    const moveName = getMoveDisplayName(moveId, this.context.data);
+
+    if (mon.moves.some((m) => m.moveId === moveId)) {
+      this.partyOpen = false;
+      safePlaySfx(this.context, 'bump');
+      this.messageOverlay.open([`${monName} already knows ${moveName}!`], {
+        textSpeed: 'fast',
+        instant: true,
+      });
+      return;
+    }
+
+    if (!this.isSpeciesCompatibleWithTm(species, slot.itemId, tmId, moveId)) {
+      this.partyOpen = false;
+      safePlaySfx(this.context, 'bump');
+      this.messageOverlay.open([`${monName} cannot learn ${moveName}!`], {
+        textSpeed: 'fast',
+        instant: true,
+      });
+      return;
+    }
+
+    if (mon.moves.length < 4) {
+      if (this.context.teachMove) {
+        const res = this.context.teachMove(mon, moveId);
+        if (!res.learned) {
+          this.partyOpen = false;
+          safePlaySfx(this.context, 'bump');
+          this.messageOverlay.open(
+            [res.message ?? `${monName} could not learn ${moveName}.`],
+            { textSpeed: 'fast', instant: true },
+          );
+          return;
+        }
+      } else {
+        const moveData = this.context.data.getMove(moveId);
+        const pp = moveData?.pp ?? 20;
+        mon.moves.push({ moveId, pp, maxPp: pp, ppUps: 0 });
+      }
+      if (!isHm) {
+        consumeItem(save, slot.itemId, 1);
+      }
+      this.partyOpen = false;
+      this.clampCursor();
+      safePlaySfx(this.context, 'item_get');
+      this.messageOverlay.open([`${monName} learned ${moveName}!`], {
+        textSpeed: 'fast',
+        instant: true,
+      });
+      return;
+    }
+
+    this.partyOpen = false;
+    this.moveLearnOpen = true;
+    this.moveLearnSubScene.enter({
+      pokemon: mon,
+      moveId,
+      allowCancel: true,
+      mutatePokemon: true,
+      onComplete: (outcome) => {
+        this.moveLearnOpen = false;
+        if (outcome.learned && !isHm) {
+          consumeItem(save, slot.itemId, 1);
+        }
+        this.clampCursor();
+      },
+    });
   }
 
   private executeAction(): void {
@@ -340,13 +460,18 @@ export class BagScene implements GameScene<'bag'> {
       }
 
       this.partyOpen = true;
+      const isTmHm = item?.effect.kind === 'tm_hm';
       this.partySubScene.enter({
-        mode: item?.effect.kind === 'tm_hm' ? 'move_teach' : 'item_target',
+        mode: isTmHm ? 'move_teach' : 'item_target',
         itemId: slot.itemId,
         moveId: item?.effect.kind === 'tm_hm' ? item.effect.moveId : undefined,
-        onSelect: () => {
-          this.partyOpen = false;
-          this.clampCursor();
+        onSelect: (partyIndex) => {
+          if (isTmHm) {
+            this.handleTmHmTarget(slot, partyIndex);
+          } else {
+            this.partyOpen = false;
+            this.clampCursor();
+          }
         },
         onCancel: () => {
           this.partyOpen = false;
@@ -357,6 +482,11 @@ export class BagScene implements GameScene<'bag'> {
 
   update(dtMs: number, input: InputState): void {
     this.timerMs += dtMs;
+
+    if (this.moveLearnOpen) {
+      this.moveLearnSubScene.update(dtMs, input);
+      return;
+    }
 
     if (this.partyOpen) {
       this.partySubScene.update(dtMs, input);
@@ -432,6 +562,11 @@ export class BagScene implements GameScene<'bag'> {
   }
 
   render(ctx: CanvasRenderingContext2D): void {
+    if (this.moveLearnOpen) {
+      this.moveLearnSubScene.render(ctx);
+      return;
+    }
+
     if (this.partyOpen) {
       this.partySubScene.render(ctx);
       return;

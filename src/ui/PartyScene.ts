@@ -1,4 +1,11 @@
-import { MAX_PARTY_SIZE, addItem, consumeItem, healPokemon } from '../core';
+import {
+  MAX_PARTY_SIZE,
+  addItem,
+  consumeItem,
+  expForLevel,
+  healPokemon,
+  recomputePokemonStats,
+} from '../core';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -7,6 +14,7 @@ import {
   type PokemonInstance,
 } from '../types';
 import { DialogueOverlay } from './DialogueOverlay';
+import { EvolutionScene } from './EvolutionScene';
 import {
   EMERALD_PALETTE,
   drawCursorArrow,
@@ -25,6 +33,7 @@ import {
   getMoveDisplayName,
   getPokemonDisplayName,
   safePlaySfx,
+  type BagUseResult,
   type UiContext,
 } from './types';
 
@@ -52,6 +61,7 @@ export class PartyScene implements GameScene<'party'> {
 
   private readonly context: UiContext;
   private readonly messageOverlay: DialogueOverlay;
+  private readonly evolutionSubScene: EvolutionScene;
   private sceneMode: PartySceneMode = 'menu';
   private payload: PartyScenePayload = {};
   private cursorIndex = 0; // 0..party.length (last index is CANCEL when cancelable)
@@ -61,10 +71,12 @@ export class PartyScene implements GameScene<'party'> {
   private subMenuCursor = 0;
   private summaryOpen = false;
   private summaryTab: 0 | 1 = 0;
+  private evolutionOpen = false;
 
   constructor(context: UiContext) {
     this.context = context;
     this.messageOverlay = new DialogueOverlay(context);
+    this.evolutionSubScene = new EvolutionScene(context);
   }
 
   enter(payload?: PartyScenePayload): void;
@@ -80,11 +92,13 @@ export class PartyScene implements GameScene<'party'> {
     this.subMenuCursor = 0;
     this.summaryOpen = false;
     this.summaryTab = 0;
+    this.evolutionOpen = false;
     this.messageOverlay.close();
   }
 
   exit(): void {
     this.messageOverlay.close();
+    this.evolutionOpen = false;
   }
 
   getCursorIndex(): number {
@@ -97,6 +111,10 @@ export class PartyScene implements GameScene<'party'> {
 
   isSubMenuOpen(): boolean {
     return this.subMenuOpen;
+  }
+
+  isEvolutionOpen(): boolean {
+    return this.evolutionOpen;
   }
 
   private isCancelable(): boolean {
@@ -120,7 +138,7 @@ export class PartyScene implements GameScene<'party'> {
     return this.payload.activePartyIndices?.includes(idx) ?? false;
   }
 
-  private applyItemFallback(partyIndex: number, itemId: string): { used: boolean; message: string } {
+  private applyItemFallback(partyIndex: number, itemId: string): BagUseResult {
     const save = this.context.getSaveState();
     const mon = save?.party[partyIndex];
     const item = this.context.data.getItem(itemId);
@@ -144,7 +162,10 @@ export class PartyScene implements GameScene<'party'> {
       if (mon.currentHp <= 0 || mon.status === 'none') {
         return { used: false, message: "It won't have any effect." };
       }
-      if (eff.status !== 'all' && mon.status !== eff.status) {
+      const poisonMatch =
+        eff.status === 'poison' &&
+        (mon.status === 'poison' || mon.status === 'bad_poison');
+      if (eff.status !== 'all' && mon.status !== eff.status && !poisonMatch) {
         return { used: false, message: "It won't have any effect." };
       }
       mon.status = 'none';
@@ -167,6 +188,8 @@ export class PartyScene implements GameScene<'party'> {
         mon.currentHp = Math.min(mon.stats.hp, mon.currentHp + eff.hp);
       }
       mon.status = 'none';
+      delete mon.sleepTurns;
+      delete mon.toxicCounter;
       consumeItem(save, itemId, 1);
       return { used: true, message: `${name} was restored to full health!` };
     }
@@ -205,9 +228,73 @@ export class PartyScene implements GameScene<'party'> {
         return { used: false, message: "It won't have any effect." };
       }
       mon.level++;
-      healPokemon(mon);
+      const species = this.context.data.getSpecies(mon.speciesId);
+      if (species) {
+        mon.exp = Math.max(mon.exp, expForLevel(species.growthRate, mon.level));
+        recomputePokemonStats(mon, species);
+      } else {
+        healPokemon(mon);
+      }
       consumeItem(save, itemId, 1);
-      return { used: true, message: `${name} grew to Lv. ${mon.level}!` };
+      const evoRule = species?.evolutions.find(
+        (rule) => rule.method === 'level' && (rule.level ?? 100) <= mon.level,
+      );
+      return {
+        used: true,
+        message: `${name} grew to Lv. ${mon.level}!`,
+        triggerEvolution: evoRule
+          ? { partyIndex, targetSpeciesId: evoRule.targetSpeciesId }
+          : undefined,
+      };
+    }
+
+    if (eff.kind === 'evolution_stone') {
+      const species = this.context.data.getSpecies(mon.speciesId);
+      const stoneMatch = species?.evolutions.find(
+        (rule) =>
+          rule.method === 'stone' &&
+          (rule.itemId === eff.stoneId || rule.itemId === itemId),
+      );
+      if (!stoneMatch) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      consumeItem(save, itemId, 1);
+      return {
+        used: true,
+        message: `${name} is reacting to the ${getItemDisplayName(itemId, this.context.data)}!`,
+        triggerEvolution: {
+          partyIndex,
+          targetSpeciesId: stoneMatch.targetSpeciesId,
+        },
+      };
+    }
+
+    if (eff.kind === 'vitamin') {
+      const currentEv = mon.evs[eff.stat];
+      const totalEv =
+        mon.evs.hp +
+        mon.evs.atk +
+        mon.evs.def +
+        mon.evs.spa +
+        mon.evs.spd +
+        mon.evs.spe;
+      if (currentEv >= 100 || totalEv >= 510) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      const gain = Math.min(100 - currentEv, 510 - totalEv, eff.amount);
+      if (gain <= 0) {
+        return { used: false, message: "It won't have any effect." };
+      }
+      mon.evs[eff.stat] = currentEv + gain;
+      const species = this.context.data.getSpecies(mon.speciesId);
+      if (species) {
+        recomputePokemonStats(mon, species);
+      }
+      consumeItem(save, itemId, 1);
+      return {
+        used: true,
+        message: `${name}'s base ${eff.stat.toUpperCase()} rose!`,
+      };
     }
 
     return { used: false, message: "It won't have any effect." };
@@ -238,13 +325,35 @@ export class PartyScene implements GameScene<'party'> {
         : this.applyItemFallback(partyIndex, this.payload.itemId);
       if (res.used) {
         safePlaySfx(this.context, 'heal');
-        this.messageOverlay.open([res.message], {
-          textSpeed: 'fast',
-          instant: true,
-          onComplete: () => {
-            this.payload.onSelect?.(partyIndex);
-          },
-        });
+        if (res.triggerEvolution) {
+          const evo = res.triggerEvolution;
+          const targetMon = save.party[evo.partyIndex] ?? mon;
+          this.messageOverlay.open([res.message], {
+            textSpeed: 'fast',
+            instant: true,
+            onComplete: () => {
+              this.evolutionOpen = true;
+              this.evolutionSubScene.enter({
+                pokemon: targetMon,
+                fromSpeciesId: targetMon.speciesId,
+                toSpeciesId: evo.targetSpeciesId,
+                partyIndex: evo.partyIndex,
+                onComplete: () => {
+                  this.evolutionOpen = false;
+                  this.payload.onSelect?.(partyIndex);
+                },
+              });
+            },
+          });
+        } else {
+          this.messageOverlay.open([res.message], {
+            textSpeed: 'fast',
+            instant: true,
+            onComplete: () => {
+              this.payload.onSelect?.(partyIndex);
+            },
+          });
+        }
       } else {
         safePlaySfx(this.context, 'bump');
         this.messageOverlay.open([res.message], { textSpeed: 'fast', instant: true });
@@ -403,6 +512,11 @@ export class PartyScene implements GameScene<'party'> {
   }
 
   update(dtMs: number, input: InputState): void {
+    if (this.evolutionOpen) {
+      this.evolutionSubScene.update(dtMs, input);
+      return;
+    }
+
     if (this.messageOverlay.isActive()) {
       this.messageOverlay.update(dtMs, input);
       return;
@@ -621,7 +735,39 @@ export class PartyScene implements GameScene<'party'> {
     drawPixelText(ctx, 'B: BACK', 10, 140, { color: EMERALD_PALETTE.textRed });
   }
 
+  private getTeachStatusLabel(mon: PokemonInstance): 'LEARNED' | 'ABLE' | 'NO' | null {
+    if (this.sceneMode !== 'move_teach' || !this.payload.moveId) return null;
+    if (mon.moves.some((m) => m.moveId === this.payload.moveId)) return 'LEARNED';
+    const species = this.context.data.getSpecies(mon.speciesId);
+    const item = this.payload.itemId
+      ? this.context.data.getItem(this.payload.itemId)
+      : undefined;
+    const tmId =
+      item?.effect.kind === 'tm_hm'
+        ? item.effect.tmId.toLowerCase()
+        : (this.payload.itemId ?? '').toLowerCase();
+    const itemId = (this.payload.itemId ?? '').toLowerCase();
+    const moveId = this.payload.moveId.toLowerCase();
+    const able = Boolean(
+      species?.tmCompatibility.some((entry) => {
+        const e = entry.toLowerCase();
+        return (
+          e === tmId ||
+          e === itemId ||
+          e === moveId ||
+          (tmId.length > 0 && e.startsWith(`${tmId}_`))
+        );
+      }),
+    );
+    return able ? 'ABLE' : 'NO';
+  }
+
   render(ctx: CanvasRenderingContext2D): void {
+    if (this.evolutionOpen) {
+      this.evolutionSubScene.render(ctx);
+      return;
+    }
+
     const party = this.getParty();
     if (this.summaryOpen && party[this.cursorIndex]) {
       this.renderSummary(ctx, party[this.cursorIndex]);
@@ -681,6 +827,16 @@ export class PartyScene implements GameScene<'party'> {
           align: 'right',
         });
       }
+      const leadTeach = this.getTeachStatusLabel(lead);
+      if (leadTeach) {
+        drawPixelText(ctx, leadTeach, 84, 67, {
+          color:
+            leadTeach === 'ABLE'
+              ? EMERALD_PALETTE.emeraldDeep
+              : EMERALD_PALETTE.textRed,
+          align: 'right',
+        });
+      }
       if (leadSelected) {
         drawCursorArrow(ctx, 4, 12);
       }
@@ -733,6 +889,16 @@ export class PartyScene implements GameScene<'party'> {
         });
         if (mon.status !== 'none') {
           drawStatusBadge(ctx, mon.status, 146, ry + 12);
+        }
+        const teachLabel = this.getTeachStatusLabel(mon);
+        if (teachLabel) {
+          drawPixelText(ctx, teachLabel, 230, ry + 5, {
+            color:
+              teachLabel === 'ABLE'
+                ? EMERALD_PALETTE.emeraldDeep
+                : EMERALD_PALETTE.textRed,
+            align: 'right',
+          });
         }
       }
     }
