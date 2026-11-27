@@ -442,7 +442,7 @@ export class ShopScene implements GameScene<'shop'> {
         drawPixelText(ctx, label, 20, ry, {
           color: selected ? EMERALD_PALETTE.textBlue : EMERALD_PALETTE.textDark,
         });
-        drawPixelText(ctx, `$${item?.price ?? 0}`, 224, ry, {
+        drawPixelText(ctx, `$${item?.price ?? 0}`, 220, ry, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -456,7 +456,7 @@ export class ShopScene implements GameScene<'shop'> {
         drawPixelText(ctx, `${label} x${entry.quantity}`, 20, ry, {
           color: selected ? EMERALD_PALETTE.textBlue : EMERALD_PALETTE.textDark,
         });
-        drawPixelText(ctx, `$${entry.data.sellPrice}`, 224, ry, {
+        drawPixelText(ctx, `$${entry.data.sellPrice}`, 220, ry, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -472,9 +472,9 @@ export class ShopScene implements GameScene<'shop'> {
 
     drawScrollArrows(
       ctx,
-      228,
-      34,
-      104,
+      224,
+      36,
+      102,
       this.scrollOffset > 0,
       end < totalRows,
       this.timerMs,
@@ -482,14 +482,14 @@ export class ShopScene implements GameScene<'shop'> {
 
     // Bottom description + owned count
     drawWindow(ctx, 4, 116, 232, 40, { style: 'emerald', fill: '#f8f8f4' });
-    const descLines = wrapPixelText(highlightedDesc, 34);
-    drawPixelText(ctx, descLines[0] ?? '', 12, 123, {
+    const descLines = wrapPixelText(highlightedDesc, 33);
+    drawPixelText(ctx, descLines[0] ?? '', 12, 121, {
       color: EMERALD_PALETTE.textDark,
     });
-    drawPixelText(ctx, descLines[1] ?? '', 12, 134, {
+    drawPixelText(ctx, descLines[1] ?? '', 12, 132, {
       color: EMERALD_PALETTE.textDark,
     });
-    drawPixelText(ctx, `IN BAG: ${highlightedOwned}`, 226, 144, {
+    drawPixelText(ctx, `IN BAG: ${highlightedOwned}`, 226, 142, {
       color: EMERALD_PALETTE.emeraldDeep,
       align: 'right',
     });

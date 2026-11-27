@@ -305,8 +305,11 @@ export class TrainerCardScene implements GameScene<'trainer_card'> {
 
     const activeBadge = HOENN_BADGES[this.selectedBadgeIdx];
     const hasActive = badges.includes(activeBadge.id);
+    const fullFooter = `${activeBadge.name} - ${activeBadge.leader} (${activeBadge.city})`;
     const footer = hasActive
-      ? `${activeBadge.name} - ${activeBadge.leader} (${activeBadge.city})`
+      ? fullFooter.length > 32
+        ? `${activeBadge.name} - ${activeBadge.leader}`
+        : fullFooter
       : `${activeBadge.city} GYM - UNEARNED`;
     drawPixelText(ctx, footer, 120, 135, {
       color: hasActive ? EMERALD_PALETTE.emeraldDeep : '#706c60',

@@ -30,6 +30,7 @@ import {
   drawStatusBadge,
   drawTypeBadge,
   drawWindow,
+  measurePixelText,
   renderPokemonSprite,
   wrapPixelText,
 } from './primitives';
@@ -813,6 +814,7 @@ export class PartyScene implements GameScene<'party'> {
       barW: number,
       curHp: number,
       maxHp: number,
+      barH: number = 2,
     ): void => {
       const ratio = Math.max(0, Math.min(1, curHp / Math.max(1, maxHp)));
       let fillW = Math.round(barW * ratio);
@@ -826,7 +828,7 @@ export class PartyScene implements GameScene<'party'> {
             : EMERALD_PALETTE.hpGreen;
       const hi = ratio <= 0.2 ? '#f88878' : ratio <= 0.5 ? '#f8e878' : '#78f898';
       ctx.fillStyle = color;
-      ctx.fillRect(barX, barY, fillW, 3);
+      ctx.fillRect(barX, barY, fillW, barH);
       ctx.fillStyle = hi;
       ctx.fillRect(barX, barY, fillW, 1);
     };
@@ -871,26 +873,35 @@ export class PartyScene implements GameScene<'party'> {
           { shiny: lead.shiny },
         );
       }
+      const leadTeach = this.getTeachStatusLabel(lead);
       if (hasEmeraldPartyUi) {
-        drawPixelText(
-          ctx,
-          getPokemonDisplayName(lead, this.context.data).slice(0, 8),
-          35,
-          22,
-          { color: '#ffffff', shadowColor: '#303840' },
-        );
-        drawPixelText(ctx, `Lv${lead.level}`, 35, 34, {
+        const leadName = getPokemonDisplayName(lead, this.context.data).slice(0, 7);
+        const lvLabel = `Lv${lead.level}`;
+        drawPixelText(ctx, leadName, 35, 21, {
           color: '#ffffff',
           shadowColor: '#303840',
         });
-        drawGenderSymbol(ctx, lead.gender, 73, 34);
-        drawSlotHpFill(28, 50, 46, lead.currentHp, lead.stats.hp);
-        drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 79, 55, {
+        drawPixelText(ctx, lvLabel, 35, 33, {
           color: '#ffffff',
           shadowColor: '#303840',
-          align: 'right',
         });
-        drawStatusBadge(ctx, lead.status, 8, 55);
+        drawGenderSymbol(ctx, lead.gender, 35 + measurePixelText(lvLabel) + 1, 33);
+        // Track inside party_slot_main.png (at 4,16): x=24..71 (48px), y=36..37 (2px)
+        drawSlotHpFill(28, 52, 48, lead.currentHp, lead.stats.hp, 2);
+        if (leadTeach) {
+          drawPixelText(ctx, leadTeach, 76, 57, {
+            color: leadTeach === 'ABLE' ? '#90ffa8' : '#ff9890',
+            shadowColor: '#303840',
+            align: 'right',
+          });
+        } else {
+          drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 76, 57, {
+            color: '#ffffff',
+            shadowColor: '#303840',
+            align: 'right',
+          });
+        }
+        drawStatusBadge(ctx, lead.status, 8, 56);
       } else {
         drawPixelText(
           ctx,
@@ -911,14 +922,21 @@ export class PartyScene implements GameScene<'party'> {
         drawStatusBadge(ctx, lead.status, 10, 66);
       }
       if (lead.heldItemId) {
-        drawPixelText(ctx, 'ITM', hasEmeraldPartyUi ? 26 : 84, hasEmeraldPartyUi ? 62 : 67, {
-          color: '#f8e058',
-          shadowColor: '#303840',
-          align: hasEmeraldPartyUi ? 'left' : 'right',
-        });
+        if (hasEmeraldPartyUi) {
+          // Small held-item badge tucked in bottom-right corner of sprite without overlapping HP
+          ctx.fillStyle = '#283038';
+          ctx.fillRect(25, 39, 7, 7);
+          ctx.fillStyle = '#f8e058';
+          ctx.fillRect(26, 40, 5, 5);
+        } else {
+          drawPixelText(ctx, 'ITM', 84, 67, {
+            color: '#f8e058',
+            shadowColor: '#303840',
+            align: 'right',
+          });
+        }
       }
-      const leadTeach = this.getTeachStatusLabel(lead);
-      if (leadTeach) {
+      if (leadTeach && !hasEmeraldPartyUi) {
         drawPixelText(ctx, leadTeach, 80, 67, {
           color:
             leadTeach === 'ABLE'
@@ -989,47 +1007,59 @@ export class PartyScene implements GameScene<'party'> {
           );
         }
         const nameX = hasEmeraldPartyUi ? 114 : iconImg ? 122 : 107;
-        drawPixelText(
-          ctx,
-          getPokemonDisplayName(mon, this.context.data).slice(0, hasEmeraldPartyUi ? 7 : iconImg ? 7 : 9),
-          nameX,
-          ry + 5,
-          {
-            color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.textDark,
-            shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
-          },
+        const slotName = getPokemonDisplayName(mon, this.context.data).slice(
+          0,
+          hasEmeraldPartyUi ? 7 : iconImg ? 7 : 9,
         );
-        drawPixelText(ctx, `Lv${mon.level}`, nameX, ry + 14, {
+        const lvLabel = `Lv${mon.level}`;
+        const teachLabel = this.getTeachStatusLabel(mon);
+        drawPixelText(ctx, slotName, nameX, ry + 4, {
+          color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.textDark,
+          shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
+        });
+        drawPixelText(ctx, lvLabel, nameX, ry + 14, {
           color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.emeraldDeep,
           shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
         });
-        drawGenderSymbol(ctx, mon.gender, nameX + 26, ry + 14);
+        drawGenderSymbol(ctx, mon.gender, nameX + measurePixelText(slotName) + 1, ry + 4);
         if (hasEmeraldPartyUi) {
-          drawSlotHpFill(179, ry + 10, 46, mon.currentHp, mon.stats.hp);
-          drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 229, ry + 15, {
-            color: '#ffffff',
-            shadowColor: '#303840',
-            align: 'right',
-          });
+          // Track inside party_slot_wide.png (at 90,ry): x=88..135 (48px), y=11..12 (2px)
+          drawSlotHpFill(178, ry + 11, 48, mon.currentHp, mon.stats.hp, 2);
+          if (teachLabel) {
+            drawPixelText(ctx, teachLabel, 226, ry + 14, {
+              color: teachLabel === 'ABLE' ? '#90ffa8' : '#ff9890',
+              shadowColor: '#303840',
+              align: 'right',
+            });
+          } else {
+            drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 226, ry + 14, {
+              color: '#ffffff',
+              shadowColor: '#303840',
+              align: 'right',
+            });
+          }
+          if (mon.status !== 'none') {
+            drawStatusBadge(ctx, mon.status, 141, ry + 13);
+          }
         } else {
           drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
-          drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
-            color: EMERALD_PALETTE.textDark,
-            align: 'right',
-          });
-        }
-        if (mon.status !== 'none') {
-          drawStatusBadge(ctx, mon.status, 146, ry + 12);
-        }
-        const teachLabel = this.getTeachStatusLabel(mon);
-        if (teachLabel) {
-          drawPixelText(ctx, teachLabel, 230, ry + 5, {
-            color:
-              teachLabel === 'ABLE'
-                ? EMERALD_PALETTE.emeraldDeep
-                : EMERALD_PALETTE.textRed,
-            align: 'right',
-          });
+          if (teachLabel) {
+            drawPixelText(ctx, teachLabel, 230, ry + 14, {
+              color:
+                teachLabel === 'ABLE'
+                  ? EMERALD_PALETTE.emeraldDeep
+                  : EMERALD_PALETTE.textRed,
+              align: 'right',
+            });
+          } else {
+            drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
+              color: EMERALD_PALETTE.textDark,
+              align: 'right',
+            });
+          }
+          if (mon.status !== 'none') {
+            drawStatusBadge(ctx, mon.status, 140, ry + 12);
+          }
         }
       }
     }

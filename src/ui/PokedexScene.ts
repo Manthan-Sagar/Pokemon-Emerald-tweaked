@@ -199,42 +199,42 @@ export class PokedexScene implements GameScene<'pokedex'> {
     ctx.fillStyle = '#a82028';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
 
-    drawWindow(ctx, 4, 4, 232, 20, { style: 'standard', fill: '#f8f0f0' });
+    drawWindow(ctx, 4, 4, 232, 22, { style: 'standard', fill: '#f8f0f0' });
     const dexLabel = (species.hoennDexNumber ?? species.dexNumber)
       .toString()
       .padStart(3, '0');
-    drawPixelText(ctx, `No.${dexLabel} ${species.name.toUpperCase()}`, 12, 10, {
+    drawPixelText(ctx, `No.${dexLabel} ${species.name.toUpperCase()}`, 12, 11, {
       color: EMERALD_PALETTE.textDark,
     });
-    drawPixelText(ctx, caught ? 'CAUGHT' : 'SEEN', 228, 10, {
+    drawPixelText(ctx, caught ? 'CAUGHT' : 'SEEN', 228, 11, {
       color: caught ? EMERALD_PALETTE.emeraldDeep : EMERALD_PALETTE.textRed,
       align: 'right',
     });
 
     // Sprite preview
-    drawWindow(ctx, 4, 26, 82, 74, { style: 'standard' });
+    drawWindow(ctx, 4, 28, 82, 74, { style: 'standard' });
     renderPokemonSprite(
       ctx,
       this.context.sprites,
       species,
       species.id,
       20,
-      30,
+      32,
       48,
       { shiny: this.showShiny },
     );
-    drawTypeBadge(ctx, species.types[0], 8, 84, 35);
+    drawTypeBadge(ctx, species.types[0], 10, 85, 33);
     if (species.types[1]) {
-      drawTypeBadge(ctx, species.types[1], 46, 84, 35);
+      drawTypeBadge(ctx, species.types[1], 45, 85, 33);
     }
 
     // Stats & Category
-    drawWindow(ctx, 88, 26, 148, 74, { style: 'standard' });
+    drawWindow(ctx, 88, 28, 148, 74, { style: 'standard' });
     drawPixelText(
       ctx,
       (species.category ?? 'POKéMON').toUpperCase().slice(0, 20),
       95,
-      32,
+      34,
       { color: EMERALD_PALETTE.emeraldDeep },
     );
     const s = species.baseStats;
@@ -248,24 +248,24 @@ export class PokedexScene implements GameScene<'pokedex'> {
     ];
     for (let i = 0; i < rows.length; i++) {
       const [label, val, color] = rows[i];
-      const ry = 43 + i * 9;
+      const ry = 44 + i * 8;
       drawPixelText(ctx, label, 95, ry, { color: EMERALD_PALETTE.textDark });
       ctx.fillStyle = '#d0d8e0';
       ctx.fillRect(118, ry + 1, 84, 5);
       ctx.fillStyle = color;
       ctx.fillRect(118, ry + 1, Math.min(84, Math.round((val / 160) * 84)), 5);
-      drawPixelText(ctx, `${val}`, 228, ry, {
+      drawPixelText(ctx, `${val}`, 227, ry, {
         color: EMERALD_PALETTE.textDark,
         align: 'right',
       });
     }
 
     // Lore description
-    drawWindow(ctx, 4, 102, 232, 54, { style: 'emerald', fill: '#f8f8f4' });
+    drawWindow(ctx, 4, 104, 232, 52, { style: 'emerald', fill: '#f8f8f4' });
     const lines = wrapPixelText(species.pokedexEntry, 35);
-    drawPixelText(ctx, lines[0] ?? '', 12, 110, { color: EMERALD_PALETTE.textDark });
+    drawPixelText(ctx, lines[0] ?? '', 12, 111, { color: EMERALD_PALETTE.textDark });
     drawPixelText(ctx, lines[1] ?? '', 12, 123, { color: EMERALD_PALETTE.textDark });
-    drawPixelText(ctx, lines[2] ?? '', 12, 136, { color: EMERALD_PALETTE.borderMid });
+    drawPixelText(ctx, lines[2] ?? '', 12, 135, { color: EMERALD_PALETTE.borderMid });
   }
 
   render(ctx: CanvasRenderingContext2D): void {
@@ -311,9 +311,9 @@ export class PokedexScene implements GameScene<'pokedex'> {
         38,
         52,
       );
-      drawTypeBadge(ctx, highlighted.types[0], 10, 98, 34);
+      drawTypeBadge(ctx, highlighted.types[0], 10, 98, 33);
       if (highlighted.types[1]) {
-        drawTypeBadge(ctx, highlighted.types[1], 46, 98, 34);
+        drawTypeBadge(ctx, highlighted.types[1], 45, 98, 33);
       }
     } else {
       drawPixelText(ctx, '?', 45, 68, {
@@ -343,21 +343,21 @@ export class PokedexScene implements GameScene<'pokedex'> {
         const seen = seenList.includes(sp.id) || caught;
 
         if (selected) {
-          drawCursorArrow(ctx, 93, ry);
+          drawCursorArrow(ctx, 94, ry);
         }
         const num = (sp.hoennDexNumber ?? sp.dexNumber)
           .toString()
           .padStart(3, '0');
-        drawPixelText(ctx, num, 102, ry, {
+        drawPixelText(ctx, num, 103, ry, {
           color: EMERALD_PALETTE.borderMid,
         });
         if (caught) {
-          drawFallbackPokeball(ctx, 'poke_ball', 128, ry + 3, 4);
+          drawFallbackPokeball(ctx, 'poke_ball', 127, ry + 3, 4);
         }
         drawPixelText(
           ctx,
           seen ? sp.name.toUpperCase().slice(0, 12) : '-----',
-          136,
+          135,
           ry,
           {
             color: selected ? EMERALD_PALETTE.textRed : EMERALD_PALETTE.textDark,
@@ -366,9 +366,9 @@ export class PokedexScene implements GameScene<'pokedex'> {
       }
       drawScrollArrows(
         ctx,
-        226,
-        32,
-        122,
+        223,
+        34,
+        120,
         this.scrollOffset > 0,
         end < this.speciesList.length,
         this.timerMs,

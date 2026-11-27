@@ -13,6 +13,7 @@ import {
   drawGenderSymbol,
   drawPixelText,
   drawWindow,
+  measurePixelText,
   renderPokemonSprite,
 } from './primitives';
 import { getPokemonDisplayName, safePlaySfx, type UiContext } from './types';
@@ -459,13 +460,17 @@ export class PcBoxScene implements GameScene<'pc'> {
     drawWindow(ctx, 4, 116, 232, 40, { style: 'hud' });
     if (this.holdingMon) {
       const heldName = getPokemonDisplayName(this.holdingMon.pokemon, this.context.data);
-      drawPixelText(ctx, `HOLDING: ${heldName} (A: PLACE  B: CANCEL)`, 12, 132, {
+      drawPixelText(ctx, `HOLDING: ${heldName}`, 12, 123, {
         color: EMERALD_PALETTE.textBlue,
+      });
+      drawPixelText(ctx, 'A: PLACE   B: CANCEL', 12, 138, {
+        color: EMERALD_PALETTE.textDark,
       });
     } else {
       const inspected = this.getInspectedPokemon();
       if (inspected) {
         const sp = this.context.data.getSpecies(inspected.speciesId);
+        const inspectedName = getPokemonDisplayName(inspected, this.context.data);
         renderPokemonSprite(
           ctx,
           this.context.sprites,
@@ -478,12 +483,12 @@ export class PcBoxScene implements GameScene<'pc'> {
         );
         drawPixelText(
           ctx,
-          getPokemonDisplayName(inspected, this.context.data),
+          inspectedName,
           48,
           124,
           { color: EMERALD_PALETTE.textDark },
         );
-        drawGenderSymbol(ctx, inspected.gender, 136, 124);
+        drawGenderSymbol(ctx, inspected.gender, 48 + measurePixelText(inspectedName) + 2, 124);
         drawPixelText(ctx, `Lv${inspected.level}`, 48, 137, {
           color: EMERALD_PALETTE.emeraldDeep,
         });
@@ -491,7 +496,10 @@ export class PcBoxScene implements GameScene<'pc'> {
           color: EMERALD_PALETTE.textDark,
         });
       } else {
-        drawPixelText(ctx, 'EMPTY SLOT - SELECT: NEXT BOX, B: EXIT', 12, 132, {
+        drawPixelText(ctx, 'EMPTY SLOT', 12, 123, {
+          color: EMERALD_PALETTE.borderMid,
+        });
+        drawPixelText(ctx, 'SELECT: NEXT BOX   B: EXIT', 12, 138, {
           color: EMERALD_PALETTE.borderMid,
         });
       }

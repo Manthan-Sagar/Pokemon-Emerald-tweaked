@@ -306,16 +306,35 @@ export class IntroScene implements GameScene<'intro'> {
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
     ctx.fillStyle = '#509880';
     ctx.fillRect(0, 18, GBA_WIDTH, 92);
-    ctx.fillStyle = '#70b898';
-    ctx.fillRect(0, 44, GBA_WIDTH, 52);
+    ctx.fillStyle = '#68b090';
+    ctx.fillRect(0, 40, GBA_WIDTH, 56);
 
-    // Clean emerald-cream spotlight oval under Prof. Birch & Lotad
-    ctx.fillStyle = '#98d8b8';
-    ctx.fillRect(68, 76, 108, 16);
-    ctx.fillStyle = '#d8f4e4';
-    ctx.fillRect(74, 78, 96, 12);
-    ctx.fillStyle = '#f0fcf4';
-    ctx.fillRect(82, 80, 80, 8);
+    // Authentic pixel-stepped oval platform/spotlight under Prof. Birch & Lotad
+    const drawPixelOval = (
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      color: string,
+    ): void => {
+      ctx.fillStyle = color;
+      for (let dy = -ry; dy <= ry; dy++) {
+        const norm = dy / (ry + 0.5);
+        const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - norm * norm)));
+        if (span > 0) {
+          ctx.fillRect(cx - span, cy + dy, span * 2, 1);
+        }
+      }
+    };
+
+    drawPixelOval(124, 84, 60, 13, '#488870');
+    drawPixelOval(124, 83, 56, 11, '#98d8b8');
+    drawPixelOval(124, 83, 47, 8, '#c8eed8');
+    drawPixelOval(124, 83, 36, 5, '#eefcf4');
+
+    // Subtle ground shadows beneath Birch and Lotad
+    drawPixelOval(112, 85, 16, 3, '#78b898');
+    drawPixelOval(146, 85, 12, 3, '#78b898');
 
     const birchImg = canDrawEmeraldImage(ctx)
       ? getEmeraldAsset('intro/birch.png')

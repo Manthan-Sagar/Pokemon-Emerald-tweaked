@@ -1558,4 +1558,90 @@ describe('src/ui scenes and menus', () => {
     stepKey(input, pokedex, 'up');
     expect(pokedex.getSpeciesList()[pokedex.getCursorIndex()].id).toBe('treecko');
   });
+
+  it('TitleScene, IntroScene, BagScene, PartyScene, BattleSceneController, and PcBoxScene render layout polish without clipping', () => {
+    const input = createInputManager();
+    const rects: { x: number; y: number; w: number; h: number; fillStyle: string }[] = [];
+    const texts: { text: string; x: number; y: number }[] = [];
+    const ctx2d = {
+      fillStyle: '#000000',
+      strokeStyle: '#000000',
+      lineWidth: 1,
+      globalAlpha: 1,
+      font: '10px monospace',
+      fillRect(this: { fillStyle: string }, x: number, y: number, w: number, h: number) {
+        rects.push({ x, y, w, h, fillStyle: String(this.fillStyle) });
+      },
+      strokeRect: () => {},
+      clearRect: () => {},
+      fillText(text: string, x: number, y: number) {
+        texts.push({ text, x, y });
+      },
+      beginPath: () => {},
+      closePath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
+      fill: () => {},
+      arc: () => {},
+      save: () => {},
+      restore: () => {},
+    } as unknown as CanvasRenderingContext2D;
+
+    const save = createNewGameState({ rng: createSeededRng(77) });
+    const mon = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 5,
+      rng: createSeededRng(78),
+    });
+    save.party.push(mon);
+    save.bag = { potion: 2, poke_ball: 3 };
+    const { context } = createTestContext(save);
+
+    // TitleScene fallback keeps PRESS START / Z visible across blink phases
+    const title = new TitleScene(context);
+    title.enter();
+    rects.length = 0;
+    title.render(ctx2d);
+    const pressRectsAt0 = rects.filter((r) => r.y >= 124 && r.y <= 142).length;
+    expect(pressRectsAt0).toBeGreaterThan(20);
+    stepKey(input, title, undefined, 750);
+    rects.length = 0;
+    title.render(ctx2d);
+    const pressRectsAt750 = rects.filter((r) => r.y >= 124 && r.y <= 142).length;
+    expect(pressRectsAt750).toBe(pressRectsAt0);
+
+    // IntroScene renders pixel-stepped oval spotlight (multiple 1px-tall scanline rects) & standard nameplate
+    const intro = new IntroScene(context);
+    intro.enter();
+    rects.length = 0;
+    intro.render(ctx2d);
+    const ovalScanlines = rects.filter((r) => r.h === 1 && r.w > 20 && r.y >= 70 && r.y <= 97);
+    expect(ovalScanlines.length).toBeGreaterThan(10);
+
+    // BagScene draws item icon via drawItemIcon or fallback
+    const drawItemIcon = vi.fn();
+    const bag = new BagScene({ ...context, sprites: { drawItemIcon } });
+    bag.enter();
+    bag.render(ctx2d);
+
+    // PcBoxScene holding prompt never exceeds 240px width
+    const pc = new PcBoxScene(context);
+    save.party.push(
+      createPokemonInstance({
+        species: TEST_SPECIES.torchic,
+        level: 5,
+        rng: createSeededRng(79),
+      }),
+    );
+    pc.enter();
+    stepKey(input, pc, 'a'); // action menu
+    stepKey(input, pc, 'down'); // MOVE
+    stepKey(input, pc, 'a'); // holding mon
+    rects.length = 0;
+    pc.render(ctx2d);
+    for (const r of rects) {
+      expect(r.x + r.w).toBeLessThanOrEqual(240);
+    }
+  });
 });

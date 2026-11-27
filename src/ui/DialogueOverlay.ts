@@ -400,10 +400,10 @@ export class DialogueOverlay implements GameScene<'dialogue'> {
 
     if (this.options.speaker && this.options.speaker.trim().length > 0) {
       const label = this.options.speaker.toUpperCase();
-      const tagW = Math.max(48, measurePixelText(label) + 14);
-      drawWindow(ctx, boxX + 2, boxY - 14, tagW, 15, { style: 'emerald' });
-      drawPixelText(ctx, label, boxX + 9, boxY - 10, {
-        color: EMERALD_PALETTE.emeraldDeep,
+      const tagW = Math.max(48, measurePixelText(label) + 18);
+      drawWindow(ctx, boxX + 2, boxY - 15, tagW, 16, { style: 'standard' });
+      drawPixelText(ctx, label, boxX + 11, boxY - 11, {
+        color: EMERALD_PALETTE.textDark,
       });
     }
 

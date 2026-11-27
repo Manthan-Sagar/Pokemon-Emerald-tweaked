@@ -33,6 +33,7 @@ import {
   drawStatusBadge,
   drawTypeBadge,
   drawWindow,
+  measurePixelText,
   renderPokemonSprite,
 } from './primitives';
 import {
@@ -1122,27 +1123,27 @@ export class BattleSceneController implements GameScene<'battle'> {
       if (enemyBoxImg) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(enemyBoxImg, 12, 14);
-        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 10);
-        drawPixelText(ctx, eName, 17, 20, { color: EMERALD_PALETTE.textDark });
-        drawGenderSymbol(ctx, eMon.gender, 73, 20);
-        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 99, 20, {
+        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 8);
+        drawPixelText(ctx, eName, 16, 19, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, eMon.gender, 16 + measurePixelText(eName) + 1, 19);
+        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 100, 19, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
 
         if (this.enemyVisual.status !== 'none') {
-          drawStatusBadge(ctx, this.enemyVisual.status, 17, 30);
+          drawStatusBadge(ctx, this.enemyVisual.status, 16, 28);
         } else if (
           this.battleState.config.type === 'wild' &&
           save?.pokedexCaught.includes(eMon.speciesId)
         ) {
-          drawFallbackPokeball(ctx, 'poke_ball', 21, 34, 3);
+          drawFallbackPokeball(ctx, 'poke_ball', 20, 32, 3);
         }
 
         drawHpBar(
           ctx,
-          36,
-          31,
+          38,
+          29,
           46,
           this.enemyVisual.displayedHp,
           this.enemyVisual.maxHp,
@@ -1150,9 +1151,9 @@ export class BattleSceneController implements GameScene<'battle'> {
         );
       } else {
         drawWindow(ctx, 6, 6, 108, 30, { style: 'hud' });
-        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 10);
+        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 8);
         drawPixelText(ctx, eName, 12, 11, { color: EMERALD_PALETTE.textDark });
-        drawGenderSymbol(ctx, eMon.gender, 76, 11);
+        drawGenderSymbol(ctx, eMon.gender, 12 + measurePixelText(eName) + 1, 11);
         drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 108, 11, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
@@ -1170,7 +1171,7 @@ export class BattleSceneController implements GameScene<'battle'> {
         drawHpBar(
           ctx,
           36,
-          24,
+          23,
           56,
           this.enemyVisual.displayedHp,
           this.enemyVisual.maxHp,
@@ -1198,22 +1199,22 @@ export class BattleSceneController implements GameScene<'battle'> {
       if (playerBoxImg) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(playerBoxImg, 128, 72);
-        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 10);
-        drawPixelText(ctx, pName, 141, 78, { color: EMERALD_PALETTE.textDark });
-        drawGenderSymbol(ctx, pMon.gender, 196, 78);
-        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 223, 78, {
+        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 8);
+        drawPixelText(ctx, pName, 141, 77, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, pMon.gender, 141 + measurePixelText(pName) + 1, 77);
+        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 224, 77, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
 
         if (this.playerVisual.status !== 'none') {
-          drawStatusBadge(ctx, this.playerVisual.status, 140, 88);
+          drawStatusBadge(ctx, this.playerVisual.status, 139, 86);
         }
 
         drawHpBar(
           ctx,
-          160,
-          89,
+          161,
+          87,
           46,
           this.playerVisual.displayedHp,
           this.playerVisual.maxHp,
@@ -1224,12 +1225,13 @@ export class BattleSceneController implements GameScene<'battle'> {
           ctx,
           `${shownHp}/${this.playerVisual.maxHp}`,
           223,
-          96,
+          94,
           { color: EMERALD_PALETTE.textDark, align: 'right' },
         );
 
-        // Fill directly inside healthbox_player.png's baked EXP track (x=160..223, y=107..108)
-        const expFillW = Math.round(64 * expRatio);
+        // Fill strictly inside healthbox_player.png's baked EXP track (x=160..223, y=107..108)
+        const expFillW =
+          expRatio > 0 ? Math.max(1, Math.min(64, Math.round(64 * expRatio))) : 0;
         if (expFillW > 0) {
           ctx.fillStyle = EMERALD_PALETTE.expBlue;
           ctx.fillRect(160, 107, expFillW, 2);
@@ -1238,22 +1240,22 @@ export class BattleSceneController implements GameScene<'battle'> {
         }
       } else {
         drawWindow(ctx, 122, 68, 114, 41, { style: 'hud' });
-        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 10);
+        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 8);
         drawPixelText(ctx, pName, 128, 73, { color: EMERALD_PALETTE.textDark });
-        drawGenderSymbol(ctx, pMon.gender, 194, 73);
+        drawGenderSymbol(ctx, pMon.gender, 128 + measurePixelText(pName) + 1, 73);
         drawPixelText(ctx, `Lv${this.playerVisual.level}`, 230, 73, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
 
         if (this.playerVisual.status !== 'none') {
-          drawStatusBadge(ctx, this.playerVisual.status, 128, 83);
+          drawStatusBadge(ctx, this.playerVisual.status, 128, 82);
         }
 
         drawHpBar(
           ctx,
           152,
-          84,
+          83,
           62,
           this.playerVisual.displayedHp,
           this.playerVisual.maxHp,
@@ -1264,15 +1266,15 @@ export class BattleSceneController implements GameScene<'battle'> {
           ctx,
           `${shownHp}/${this.playerVisual.maxHp}`,
           228,
-          92,
+          91,
           { color: EMERALD_PALETTE.textDark, align: 'right' },
         );
 
-        drawPixelText(ctx, 'EXP', 128, 101, {
+        drawPixelText(ctx, 'EXP', 128, 100, {
           color: '#e8a020',
           shadowColor: null,
         });
-        drawExpBar(ctx, 150, 102, 78, expRatio);
+        drawExpBar(ctx, 150, 101, 78, expRatio);
       }
     }
   }
@@ -1283,15 +1285,19 @@ export class BattleSceneController implements GameScene<'battle'> {
     const pName = pMon ? getPokemonDisplayName(pMon, this.context.data) : 'POKéMON';
 
     if (this.uiMode === 'command') {
-      // Authentic Emerald dark slate-teal battle prompt bar with gold-amber rim
+      // Authentic Emerald GBA double-bevel dark slate-teal battle prompt bar + standard command box
       ctx.fillStyle = '#283038';
       ctx.fillRect(0, 112, GBA_WIDTH, 48);
-      drawWindow(ctx, 2, 113, 122, 45, {
+      drawWindow(ctx, 2, 113, 123, 45, {
         style: 'dark',
         fill: '#284858',
         borderOuter: '#d89830',
         borderInner: '#7898a8',
       });
+      // Outer dark pixel rim around left box to match right GBA double-bevel frame
+      ctx.fillStyle = '#486070';
+      ctx.fillRect(5, 116, 117, 1);
+      ctx.fillRect(5, 154, 117, 1);
       drawPixelText(ctx, 'What will', 10, 122, {
         color: '#f8f8f8',
         shadowColor: '#182830',
@@ -1301,12 +1307,12 @@ export class BattleSceneController implements GameScene<'battle'> {
         shadowColor: '#182830',
       });
 
-      drawWindow(ctx, 126, 113, 112, 45, { style: 'standard' });
+      drawWindow(ctx, 127, 113, 111, 45, { style: 'standard' });
       const coords = [
         [136, 122],
-        [186, 122],
+        [191, 122],
         [136, 138],
-        [186, 138],
+        [191, 138],
       ] as const;
       for (let i = 0; i < ROOT_COMMANDS.length; i++) {
         const [cx, cy] = coords[i];
@@ -1321,11 +1327,13 @@ export class BattleSceneController implements GameScene<'battle'> {
     }
 
     if (this.uiMode === 'fight' && pMon) {
-      drawWindow(ctx, 2, 112, 154, 46, { style: 'standard' });
+      ctx.fillStyle = '#283038';
+      ctx.fillRect(0, 112, GBA_WIDTH, 48);
+      drawWindow(ctx, 2, 113, 154, 45, { style: 'standard' });
       const moveCoords = [
-        [12, 122],
+        [13, 122],
         [86, 122],
-        [12, 138],
+        [13, 138],
         [86, 138],
       ] as const;
       for (let i = 0; i < 4; i++) {
@@ -1347,7 +1355,7 @@ export class BattleSceneController implements GameScene<'battle'> {
       const moveData = activeSlot
         ? this.context.data.getMove(activeSlot.moveId)
         : undefined;
-      drawWindow(ctx, 158, 112, 80, 46, { style: 'hud' });
+      drawWindow(ctx, 158, 113, 80, 45, { style: 'hud' });
       if (activeSlot && moveData) {
         drawPixelText(ctx, `PP ${activeSlot.pp}/${activeSlot.maxPp}`, 165, 119, {
           color:
@@ -1366,9 +1374,11 @@ export class BattleSceneController implements GameScene<'battle'> {
     }
 
     // Playing / Level-up / Ended
+    ctx.fillStyle = '#283038';
+    ctx.fillRect(0, 112, GBA_WIDTH, 48);
     if (this.activeStep?.type === 'level_up' && this.activeStep.levelUpData) {
       const { newLevel, statDeltas, statsAfter } = this.activeStep.levelUpData;
-      drawWindow(ctx, 2, 112, 236, 46, { style: 'emerald' });
+      drawWindow(ctx, 2, 113, 236, 45, { style: 'emerald' });
       drawPixelText(
         ctx,
         `${pName} grew to Lv. ${newLevel}!`,

@@ -317,10 +317,17 @@ export class TitleScene implements GameScene<'title'> {
         // Glossy EMERALD VERSION crystal badge
         ctx.drawImage(emeraldImg, 74, 54);
 
-        // Blinking PRESS START
-        if (Math.floor(this.timerMs / 500) % 2 === 0) {
-          ctx.drawImage(pressImg, 40, 114);
-        }
+        // Always-legible PRESS START below EMERALD VERSION and above copyright with crisp GBA pulse
+        const pressY = 128;
+        const pulsePhase = (this.timerMs % 960) / 960;
+        const pressAlpha = pulsePhase < 0.72 ? 1 : 0.65;
+        const prevAlpha = ctx.globalAlpha;
+        ctx.fillStyle = 'rgba(4, 21, 14, 0.45)';
+        ctx.fillRect(72, pressY - 1, 96, 10);
+        ctx.globalAlpha = pressAlpha;
+        ctx.drawImage(pressImg, 40, pressY);
+        ctx.globalAlpha = prevAlpha;
+
         if (copyImg) {
           ctx.drawImage(copyImg, 40, 146);
         }
@@ -354,18 +361,17 @@ export class TitleScene implements GameScene<'title'> {
       align: 'center',
     });
 
-    // Blinking Press Start prompt
-    if (Math.floor(this.timerMs / 450) % 2 === 0) {
-      drawWindow(ctx, 48, 126, 144, 18, {
-        style: 'dark',
-        fill: '#0b261b',
-      });
-      drawPixelText(ctx, 'PRESS START / Z', 120, 132, {
-        color: '#f8f8f8',
-        shadowColor: '#071a12',
-        align: 'center',
-      });
-    }
+    // Crisp pulsing Press Start prompt (kept visible at all times for legibility)
+    const pulseBright = (this.timerMs % 900) < 620;
+    drawWindow(ctx, 48, 124, 144, 18, {
+      style: 'dark',
+      fill: '#0b261b',
+    });
+    drawPixelText(ctx, 'PRESS START / Z', 120, 130, {
+      color: pulseBright ? '#f8f8f8' : '#88d8b0',
+      shadowColor: '#071a12',
+      align: 'center',
+    });
 
     drawPixelText(ctx, 'HOENN EDITION 240x160', 120, 149, {
       color: '#78b898',

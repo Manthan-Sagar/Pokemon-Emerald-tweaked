@@ -15,6 +15,7 @@ import { PartyScene } from './PartyScene';
 import {
   EMERALD_PALETTE,
   drawCursorArrow,
+  drawFallbackItemIcon,
   drawPixelText,
   drawScrollArrows,
   drawWindow,
@@ -591,28 +592,47 @@ export class BagScene implements GameScene<'bag'> {
     }
 
     const pocket = this.getActivePocket();
+    const entries = this.getItemsInPocket();
+    const selectedSlot = entries[this.cursorIndex];
 
     if (hasEmeraldBagUi && bagImg) {
-      // Pocket title inside top-left yellow banner (x=24..103, y=8..23)
-      drawPixelText(ctx, POCKET_TITLES[pocket], 64, 12, {
+      // Pocket title centered inside top-left yellow banner (open text area x=24..102, y=10..21)
+      drawPixelText(ctx, POCKET_TITLES[pocket], 63, 12, {
         color: EMERALD_PALETTE.textDark,
         align: 'center',
       });
-      // Active pocket dot indicator (5 dots at y=28)
+      // Active pocket dot indicator aligned on baked 2x2 dots at x=43,51,59,67,75, y=28
       for (let i = 0; i < BAG_POCKETS.length; i++) {
         if (i === this.pocketIndex) {
           ctx.fillStyle = '#e04838';
-          ctx.fillRect(42 + i * 8, 28, 4, 3);
+          ctx.fillRect(43 + i * 8, 28, 2, 2);
         }
       }
-      // Bag sprite to the right of the item-icon box
+      // Native 1:1 64x64 bag sprite centered in x=36..105, y=31..98
       const frame = Math.min(5, this.pocketIndex + 1);
-      ctx.drawImage(bagImg, 0, frame * 64, 64, 64, 38, 33, 54, 54);
-      drawPixelText(ctx, '◀ / ▶', 65, 89, {
+      ctx.drawImage(bagImg, 0, frame * 64, 64, 64, 39, 32, 64, 64);
+
+      // Crisp animated ◀ / ▶ pocket switch arrows flanking the bag
+      const arrowBob = Math.floor(this.timerMs / 280) % 2 === 0 ? 0 : 1;
+      drawPixelText(ctx, '◀', 37 - arrowBob, 59, {
         color: '#ffffff',
         shadowColor: '#303840',
-        align: 'center',
       });
+      drawPixelText(ctx, '▶', 98 + arrowBob, 59, {
+        color: '#ffffff',
+        shadowColor: '#303840',
+      });
+
+      // Item icon inside bottom-left preview box (x=5..34, y=71..97, center=20,84)
+      if (selectedSlot) {
+        if (this.context.sprites?.drawItemIcon) {
+          this.context.sprites.drawItemIcon(ctx, selectedSlot.itemId, 12, 76);
+        } else {
+          drawFallbackItemIcon(ctx, selectedSlot.itemId, selectedSlot.data, 20, 84);
+        }
+      } else {
+        drawFallbackItemIcon(ctx, '__close__', undefined, 20, 84);
+      }
     } else {
       // Left Pocket card & tabs
       drawWindow(ctx, 4, 4, 82, 22, { style: 'emerald' });
@@ -648,10 +668,9 @@ export class BagScene implements GameScene<'bag'> {
       });
     }
 
-    // Right Item list
-    const entries = this.getItemsInPocket();
-    const listX = hasEmeraldBagUi ? 110 : 88;
-    const listTextX = hasEmeraldBagUi ? 121 : 102;
+    // Right Item list (cream panel in bag_bg_*.png spans x=112..231, y=16..143)
+    const listCursorX = hasEmeraldBagUi ? 114 : 92;
+    const listTextX = hasEmeraldBagUi ? 123 : 102;
     const listRightX = hasEmeraldBagUi ? 226 : 226;
     if (!hasEmeraldBagUi) {
       drawWindow(ctx, 88, 4, 148, 98, { style: 'standard' });
@@ -661,15 +680,15 @@ export class BagScene implements GameScene<'bag'> {
     const endRow = Math.min(totalRows, this.scrollOffset + BagScene.VISIBLE_ROWS);
     for (let r = this.scrollOffset; r < endRow; r++) {
       const localIdx = r - this.scrollOffset;
-      const ry = (hasEmeraldBagUi ? 16 : 12) + localIdx * 15;
+      const ry = (hasEmeraldBagUi ? 24 : 12) + localIdx * (hasEmeraldBagUi ? 18 : 15);
       const selected = r === this.cursorIndex;
       if (selected) {
-        drawCursorArrow(ctx, listX + 3, ry);
+        drawCursorArrow(ctx, listCursorX, ry);
       }
 
       if (r < entries.length) {
         const slot = entries[r];
-        const name = getItemDisplayName(slot.itemId, this.context.data).slice(0, 14);
+        const name = getItemDisplayName(slot.itemId, this.context.data).slice(0, 12);
         drawPixelText(ctx, name, listTextX, ry, {
           color: selected ? EMERALD_PALETTE.emeraldDeep : EMERALD_PALETTE.textDark,
         });
@@ -688,16 +707,15 @@ export class BagScene implements GameScene<'bag'> {
 
     drawScrollArrows(
       ctx,
-      226,
-      8,
-      hasEmeraldBagUi ? 142 : 92,
+      hasEmeraldBagUi ? 223 : 225,
+      hasEmeraldBagUi ? 17 : 10,
+      hasEmeraldBagUi ? 133 : 90,
       this.scrollOffset > 0,
       endRow < totalRows,
       this.timerMs,
     );
 
-    // Bottom description window (in bag_bg_*.png, white desc box is x=0..108, y=102..156!)
-    const selectedSlot = entries[this.cursorIndex];
+    // Bottom description window (in bag_bg_*.png, white desc box is x=3..105, y=104..152)
     const desc = selectedSlot?.data?.description
       ? selectedSlot.data.description
       : this.cursorIndex >= entries.length
@@ -705,13 +723,13 @@ export class BagScene implements GameScene<'bag'> {
         : 'Select an item.';
     if (hasEmeraldBagUi) {
       const wrapped = wrapPixelText(desc, 16);
-      drawPixelText(ctx, wrapped[0] ?? '', 8, 110, {
+      drawPixelText(ctx, wrapped[0] ?? '', 7, 109, {
         color: EMERALD_PALETTE.textDark,
       });
-      drawPixelText(ctx, wrapped[1] ?? '', 8, 122, {
+      drawPixelText(ctx, wrapped[1] ?? '', 7, 121, {
         color: EMERALD_PALETTE.textDark,
       });
-      drawPixelText(ctx, wrapped[2] ?? '', 8, 134, {
+      drawPixelText(ctx, wrapped[2] ?? '', 7, 133, {
         color: EMERALD_PALETTE.borderMid,
       });
     } else {

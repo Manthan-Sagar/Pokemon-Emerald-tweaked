@@ -6,6 +6,7 @@ import {
   type EmeraldGlyph,
 } from '../render/emeraldFontData';
 import type {
+  ItemData,
   MoveCategory,
   PokemonGender,
   PokemonType,
@@ -316,8 +317,8 @@ export function drawWindow(
 
   if (style === 'emerald') {
     fill = options.fill ?? EMERALD_PALETTE.windowBg;
-    outer = options.borderOuter ?? '#009878';
-    inner = options.borderInner ?? '#00e898';
+    outer = options.borderOuter ?? '#106848';
+    inner = options.borderInner ?? '#28a878';
     accent = '#d8e8e0';
   } else if (style === 'dark') {
     fill = options.fill ?? EMERALD_PALETTE.windowDarkBg;
@@ -385,7 +386,7 @@ export function drawHpBar(
 
   if (showHpLabel) {
     ctx.fillStyle = '#384048';
-    ctx.fillRect(px, py - 1, 14, 7);
+    ctx.fillRect(px, py - 1, 14, 8);
     drawPixelText(ctx, 'HP', px + 1, py - 1, {
       color: '#f8b838',
       shadowColor: null,
@@ -785,4 +786,141 @@ export function drawScrollArrows(
       shadowColor: null,
     });
   }
+}
+
+/** Draws a crisp Gen 3 pixel-art item icon centered at (cx, cy) for the Bag preview box. */
+export function drawFallbackItemIcon(
+  ctx: CanvasRenderingContext2D,
+  itemId: string,
+  item: ItemData | undefined,
+  cx: number,
+  cy: number,
+): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+
+  if (itemId === '__close__') {
+    // Return arrow icon for CLOSE BAG row
+    ctx.fillStyle = '#283038';
+    ctx.fillRect(x - 6, y - 4, 12, 8);
+    ctx.fillStyle = '#e04838';
+    ctx.fillRect(x - 5, y - 1, 9, 3);
+    ctx.fillRect(x - 3, y - 3, 3, 7);
+    ctx.fillRect(x - 1, y - 5, 2, 11);
+    ctx.fillStyle = '#f8a898';
+    ctx.fillRect(x - 4, y - 1, 7, 1);
+    return;
+  }
+
+  if (item?.pocket === 'pokeballs' || item?.effect.kind === 'pokeball') {
+    drawFallbackPokeball(ctx, itemId, x, y, 7);
+    return;
+  }
+
+  if (item?.pocket === 'tms_hms' || item?.effect.kind === 'tm_hm') {
+    const isHm = item?.effect.kind === 'tm_hm' && item.effect.isHm;
+    const discColor = isHm ? '#68a8f0' : '#d868c8';
+    const rimColor = isHm ? '#3868b0' : '#903888';
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 7, y - 5, 14, 10);
+    ctx.fillRect(x - 5, y - 7, 10, 14);
+    ctx.fillStyle = rimColor;
+    ctx.fillRect(x - 6, y - 4, 12, 8);
+    ctx.fillRect(x - 4, y - 6, 8, 12);
+    ctx.fillStyle = discColor;
+    ctx.fillRect(x - 5, y - 4, 10, 8);
+    ctx.fillRect(x - 3, y - 5, 6, 10);
+    ctx.fillStyle = '#f8f8f8';
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+    return;
+  }
+
+  if (item?.pocket === 'berries') {
+    const body = itemId.includes('oran')
+      ? '#4898f0'
+      : itemId.includes('pecha')
+        ? '#f888b8'
+        : itemId.includes('cheri')
+          ? '#e84838'
+          : itemId.includes('chesto')
+            ? '#6858b8'
+            : '#f0a838';
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 5, y - 4, 10, 10);
+    ctx.fillRect(x - 4, y - 5, 8, 12);
+    ctx.fillStyle = body;
+    ctx.fillRect(x - 4, y - 3, 8, 8);
+    ctx.fillRect(x - 3, y - 4, 6, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 2, y - 2, 2, 2);
+    ctx.fillStyle = '#38a848';
+    ctx.fillRect(x - 2, y - 7, 5, 3);
+    ctx.fillRect(x, y - 8, 3, 2);
+    return;
+  }
+
+  if (item?.pocket === 'key_items') {
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 6, y - 6, 12, 12);
+    ctx.fillStyle = '#f0c030';
+    ctx.fillRect(x - 5, y - 5, 10, 10);
+    ctx.fillStyle = '#fff090';
+    ctx.fillRect(x - 4, y - 4, 4, 4);
+    ctx.fillStyle = '#d84038';
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    return;
+  }
+
+  if (item?.effect.kind === 'evolution_stone') {
+    const gem = itemId.includes('fire')
+      ? '#f06030'
+      : itemId.includes('water')
+        ? '#4898f0'
+        : itemId.includes('thunder')
+          ? '#f8d030'
+          : itemId.includes('leaf')
+            ? '#48b858'
+            : '#c088e8';
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 5, y - 6, 10, 12);
+    ctx.fillStyle = gem;
+    ctx.fillRect(x - 4, y - 5, 8, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 2, y - 3, 2, 4);
+    return;
+  }
+
+  if (item?.effect.kind === 'rare_candy') {
+    ctx.fillStyle = '#202830';
+    ctx.fillRect(x - 6, y - 4, 12, 8);
+    ctx.fillStyle = '#58a8f8';
+    ctx.fillRect(x - 4, y - 3, 8, 6);
+    ctx.fillStyle = '#f8f8f8';
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillRect(x - 6, y - 2, 2, 4);
+    ctx.fillRect(x + 4, y - 2, 2, 4);
+    return;
+  }
+
+  // Medicine / spray / potion bottle default
+  const bottleColor = itemId.includes('hyper')
+    ? '#f068a8'
+    : itemId.includes('super')
+      ? '#e85848'
+      : itemId.includes('max') || itemId.includes('full')
+        ? '#48b868'
+        : itemId.includes('antidote')
+          ? '#f0d038'
+          : '#7868d8';
+  ctx.fillStyle = '#202830';
+  ctx.fillRect(x - 5, y - 3, 10, 10);
+  ctx.fillRect(x - 3, y - 7, 6, 5);
+  ctx.fillStyle = '#e0e8f0';
+  ctx.fillRect(x - 2, y - 6, 4, 3);
+  ctx.fillStyle = bottleColor;
+  ctx.fillRect(x - 4, y - 2, 8, 8);
+  ctx.fillStyle = '#f8f8f8';
+  ctx.fillRect(x - 3, y + 1, 6, 3);
 }

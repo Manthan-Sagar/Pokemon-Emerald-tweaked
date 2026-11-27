@@ -210,15 +210,15 @@ export class MoveLearnScene implements GameScene<'move_learn'> {
       species,
       pokemon.speciesId,
       30,
-      31,
+      29,
       40,
       { shiny: pokemon.shiny },
     );
-    drawPixelText(ctx, monName, 50, 72, {
+    drawPixelText(ctx, monName.slice(0, 10), 50, 70, {
       color: EMERALD_PALETTE.textDark,
       align: 'center',
     });
-    drawPixelText(ctx, `Lv${pokemon.level}`, 50, 82, {
+    drawPixelText(ctx, `Lv${pokemon.level}`, 50, 80, {
       color: EMERALD_PALETTE.emeraldDeep,
       align: 'center',
     });
@@ -230,12 +230,12 @@ export class MoveLearnScene implements GameScene<'move_learn'> {
       const ry = 33 + i * 15;
       const selected = i === this.cursorIndex;
       if (selected) {
-        drawCursorArrow(ctx, 103, ry);
+        drawCursorArrow(ctx, 104, ry);
       }
       drawPixelText(
         ctx,
         getMoveDisplayName(slot.moveId, this.context.data).slice(0, 12),
-        112,
+        113,
         ry,
         {
           color: selected ? EMERALD_PALETTE.textBlue : EMERALD_PALETTE.textDark,
@@ -250,10 +250,10 @@ export class MoveLearnScene implements GameScene<'move_learn'> {
     const cancelIdx = pokemon.moves.length;
     const cancelY = 33 + cancelIdx * 15;
     if (this.cursorIndex === cancelIdx) {
-      drawCursorArrow(ctx, 103, cancelY);
+      drawCursorArrow(ctx, 104, cancelY);
     }
     const newMoveName = getMoveDisplayName(moveId, this.context.data);
-    drawPixelText(ctx, `NEW: ${newMoveName.slice(0, 11)}`, 112, cancelY, {
+    drawPixelText(ctx, `NEW: ${newMoveName.slice(0, 11)}`, 113, cancelY, {
       color: EMERALD_PALETTE.textRed,
     });
 
