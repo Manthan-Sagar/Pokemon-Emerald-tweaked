@@ -915,8 +915,9 @@ interface BuildingCluster {
   by: number;
   bw: number;
   bh: number;
+  isRect: boolean;
   assetKey: string;
-  kind: 'house_red' | 'house_blue' | 'pokecenter' | 'mart' | 'birch_lab' | 'cave_door';
+  kind: 'house_red' | 'house_blue' | 'pokecenter' | 'mart' | 'birch_lab' | 'gym' | 'cave_door';
   doors: { x: number; y: number }[];
 }
 
@@ -944,10 +945,12 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
       let maxX = x;
       let minY = y;
       let maxY = y;
+      let tileCount = 0;
       const doors: { x: number; y: number }[] = [];
 
       while (queue.length > 0) {
         const [cx, cy] = queue.shift()!;
+        tileCount++;
         if (cx < minX) minX = cx;
         if (cx > maxX) maxX = cx;
         if (cy < minY) minY = cy;
@@ -974,7 +977,9 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
 
       const bw = maxX - minX + 1;
       const bh = maxY - minY + 1;
-      let kind: BuildingCluster['kind'] = minX % 2 === 0 ? 'house_red' : 'house_blue';
+      const isRect = tileCount === bw * bh;
+      let kind: BuildingCluster['kind'] =
+        ((minX + minY) & 1) === 0 ? 'house_red' : 'house_blue';
       let assetKey = `tilesets/${kind}.png`;
 
       // Match building graphic to door warp target
@@ -997,7 +1002,12 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
             assetKey = 'tilesets/mart.png';
             break;
           }
-          if (target.includes('lab') || target.includes('devon') || target.includes('museum') || target.includes('gym') || target.includes('school')) {
+          if (target.includes('gym')) {
+            kind = 'gym';
+            assetKey = 'tilesets/birch_lab.png';
+            break;
+          }
+          if (target.includes('lab') || target.includes('devon') || target.includes('museum') || target.includes('school')) {
             kind = 'birch_lab';
             assetKey = 'tilesets/birch_lab.png';
             break;
@@ -1014,7 +1024,7 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
           }
         }
       }
-      clusters.push({ bx: minX, by: minY, bw, bh, assetKey, kind, doors });
+      clusters.push({ bx: minX, by: minY, bw, bh, isRect, assetKey, kind, doors });
     }
   }
 
@@ -1023,15 +1033,10 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
 }
 
 function shouldDrawMonolithicBuilding(cl: BuildingCluster): boolean {
-  if (cl.kind === 'cave_door') return false;
-  if (cl.bh < 3 || cl.bw < 3) return false;
-  if (cl.kind === 'birch_lab' && (cl.bw < 4 || cl.bh < 3)) return false;
-  if (cl.doors.length === 0) return cl.bw >= 4 && cl.bh >= 3;
-  const dRelX = (cl.doors[0].x - cl.bx) / cl.bw;
-  if (cl.kind === 'house_red' || cl.kind === 'house_blue') return dRelX >= 0.15 && dRelX <= 0.78;
-  if (cl.kind === 'pokecenter' || cl.kind === 'mart') return dRelX >= 0.15 && dRelX <= 0.78;
-  if (cl.kind === 'birch_lab') return dRelX >= 0.25 && dRelX <= 0.65;
-  return false;
+  if (!cl.isRect || cl.kind === 'cave_door') return false;
+  if (cl.bw < 4 || cl.bh < 3) return false;
+  // PokéCenter & Mart use 1:1 9-slice composition so Poké Ball emblem, P.C/MART sign, and door align cleanly
+  return cl.kind === 'pokecenter' || cl.kind === 'mart';
 }
 
 function drawMonolithicBuildingCluster(
@@ -1043,47 +1048,102 @@ function drawMonolithicBuildingCluster(
   bwPx: number,
   bhPx: number,
 ): void {
-  const dRelX = cl.doors.length > 0 ? (cl.doors[0].x - cl.bx) / cl.bw : 0.25;
+  // 1:1 9-slice composition for 64x64 PokéCenter & Poké Mart so roofs never stretch,
+  // P.C / MART signs are never mirrored or distorted, and sliding doors match warp tiles.
+  const groundH = 18;
+  const roofTargetH = Math.max(24, bhPx - groundH);
+  const groundY = byPx + bhPx - groundH;
 
-  // house_blue.png has baked door on left (col 1 of 5); flip horizontally when map door is on right
-  if (cl.kind === 'house_blue' && dRelX > 0.45) {
-    ctx.save();
-    ctx.translate(bxPx + bwPx, byPx);
-    ctx.scale(-1, 1);
-    ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, 0, 0, bwPx, bhPx);
-    ctx.restore();
-    return;
+  // 1) Upper roof & Poké Ball emblem band (never horizontally stretched)
+  const midSpan = Math.max(0, bwPx - 32);
+  if (roofTargetH <= 32) {
+    // Compact 3-tile-high building (bh=3, roofTargetH=30):
+    // 8px skylight crown + 20px Poké Ball emblem (y=21..41) + 2px eaves (y=44..46)
+    const capH = 8;
+    const midH = Math.max(12, roofTargetH - capH - 2);
+    const eavesH = Math.max(2, roofTargetH - capH - midH);
+    ctx.drawImage(bImg, 0, 0, 16, capH, bxPx, byPx, 16, capH);
+    ctx.drawImage(bImg, 48, 0, 16, capH, bxPx + bwPx - 16, byPx, 16, capH);
+    ctx.drawImage(bImg, 0, 21, 16, midH, bxPx, byPx + capH, 16, midH);
+    ctx.drawImage(bImg, 48, 21, 16, midH, bxPx + bwPx - 16, byPx + capH, 16, midH);
+    ctx.drawImage(bImg, 0, 44, 16, eavesH, bxPx, byPx + capH + midH, 16, eavesH);
+    ctx.drawImage(bImg, 48, 44, 16, eavesH, bxPx + bwPx - 16, byPx + capH + midH, 16, eavesH);
+    for (let x = 16; x < bwPx - 16; x += 2) {
+      const sw = Math.min(2, bwPx - 16 - x);
+      ctx.drawImage(bImg, 14, 0, sw, capH, bxPx + x, byPx, sw, capH);
+      ctx.drawImage(bImg, 14, 21, sw, midH, bxPx + x, byPx + capH, sw, midH);
+      ctx.drawImage(bImg, 14, 44, sw, eavesH, bxPx + x, byPx + capH + midH, sw, eavesH);
+    }
+    if (midSpan >= 32) {
+      const embX = bxPx + Math.round((bwPx - 32) / 2);
+      ctx.drawImage(bImg, 16, 0, 32, capH, embX, byPx, 32, capH);
+      ctx.drawImage(bImg, 16, 21, 32, midH, embX, byPx + capH, 32, midH);
+      ctx.drawImage(bImg, 16, 44, 32, eavesH, embX, byPx + capH + midH, 32, eavesH);
+    }
+  } else {
+    // 4+ tile-high building (bh=4 -> roofTargetH=46, bh=5 -> roofTargetH=62):
+    // Keep Poké Ball emblem (y=18..46, 28px) at exact 1:1 at bottom of roof, extend skylight above if taller
+    const emblemH = 28;
+    const topH = Math.min(18, roofTargetH - emblemH);
+    const extH = Math.max(0, roofTargetH - topH - emblemH);
+
+    ctx.drawImage(bImg, 0, 0, 16, topH, bxPx, byPx, 16, topH);
+    ctx.drawImage(bImg, 48, 0, 16, topH, bxPx + bwPx - 16, byPx, 16, topH);
+    for (let x = 16; x < bwPx - 16; x += 2) {
+      const sw = Math.min(2, bwPx - 16 - x);
+      ctx.drawImage(bImg, 14, 0, sw, topH, bxPx + x, byPx, sw, topH);
+    }
+    if (extH > 0) {
+      // Repeat vertical skylight rib pattern (y=12..16) cleanly without stretching
+      for (let ey = 0; ey < extH; ey += 4) {
+        const eh = Math.min(4, extH - ey);
+        ctx.drawImage(bImg, 0, 12, 16, eh, bxPx, byPx + topH + ey, 16, eh);
+        ctx.drawImage(bImg, 48, 12, 16, eh, bxPx + bwPx - 16, byPx + topH + ey, 16, eh);
+        for (let x = 16; x < bwPx - 16; x += 4) {
+          const sw = Math.min(4, bwPx - 16 - x);
+          ctx.drawImage(bImg, 28, 12, sw, eh, bxPx + x, byPx + topH + ey, sw, eh);
+        }
+      }
+    }
+    const embY = byPx + topH + extH;
+    ctx.drawImage(bImg, 0, 18, 16, emblemH, bxPx, embY, 16, emblemH);
+    ctx.drawImage(bImg, 48, 18, 16, emblemH, bxPx + bwPx - 16, embY, 16, emblemH);
+    for (let x = 16; x < bwPx - 16; x += 2) {
+      const sw = Math.min(2, bwPx - 16 - x);
+      ctx.drawImage(bImg, 14, 18, sw, emblemH, bxPx + x, embY, sw, emblemH);
+    }
+    if (midSpan >= 32) {
+      const embX = bxPx + Math.round((bwPx - 32) / 2);
+      ctx.drawImage(bImg, 16, 0, 32, topH, embX, byPx, 32, topH);
+      ctx.drawImage(bImg, 16, 18, 32, emblemH, embX, embY, 32, emblemH);
+    }
   }
 
-  // house_red.png has baked door on right (col 3 of 5); flip horizontally when map door is on left
-  if (cl.kind === 'house_red' && dRelX < 0.45) {
-    ctx.save();
-    ctx.translate(bxPx + bwPx, byPx);
-    ctx.scale(-1, 1);
-    ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, 0, 0, bwPx, bhPx);
-    ctx.restore();
-    return;
+  // 2) Ground floor walls, sliding glass door aligned to warp tile, and un-mirrored P.C / MART sign
+  ctx.drawImage(bImg, 0, 46, 16, groundH, bxPx, groundY, 16, groundH);
+  ctx.drawImage(bImg, 48, 46, 16, groundH, bxPx + bwPx - 16, groundY, 16, groundH);
+  for (let x = 16; x < bwPx - 16; x += 4) {
+    const sw = Math.min(4, bwPx - 16 - x);
+    ctx.drawImage(bImg, 12, 46, sw, groundH, bxPx + x, groundY, sw, groundH);
   }
 
-  // pokecenter.png / mart.png (64x64 = 4x4 tiles): door is col 1 (x=16..32), sign is col 2 (x=32..48).
-  // When map door is at center-right (dRelX >= 0.45), swap col 1 and col 2 on the ground floor (y=46..64)
-  // so the door aligns with the warp tile while keeping P.C / MART text unmirrored!
-  if ((cl.kind === 'pokecenter' || cl.kind === 'mart') && dRelX >= 0.45) {
-    const splitY = Math.round((46 / bImg.height) * bhPx);
-    const colW = bwPx / 4;
-    // Top roof + Pokeball emblem
-    ctx.drawImage(bImg, 0, 0, bImg.width, 46, bxPx, byPx, bwPx, splitY);
-    // Bottom wall left corner (col 0) and right corner (col 3)
-    const botH = bhPx - splitY;
-    ctx.drawImage(bImg, 0, 46, 16, 18, bxPx, byPx + splitY, colW, botH);
-    ctx.drawImage(bImg, 48, 46, 16, 18, bxPx + colW * 3, byPx + splitY, colW, botH);
-    // Put sign in col 1 and sliding door in col 2
-    ctx.drawImage(bImg, 32, 46, 16, 18, bxPx + colW, byPx + splitY, colW, botH);
-    ctx.drawImage(bImg, 16, 46, 16, 18, bxPx + colW * 2, byPx + splitY, colW, botH);
-    return;
-  }
+  const primaryDoorPx =
+    cl.doors.length > 0 ? bxPx + (cl.doors[0].x - cl.bx) * TILE_SIZE : bxPx + 16;
 
-  ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, bxPx, byPx, bwPx, bhPx);
+  // Stamp P.C or MART sign cleanly adjacent to the door (never overlapping or mirrored)
+  const signX =
+    primaryDoorPx + 32 <= bxPx + bwPx - 8 ? primaryDoorPx + 16 : Math.max(bxPx + 8, primaryDoorPx - 16);
+  ctx.drawImage(bImg, 32, 46, 16, groundH, signX, groundY, 16, groundH);
+
+  // Stamp sliding door(s) exactly on each door tile
+  if (cl.doors.length > 0) {
+    for (const d of cl.doors) {
+      const dxPx = bxPx + (d.x - cl.bx) * TILE_SIZE;
+      ctx.drawImage(bImg, 16, 46, 16, groundH, dxPx, groundY, 16, groundH);
+    }
+  } else {
+    ctx.drawImage(bImg, 16, 46, 16, groundH, primaryDoorPx, groundY, 16, groundH);
+  }
 }
 
 function drawModularEmeraldBuilding(
@@ -1108,12 +1168,12 @@ function drawModularEmeraldBuilding(
   }
 
   const roofKey =
-    cl.kind === 'house_blue' || cl.kind === 'birch_lab' || cl.kind === 'mart'
+    cl.kind === 'house_blue' || cl.kind === 'mart'
       ? 'tilesets/roof_blue.png'
       : 'tilesets/roof_red.png';
   const wallKey = 'tilesets/wall_house.png';
   const doorKey =
-    cl.kind === 'pokecenter' || cl.kind === 'mart' || cl.kind === 'birch_lab'
+    cl.kind === 'pokecenter' || cl.kind === 'mart' || cl.kind === 'birch_lab' || cl.kind === 'gym'
       ? 'tilesets/door_auto.png'
       : 'tilesets/door_wood.png';
 
@@ -1121,9 +1181,34 @@ function drawModularEmeraldBuilding(
   const wallImg = getEmeraldAsset(wallKey);
   const winImg = getEmeraldAsset('tilesets/window_house.png');
   const doorImg = getEmeraldAsset(doorKey);
+  const labImg = cl.kind === 'birch_lab' ? getEmeraldAsset('tilesets/birch_lab.png') : null;
   if (!roofImg || !wallImg || !doorImg) return false;
 
-  const roofRows = Math.max(1, Math.floor(cl.bh / 2));
+  const isBldTile = (tx: number, ty: number): boolean => {
+    const t = map.tiles[ty]?.[tx];
+    return t === 'building' || t === 'door';
+  };
+
+  // 1-tile-tall masonry/hedge border (e.g. 4x1 Rustboro retaining wall)
+  if (cl.bh === 1) {
+    for (let rx = 0; rx < cl.bw; rx++) {
+      const tx = cl.bx + rx;
+      const ty = cl.by;
+      if (!isBldTile(tx, ty)) continue;
+      const px = tx * TILE_SIZE - camX;
+      const py = ty * TILE_SIZE - camY;
+      ctx.drawImage(wallImg, px, py);
+      ctx.fillStyle = '#384458';
+      ctx.fillRect(px, py, 16, 2);
+      ctx.fillStyle = '#8090a4';
+      ctx.fillRect(px, py + 2, 16, 1);
+    }
+    return true;
+  }
+
+  const roofRows = cl.bh <= 3 ? Math.max(1, cl.bh - 1) : Math.floor(cl.bh / 2);
+  const primaryDoorRx = cl.doors.length > 0 ? cl.doors[0].x - cl.bx : -99;
+
   for (let ry = 0; ry < cl.bh; ry++) {
     for (let rx = 0; rx < cl.bw; rx++) {
       const tx = cl.bx + rx;
@@ -1132,17 +1217,137 @@ function drawModularEmeraldBuilding(
       if (t !== 'building' && t !== 'door') continue;
       const px = tx * TILE_SIZE - camX;
       const py = ty * TILE_SIZE - camY;
+
       if (t === 'door') {
         ctx.drawImage(doorImg, px, py);
-      } else if (ry < roofRows) {
-        ctx.drawImage(roofImg, px, py);
-      } else if (ry === cl.bh - 1 && rx % 2 === 1 && winImg) {
-        ctx.drawImage(winImg, px, py);
+        // Stone doorstep threshold
+        ctx.fillStyle = '#b8c4d0';
+        ctx.fillRect(px + 2, py + 15, 12, 1);
+        continue;
+      }
+
+      if (ry < roofRows) {
+        if (cl.kind === 'birch_lab' && labImg) {
+          // 1:1 olive-gold lab roof shingle tile from birch_lab.png
+          const srcY = ry === 0 ? 0 : 16;
+          ctx.drawImage(labImg, 64, srcY, 16, 16, px, py, 16, 16);
+        } else if (cl.kind === 'gym') {
+          // Crisp Hoenn Emerald Gym slate-teal roof
+          ctx.fillStyle = '#246858';
+          ctx.fillRect(px, py, 16, 16);
+          ctx.fillStyle = '#348870';
+          ctx.fillRect(px, py + 1, 16, 13);
+          for (let sx = 0; sx < 16; sx += 4) {
+            ctx.fillStyle = '#50b090';
+            ctx.fillRect(px + sx + 1, py + 2, 2, 10);
+            ctx.fillStyle = '#1c483c';
+            ctx.fillRect(px + sx, py + 2, 1, 12);
+          }
+        } else {
+          ctx.drawImage(roofImg, px, py);
+        }
+
+        // Crisp 3D roof ridge top, side border, and bottom eaves shadow
+        if (ry === 0 || !isBldTile(tx, ty - 1)) {
+          ctx.fillStyle = '#242c3c';
+          ctx.fillRect(px, py, 16, 2);
+          ctx.fillStyle =
+            cl.kind === 'gym'
+              ? '#78d4b0'
+              : cl.kind === 'birch_lab'
+                ? '#dce49c'
+                : cl.kind === 'house_blue'
+                  ? '#88b8f4'
+                  : '#f88878';
+          ctx.fillRect(px, py + 2, 16, 1);
+        }
+        if (!isBldTile(tx - 1, ty)) {
+          ctx.fillStyle = '#242c3c';
+          ctx.fillRect(px, py, 1, 16);
+        }
+        if (!isBldTile(tx + 1, ty)) {
+          ctx.fillStyle = '#242c3c';
+          ctx.fillRect(px + 15, py, 1, 16);
+        }
+        if (ry === roofRows - 1 || !isBldTile(tx, ty + 1)) {
+          ctx.fillStyle = cl.kind === 'gym' ? '#e8b838' : '#242c3c';
+          ctx.fillRect(px, py + 14, 16, 2);
+          if (cl.kind === 'gym') {
+            ctx.fillStyle = '#182428';
+            ctx.fillRect(px, py + 15, 16, 1);
+          }
+        }
       } else {
-        ctx.drawImage(wallImg, px, py);
+        // Wall row
+        if (cl.kind === 'gym') {
+          // Clean Hoenn Gym light marble-stone facade
+          ctx.fillStyle = '#dce4ec';
+          ctx.fillRect(px, py, 16, 16);
+          ctx.fillStyle = '#b4c2ce';
+          ctx.fillRect(px, py + 13, 16, 2);
+          ctx.fillStyle = '#485868';
+          ctx.fillRect(px, py + 15, 16, 1);
+          if (ry === roofRows) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(px, py, 16, 2);
+          }
+          // Gym emblem above or beside door; neat windows on side columns
+          if (rx === primaryDoorRx && ry === cl.bh - 2) {
+            ctx.fillStyle = '#246858';
+            ctx.fillRect(px + 2, py + 4, 12, 8);
+            ctx.fillStyle = '#f4cc48';
+            ctx.fillRect(px + 3, py + 5, 10, 6);
+            ctx.fillStyle = '#38a888';
+            ctx.fillRect(px + 6, py + 6, 4, 4);
+          } else if (ry === cl.bh - 1 && winImg && rx !== primaryDoorRx && Math.abs(rx - primaryDoorRx) % 2 === 1) {
+            ctx.drawImage(winImg, 2, 0, 12, 10, px + 2, py + 2, 12, 10);
+          }
+        } else if (cl.kind === 'birch_lab' && labImg) {
+          // Use clean cream/stucco wall from birch_lab.png (x=88..104, y=48..64)
+          ctx.drawImage(labImg, 88, 48, 16, 16, px, py, 16, 16);
+          if (ry === roofRows) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(px, py, 16, 2);
+          }
+          if (winImg && rx !== primaryDoorRx && (ry === cl.bh - 1 || ry === roofRows) && Math.abs(rx - primaryDoorRx) % 2 === 1) {
+            ctx.drawImage(labImg, 16, 52, 16, 16, px, py, 16, 16);
+          }
+        } else {
+          ctx.drawImage(wallImg, px, py);
+          if (ry === roofRows) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(px, py, 16, 2);
+          }
+          const isGroundRow = ry === cl.bh - 1;
+          const isUpperWinRow = !isGroundRow && cl.bh - roofRows >= 2 && ry === roofRows;
+          const placeWin =
+            winImg &&
+            ((isGroundRow && rx !== primaryDoorRx && Math.abs(rx - primaryDoorRx) % 2 === 1) ||
+              (isUpperWinRow && (rx === 1 || (cl.bw >= 4 && rx === cl.bw - 2))));
+          if (placeWin) {
+            ctx.drawImage(winImg, px, py);
+          }
+        }
+        // Subtle vertical edge pilasters on left/right walls
+        if (!isBldTile(tx - 1, ty)) {
+          ctx.fillStyle = '#384458';
+          ctx.fillRect(px, py, 1, 16);
+        }
+        if (!isBldTile(tx + 1, ty)) {
+          ctx.fillStyle = '#384458';
+          ctx.fillRect(px + 15, py, 1, 16);
+        }
       }
     }
   }
+
+  // Stamp authentic birch_lab rooftop exhaust vent at top-left of lab roofs when wide enough
+  if (cl.kind === 'birch_lab' && labImg && cl.bw >= 5 && roofRows >= 2) {
+    const ventX = (cl.bx + 1) * TILE_SIZE - camX;
+    const ventY = cl.by * TILE_SIZE - camY;
+    ctx.drawImage(labImg, 16, 0, 30, 30, ventX, ventY + 1, 30, 30);
+  }
+
   return true;
 }
 
@@ -1439,7 +1644,8 @@ export class OverworldRenderer {
 
     const useEmeraldBuildings =
       canDrawEmeraldImage(ctx) &&
-      getEmeraldAsset('tilesets/house_red.png') !== null &&
+      getEmeraldAsset('tilesets/roof_red.png') !== null &&
+      getEmeraldAsset('tilesets/wall_house.png') !== null &&
       getEmeraldAsset('tilesets/grass.png') !== null;
 
     for (let ty = startTileY; ty <= endTileY; ty++) {
@@ -1466,9 +1672,21 @@ export class OverworldRenderer {
               ? this.resolveTreeQuad(map, tx, ty, state.connectedMaps)
               : undefined;
           let northWall = false;
+          let interiorWall = false;
           if (resolved.tile === 'wall' && resolved.sourceMap.mapType === 'indoor') {
             const below = resolved.sourceMap.tiles[resolved.localY + 1]?.[resolved.localX];
-            northWall = Boolean(below && below !== 'wall' && below !== 'void');
+            const isOuterEdge =
+              resolved.localX <= 0 ||
+              resolved.localX >= resolved.sourceMap.width - 1 ||
+              resolved.localY >= resolved.sourceMap.height - 1;
+            const isNorthRowInterior =
+              resolved.localY === 0 &&
+              resolved.localX > 0 &&
+              resolved.localX < resolved.sourceMap.width - 1;
+            northWall = Boolean(
+              (below && below !== 'wall' && below !== 'void') || isNorthRowInterior,
+            );
+            interiorWall = !northWall && !isOuterEdge && resolved.localY > 0;
           }
           drawOverworldTile(ctx, resolved.tile, px, py, {
             timeMs,
@@ -1480,6 +1698,7 @@ export class OverworldRenderer {
             treeQuadX: treeQuad?.treeQuadX,
             treeQuadY: treeQuad?.treeQuadY,
             northWall,
+            interiorWall,
           });
         }
 

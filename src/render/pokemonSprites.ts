@@ -1432,14 +1432,30 @@ export class PokemonSpriteRenderer {
       if (img) {
         const scale = Math.max(1, Math.round(options.scale ?? 1));
         const destSize = 32 * scale;
-        const prevAlpha = ctx.globalAlpha;
-        if (options.alpha !== undefined && options.alpha < 1) {
-          ctx.globalAlpha = Math.max(0, Math.min(1, options.alpha)) * prevAlpha;
-        }
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 0, 0, img.width, img.height, Math.round(x), Math.round(y), destSize, destSize);
-        if (options.alpha !== undefined && options.alpha < 1) {
-          ctx.globalAlpha = prevAlpha;
+        const clipBottom = Math.max(0, Math.floor(options.clipBottomRows ?? 0));
+        const visibleRatio = Math.max(0, 1 - clipBottom / 32);
+        const srcDrawH = Math.max(0, Math.round(img.height * visibleRatio));
+        const destDrawH = Math.max(0, Math.round(destSize * visibleRatio));
+        if (srcDrawH > 0 && destDrawH > 0) {
+          const prevAlpha = ctx.globalAlpha;
+          if (options.alpha !== undefined && options.alpha < 1) {
+            ctx.globalAlpha = Math.max(0, Math.min(1, options.alpha)) * prevAlpha;
+          }
+          ctx.imageSmoothingEnabled = false;
+          const dx = Math.round(x);
+          const dy = Math.round(y);
+          if (options.flipX) {
+            ctx.save();
+            ctx.translate(dx + destSize, dy);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, 0, 0, img.width, srcDrawH, 0, 0, destSize, destDrawH);
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, 0, 0, img.width, srcDrawH, dx, dy, destSize, destDrawH);
+          }
+          if (options.alpha !== undefined && options.alpha < 1) {
+            ctx.globalAlpha = prevAlpha;
+          }
         }
         return;
       }

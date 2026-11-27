@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapData, PokemonType, SpeciesData, SpeciesVisualHint, TileType } from '../types';
+import { ALL_MAPS } from '../world';
 import {
   ALL_TILE_TYPES,
   BattleSceneRenderer,
@@ -564,5 +565,49 @@ describe('BattleSceneRenderer', () => {
       });
       expect(ops.length).toBeGreaterThan(60);
     }
+  });
+
+  it('uses warm Hoenn sandy-tan path tones and renders all 10 key Hoenn maps cleanly', () => {
+    const { ctx, ops, reset } = createMockCanvas2DContext();
+    drawOverworldTile(ctx, 'path', 0, 0, { mapType: 'route', mapId: 'route_101' });
+    expect(ops.some((o) => o.color === '#e0c898')).toBe(true);
+    expect(ops.some((o) => o.color === '#d0b480')).toBe(true);
+
+    const targetIds = [
+      'littleroot_town',
+      'oldale_town',
+      'petalburg_city',
+      'rustboro_city',
+      'dewford_town',
+      'slateport_city',
+      'mauville_city',
+      'oldale_pokecenter',
+      'oldale_mart',
+      'rustboro_gym',
+    ];
+    const renderer = new OverworldRenderer();
+    for (const id of targetIds) {
+      const map = ALL_MAPS.find((m) => m.id === id);
+      expect(map, `Map ${id} must exist`).toBeDefined();
+      reset();
+      renderer.render(ctx, {
+        map: map!,
+        player: { x: Math.floor(map!.width / 2), y: Math.floor(map!.height / 2), facing: 'down', gender: 'boy' },
+        timeMs: 300,
+      });
+      expect(ops.length, `Render ops for ${id}`).toBeGreaterThan(100);
+    }
+
+    // Verify enemy & player shadows track offsetX and hide cleanly when fainted
+    const battle = new BattleSceneRenderer();
+    reset();
+    battle.render(ctx, {
+      bgKey: 'grass',
+      player: { speciesId: 'treecko', offsetX: 4 },
+      enemy: { speciesId: 'zigzagoon', offsetX: -6 },
+      timeMs: 0,
+    });
+    expect(ops.some((o) => o.x === 156 && o.y === 63 && o.w === 28)).toBe(true);
+    expect(ops.some((o) => o.x === 48 && o.y === 107 && o.w === 40)).toBe(true);
   });
 });

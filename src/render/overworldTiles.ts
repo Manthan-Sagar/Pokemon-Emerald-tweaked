@@ -58,6 +58,7 @@ export interface TileDrawContext {
   treeQuadX?: number;
   treeQuadY?: number;
   northWall?: boolean;
+  interiorWall?: boolean;
 }
 
 type TilePainter = (
@@ -263,13 +264,23 @@ const TILE_PAINTERS: Record<TileType, TilePainter> = {
       pxFill(ctx, px + 10, py + 11, 2, 1, '#c89e64');
       return;
     }
-    pxFill(ctx, px, py, 16, 16, '#e0c684');
-    pxFill(ctx, px + 2, py + 2, 3, 2, '#d0b06c');
-    pxFill(ctx, px + 10, py + 6, 2, 2, '#d0b06c');
-    pxFill(ctx, px + 5, py + 12, 3, 1, '#c4a05c');
-    pxFill(ctx, px + 11, py + 2, 2, 1, '#f0dca0');
-    pxFill(ctx, px + 3, py + 8, 2, 1, '#f0dca0');
-    pxFill(ctx, px + 13, py + 13, 1, 1, '#b89450');
+    // Warm Hoenn Emerald sandy-tan dirt path (#e0c898 / #d0b480)
+    pxFill(ctx, px, py, 16, 16, '#e0c898');
+    pxFill(ctx, px + 1, py + 2, 3, 2, '#d0b480');
+    pxFill(ctx, px + 10, py + 1, 2, 2, '#d0b480');
+    pxFill(ctx, px + 5, py + 6, 3, 2, '#d0b480');
+    pxFill(ctx, px + 13, py + 5, 2, 2, '#d0b480');
+    pxFill(ctx, px + 1, py + 10, 2, 2, '#d0b480');
+    pxFill(ctx, px + 9, py + 10, 2, 2, '#d0b480');
+    pxFill(ctx, px + 5, py + 13, 2, 2, '#d0b480');
+    pxFill(ctx, px + 13, py + 13, 2, 2, '#d0b480');
+    pxFill(ctx, px + 2, py + 3, 1, 1, '#ba9862');
+    pxFill(ctx, px + 6, py + 7, 1, 1, '#ba9862');
+    pxFill(ctx, px + 10, py + 11, 1, 1, '#ba9862');
+    pxFill(ctx, px + 4, py + 1, 2, 1, '#eedaae');
+    pxFill(ctx, px + 8, py + 5, 2, 1, '#eedaae');
+    pxFill(ctx, px + 3, py + 8, 2, 1, '#eedaae');
+    pxFill(ctx, px + 12, py + 11, 2, 1, '#eedaae');
   },
 
   tall_grass: (ctx, px, py, info) => {
@@ -953,6 +964,21 @@ function drawEmeraldTileImage(
             ctx.drawImage(img, px, py);
             return true;
           }
+        } else if (info.interiorWall) {
+          // Crisp interior room divider/pillar matching indoor_wall palette
+          ctx.fillStyle = '#384458';
+          ctx.fillRect(px, py, 16, 16);
+          ctx.fillStyle = '#e8ecc8';
+          ctx.fillRect(px + 1, py + 1, 14, 10);
+          ctx.fillStyle = '#d4d8b4';
+          ctx.fillRect(px + 1, py + 7, 14, 4);
+          ctx.fillStyle = '#485470';
+          ctx.fillRect(px + 1, py + 11, 14, 1);
+          ctx.fillStyle = '#d4bc4c';
+          ctx.fillRect(px + 1, py + 12, 14, 2);
+          ctx.fillStyle = '#384458';
+          ctx.fillRect(px + 1, py + 14, 14, 2);
+          return true;
         } else {
           ctx.fillStyle = '#181c24';
           ctx.fillRect(px, py, 16, 16);
@@ -1086,6 +1112,7 @@ export function drawOverworldTile(
     treeQuadX: context.treeQuadX ?? -1,
     treeQuadY: context.treeQuadY ?? -1,
     northWall: context.northWall ?? false,
+    interiorWall: context.interiorWall ?? false,
   };
   const rx = Math.round(px);
   const ry = Math.round(py);

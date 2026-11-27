@@ -454,7 +454,7 @@ export class BattleSceneRenderer {
     ctx: CanvasRenderingContext2D,
     bgKey: string,
     timeMs = 0,
-    arenaHeight = 114,
+    arenaHeight = 112,
   ): void {
     ctx.imageSmoothingEnabled = false;
     const kind = resolveBattleBackgroundKind(bgKey);
@@ -516,24 +516,56 @@ export class BattleSceneRenderer {
 
   render(ctx: CanvasRenderingContext2D, state: BattleSceneRenderState): void {
     const timeMs = state.timeMs ?? 0;
-    const arenaHeight = state.arenaHeight ?? 114;
+    const arenaHeight = state.arenaHeight ?? 112;
 
     this.renderBackground(ctx, state.bgKey, timeMs, arenaHeight);
 
     // Enemy fighter (top-right pedestal, centered at x=176, bottom near y=68)
     if (state.enemy && state.enemy.visible !== false) {
-      if (canDrawEmeraldImage(ctx) && !state.enemy.trainerKey) {
-        const shadowImg = getEmeraldAsset('battle_ui/enemy_shadow.png');
+      const eShadowAlpha =
+        state.enemy.alpha !== undefined
+          ? state.enemy.alpha
+          : state.enemy.faintProgress
+            ? Math.max(0, 1 - state.enemy.faintProgress)
+            : 1;
+      const eShadowX = Math.round(176 + (state.enemy.offsetX ?? 0));
+      if (!state.enemy.trainerKey && eShadowAlpha > 0.02) {
+        const prevAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = prevAlpha * eShadowAlpha;
+        const shadowImg = canDrawEmeraldImage(ctx)
+          ? getEmeraldAsset('battle_ui/enemy_shadow.png')
+          : null;
         if (shadowImg) {
-          ctx.drawImage(shadowImg, 176 - 16, 61);
+          ctx.drawImage(shadowImg, eShadowX - 16, 62);
+        } else {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+          ctx.fillRect(eShadowX - 14, 63, 28, 4);
+          ctx.fillRect(eShadowX - 10, 62, 20, 6);
         }
+        ctx.globalAlpha = prevAlpha;
       }
       this.renderFighter(ctx, state.enemy, 176, 68, false, timeMs);
     }
 
-    // Player fighter (bottom-left pedestal, centered at x=62, bottom near y=112)
+    // Player fighter (bottom-left pedestal, centered at x=64, bottom near y=112)
     if (state.player && state.player.visible !== false) {
-      this.renderFighter(ctx, state.player, 62, Math.min(arenaHeight, 112), true, timeMs);
+      const pShadowAlpha =
+        state.player.alpha !== undefined
+          ? state.player.alpha
+          : state.player.faintProgress
+            ? Math.max(0, 1 - state.player.faintProgress)
+            : 1;
+      if (pShadowAlpha > 0.02) {
+        const prevAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = prevAlpha * pShadowAlpha;
+        const pShadowX = Math.round(64 + (state.player.offsetX ?? 0));
+        const pShadowY = Math.min(arenaHeight - 5, 107);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(pShadowX - 20, pShadowY, 40, 4);
+        ctx.fillRect(pShadowX - 14, pShadowY - 1, 28, 6);
+        ctx.globalAlpha = prevAlpha;
+      }
+      this.renderFighter(ctx, state.player, 64, Math.min(arenaHeight, 112), true, timeMs);
     }
 
     // Poké Ball throw / shake / catch burst
@@ -543,7 +575,7 @@ export class BattleSceneRenderer {
 
     // Attack move particles
     if (state.attackEffect) {
-      const tx = state.attackEffect.targetSide === 'enemy' ? 176 : 62;
+      const tx = state.attackEffect.targetSide === 'enemy' ? 176 : 64;
       const ty = state.attackEffect.targetSide === 'enemy' ? 42 : 84;
       const kind =
         state.attackEffect.kind ??
@@ -649,18 +681,18 @@ export class BattleSceneRenderer {
     } else if (anim.phase === 'drop') {
       bx = 176;
       const bounce = Math.abs(Math.sin(p * Math.PI * 2)) * (1 - p) * 10;
-      by = Math.round(42 + 12 * Math.min(1, p * 1.4) - bounce);
+      by = Math.round(44 + 16 * Math.min(1, p * 1.4) - bounce);
       frame = 'closed';
     } else if (anim.phase === 'shake') {
       const wave = Math.sin(p * Math.PI * 2);
       bx = Math.round(176 + wave * 4);
-      by = 54;
+      by = 60;
       frame = wave < -0.35 ? 'tilt_left' : wave > 0.35 ? 'tilt_right' : 'closed';
     } else if (anim.phase === 'caught') {
       bx = 176;
-      by = 54;
+      by = 60;
       frame = 'sparkle';
-      drawShinySparkles(ctx, 176, 52, p);
+      drawShinySparkles(ctx, 176, 58, p);
     } else if (anim.phase === 'broke') {
       bx = 176;
       by = 48;
