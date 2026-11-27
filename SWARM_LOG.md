@@ -2,6 +2,8 @@
 
 Chronological log of swarm execution, module verification, bug fixes, and live browser testing in `C:\Users\manth\.t3\projects\basics`.
 
+> **Newer than Wave 5?** See **[PROGRESS_LOG.md](PROGRESS_LOG.md)** for the post-handoff timeline, current status, and subagent onboarding rules.
+
 ---
 
 ## Wave 1 — Foundation & Reference Spec (2026-11-26)
