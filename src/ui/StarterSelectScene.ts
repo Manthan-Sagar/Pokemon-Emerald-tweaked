@@ -190,7 +190,7 @@ export class StarterSelectScene implements GameScene<'starter_select'> {
     drawPixelText(ctx, species?.category?.toUpperCase() ?? current.category, 68, 30, {
       color: EMERALD_PALETTE.emeraldDeep,
     });
-    drawPixelText(ctx, 'PROF. BIRCH: PICK A POKéMON!', 68, 43, {
+    drawPixelText(ctx, 'BIRCH: PICK A POKéMON!', 68, 43, {
       color: EMERALD_PALETTE.borderMid,
     });
 

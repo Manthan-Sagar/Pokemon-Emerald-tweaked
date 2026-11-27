@@ -73,8 +73,9 @@ export class MapPopupBanner {
   render(ctx: CanvasRenderingContext2D): void {
     if (!this.visible) return;
     const y = this.getCurrentY();
-    const w = Math.max(122, Math.min(200, this.locationName.length * 6 + 24));
-    drawWindow(ctx, 4, y, w, 24, { style: 'sign' });
+    const longest = Math.max(this.locationName.length, this.subtitle.length);
+    const w = Math.max(126, Math.min(232, longest * 6 + 24));
+    drawWindow(ctx, 4, y, w, 26, { style: 'sign' });
 
     ctx.fillStyle = '#187854';
     ctx.fillRect(7, y + 3, w - 6, 8);
@@ -329,7 +330,7 @@ export class StartMenuOverlay implements GameScene<'menu'> {
       }
       const label =
         entry.id === 'card' && save?.name
-          ? `${save.name.slice(0, 6).toUpperCase()}`
+          ? `${save.name.slice(0, 8).toUpperCase()}`
           : entry.label;
       drawPixelText(ctx, label, menuX + 16, ry, {
         color: selected ? EMERALD_PALETTE.emeraldDeep : EMERALD_PALETTE.textDark,

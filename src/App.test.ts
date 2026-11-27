@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type PokemonEmeraldApp } from './App';
-import { createInputManager, createSeededRng, hasSave } from './core';
+import { createInputManager, createNewGameState, createSeededRng, hasSave } from './core';
+import { drawPixelText as drawRenderPixelText } from './render';
 import type { AudioController, AudioTrackId, ButtonKey, SfxId } from './types';
+import {
+  MapPopupBanner,
+  StartMenuOverlay,
+  StarterSelectScene,
+  drawPixelText,
+  measurePixelText,
+  type UiContext,
+} from './ui';
 
 function createMockCanvas2dContext(): CanvasRenderingContext2D {
   return {
@@ -401,5 +410,79 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     // In trainers.ts, rival_1_treecko is the Rival #1 team when player chose Treecko (carries Lv.5 Torchic)
     expect(battleState?.config.trainer?.id).toBe('rival_1_treecko');
     expect(battleState?.enemy.party[0].speciesId).toBe('torchic');
+  });
+
+  it('renders curly quotes/symbols without ? fallback, keeps StarterSelect header inside bounds, and displays full BRENDAN in StartMenu', () => {
+    const captureRects = (
+      fn: (ctx: CanvasRenderingContext2D) => void,
+    ): unknown[][] => {
+      const ctx = createMockCanvas2dContext();
+      fn(ctx);
+      return (ctx.fillRect as ReturnType<typeof vi.fn>).mock.calls;
+    };
+
+    // UI primitives font: curly apostrophe matches straight ', curly quotes match ", em-dash matches -, ₽ differs from ?
+    expect(
+      captureRects((c) => drawPixelText(c, '’', 0, 0, { shadowColor: null })),
+    ).toEqual(
+      captureRects((c) => drawPixelText(c, "'", 0, 0, { shadowColor: null })),
+    );
+    expect(
+      captureRects((c) => drawPixelText(c, '“”', 0, 0, { shadowColor: null })),
+    ).toEqual(
+      captureRects((c) => drawPixelText(c, '""', 0, 0, { shadowColor: null })),
+    );
+    expect(
+      captureRects((c) => drawPixelText(c, '₽', 0, 0, { shadowColor: null })),
+    ).not.toEqual(
+      captureRects((c) => drawPixelText(c, '?', 0, 0, { shadowColor: null })),
+    );
+
+    // Render pixelCanvas font: same curly quote/dash/₽ coverage
+    expect(
+      captureRects((c) =>
+        drawRenderPixelText(c, '’“”₽', 0, 0, { shadowColor: null }),
+      ),
+    ).not.toEqual(
+      captureRects((c) =>
+        drawRenderPixelText(c, '????', 0, 0, { shadowColor: null }),
+      ),
+    );
+
+    // StarterSelectScene header width fits inside preview box (x=16, w=208 -> right edge 224)
+    expect(68 + measurePixelText('BIRCH: PICK A POKéMON!')).toBeLessThan(220);
+
+    const save = createNewGameState({ name: 'BRENDAN', rng: createSeededRng(1) });
+    const uiCtx: UiContext = {
+      data: {
+        getSpecies: () => undefined,
+        getMove: () => undefined,
+        getItem: () => undefined,
+      },
+      getSaveState: () => save,
+    };
+
+    // StartMenuOverlay renders full 7-char 'BRENDAN' (not truncated 'BRENDA')
+    const menu = new StartMenuOverlay(uiCtx);
+    menu.open();
+    const menuCalls = captureRects((c) => menu.render(c));
+    const brendanCalls = captureRects((c) =>
+      drawPixelText(c, 'BRENDAN', 166, 50, {}),
+    );
+    expect(menuCalls.length).toBeGreaterThan(brendanCalls.length);
+    const has7thCharPixel = menuCalls.some(
+      (call) => Number(call[0]) >= 202 && Number(call[1]) >= 50 && Number(call[1]) <= 57,
+    );
+    expect(has7thCharPixel).toBe(true);
+
+    // StarterSelectScene & MapPopupBanner render cleanly
+    const starter = new StarterSelectScene(uiCtx);
+    starter.enter();
+    expect(captureRects((c) => starter.render(c)).length).toBeGreaterThan(20);
+
+    const banner = new MapPopupBanner();
+    banner.show('PROF. BIRCH’S LAB', 'LITTLEROOT TOWN');
+    banner.update(300);
+    expect(captureRects((c) => banner.render(c)).length).toBeGreaterThan(10);
   });
 });
