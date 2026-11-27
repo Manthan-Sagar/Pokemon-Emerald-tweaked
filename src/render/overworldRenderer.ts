@@ -9,6 +9,7 @@ import {
   type TileType,
   type WeatherType,
 } from '../types';
+import { canDrawEmeraldImage, getEmeraldAsset } from './emeraldAssets';
 import {
   CompiledSprite,
   drawCompiledSprite,
@@ -909,6 +910,291 @@ export function drawScreenTransition(
   }
 }
 
+interface BuildingCluster {
+  bx: number;
+  by: number;
+  bw: number;
+  bh: number;
+  assetKey: string;
+  kind: 'house_red' | 'house_blue' | 'pokecenter' | 'mart' | 'birch_lab';
+  doors: { x: number; y: number }[];
+}
+
+const buildingClusterCache = new WeakMap<MapData, BuildingCluster[]>();
+
+function getBuildingClusters(map: MapData): BuildingCluster[] {
+  const cached = buildingClusterCache.get(map);
+  if (cached) return cached;
+
+  const visited = new Uint8Array(map.width * map.height);
+  const clusters: BuildingCluster[] = [];
+  const isBld = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
+    const t = map.tiles[y]?.[x];
+    return t === 'building' || t === 'door';
+  };
+
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const idx = y * map.width + x;
+      if (visited[idx] || !isBld(x, y)) continue;
+      const queue: [number, number][] = [[x, y]];
+      visited[idx] = 1;
+      let minX = x;
+      let maxX = x;
+      let minY = y;
+      let maxY = y;
+      const doors: { x: number; y: number }[] = [];
+
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift()!;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+        if (map.tiles[cy]?.[cx] === 'door') {
+          doors.push({ x: cx, y: cy });
+        }
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
+          const nIdx = ny * map.width + nx;
+          if (!visited[nIdx] && isBld(nx, ny)) {
+            visited[nIdx] = 1;
+            queue.push([nx, ny]);
+          }
+        }
+      }
+
+      const bw = maxX - minX + 1;
+      const bh = maxY - minY + 1;
+      let kind: BuildingCluster['kind'] = minX % 2 === 0 ? 'house_red' : 'house_blue';
+      let assetKey = `tilesets/${kind}.png`;
+
+      // Match building graphic to door warp target
+      for (const d of doors) {
+        const warp = map.warps.find((w) => w.x === d.x && w.y === d.y);
+        if (warp) {
+          const target = warp.targetMapId.toLowerCase();
+          if (target.includes('pokecenter') || target.includes('center')) {
+            kind = 'pokecenter';
+            assetKey = 'tilesets/pokecenter.png';
+            break;
+          }
+          if (target.includes('mart') || target.includes('cycles') || target.includes('shop')) {
+            kind = 'mart';
+            assetKey = 'tilesets/mart.png';
+            break;
+          }
+          if (target.includes('lab') || target.includes('devon') || target.includes('museum')) {
+            kind = 'birch_lab';
+            assetKey = 'tilesets/birch_lab.png';
+            break;
+          }
+          if (target.includes('rival')) {
+            kind = 'house_blue';
+            assetKey = 'tilesets/house_blue.png';
+            break;
+          }
+          if (target.includes('player_house')) {
+            kind = 'house_red';
+            assetKey = 'tilesets/house_red.png';
+            break;
+          }
+        }
+      }
+      clusters.push({ bx: minX, by: minY, bw, bh, assetKey, kind, doors });
+    }
+  }
+
+  buildingClusterCache.set(map, clusters);
+  return clusters;
+}
+
+function shouldDrawMonolithicBuilding(cl: BuildingCluster): boolean {
+  if (cl.bh < 3 || cl.bw < 3) return false;
+  if (cl.kind === 'birch_lab' && (cl.bw < 5 || cl.bh < 3)) return false;
+  if (cl.doors.length === 0) return cl.bw >= 4 && cl.bh >= 4;
+  // Check if the map's door aligns with the PNG's baked door column
+  const dRelX = (cl.doors[0].x - cl.bx) / cl.bw;
+  if (cl.kind === 'house_red') return dRelX >= 0.45 && dRelX <= 0.78;
+  if (cl.kind === 'house_blue') return dRelX >= 0.15 && dRelX <= 0.45;
+  if (cl.kind === 'pokecenter' || cl.kind === 'mart') return dRelX >= 0.18 && dRelX <= 0.45;
+  if (cl.kind === 'birch_lab') return dRelX >= 0.25 && dRelX <= 0.65;
+  return false;
+}
+
+function drawModularEmeraldBuilding(
+  ctx: CanvasRenderingContext2D,
+  map: MapData,
+  cl: BuildingCluster,
+  camX: number,
+  camY: number,
+): boolean {
+  const roofKey =
+    cl.kind === 'pokecenter'
+      ? 'tilesets/roof_pc.png'
+      : cl.kind === 'mart'
+        ? 'tilesets/roof_mart.png'
+        : cl.kind === 'house_blue' || cl.kind === 'birch_lab'
+          ? 'tilesets/roof_blue.png'
+          : 'tilesets/roof_red.png';
+  const wallKey =
+    cl.kind === 'pokecenter'
+      ? 'tilesets/wall_pc.png'
+      : cl.kind === 'mart'
+        ? 'tilesets/wall_mart.png'
+        : 'tilesets/wall_house.png';
+  const doorKey =
+    cl.kind === 'pokecenter' || cl.kind === 'mart' || cl.kind === 'birch_lab'
+      ? 'tilesets/door_auto.png'
+      : 'tilesets/door_wood.png';
+
+  const roofImg = getEmeraldAsset(roofKey);
+  const wallImg = getEmeraldAsset(wallKey);
+  const winImg = getEmeraldAsset('tilesets/window_house.png');
+  const doorImg = getEmeraldAsset(doorKey);
+  if (!roofImg || !wallImg || !doorImg) return false;
+
+  const roofRows = Math.max(1, Math.floor(cl.bh / 2));
+  for (let ry = 0; ry < cl.bh; ry++) {
+    for (let rx = 0; rx < cl.bw; rx++) {
+      const tx = cl.bx + rx;
+      const ty = cl.by + ry;
+      const t = map.tiles[ty]?.[tx];
+      if (t !== 'building' && t !== 'door') continue;
+      const px = tx * TILE_SIZE - camX;
+      const py = ty * TILE_SIZE - camY;
+      if (t === 'door') {
+        ctx.drawImage(doorImg, px, py);
+      } else if (ry < roofRows) {
+        ctx.drawImage(roofImg, px, py);
+      } else if (ry === cl.bh - 1 && rx % 2 === 1 && winImg && cl.kind !== 'pokecenter' && cl.kind !== 'mart') {
+        ctx.drawImage(winImg, px, py);
+      } else {
+        ctx.drawImage(wallImg, px, py);
+      }
+    }
+  }
+  return true;
+}
+
+function resolveOverworldSpriteAsset(
+  key: string,
+  opts: { running?: boolean; biking?: boolean; surfing?: boolean },
+): string {
+  const k = key.trim().toLowerCase();
+  if (k === 'boy' || k === 'brendan') {
+    if (opts.surfing) return 'overworld/brendan_surf.png';
+    if (opts.biking) return 'overworld/brendan_bike.png';
+    if (opts.running) return 'overworld/brendan_run.png';
+    return 'overworld/brendan_walk.png';
+  }
+  if (k === 'girl' || k === 'may') {
+    if (opts.surfing) return 'overworld/may_surf.png';
+    if (opts.biking) return 'overworld/may_bike.png';
+    if (opts.running) return 'overworld/may_run.png';
+    return 'overworld/may_walk.png';
+  }
+  const map: Record<string, string> = {
+    birch: 'overworld/birch.png',
+    mom: 'overworld/mom.png',
+    nurse: 'overworld/nurse.png',
+    mart: 'overworld/mart.png',
+    aide: 'overworld/aide.png',
+    rival: 'overworld/rival.png',
+    rival_girl: 'overworld/rival_girl.png',
+    rival_boy: 'overworld/rival_boy.png',
+    wally: 'overworld/wally.png',
+    steven: 'overworld/steven.png',
+    roxanne: 'overworld/roxanne.png',
+    brawly: 'overworld/brawly.png',
+    wattson: 'overworld/wattson.png',
+    aqua_grunt: 'overworld/aqua_grunt.png',
+    youngster: 'overworld/youngster.png',
+    bug_catcher: 'overworld/bug_catcher.png',
+    lass: 'overworld/lass.png',
+    hiker: 'overworld/hiker.png',
+    fisherman: 'overworld/fisherman.png',
+    gentleman: 'overworld/gentleman.png',
+    sailor: 'overworld/sailor.png',
+    twin: 'overworld/twin.png',
+    briney: 'overworld/sailor.png',
+    rayquaza: 'overworld/rayquaza.png',
+  };
+  return map[k] ?? 'overworld/youngster.png';
+}
+
+function drawEmeraldActorSprite(
+  ctx: CanvasRenderingContext2D,
+  spriteKey: string,
+  tileScreenX: number,
+  tileScreenY: number,
+  facing: Direction,
+  stepFrame: number,
+  opts: { running?: boolean; biking?: boolean; surfing?: boolean },
+): boolean {
+  if (!canDrawEmeraldImage(ctx)) return false;
+  const assetPath = resolveOverworldSpriteAsset(spriteKey, opts);
+  const img = getEmeraldAsset(assetPath);
+  if (!img) return false;
+
+  ctx.imageSmoothingEnabled = false;
+
+  // Rayquaza 64x64 overworld sprite
+  if (spriteKey === 'rayquaza' && img.height >= 64) {
+    ctx.drawImage(img, 0, 0, 64, 64, tileScreenX - 24, tileScreenY - 40, 64, 64);
+    return true;
+  }
+
+  const isWide32 = img.width === 288 || img.width === 192;
+  const frameW = isWide32 ? 32 : 16;
+  const frameH = img.height; // 32
+  const numFrames = Math.floor(img.width / frameW);
+
+  let frameIdx = 0;
+  const flipX = facing === 'right';
+  const stepPhase = stepFrame % 4;
+  const walking = stepPhase === 1 || stepPhase === 3;
+  const altStep = stepPhase === 3;
+
+  if (numFrames >= 9) {
+    if (facing === 'down') {
+      frameIdx = walking ? (altStep ? 4 : 3) : 0;
+    } else if (facing === 'up') {
+      frameIdx = walking ? (altStep ? 6 : 5) : 1;
+    } else {
+      frameIdx = walking ? (altStep ? 8 : 7) : 2;
+    }
+  } else if (numFrames === 6) {
+    if (facing === 'down') frameIdx = walking ? 3 : 0;
+    else if (facing === 'up') frameIdx = walking ? 4 : 1;
+    else frameIdx = walking ? 5 : 2;
+  } else {
+    frameIdx = facing === 'down' ? 0 : facing === 'up' ? 1 : Math.min(2, numFrames - 1);
+  }
+
+  const drawX = tileScreenX - (frameW - 16) / 2;
+  const drawY = tileScreenY - (frameH - 16);
+
+  if (flipX) {
+    ctx.save();
+    ctx.translate(drawX + frameW, drawY);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, frameIdx * frameW, 0, frameW, frameH, 0, 0, frameW, frameH);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, frameIdx * frameW, 0, frameW, frameH, drawX, drawY, frameW, frameH);
+  }
+  return true;
+}
+
 /**
  * Renders the complete GBA Emerald 240x160 overworld scene:
  * camera-centered map tiles, overlay tiles, item balls, depth-sorted NPCs and player,
@@ -935,8 +1221,32 @@ export class OverworldRenderer {
 
   private resolveOutOfBoundsTile(map: MapData): TileType {
     if (map.mapType === 'indoor' || map.mapType === 'gym') return 'void';
+    if (map.id.includes('sky_pillar')) return 'void';
     if (map.mapType === 'cave') return 'cave_wall';
     return 'tree';
+  }
+
+  private resolveTreeQuad(
+    map: MapData,
+    tx: number,
+    ty: number,
+    connectedMaps?: Partial<Record<Direction, MapData>>,
+  ): { treeQuadX: number; treeQuadY: number } {
+    const isTree = (x: number, y: number): boolean =>
+      this.resolveTileAt(map, x, y, connectedMaps).tile === 'tree';
+    const qx = ((tx % 2) + 2) % 2;
+    const qy = ((ty % 2) + 2) % 2;
+    const baseX = tx - qx;
+    const baseY = ty - qy;
+    if (
+      isTree(baseX, baseY) &&
+      isTree(baseX + 1, baseY) &&
+      isTree(baseX, baseY + 1) &&
+      isTree(baseX + 1, baseY + 1)
+    ) {
+      return { treeQuadX: qx, treeQuadY: qy };
+    }
+    return { treeQuadX: -1, treeQuadY: -1 };
   }
 
   private resolveTileAt(
@@ -1052,20 +1362,45 @@ export class OverworldRenderer {
     const startTileY = Math.floor(camY / TILE_SIZE);
     const endTileY = Math.floor((camY + GBA_HEIGHT) / TILE_SIZE);
 
+    const useEmeraldBuildings =
+      canDrawEmeraldImage(ctx) &&
+      getEmeraldAsset('tilesets/house_red.png') !== null &&
+      getEmeraldAsset('tilesets/grass.png') !== null;
+
     for (let ty = startTileY; ty <= endTileY; ty++) {
       for (let tx = startTileX; tx <= endTileX; tx++) {
         const px = tx * TILE_SIZE - camX;
         const py = ty * TILE_SIZE - camY;
         const resolved = this.resolveTileAt(map, tx, ty, state.connectedMaps);
 
-        drawOverworldTile(ctx, resolved.tile, px, py, {
-          timeMs,
-          tileX: resolved.localX,
-          tileY: resolved.localY,
-          mapType: resolved.sourceMap.mapType,
-          mapId: resolved.sourceMap.id,
-          isOverlay: false,
-        });
+        if (
+          useEmeraldBuildings &&
+          (resolved.tile === 'building' || resolved.tile === 'door')
+        ) {
+          drawOverworldTile(ctx, 'ground', px, py, {
+            timeMs,
+            tileX: resolved.localX,
+            tileY: resolved.localY,
+            mapType: resolved.sourceMap.mapType,
+            mapId: resolved.sourceMap.id,
+            isOverlay: false,
+          });
+        } else {
+          const treeQuad =
+            resolved.tile === 'tree'
+              ? this.resolveTreeQuad(map, tx, ty, state.connectedMaps)
+              : undefined;
+          drawOverworldTile(ctx, resolved.tile, px, py, {
+            timeMs,
+            tileX: resolved.localX,
+            tileY: resolved.localY,
+            mapType: resolved.sourceMap.mapType,
+            mapId: resolved.sourceMap.id,
+            isOverlay: false,
+            treeQuadX: treeQuad?.treeQuadX,
+            treeQuadY: treeQuad?.treeQuadY,
+          });
+        }
 
         if (resolved.overlay) {
           drawOverworldTile(ctx, resolved.overlay, px, py, {
@@ -1080,25 +1415,64 @@ export class OverworldRenderer {
       }
     }
 
+    // 1b. Draw multi-tile real Emerald buildings over contiguous building clusters
+    if (useEmeraldBuildings) {
+      const clusters = getBuildingClusters(map);
+      for (const cl of clusters) {
+        const bxPx = cl.bx * TILE_SIZE - camX;
+        const byPx = cl.by * TILE_SIZE - camY;
+        const bwPx = cl.bw * TILE_SIZE;
+        const bhPx = cl.bh * TILE_SIZE;
+        if (
+          bxPx + bwPx < 0 ||
+          byPx + bhPx < 0 ||
+          bxPx > GBA_WIDTH ||
+          byPx > GBA_HEIGHT
+        ) {
+          continue;
+        }
+        const bImg = getEmeraldAsset(cl.assetKey);
+        if (bImg && shouldDrawMonolithicBuilding(cl)) {
+          ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, bxPx, byPx, bwPx, bhPx);
+        } else {
+          drawModularEmeraldBuilding(ctx, map, cl, camX, camY);
+        }
+      }
+    }
+
     // 2. Draw visible item balls
+    const emeraldBallImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('overworld/item_ball.png')
+      : null;
     for (const itemBall of map.itemBalls) {
       if (!this.isItemBallVisible(itemBall, flags)) continue;
-      const sx = itemBall.x * TILE_SIZE - camX + 2;
-      const sy = itemBall.y * TILE_SIZE - camY + 3;
+      const sx = itemBall.x * TILE_SIZE - camX;
+      const sy = itemBall.y * TILE_SIZE - camY;
       if (sx < -16 || sy < -16 || sx > GBA_WIDTH + 16 || sy > GBA_HEIGHT + 16) continue;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.fillRect(sx + 2, sy + 10, 8, 2);
-      drawCompiledSprite(ctx, ITEM_BALL_SPRITE, sx, sy);
+      if (emeraldBallImg) {
+        ctx.drawImage(emeraldBallImg, sx, sy);
+      } else {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.fillRect(sx + 4, sy + 13, 8, 2);
+        drawCompiledSprite(ctx, ITEM_BALL_SPRITE, sx + 2, sy + 3);
+      }
     }
 
     // 3. Gather & depth-sort NPCs + Player by visual Y
     interface DrawableActor {
       id: string;
       sortY: number;
+      tileX: number;
+      tileY: number;
       screenX: number;
       screenY: number;
-      sprite: CompiledSprite;
+      spriteKey: string;
+      facing: Direction;
+      stepFrame: number;
+      running?: boolean;
+      biking?: boolean;
       surfing?: boolean;
+      sprite: CompiledSprite;
       grassOverlay?: boolean;
     }
 
@@ -1122,8 +1496,13 @@ export class OverworldRenderer {
         actors.push({
           id: npc.id,
           sortY: vy,
+          tileX: Math.round(vx * TILE_SIZE - camX),
+          tileY: Math.round(vy * TILE_SIZE - camY),
           screenX: sx,
           screenY: sy,
+          spriteKey: 'item_ball',
+          facing,
+          stepFrame,
           sprite: ITEM_BALL_SPRITE,
         });
         continue;
@@ -1133,8 +1512,13 @@ export class OverworldRenderer {
       actors.push({
         id: npc.id,
         sortY: vy,
+        tileX: Math.round(vx * TILE_SIZE - camX),
+        tileY: Math.round(vy * TILE_SIZE - camY),
         screenX: Math.round(vx * TILE_SIZE - camX),
         screenY: Math.round(vy * TILE_SIZE - camY - 6),
+        spriteKey: npc.spriteKey,
+        facing,
+        stepFrame,
         sprite,
       });
     }
@@ -1152,10 +1536,17 @@ export class OverworldRenderer {
     actors.push({
       id: 'player',
       sortY: playerVisualY + 0.001,
+      tileX: Math.round(playerVisualX * TILE_SIZE - camX),
+      tileY: Math.round(playerVisualY * TILE_SIZE - camY),
       screenX: Math.round(playerVisualX * TILE_SIZE - camX),
       screenY: Math.round(playerVisualY * TILE_SIZE - camY - 6),
+      spriteKey: state.player.gender,
+      facing: state.player.facing,
+      stepFrame: playerStep,
+      running: Boolean(state.player.running),
+      biking: Boolean(state.player.biking),
+      surfing: Boolean(state.player.surfing),
       sprite: playerSprite,
-      surfing: state.player.surfing,
       grassOverlay: standingTile === 'tall_grass' || standingTile === 'long_grass',
     });
 
@@ -1163,33 +1554,55 @@ export class OverworldRenderer {
 
     for (const actor of actors) {
       if (
-        actor.screenX < -16 ||
-        actor.screenY < -24 ||
-        actor.screenX > GBA_WIDTH + 16 ||
-        actor.screenY > GBA_HEIGHT + 24
+        actor.screenX < -32 ||
+        actor.screenY < -48 ||
+        actor.screenX > GBA_WIDTH + 32 ||
+        actor.screenY > GBA_HEIGHT + 32
       ) {
         continue;
       }
 
-      if (actor.surfing) {
-        // Surf creature raft underneath player
-        ctx.fillStyle = '#3870c8';
-        ctx.fillRect(actor.screenX + 2, actor.screenY + 15, 12, 6);
-        ctx.fillStyle = '#78b8f8';
-        ctx.fillRect(actor.screenX + 3, actor.screenY + 16, 10, 3);
+      if (actor.spriteKey === 'item_ball' && emeraldBallImg) {
+        ctx.drawImage(emeraldBallImg, actor.tileX, actor.tileY);
+        continue;
       }
 
       // Ground shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.fillRect(actor.screenX + 4, actor.screenY + 20, 8, 2);
-      drawCompiledSprite(ctx, actor.sprite, actor.screenX, actor.screenY);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      ctx.fillRect(actor.tileX + 3, actor.tileY + 13, 10, 2);
+
+      const drewEmerald =
+        actor.spriteKey !== 'item_ball' &&
+        drawEmeraldActorSprite(
+          ctx,
+          actor.spriteKey,
+          actor.tileX,
+          actor.tileY,
+          actor.facing,
+          actor.stepFrame,
+          {
+            running: actor.running,
+            biking: actor.biking,
+            surfing: actor.surfing,
+          },
+        );
+
+      if (!drewEmerald) {
+        if (actor.surfing) {
+          ctx.fillStyle = '#3870c8';
+          ctx.fillRect(actor.screenX + 2, actor.screenY + 15, 12, 6);
+          ctx.fillStyle = '#78b8f8';
+          ctx.fillRect(actor.screenX + 3, actor.screenY + 16, 10, 3);
+        }
+        drawCompiledSprite(ctx, actor.sprite, actor.screenX, actor.screenY);
+      }
 
       if (actor.grassOverlay) {
         // Lower-body tall-grass blade fringe for authentic GBA depth
         ctx.fillStyle = '#288438';
-        ctx.fillRect(actor.screenX + 3, actor.screenY + 18, 2, 3);
-        ctx.fillRect(actor.screenX + 7, actor.screenY + 19, 2, 2);
-        ctx.fillRect(actor.screenX + 11, actor.screenY + 18, 2, 3);
+        ctx.fillRect(actor.tileX + 2, actor.tileY + 12, 2, 3);
+        ctx.fillRect(actor.tileX + 7, actor.tileY + 13, 2, 2);
+        ctx.fillRect(actor.tileX + 12, actor.tileY + 12, 2, 3);
       }
     }
 

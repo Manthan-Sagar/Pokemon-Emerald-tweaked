@@ -55,3 +55,18 @@ All 6 module authors worked in isolated `share` worktrees with zero file overlap
 - **09:46 IST (`#59`, `9be9d81`):** `architect` fixed all 3 visual issues + `MapPopupBanner` polish + regression tests (`72/72` passing).
 - **09:48 IST (`#60`):** `verifier` re-ran `npm run typecheck && npm test && npm run build` (`72/72` tests across 8 files, 0 TS errors, clean `dist/` bundle) and re-verified the full live headless Chrome CDP playtest (`Title -> Intro -> Littleroot -> Route 101 -> Starter Select -> Battle vs Zigzagoon -> Birch Lab -> Start Menu -> Save & Reload Continue`), confirming zero console/network errors and clean visual inspection across all 6 screenshots (`title.png`, `intro.png`, `overworld.png`, `starter_select.png`, `battle.png`, `menu.png`).
 - **09:50 IST:** Cleaned up merged Wave 2 worktrees and finalized swarm.
+
+---
+
+## Wave 5 — Authentic `pret/pokeemerald` Asset & MIDI Overhaul (2026-11-27)
+- **User Feedback:** Reported that procedural placeholder art/UI did not look or feel like real Pokémon Emerald.
+- **Asset Extraction (`scripts/extract_emerald_assets.py` -> `public/assets/emerald/`):**
+  - Extracted authentic pixel art directly from `pret/pokeemerald`: Title Screen (`rayquaza.png`, `clouds.png`, `pokemon_logo.png`, `emerald_version.png`, `press_start.png`, `copyright.png`), Intro & Starter Choose (`birch.png`, `starter_bg.png`, `starter_bag.png`, `pokeball_selection.png`, `bag_male.png`, `bag_female.png`), all 8 battle terrain backgrounds (`battle_bg/*.png`), battle UI (`healthbox_player.png`, `healthbox_enemy.png`, `window_frame.png`, `map_popup_*.png`), all 93 Pokémon (`front`, `front_shiny`, `back`, `back_shiny`, `icon`), 20 trainer front pics, 35 overworld character/object sprite sheets, and real Hoenn metatiles & multi-tile buildings (`house_red.png`, `house_blue.png`, `birch_lab.png`, `pokecenter.png`, `mart.png`, `tree_2x2.png`, animated `water_frames.png` & `flower_frames.png`, interior metatiles).
+- **Authentic Gen 3 Font (`src/render/emeraldFontData.ts`):**
+  - Extracted `latin_short.png` glyph bitmaps + `gFontShortLatinGlyphWidths` from `src/fonts.c` (with authentic GBA drop shadow and curved parentheses) and wired into `src/ui/primitives.ts` and `src/render/pixelCanvas.ts`.
+- **Renderer & Scene Upgrades (`src/render/emeraldAssets.ts`, `overworldTiles.ts`, `overworldRenderer.ts`, `pokemonSprites.ts`, `battleRenderer.ts`, `TitleScene.ts`, `IntroScene.ts`, `StarterSelectScene.ts`, `BattleSceneController.ts`, `PartyScene.ts`, `BagScene.ts`, `StartMenuOverlay.ts`, `App.ts`):**
+  - Wired browser PNG asset preloading with zero-regression synchronous fallback for headless Vitest mocks.
+  - Added multi-tile building cluster rendering and 16x32 4-directional walking/running/biking/surfing sprite rendering in `OverworldRenderer`.
+- **Authentic Emerald MIDI Soundtrack (`scripts/extract_emerald_midi.py` -> `src/audio/emeraldMidiTracks.ts`):**
+  - Transcribed all 29 Hoenn BGM tracks from `pret/pokeemerald/sound/songs/midi/*.mid` and integrated into `src/audio/tracks.ts`.
+- **Verification:** `npm run typecheck` (0 errors), `npm test` (72/72 passing across 8 files), `npm run build` clean, and live headless Chrome CDP playtest verified visually across 10 screenshots with 0 console/runtime errors.

@@ -1,4 +1,5 @@
 import { expForLevel } from '../core';
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -1045,21 +1046,21 @@ export class BattleSceneController implements GameScene<'battle'> {
         this.context.sprites,
         sp,
         this.enemyVisual.speciesId,
-        160 + lungeX,
-        16,
-        44,
+        144 + lungeX,
+        6,
+        64,
         { shiny: eMon.shiny },
       );
     }
 
     if (ballStep && ballStep.event.type === 'throw_ball') {
       const elapsed = ballStep.elapsedMs;
-      let bx = 180;
-      let by = 42;
+      let bx = 176;
+      let by = 48;
       if (elapsed < 420) {
         const t = elapsed / 420;
-        bx = Math.round(52 + (180 - 52) * t);
-        by = Math.round(86 - Math.sin(t * Math.PI) * 52 + (42 - 86) * t);
+        bx = Math.round(52 + (176 - 52) * t);
+        by = Math.round(86 - Math.sin(t * Math.PI) * 52 + (48 - 86) * t);
       } else {
         const shakeT = (elapsed - 420) % 420;
         const wiggle = shakeT < 200 ? Math.round(Math.sin((shakeT / 200) * Math.PI * 2) * 3) : 0;
@@ -1083,9 +1084,9 @@ export class BattleSceneController implements GameScene<'battle'> {
         this.context.sprites,
         sp,
         this.playerVisual.speciesId,
-        38 + lungeX,
-        56,
+        30 + lungeX,
         48,
+        64,
         { back: true, shiny: pMon.shiny },
       );
     }
@@ -1109,72 +1110,77 @@ export class BattleSceneController implements GameScene<'battle'> {
     const pMon = this.battleState.player.party[this.playerVisual.activePartyIndex];
     const save = this.context.getSaveState();
 
+    const enemyBoxImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('battle_ui/healthbox_enemy.png')
+      : null;
+    const playerBoxImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('battle_ui/healthbox_player.png')
+      : null;
+
     // Enemy HUD (top-left)
     if (eMon) {
-      drawWindow(ctx, 6, 6, 108, 30, { style: 'hud' });
-      const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 10);
-      drawPixelText(ctx, eName, 12, 11, { color: EMERALD_PALETTE.textDark });
-      drawGenderSymbol(ctx, eMon.gender, 76, 11);
-      drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 108, 11, {
-        color: EMERALD_PALETTE.textDark,
-        align: 'right',
-      });
+      if (enemyBoxImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(enemyBoxImg, 12, 14);
+        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 10);
+        drawPixelText(ctx, eName, 17, 20, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, eMon.gender, 73, 20);
+        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 99, 20, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
 
-      if (this.enemyVisual.status !== 'none') {
-        drawStatusBadge(ctx, this.enemyVisual.status, 12, 22);
-      } else if (
-        this.battleState.config.type === 'wild' &&
-        save?.pokedexCaught.includes(eMon.speciesId)
-      ) {
-        drawFallbackPokeball(ctx, 'poke_ball', 16, 25, 3);
+        if (this.enemyVisual.status !== 'none') {
+          drawStatusBadge(ctx, this.enemyVisual.status, 17, 30);
+        } else if (
+          this.battleState.config.type === 'wild' &&
+          save?.pokedexCaught.includes(eMon.speciesId)
+        ) {
+          drawFallbackPokeball(ctx, 'poke_ball', 21, 34, 3);
+        }
+
+        drawHpBar(
+          ctx,
+          36,
+          31,
+          46,
+          this.enemyVisual.displayedHp,
+          this.enemyVisual.maxHp,
+          true,
+        );
+      } else {
+        drawWindow(ctx, 6, 6, 108, 30, { style: 'hud' });
+        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 10);
+        drawPixelText(ctx, eName, 12, 11, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, eMon.gender, 76, 11);
+        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 108, 11, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
+
+        if (this.enemyVisual.status !== 'none') {
+          drawStatusBadge(ctx, this.enemyVisual.status, 12, 22);
+        } else if (
+          this.battleState.config.type === 'wild' &&
+          save?.pokedexCaught.includes(eMon.speciesId)
+        ) {
+          drawFallbackPokeball(ctx, 'poke_ball', 16, 25, 3);
+        }
+
+        drawHpBar(
+          ctx,
+          36,
+          24,
+          56,
+          this.enemyVisual.displayedHp,
+          this.enemyVisual.maxHp,
+          true,
+        );
       }
-
-      drawHpBar(
-        ctx,
-        36,
-        24,
-        56,
-        this.enemyVisual.displayedHp,
-        this.enemyVisual.maxHp,
-        true,
-      );
     }
 
     // Player HUD (bottom-right above command bar)
     if (pMon) {
-      drawWindow(ctx, 122, 68, 114, 41, { style: 'hud' });
-      const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 10);
-      drawPixelText(ctx, pName, 128, 73, { color: EMERALD_PALETTE.textDark });
-      drawGenderSymbol(ctx, pMon.gender, 194, 73);
-      drawPixelText(ctx, `Lv${this.playerVisual.level}`, 230, 73, {
-        color: EMERALD_PALETTE.textDark,
-        align: 'right',
-      });
-
-      if (this.playerVisual.status !== 'none') {
-        drawStatusBadge(ctx, this.playerVisual.status, 128, 83);
-      }
-
-      drawHpBar(
-        ctx,
-        152,
-        84,
-        62,
-        this.playerVisual.displayedHp,
-        this.playerVisual.maxHp,
-        true,
-      );
-
-      const shownHp = Math.max(0, Math.round(this.playerVisual.displayedHp));
-      drawPixelText(
-        ctx,
-        `${shownHp}/${this.playerVisual.maxHp}`,
-        228,
-        92,
-        { color: EMERALD_PALETTE.textDark, align: 'right' },
-      );
-
-      // EXP bar
       const species = this.context.data.getSpecies(pMon.speciesId);
       const growthRate = species?.growthRate ?? 'medium_slow';
       const curFloor = expForLevel(growthRate, this.playerVisual.level);
@@ -1187,11 +1193,87 @@ export class BattleSceneController implements GameScene<'battle'> {
         0,
         Math.min(1, (this.displayedPlayerExp - curFloor) / span),
       );
-      drawPixelText(ctx, 'EXP', 128, 101, {
-        color: '#e8a020',
-        shadowColor: null,
-      });
-      drawExpBar(ctx, 150, 102, 78, expRatio);
+      const shownHp = Math.max(0, Math.round(this.playerVisual.displayedHp));
+
+      if (playerBoxImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(playerBoxImg, 128, 72);
+        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 10);
+        drawPixelText(ctx, pName, 141, 78, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, pMon.gender, 196, 78);
+        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 223, 78, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
+
+        if (this.playerVisual.status !== 'none') {
+          drawStatusBadge(ctx, this.playerVisual.status, 140, 88);
+        }
+
+        drawHpBar(
+          ctx,
+          160,
+          89,
+          46,
+          this.playerVisual.displayedHp,
+          this.playerVisual.maxHp,
+          true,
+        );
+
+        drawPixelText(
+          ctx,
+          `${shownHp}/${this.playerVisual.maxHp}`,
+          223,
+          96,
+          { color: EMERALD_PALETTE.textDark, align: 'right' },
+        );
+
+        // Fill directly inside healthbox_player.png's baked EXP track (x=160..223, y=107..108)
+        const expFillW = Math.round(64 * expRatio);
+        if (expFillW > 0) {
+          ctx.fillStyle = EMERALD_PALETTE.expBlue;
+          ctx.fillRect(160, 107, expFillW, 2);
+          ctx.fillStyle = '#88d8ff';
+          ctx.fillRect(160, 107, expFillW, 1);
+        }
+      } else {
+        drawWindow(ctx, 122, 68, 114, 41, { style: 'hud' });
+        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 10);
+        drawPixelText(ctx, pName, 128, 73, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, pMon.gender, 194, 73);
+        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 230, 73, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
+
+        if (this.playerVisual.status !== 'none') {
+          drawStatusBadge(ctx, this.playerVisual.status, 128, 83);
+        }
+
+        drawHpBar(
+          ctx,
+          152,
+          84,
+          62,
+          this.playerVisual.displayedHp,
+          this.playerVisual.maxHp,
+          true,
+        );
+
+        drawPixelText(
+          ctx,
+          `${shownHp}/${this.playerVisual.maxHp}`,
+          228,
+          92,
+          { color: EMERALD_PALETTE.textDark, align: 'right' },
+        );
+
+        drawPixelText(ctx, 'EXP', 128, 101, {
+          color: '#e8a020',
+          shadowColor: null,
+        });
+        drawExpBar(ctx, 150, 102, 78, expRatio);
+      }
     }
   }
 
@@ -1201,13 +1283,25 @@ export class BattleSceneController implements GameScene<'battle'> {
     const pName = pMon ? getPokemonDisplayName(pMon, this.context.data) : 'POKéMON';
 
     if (this.uiMode === 'command') {
-      drawWindow(ctx, 2, 112, 122, 46, { style: 'emerald' });
-      drawPixelText(ctx, 'What will', 10, 122, { color: EMERALD_PALETTE.textDark });
+      // Authentic Emerald dark slate-teal battle prompt bar with gold-amber rim
+      ctx.fillStyle = '#283038';
+      ctx.fillRect(0, 112, GBA_WIDTH, 48);
+      drawWindow(ctx, 2, 113, 122, 45, {
+        style: 'dark',
+        fill: '#284858',
+        borderOuter: '#d89830',
+        borderInner: '#7898a8',
+      });
+      drawPixelText(ctx, 'What will', 10, 122, {
+        color: '#f8f8f8',
+        shadowColor: '#182830',
+      });
       drawPixelText(ctx, `${pName.slice(0, 11)} do?`, 10, 136, {
-        color: EMERALD_PALETTE.emeraldDeep,
+        color: '#f8f8f8',
+        shadowColor: '#182830',
       });
 
-      drawWindow(ctx, 126, 112, 112, 46, { style: 'standard' });
+      drawWindow(ctx, 126, 113, 112, 45, { style: 'standard' });
       const coords = [
         [136, 122],
         [186, 122],

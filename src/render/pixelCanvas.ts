@@ -1,4 +1,10 @@
 import { GBA_HEIGHT, GBA_WIDTH, type Renderer } from '../types';
+import {
+  EMERALD_FONT_BASELINE_Y_OFFSET,
+  EMERALD_FONT_HEIGHT,
+  EMERALD_GLYPHS,
+  type EmeraldGlyph,
+} from './emeraldFontData';
 
 /** RGB tuple with channels in 0..255. */
 export type RgbTuple = [number, number, number];
@@ -422,149 +428,17 @@ export function drawCompiledSprite(
 }
 
 // ============================================================================
-// Crisp GBA Bitmap Font (5x7 proportional pixel glyphs)
+// Crisp GBA Bitmap Font (Gen 3 Emerald proportional pixel glyphs)
 // ============================================================================
-
-interface BitmapGlyph {
-  readonly width: number;
-  readonly rows: readonly number[];
-}
-
-function glyph(width: number, rowStrings: readonly string[]): BitmapGlyph {
-  const rows = rowStrings.map((row) => {
-    let bits = 0;
-    for (let i = 0; i < width; i++) {
-      bits = (bits << 1) | (row[i] === '#' ? 1 : 0);
-    }
-    return bits;
-  });
-  return { width, rows };
-}
 
 const FONT_HEIGHT = 7;
 
-const PIXEL_GLYPHS: Record<string, BitmapGlyph> = {
-  ' ': glyph(3, ['...', '...', '...', '...', '...', '...', '...']),
-  A: glyph(5, ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#']),
-  B: glyph(5, ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.']),
-  C: glyph(5, ['.####', '#....', '#....', '#....', '#....', '#....', '.####']),
-  D: glyph(5, ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.']),
-  E: glyph(5, ['#####', '#....', '#....', '####.', '#....', '#....', '#####']),
-  F: glyph(5, ['#####', '#....', '#....', '####.', '#....', '#....', '#....']),
-  G: glyph(5, ['.####', '#....', '#....', '#..##', '#...#', '#...#', '.####']),
-  H: glyph(5, ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#']),
-  I: glyph(3, ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###']),
-  J: glyph(5, ['..###', '...#.', '...#.', '...#.', '#..#.', '#..#.', '.##..']),
-  K: glyph(5, ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#']),
-  L: glyph(5, ['#....', '#....', '#....', '#....', '#....', '#....', '#####']),
-  M: glyph(5, ['#...#', '##.##', '#.#.#', '#...#', '#...#', '#...#', '#...#']),
-  N: glyph(5, ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#']),
-  O: glyph(5, ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.']),
-  P: glyph(5, ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....']),
-  Q: glyph(5, ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#']),
-  R: glyph(5, ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#']),
-  S: glyph(5, ['.####', '#....', '#....', '.###.', '....#', '....#', '####.']),
-  T: glyph(5, ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..']),
-  U: glyph(5, ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.']),
-  V: glyph(5, ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..']),
-  W: glyph(5, ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#']),
-  X: glyph(5, ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#']),
-  Y: glyph(5, ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..']),
-  Z: glyph(5, ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####']),
-
-  a: glyph(4, ['....', '....', '.###', '...#', '.###', '#..#', '.###']),
-  b: glyph(4, ['#...', '#...', '###.', '#..#', '#..#', '#..#', '###.']),
-  c: glyph(4, ['....', '....', '.###', '#...', '#...', '#...', '.###']),
-  d: glyph(4, ['...#', '...#', '.###', '#..#', '#..#', '#..#', '.###']),
-  e: glyph(4, ['....', '....', '.##.', '#..#', '####', '#...', '.###']),
-  f: glyph(4, ['..##', '.#..', '####', '.#..', '.#..', '.#..', '.#..']),
-  g: glyph(4, ['....', '.###', '#..#', '#..#', '.###', '...#', '###.']),
-  h: glyph(4, ['#...', '#...', '###.', '#..#', '#..#', '#..#', '#..#']),
-  i: glyph(2, ['.#', '..', '.#', '.#', '.#', '.#', '.#']),
-  j: glyph(3, ['..#', '...', '..#', '..#', '..#', '#.#', '.#.']),
-  k: glyph(4, ['#...', '#...', '#..#', '#.#.', '##..', '#.#.', '#..#']),
-  l: glyph(2, ['#.', '#.', '#.', '#.', '#.', '#.', '.#']),
-  m: glyph(5, ['.....', '.....', '##.#.', '#.#.#', '#.#.#', '#...#', '#...#']),
-  n: glyph(4, ['....', '....', '###.', '#..#', '#..#', '#..#', '#..#']),
-  o: glyph(4, ['....', '....', '.##.', '#..#', '#..#', '#..#', '.##.']),
-  p: glyph(4, ['....', '###.', '#..#', '#..#', '###.', '#...', '#...']),
-  q: glyph(4, ['....', '.###', '#..#', '#..#', '.###', '...#', '...#']),
-  r: glyph(4, ['....', '....', '#.##', '##..', '#...', '#...', '#...']),
-  s: glyph(4, ['....', '....', '.###', '#...', '.##.', '...#', '###.']),
-  t: glyph(3, ['.#.', '.#.', '###', '.#.', '.#.', '.#.', '..#']),
-  u: glyph(4, ['....', '....', '#..#', '#..#', '#..#', '#..#', '.###']),
-  v: glyph(4, ['....', '....', '#..#', '#..#', '#..#', '.##.', '.##.']),
-  w: glyph(5, ['.....', '.....', '#...#', '#...#', '#.#.#', '#.#.#', '.#.#.']),
-  x: glyph(4, ['....', '....', '#..#', '.##.', '.##.', '#..#', '#..#']),
-  y: glyph(4, ['....', '#..#', '#..#', '.###', '...#', '...#', '###.']),
-  z: glyph(4, ['....', '....', '####', '..#.', '.#..', '#...', '####']),
-
-  '0': glyph(5, ['.###.', '#..##', '#.#.#', '#.#.#', '##..#', '#...#', '.###.']),
-  '1': glyph(4, ['..#.', '.##.', '..#.', '..#.', '..#.', '..#.', '.###']),
-  '2': glyph(5, ['.###.', '#...#', '....#', '..##.', '.#...', '#....', '#####']),
-  '3': glyph(5, ['####.', '....#', '....#', '.###.', '....#', '....#', '####.']),
-  '4': glyph(5, ['#...#', '#...#', '#...#', '#####', '....#', '....#', '....#']),
-  '5': glyph(5, ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.']),
-  '6': glyph(5, ['.###.', '#....', '#....', '####.', '#...#', '#...#', '.###.']),
-  '7': glyph(5, ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...']),
-  '8': glyph(5, ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.']),
-  '9': glyph(5, ['.###.', '#...#', '#...#', '.####', '....#', '....#', '.###.']),
-
-  '!': glyph(2, ['#.', '#.', '#.', '#.', '#.', '..', '#.']),
-  '?': glyph(5, ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..']),
-  '.': glyph(2, ['..', '..', '..', '..', '..', '..', '##']),
-  ',': glyph(2, ['..', '..', '..', '..', '..', '.#', '#.']),
-  ':': glyph(2, ['..', '##', '##', '..', '##', '##', '..']),
-  ';': glyph(2, ['..', '.#', '..', '..', '.#', '.#', '#.']),
-  "'": glyph(2, ['#.', '#.', '..', '..', '..', '..', '..']),
-  '\u2018': glyph(2, ['#.', '#.', '..', '..', '..', '..', '..']),
-  '\u2019': glyph(2, ['#.', '#.', '..', '..', '..', '..', '..']),
-  '"': glyph(4, ['#.#.', '#.#.', '....', '....', '....', '....', '....']),
-  '\u201c': glyph(4, ['#.#.', '#.#.', '....', '....', '....', '....', '....']),
-  '\u201d': glyph(4, ['#.#.', '#.#.', '....', '....', '....', '....', '....']),
-  '-': glyph(4, ['....', '....', '....', '####', '....', '....', '....']),
-  '\u2013': glyph(4, ['....', '....', '....', '####', '....', '....', '....']),
-  '\u2014': glyph(5, ['.....', '.....', '.....', '#####', '.....', '.....', '.....']),
-  '+': glyph(5, ['.....', '..#..', '..#..', '#####', '..#..', '..#..', '.....']),
-  '=': glyph(4, ['....', '....', '####', '....', '####', '....', '....']),
-  '/': glyph(4, ['...#', '..#.', '..#.', '.#..', '.#..', '#...', '#...']),
-  '\\': glyph(4, ['#...', '.#..', '.#..', '..#.', '..#.', '...#', '...#']),
-  '(': glyph(3, ['..#', '.#.', '#..', '#..', '#..', '.#.', '..#']),
-  ')': glyph(3, ['#..', '.#.', '..#', '..#', '..#', '.#.', '#..']),
-  '[': glyph(3, ['###', '#..', '#..', '#..', '#..', '#..', '###']),
-  ']': glyph(3, ['###', '..#', '..#', '..#', '..#', '..#', '###']),
-  '<': glyph(4, ['...#', '..#.', '.#..', '#...', '.#..', '..#.', '...#']),
-  '>': glyph(4, ['#...', '.#..', '..#.', '...#', '..#.', '.#..', '#...']),
-  '_': glyph(5, ['.....', '.....', '.....', '.....', '.....', '.....', '#####']),
-  '*': glyph(5, ['.....', '#.#.#', '.###.', '#####', '.###.', '#.#.#', '.....']),
-  '#': glyph(5, ['.#.#.', '#####', '.#.#.', '.#.#.', '#####', '.#.#.', '.....']),
-  '%': glyph(5, ['##..#', '##.#.', '..#..', '..#..', '.#...', '#..##', '.....']),
-  '&': glyph(5, ['.###.', '#...#', '.###.', '#.#..', '#..#.', '#...#', '.##.#']),
-  '@': glyph(5, ['.###.', '#...#', '#.###', '#.#.#', '#.###', '#....', '.###.']),
-  '~': glyph(5, ['.....', '.....', '.#.#.', '#.#.#', '.....', '.....', '.....']),
-  '$': glyph(5, ['..#..', '.####', '#.#..', '.###.', '..#.#', '####.', '..#..']),
-  '\u20bd': glyph(5, ['####.', '#...#', '####.', '#....', '#####', '#....', '#####']),
-  '¥': glyph(5, ['#...#', '.#.#.', '..#..', '#####', '..#..', '#####', '..#..']),
-  'é': glyph(4, ['..##', '.#..', '.###', '#..#', '####', '#...', '.###']),
-  'É': glyph(5, ['..##.', '#####', '#....', '####.', '#....', '#....', '#####']),
-  '♂': glyph(5, ['..###', '...##', '..#.#', '.###.', '#...#', '#...#', '.###.']),
-  '♀': glyph(5, ['.###.', '#...#', '#...#', '.###.', '..#..', '#####', '..#..']),
-  '×': glyph(5, ['.....', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '.....']),
-  '…': glyph(5, ['.....', '.....', '.....', '.....', '.....', '.....', '#.#.#']),
-  '→': glyph(5, ['.....', '..#..', '...#.', '#####', '...#.', '..#..', '.....']),
-  '←': glyph(5, ['.....', '..#..', '.#...', '#####', '.#...', '..#..', '.....']),
-  '↑': glyph(5, ['..#..', '.###.', '#.#.#', '..#..', '..#..', '..#..', '.....']),
-  '↓': glyph(5, ['..#..', '..#..', '..#..', '..#..', '#.#.#', '.###.', '..#..']),
-  '▼': glyph(5, ['.....', '#####', '.###.', '..#..', '.....', '.....', '.....']),
-  '▲': glyph(5, ['.....', '..#..', '.###.', '#####', '.....', '.....', '.....']),
-  '♥': glyph(5, ['.....', '.#.#.', '#####', '#####', '.###.', '..#..', '.....']),
-  '♪': glyph(5, ['..###', '..#.#', '..#..', '..#..', '.##..', '###..', '.#...']),
-};
-
-const FALLBACK_GLYPH = PIXEL_GLYPHS['?'];
-
-function resolveGlyph(char: string): BitmapGlyph {
-  return PIXEL_GLYPHS[char] ?? PIXEL_GLYPHS[char.toUpperCase()] ?? FALLBACK_GLYPH;
+function resolveEmeraldBitmapGlyph(char: string): EmeraldGlyph {
+  return (
+    EMERALD_GLYPHS[char] ??
+    EMERALD_GLYPHS[char.toUpperCase()] ??
+    EMERALD_GLYPHS['?']
+  );
 }
 
 /** Options for rendering and measuring GBA bitmap pixel text. */
@@ -592,8 +466,8 @@ function measureSingleLineWidth(text: string, scale: number, letterSpacing: numb
   if (text.length === 0) return 0;
   let total = 0;
   for (let i = 0; i < text.length; i++) {
-    const g = resolveGlyph(text[i]);
-    total += g.width * scale;
+    const g = resolveEmeraldBitmapGlyph(text[i]);
+    total += g.w * scale;
     if (i < text.length - 1) {
       total += letterSpacing * scale;
     }
@@ -606,7 +480,7 @@ export function wrapPixelText(
   text: string,
   maxWidth: number,
   scale = 1,
-  letterSpacing = 1,
+  letterSpacing = 0,
 ): string[] {
   const paragraphs = text.split('\n');
   const lines: string[] = [];
@@ -646,8 +520,8 @@ export function measurePixelText(
   const opts: PixelTextOptions =
     typeof options === 'number' ? { scale: options } : options;
   const scale = Math.max(1, Math.round(opts.scale ?? 1));
-  const letterSpacing = opts.letterSpacing ?? 1;
-  const lineHeight = opts.lineHeight ?? (FONT_HEIGHT + 2) * scale;
+  const letterSpacing = opts.letterSpacing ?? 0;
+  const lineHeight = opts.lineHeight ?? (FONT_HEIGHT + 3) * scale;
 
   const rawLines =
     opts.wrap && opts.maxWidth !== undefined
@@ -680,16 +554,18 @@ function drawGlyphRun(
   scale: number,
   letterSpacing: number,
   color: string,
+  useShadowBitmap = false,
 ): void {
   ctx.fillStyle = color;
   let cursorX = startX;
   for (let i = 0; i < line.length; i++) {
-    const g = resolveGlyph(line[i]);
-    for (let row = 0; row < FONT_HEIGHT; row++) {
-      const bits = g.rows[row];
+    const g = resolveEmeraldBitmapGlyph(line[i]);
+    const rows = useShadowBitmap ? g.sh : g.fg;
+    for (let row = 0; row < EMERALD_FONT_HEIGHT; row++) {
+      const bits = rows[row];
       if (bits === 0) continue;
-      for (let col = 0; col < g.width; col++) {
-        const mask = 1 << (g.width - 1 - col);
+      for (let col = 0; col < g.w; col++) {
+        const mask = 1 << (g.w - 1 - col);
         if ((bits & mask) !== 0) {
           ctx.fillRect(
             cursorX + col * scale,
@@ -700,7 +576,7 @@ function drawGlyphRun(
         }
       }
     }
-    cursorX += (g.width + letterSpacing) * scale;
+    cursorX += (g.w + letterSpacing) * scale;
   }
 }
 
@@ -713,13 +589,11 @@ export function drawPixelText(
   options: PixelTextOptions = {},
 ): PixelTextMetrics {
   const scale = Math.max(1, Math.round(options.scale ?? 1));
-  const letterSpacing = options.letterSpacing ?? 1;
-  const lineHeight = options.lineHeight ?? (FONT_HEIGHT + 2) * scale;
+  const letterSpacing = options.letterSpacing ?? 0;
+  const lineHeight = options.lineHeight ?? (FONT_HEIGHT + 3) * scale;
   const color = options.color ?? '#303840';
   const shadowColor =
     options.shadowColor === undefined ? '#d0d8d8' : options.shadowColor;
-  const shadowOffsetX = (options.shadowOffsetX ?? 1) * scale;
-  const shadowOffsetY = (options.shadowOffsetY ?? 1) * scale;
   const align = options.align ?? 'left';
 
   const metrics = measurePixelText(text, {
@@ -750,20 +624,21 @@ export function drawPixelText(
     } else if (align === 'right') {
       drawX = Math.round(baseX - lineW);
     }
-    const drawY = baseY + idx * lineHeight;
+    const drawY = baseY + idx * lineHeight + EMERALD_FONT_BASELINE_Y_OFFSET * scale;
 
     if (shadowColor) {
       drawGlyphRun(
         ctx,
         line,
-        drawX + shadowOffsetX,
-        drawY + shadowOffsetY,
+        drawX,
+        drawY,
         scale,
         letterSpacing,
         shadowColor,
+        true,
       );
     }
-    drawGlyphRun(ctx, line, drawX, drawY, scale, letterSpacing, color);
+    drawGlyphRun(ctx, line, drawX, drawY, scale, letterSpacing, color, false);
   }
 
   return metrics;

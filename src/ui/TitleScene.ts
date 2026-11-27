@@ -1,3 +1,4 @@
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import { GBA_HEIGHT, GBA_WIDTH, type GameScene, type InputState } from '../types';
 import { loadGame, hasSave as storageHasSave } from '../core';
 import { OptionsScene } from './OptionsScene';
@@ -289,6 +290,44 @@ export class TitleScene implements GameScene<'title'> {
   }
 
   private renderSplash(ctx: CanvasRenderingContext2D): void {
+    if (canDrawEmeraldImage(ctx)) {
+      const rayImg = getEmeraldAsset('title/rayquaza.png');
+      const logoImg = getEmeraldAsset('title/pokemon_logo.png');
+      const emeraldImg = getEmeraldAsset('title/emerald_version.png');
+      const pressImg = getEmeraldAsset('title/press_start.png');
+      const copyImg = getEmeraldAsset('title/copyright.png');
+      const cloudsImg = getEmeraldAsset('title/clouds.png');
+
+      if (rayImg && logoImg && emeraldImg && pressImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(rayImg, 0, 0);
+
+        // Scrolling translucent emerald mist clouds
+        if (cloudsImg) {
+          const scrollY = Math.floor((this.timerMs * 0.018) % cloudsImg.height);
+          const prevAlpha = ctx.globalAlpha;
+          ctx.globalAlpha = 0.4;
+          ctx.drawImage(cloudsImg, 0, -scrollY);
+          ctx.drawImage(cloudsImg, 0, cloudsImg.height - scrollY);
+          ctx.globalAlpha = prevAlpha;
+        }
+
+        // Authentic Pokémon logo (artwork spans x=3..169 of 256x64)
+        ctx.drawImage(logoImg, 34, 4);
+        // Glossy EMERALD VERSION crystal badge
+        ctx.drawImage(emeraldImg, 74, 54);
+
+        // Blinking PRESS START
+        if (Math.floor(this.timerMs / 500) % 2 === 0) {
+          ctx.drawImage(pressImg, 40, 114);
+        }
+        if (copyImg) {
+          ctx.drawImage(copyImg, 40, 146);
+        }
+        return;
+      }
+    }
+
     this.renderRayquazaBackdrop(ctx);
 
     // Title Logo: POKéMON
@@ -336,13 +375,14 @@ export class TitleScene implements GameScene<'title'> {
   }
 
   private renderMainMenu(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#183c58';
+    // Authentic Emerald Slate-Blue Main Menu backdrop
+    ctx.fillStyle = '#4c5c7c';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
-    ctx.fillStyle = '#10283c';
-    ctx.fillRect(0, 0, GBA_WIDTH, 18);
-    drawPixelText(ctx, 'POKéMON EMERALD', 120, 6, {
-      color: '#a8ffd0',
-      shadowColor: '#081820',
+    ctx.fillStyle = '#3c4c6c';
+    ctx.fillRect(0, 0, GBA_WIDTH, 16);
+    drawPixelText(ctx, 'POKéMON EMERALD', 120, 4, {
+      color: '#f8f8f8',
+      shadowColor: '#1c2438',
       align: 'center',
     });
 

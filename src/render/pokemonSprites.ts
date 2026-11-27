@@ -1,5 +1,10 @@
 import type { PokemonType, SpeciesData, SpeciesVisualHint } from '../types';
 import {
+  canDrawEmeraldImage,
+  getEmeraldAsset,
+  getPokemonEmeraldSprite,
+} from './emeraldAssets';
+import {
   CompiledSprite,
   drawCompiledSprite,
   DrawSpriteOptions,
@@ -1299,8 +1304,74 @@ export class PokemonSpriteRenderer {
     speciesOrRequest: string | SpeciesData | PokemonSpriteRequest,
     x: number,
     y: number,
-    options: PokemonDrawOptions = {},
+    options: PokemonDrawOptions & { animFrame?: number } = {},
   ): void {
+    const speciesId =
+      typeof speciesOrRequest === 'string'
+        ? speciesOrRequest
+        : 'dexNumber' in speciesOrRequest
+          ? speciesOrRequest.id
+          : speciesOrRequest.speciesId;
+    const key = speciesId.trim().toLowerCase();
+    const view =
+      options.view ??
+      (typeof speciesOrRequest === 'object' && !('dexNumber' in speciesOrRequest)
+        ? speciesOrRequest.view
+        : undefined) ??
+      'front';
+    const shiny =
+      options.shiny ??
+      (typeof speciesOrRequest === 'object' && !('dexNumber' in speciesOrRequest)
+        ? speciesOrRequest.shiny
+        : undefined) ??
+      false;
+
+    if (canDrawEmeraldImage(ctx) && !options.tintColor) {
+      const variant =
+        view === 'back'
+          ? shiny
+            ? 'back_shiny'
+            : 'back'
+          : shiny
+            ? 'front_shiny'
+            : 'front';
+      const img = getPokemonEmeraldSprite(key, variant);
+      if (img) {
+        const scale = Math.max(1, Math.round(options.scale ?? 1));
+        const destSize = 32 * scale;
+        const srcFrameH = view === 'front' && img.height >= 128 ? 64 : img.height;
+        const frameIdx =
+          view === 'front' && img.height >= 128 ? ((options.animFrame ?? 0) & 1) : 0;
+        const clipBottom = Math.max(0, Math.floor(options.clipBottomRows ?? 0));
+        const visibleRatio = Math.max(0, 1 - clipBottom / 32);
+        const srcDrawH = Math.max(0, Math.round(srcFrameH * visibleRatio));
+        const destDrawH = Math.max(0, Math.round(destSize * visibleRatio));
+
+        if (srcDrawH > 0 && destDrawH > 0) {
+          const prevAlpha = ctx.globalAlpha;
+          if (options.alpha !== undefined && options.alpha < 1) {
+            ctx.globalAlpha = Math.max(0, Math.min(1, options.alpha)) * prevAlpha;
+          }
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            img,
+            0,
+            frameIdx * 64,
+            img.width,
+            srcDrawH,
+            Math.round(x),
+            Math.round(y),
+            destSize,
+            destDrawH,
+          );
+          if (options.alpha !== undefined && options.alpha < 1) {
+            ctx.globalAlpha = prevAlpha;
+          }
+        }
+        return;
+      }
+    }
+
     const sprite = this.getPokemonSprite(speciesOrRequest, {
       view: options.view,
       shiny: options.shiny,
@@ -1321,6 +1392,58 @@ export class PokemonSpriteRenderer {
     y: number,
     options: DrawSpriteOptions & { back?: boolean } = {},
   ): void {
+    if (canDrawEmeraldImage(ctx) && !options.back && !options.tintColor) {
+      const k = trainerKey.trim().toLowerCase();
+      const mapped =
+        k.includes('roxanne')
+          ? 'roxanne'
+          : k.includes('brawly')
+            ? 'brawly'
+            : k.includes('wattson')
+              ? 'wattson'
+              : k.includes('aqua')
+                ? 'aqua_grunt'
+                : k.includes('wally')
+                  ? 'wally'
+                  : k.includes('birch')
+                    ? 'birch'
+                    : k.includes('may') || k === 'rival' || k === 'rival_girl'
+                      ? 'may'
+                      : k.includes('brendan') || k === 'rival_boy'
+                        ? 'brendan'
+                        : k.includes('bug')
+                          ? 'bug_catcher'
+                          : k.includes('lass')
+                            ? 'lass'
+                            : k.includes('hiker')
+                              ? 'hiker'
+                              : k.includes('gentleman')
+                                ? 'gentleman'
+                                : k.includes('sailor')
+                                  ? 'sailor'
+                                  : k.includes('steven')
+                                    ? 'steven'
+                                    : k.includes('fisherman')
+                                      ? 'fisherman'
+                                      : k.includes('twin')
+                                        ? 'twin'
+                                        : 'youngster';
+      const img = getEmeraldAsset(`trainers/${mapped}.png`);
+      if (img) {
+        const scale = Math.max(1, Math.round(options.scale ?? 1));
+        const destSize = 32 * scale;
+        const prevAlpha = ctx.globalAlpha;
+        if (options.alpha !== undefined && options.alpha < 1) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, options.alpha)) * prevAlpha;
+        }
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0, img.width, img.height, Math.round(x), Math.round(y), destSize, destSize);
+        if (options.alpha !== undefined && options.alpha < 1) {
+          ctx.globalAlpha = prevAlpha;
+        }
+        return;
+      }
+    }
     drawTrainerBattleSprite(ctx, trainerKey, x, y, options);
   }
 

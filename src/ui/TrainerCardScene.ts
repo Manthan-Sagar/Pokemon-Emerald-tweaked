@@ -1,3 +1,4 @@
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -161,6 +162,67 @@ export class TrainerCardScene implements GameScene<'trainer_card'> {
     const save = this.context.getSaveState();
     const badges = save?.badges ?? [];
 
+    const name = (save?.name ?? 'BRENDAN').toUpperCase();
+    const money = save?.money ?? 0;
+    const dexCaught = save?.pokedexCaught.length ?? 0;
+    const playTime = formatPlayTime(save?.playTimeSeconds ?? 0);
+    const spriteKey = save?.gender === 'girl' ? 'may' : 'brendan';
+
+    const cardBg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/trainer_card_bg.png')
+      : null;
+    const badgesImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/badges.png')
+      : null;
+
+    if (cardBg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cardBg, 0, 0);
+
+      drawPixelText(
+        ctx,
+        `IDNo.${formatTrainerId(save?.trainerId ?? 0)}`,
+        220,
+        21,
+        { color: EMERALD_PALETTE.textDark, align: 'right' },
+      );
+
+      drawPixelText(ctx, `NAME: ${name}`, 24, 42, { color: EMERALD_PALETTE.textDark });
+      drawPixelText(ctx, `MONEY: $${money}`, 24, 62, { color: EMERALD_PALETTE.textDark });
+      drawPixelText(ctx, `POKéDEX: ${dexCaught}`, 24, 78, { color: EMERALD_PALETTE.textDark });
+      drawPixelText(ctx, `TIME: ${playTime}`, 24, 94, { color: EMERALD_PALETTE.textDark });
+
+      renderTrainerSprite(ctx, this.context.sprites, spriteKey, 160, 42, 48);
+
+      // 8 Hoenn badge slots along bottom row (x = 32 + i*24, y = 120)
+      for (let i = 0; i < HOENN_BADGES.length; i++) {
+        const meta = HOENN_BADGES[i];
+        const earned = badges.includes(meta.id);
+        const bx = 32 + i * 24;
+        const by = 120;
+        if (i === this.selectedBadgeIdx) {
+          ctx.strokeStyle = '#f8e040';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx - 1, by - 1, 18, 18);
+        }
+        if (earned && badgesImg) {
+          ctx.drawImage(badgesImg, i * 16, 0, 16, 16, bx, by, 16, 16);
+        }
+      }
+
+      const activeBadge = HOENN_BADGES[this.selectedBadgeIdx];
+      const hasActive = badges.includes(activeBadge.id);
+      const footer = hasActive
+        ? `${activeBadge.name} - ${activeBadge.leader} (${activeBadge.city})`
+        : `${activeBadge.city} GYM - UNEARNED`;
+      drawPixelText(ctx, footer, 224, 110, {
+        color: '#ffffff',
+        shadowColor: '#205030',
+        align: 'right',
+      });
+      return;
+    }
+
     ctx.fillStyle = '#0f3f30';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
 
@@ -187,12 +249,6 @@ export class TrainerCardScene implements GameScene<'trainer_card'> {
       },
     );
 
-    // Left details column
-    const name = (save?.name ?? 'BRENDAN').toUpperCase();
-    const money = save?.money ?? 0;
-    const dexCaught = save?.pokedexCaught.length ?? 0;
-    const playTime = formatPlayTime(save?.playTimeSeconds ?? 0);
-
     drawPixelText(ctx, `NAME: ${name}`, 20, 33, { color: EMERALD_PALETTE.textDark });
     drawPixelText(ctx, `MONEY: $${money}`, 20, 45, {
       color: EMERALD_PALETTE.textDark,
@@ -206,7 +262,6 @@ export class TrainerCardScene implements GameScene<'trainer_card'> {
 
     // Right Trainer portrait frame
     drawWindow(ctx, 164, 31, 56, 48, { style: 'standard', fill: '#f8f8f0' });
-    const spriteKey = save?.gender === 'girl' ? 'may' : 'brendan';
     renderTrainerSprite(ctx, this.context.sprites, spriteKey, 176, 37, 34);
 
     // Badges grid (2 rows x 4 cols)

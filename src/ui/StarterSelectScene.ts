@@ -1,3 +1,4 @@
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -32,9 +33,9 @@ const STARTERS: readonly StarterDescriptor[] = [
     id: 'treecko',
     name: 'TREECKO',
     type: 'grass',
-    category: 'WOOD GECKO POKéMON',
-    ballX: 66,
-    ballY: 96,
+    category: 'WOOD GECKO',
+    ballX: 52,
+    ballY: 60,
   },
   {
     id: 'torchic',
@@ -42,15 +43,15 @@ const STARTERS: readonly StarterDescriptor[] = [
     type: 'fire',
     category: 'CHICK POKéMON',
     ballX: 120,
-    ballY: 82,
+    ballY: 74,
   },
   {
     id: 'mudkip',
     name: 'MUDKIP',
     type: 'water',
-    category: 'MUD FISH POKéMON',
-    ballX: 174,
-    ballY: 96,
+    category: 'MUD FISH',
+    ballX: 188,
+    ballY: 60,
   },
 ];
 
@@ -148,63 +149,57 @@ export class StarterSelectScene implements GameScene<'starter_select'> {
   }
 
   render(ctx: CanvasRenderingContext2D): void {
-    // Deep emerald/blue backdrop
-    ctx.fillStyle = '#183858';
-    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
-    ctx.fillStyle = '#204870';
-    ctx.fillRect(0, 0, GBA_WIDTH, 70);
+    const bgImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/starter_bg.png')
+      : null;
+    const bagImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/starter_bag.png')
+      : null;
 
-    // Open briefcase container
-    ctx.fillStyle = '#482818';
-    ctx.fillRect(26, 62, 188, 66);
-    ctx.fillStyle = '#784828';
-    ctx.fillRect(29, 65, 182, 60);
-    ctx.fillStyle = '#c8a878';
-    ctx.fillRect(34, 70, 172, 50);
+    if (bgImg && bagImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bgImg, 0, 0);
+      ctx.drawImage(bagImg, 0, 0);
+    } else {
+      // Deep emerald/blue backdrop
+      ctx.fillStyle = '#183858';
+      ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+      ctx.fillStyle = '#204870';
+      ctx.fillRect(0, 0, GBA_WIDTH, 70);
 
-    // Preview card at top
-    const current = STARTERS[this.selectedIndex];
-    const species = this.context.data.getSpecies(current.id);
-    drawWindow(ctx, 16, 8, 208, 50, { style: 'emerald' });
+      // Open briefcase container
+      ctx.fillStyle = '#482818';
+      ctx.fillRect(26, 62, 188, 66);
+      ctx.fillStyle = '#784828';
+      ctx.fillRect(29, 65, 182, 60);
+      ctx.fillStyle = '#c8a878';
+      ctx.fillRect(34, 70, 172, 50);
+    }
 
-    renderPokemonSprite(
-      ctx,
-      this.context.sprites,
-      species,
-      current.id,
-      24,
-      14,
-      36,
-    );
-
-    drawPixelText(ctx, species?.name.toUpperCase() ?? current.name, 68, 16, {
-      color: EMERALD_PALETTE.textDark,
-    });
-    drawTypeBadge(
-      ctx,
-      species?.types[0] ?? current.type,
-      166,
-      15,
-      46,
-    );
-    drawPixelText(ctx, species?.category?.toUpperCase() ?? current.category, 68, 30, {
-      color: EMERALD_PALETTE.emeraldDeep,
-    });
-    drawPixelText(ctx, 'BIRCH: PICK A POKéMON!', 68, 43, {
-      color: EMERALD_PALETTE.borderMid,
-    });
-
-    // Three Poké Balls in Birch's bag
+    // Three Poké Balls around Birch's open bag (unobstructed!)
     for (let i = 0; i < STARTERS.length; i++) {
       const s = STARTERS[i];
       const selected = i === this.selectedIndex;
       const bounce = selected && Math.floor(this.animTimerMs / 200) % 2 === 0 ? -3 : 0;
 
-      // Shadow in slot
-      ctx.fillStyle = '#907850';
-      ctx.fillRect(s.ballX - 11, s.ballY + 7, 22, 6);
-
-      if (this.context.sprites?.drawPokeball) {
+      const ballSheet = canDrawEmeraldImage(ctx)
+        ? getEmeraldAsset('intro/pokeball_selection.png')
+        : null;
+      if (ballSheet) {
+        ctx.imageSmoothingEnabled = false;
+        const frame = selected ? 1 : 0;
+        ctx.drawImage(
+          ballSheet,
+          0,
+          frame * 32,
+          32,
+          32,
+          s.ballX - 16,
+          s.ballY + bounce - 16,
+          32,
+          32,
+        );
+      } else if (this.context.sprites?.drawPokeball) {
         this.context.sprites.drawPokeball(ctx, 'poke_ball', s.ballX, s.ballY + bounce, {
           open: selected,
         });
@@ -216,18 +211,47 @@ export class StarterSelectScene implements GameScene<'starter_select'> {
         drawCursorArrow(ctx, s.ballX - 18, s.ballY + bounce - 3);
       }
 
-      drawPixelText(ctx, s.name, s.ballX, s.ballY + 15, {
+      drawPixelText(ctx, s.name, s.ballX, s.ballY + 14, {
         color: selected ? '#fff078' : '#f8f8f8',
         shadowColor: '#281810',
         align: 'center',
       });
     }
 
+    // Compact selected Pokémon preview strip below the bag (never covering Birch's bag!)
+    const current = STARTERS[this.selectedIndex];
+    const species = this.context.data.getSpecies(current.id);
+    drawWindow(ctx, 8, 99, 224, 30, { style: 'emerald' });
+
+    renderPokemonSprite(
+      ctx,
+      this.context.sprites,
+      species,
+      current.id,
+      14,
+      100,
+      28,
+    );
+
+    drawPixelText(ctx, species?.name.toUpperCase() ?? current.name, 48, 104, {
+      color: EMERALD_PALETTE.textDark,
+    });
+    drawTypeBadge(
+      ctx,
+      species?.types[0] ?? current.type,
+      178,
+      103,
+      46,
+    );
+    drawPixelText(ctx, (species?.category?.toUpperCase() ?? current.category) + ' POKéMON', 48, 116, {
+      color: EMERALD_PALETTE.emeraldDeep,
+    });
+
     if (this.confirmOpen) {
       this.confirmOverlay.render(ctx);
     } else {
       drawWindow(ctx, 4, 132, 232, 24, { style: 'standard' });
-      drawPixelText(ctx, 'CHOOSE A POKé BALL! (LEFT/RIGHT, A)', 120, 140, {
+      drawPixelText(ctx, 'CHOOSE A POKéMON! (LEFT/RIGHT, A)', 120, 140, {
         color: EMERALD_PALETTE.textDark,
         align: 'center',
       });

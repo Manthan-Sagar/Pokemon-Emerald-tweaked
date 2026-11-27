@@ -1,3 +1,4 @@
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -300,25 +301,43 @@ export class IntroScene implements GameScene<'intro'> {
   }
 
   private renderBirchStage(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#d0e8f0';
+    // Authentic Emerald Birch Speech emerald-teal backdrop
+    ctx.fillStyle = '#387868';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
-    ctx.fillStyle = '#90c8b0';
-    ctx.fillRect(0, 82, GBA_WIDTH, 32);
+    ctx.fillStyle = '#509880';
+    ctx.fillRect(0, 18, GBA_WIDTH, 92);
+    ctx.fillStyle = '#70b898';
+    ctx.fillRect(0, 44, GBA_WIDTH, 52);
 
-    // Spotlight oval
-    ctx.fillStyle = '#f8f8e8';
-    ctx.fillRect(72, 74, 96, 18);
+    // Clean emerald-cream spotlight oval under Prof. Birch & Lotad
+    ctx.fillStyle = '#98d8b8';
+    ctx.fillRect(68, 76, 108, 16);
+    ctx.fillStyle = '#d8f4e4';
+    ctx.fillRect(74, 78, 96, 12);
+    ctx.fillStyle = '#f0fcf4';
+    ctx.fillRect(82, 80, 80, 8);
 
-    renderTrainerSprite(ctx, this.context.sprites, 'birch', 88, 30, 44);
+    const birchImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/birch.png')
+      : null;
+    if (birchImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(birchImg, 84, 24);
+    } else {
+      renderTrainerSprite(ctx, this.context.sprites, 'birch', 88, 30, 44);
+    }
+
     const lotad = this.context.data.getSpecies('lotad');
-    renderPokemonSprite(ctx, this.context.sprites, lotad, 'lotad', 130, 48, 28);
+    renderPokemonSprite(ctx, this.context.sprites, lotad, 'lotad', 124, 46, 44);
 
     this.dialogue.render(ctx);
   }
 
   private renderGenderStage(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#183848';
+    ctx.fillStyle = '#387868';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+    ctx.fillStyle = '#509880';
+    ctx.fillRect(0, 28, GBA_WIDTH, 102);
 
     drawWindow(ctx, 16, 8, 208, 24, { style: 'emerald' });
     drawPixelText(ctx, 'ARE YOU A BOY OR A GIRL?', 120, 16, {
@@ -327,29 +346,29 @@ export class IntroScene implements GameScene<'intro'> {
     });
 
     const boySelected = this.gender === 'boy';
-    drawWindow(ctx, 22, 40, 88, 86, {
+    drawWindow(ctx, 22, 36, 88, 90, {
       style: boySelected ? 'emerald' : 'standard',
       fill: boySelected ? '#e8f8ff' : '#d8e0e4',
     });
-    renderTrainerSprite(ctx, this.context.sprites, 'brendan', 46, 50, 40);
+    renderTrainerSprite(ctx, this.context.sprites, 'brendan', 34, 42, 64);
     if (boySelected) {
-      drawCursorArrow(ctx, 32, 106);
+      drawCursorArrow(ctx, 32, 108);
     }
-    drawPixelText(ctx, 'BOY', 68, 106, {
+    drawPixelText(ctx, 'BOY', 68, 108, {
       color: EMERALD_PALETTE.textBlue,
       align: 'center',
     });
 
     const girlSelected = this.gender === 'girl';
-    drawWindow(ctx, 130, 40, 88, 86, {
+    drawWindow(ctx, 130, 36, 88, 90, {
       style: girlSelected ? 'emerald' : 'standard',
       fill: girlSelected ? '#fff0f4' : '#d8e0e4',
     });
-    renderTrainerSprite(ctx, this.context.sprites, 'may', 154, 50, 40);
+    renderTrainerSprite(ctx, this.context.sprites, 'may', 142, 42, 64);
     if (girlSelected) {
-      drawCursorArrow(ctx, 140, 106);
+      drawCursorArrow(ctx, 140, 108);
     }
-    drawPixelText(ctx, 'GIRL', 176, 106, {
+    drawPixelText(ctx, 'GIRL', 176, 108, {
       color: EMERALD_PALETTE.textRed,
       align: 'center',
     });

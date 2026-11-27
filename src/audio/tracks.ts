@@ -1,4 +1,5 @@
 import type { AudioTrackId } from '../types';
+import { EMERALD_MIDI_TRACKS } from './emeraldMidiTracks';
 import { compileTrack } from './synth';
 import type { CompiledTrack, TrackDefinition } from './types';
 
@@ -1145,12 +1146,12 @@ export const ALL_AUDIO_TRACK_IDS: readonly AudioTrackId[] = [
   ...(Object.keys(TRACK_DEFINITIONS) as PlayableTrackId[]),
 ];
 
-/** Pre-compiled BGM tracks indexed by PlayableTrackId. */
+/** Pre-compiled BGM tracks indexed by PlayableTrackId, prioritizing real Pokémon Emerald MIDI transcriptions. */
 export const BGM_TRACKS: Readonly<Record<PlayableTrackId, CompiledTrack>> = (
   Object.keys(TRACK_DEFINITIONS) as PlayableTrackId[]
 ).reduce(
   (acc, id) => {
-    acc[id] = compileTrack(TRACK_DEFINITIONS[id]);
+    acc[id] = compileTrack(EMERALD_MIDI_TRACKS[id] ?? TRACK_DEFINITIONS[id]);
     return acc;
   },
   {} as Record<PlayableTrackId, CompiledTrack>,

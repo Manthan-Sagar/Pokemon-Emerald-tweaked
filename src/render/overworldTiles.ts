@@ -1,4 +1,5 @@
 import type { MapData, TileType } from '../types';
+import { canDrawEmeraldImage, getEmeraldAsset } from './emeraldAssets';
 import { shadeColor } from './pixelCanvas';
 
 /** Native GBA overworld tile dimensions in pixels. */
@@ -54,6 +55,8 @@ export interface TileDrawContext {
   mapType?: MapData['mapType'];
   mapId?: string;
   isOverlay?: boolean;
+  treeQuadX?: number;
+  treeQuadY?: number;
 }
 
 type TilePainter = (
@@ -761,6 +764,307 @@ const TILE_PAINTERS: Record<TileType, TilePainter> = {
   },
 };
 
+function drawEmeraldTileImage(
+  ctx: CanvasRenderingContext2D,
+  tileType: TileType,
+  px: number,
+  py: number,
+  info: Required<TileDrawContext>,
+): boolean {
+  if (!canDrawEmeraldImage(ctx)) return false;
+
+  const drawBaseGround = (): boolean => {
+    let baseKey = 'tilesets/grass.png';
+    if (info.mapType === 'indoor') {
+      baseKey = info.mapId.includes('center') || info.mapId.includes('mart')
+        ? 'tilesets/indoor_clinic.png'
+        : info.mapId.includes('lab')
+          ? 'tilesets/indoor_lab.png'
+          : 'tilesets/indoor_wood.png';
+    } else if (info.mapType === 'cave') {
+      baseKey = 'tilesets/cave_floor.png';
+    } else if (info.mapType === 'gym') {
+      baseKey = 'tilesets/gym_floor.png';
+    }
+    const baseImg = getEmeraldAsset(baseKey);
+    if (!baseImg) return false;
+    ctx.drawImage(baseImg, px, py);
+    return true;
+  };
+
+  switch (tileType) {
+    case 'ground':
+      return info.isOverlay ? true : drawBaseGround();
+    case 'path': {
+      const pKey =
+        info.mapType === 'indoor' ? 'tilesets/indoor_wood.png' : 'tilesets/path.png';
+      const img = getEmeraldAsset(pKey);
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'tall_grass': {
+      if (!info.isOverlay) drawBaseGround();
+      const img = getEmeraldAsset('tilesets/tall_grass.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'long_grass': {
+      if (!info.isOverlay) drawBaseGround();
+      const img = getEmeraldAsset('tilesets/long_grass.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'flower': {
+      const strip = getEmeraldAsset('tilesets/flower_frames.png');
+      if (!strip) return false;
+      const frame = (Math.floor(info.timeMs / 280) + info.tileX + info.tileY) % 3;
+      ctx.drawImage(strip, frame * 16, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'water': {
+      const strip = getEmeraldAsset('tilesets/water_frames.png');
+      if (!strip) return false;
+      const frame = Math.floor(info.timeMs / 240) % 8;
+      ctx.drawImage(strip, frame * 16, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'deep_water': {
+      const strip = getEmeraldAsset('tilesets/water_frames.png');
+      if (!strip) return false;
+      const frame = Math.floor(info.timeMs / 260) % 8;
+      ctx.drawImage(strip, frame * 16, 0, 16, 16, px, py, 16, 16);
+      ctx.fillStyle = 'rgba(12, 36, 112, 0.34)';
+      ctx.fillRect(px, py, 16, 16);
+      return true;
+    }
+    case 'sand': {
+      const img = getEmeraldAsset('tilesets/sand.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'bridge': {
+      const img = getEmeraldAsset('tilesets/bridge.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'ledge_down': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/ledge_down.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'ledge_left': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/ledge_left.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'ledge_right': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/ledge_right.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'tree': {
+      drawBaseGround();
+      if (info.treeQuadX >= 0 && info.treeQuadY >= 0) {
+        const img = getEmeraldAsset('tilesets/tree_2x2.png');
+        if (img) {
+          ctx.drawImage(
+            img,
+            info.treeQuadX * 16,
+            info.treeQuadY * 16,
+            16,
+            16,
+            px,
+            py,
+            16,
+            16,
+          );
+          return true;
+        }
+      }
+      const singleImg = getEmeraldAsset('tilesets/tree_1x1.png');
+      if (!singleImg) return false;
+      ctx.drawImage(singleImg, px, py);
+      return true;
+    }
+    case 'cut_tree': {
+      drawBaseGround();
+      const img = getEmeraldAsset('overworld/cut_tree.png');
+      if (!img) return false;
+      ctx.drawImage(img, 0, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'rock_smash': {
+      drawBaseGround();
+      const img = getEmeraldAsset('overworld/rock_smash.png');
+      if (!img) return false;
+      ctx.drawImage(img, 0, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'boulder': {
+      drawBaseGround();
+      const img = getEmeraldAsset('overworld/boulder.png');
+      if (!img) return false;
+      ctx.drawImage(img, 0, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'sign': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/sign.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'mailbox': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/mailbox.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'wall': {
+      if (info.mapType === 'cave') {
+        const img = getEmeraldAsset('tilesets/cave_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      } else if (info.mapType === 'gym') {
+        const img = getEmeraldAsset('tilesets/gym_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      } else if (info.mapType === 'indoor') {
+        if (info.tileY <= 1) {
+          const img = getEmeraldAsset('tilesets/indoor_wall.png');
+          if (img) {
+            ctx.drawImage(img, px, py);
+            return true;
+          }
+        } else {
+          ctx.fillStyle = '#181c24';
+          ctx.fillRect(px, py, 16, 16);
+          return true;
+        }
+      }
+      return false;
+    }
+    case 'cave_floor': {
+      const img = getEmeraldAsset('tilesets/cave_floor.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'cave_wall': {
+      const img = getEmeraldAsset('tilesets/cave_wall.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'gym_floor': {
+      const key = info.mapId.includes('center')
+        ? 'tilesets/indoor_clinic.png'
+        : info.mapId.includes('mart') || info.mapId.includes('shop')
+          ? 'tilesets/indoor_clinic.png'
+          : 'tilesets/gym_floor.png';
+      const img = getEmeraldAsset(key);
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'gym_wall': {
+      const img = getEmeraldAsset('tilesets/gym_wall.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'rug_exit': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/rug_exit.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'stairs': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/stairs.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'tv': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/tv.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'bed': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/bed.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'pc_terminal': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/pc_terminal.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'table': {
+      drawBaseGround();
+      const tKey =
+        info.mapId.includes('house') || info.mapId.includes('cycles')
+          ? 'tilesets/table_pink.png'
+          : 'tilesets/table.png';
+      const img = getEmeraldAsset(tKey) ?? getEmeraldAsset('tilesets/table.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'counter': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/counter.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'heal_machine': {
+      drawBaseGround();
+      const img = getEmeraldAsset('tilesets/heal_machine.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    case 'bookshelf': {
+      drawBaseGround();
+      const bKey =
+        info.mapId.includes('mart') || info.mapId.includes('shop')
+          ? 'tilesets/mart_shelf.png'
+          : 'tilesets/bookshelf.png';
+      const img = getEmeraldAsset(bKey) ?? getEmeraldAsset('tilesets/bookshelf.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 /**
  * Draws a single 16x16 GBA overworld/interior tile at pixel coordinates (px, py).
  */
@@ -778,7 +1082,14 @@ export function drawOverworldTile(
     mapType: context.mapType ?? 'route',
     mapId: context.mapId ?? '',
     isOverlay: context.isOverlay ?? false,
+    treeQuadX: context.treeQuadX ?? -1,
+    treeQuadY: context.treeQuadY ?? -1,
   };
+  const rx = Math.round(px);
+  const ry = Math.round(py);
+  if (drawEmeraldTileImage(ctx, tileType, rx, ry, info)) {
+    return;
+  }
   const painter = TILE_PAINTERS[tileType] ?? TILE_PAINTERS.ground;
-  painter(ctx, Math.round(px), Math.round(py), info);
+  painter(ctx, rx, ry, info);
 }

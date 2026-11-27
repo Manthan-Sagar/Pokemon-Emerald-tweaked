@@ -1,4 +1,5 @@
 import { consumeItem } from '../core';
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -572,69 +573,114 @@ export class BagScene implements GameScene<'bag'> {
       return;
     }
 
-    ctx.fillStyle = '#d89038';
-    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
-    ctx.fillStyle = '#c07828';
-    ctx.fillRect(0, 0, GBA_WIDTH, 26);
+    const isGirl = this.context.getSaveState()?.gender === 'girl';
+    const bagBgKey = isGirl ? 'intro/bag_bg_female.png' : 'intro/bag_bg_male.png';
+    const bagBgImg = canDrawEmeraldImage(ctx) ? getEmeraldAsset(bagBgKey) : null;
+    const bagGenderKey = isGirl ? 'intro/bag_female.png' : 'intro/bag_male.png';
+    const bagImg = canDrawEmeraldImage(ctx) ? getEmeraldAsset(bagGenderKey) : null;
+    const hasEmeraldBagUi = Boolean(bagBgImg && bagImg);
+
+    if (hasEmeraldBagUi && bagBgImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bagBgImg, 0, 0);
+    } else {
+      ctx.fillStyle = '#d89038';
+      ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+      ctx.fillStyle = '#c07828';
+      ctx.fillRect(0, 0, GBA_WIDTH, 26);
+    }
 
     const pocket = this.getActivePocket();
 
-    // Left Pocket card & tabs
-    drawWindow(ctx, 4, 4, 82, 22, { style: 'emerald' });
-    drawPixelText(ctx, POCKET_TITLES[pocket], 45, 11, {
-      color: EMERALD_PALETTE.emeraldDeep,
-      align: 'center',
-    });
+    if (hasEmeraldBagUi && bagImg) {
+      // Pocket title inside top-left yellow banner (x=24..103, y=8..23)
+      drawPixelText(ctx, POCKET_TITLES[pocket], 64, 12, {
+        color: EMERALD_PALETTE.textDark,
+        align: 'center',
+      });
+      // Active pocket dot indicator (5 dots at y=28)
+      for (let i = 0; i < BAG_POCKETS.length; i++) {
+        if (i === this.pocketIndex) {
+          ctx.fillStyle = '#e04838';
+          ctx.fillRect(42 + i * 8, 28, 4, 3);
+        }
+      }
+      // Bag sprite to the right of the item-icon box
+      const frame = Math.min(5, this.pocketIndex + 1);
+      ctx.drawImage(bagImg, 0, frame * 64, 64, 64, 38, 33, 54, 54);
+      drawPixelText(ctx, '◀ / ▶', 65, 89, {
+        color: '#ffffff',
+        shadowColor: '#303840',
+        align: 'center',
+      });
+    } else {
+      // Left Pocket card & tabs
+      drawWindow(ctx, 4, 4, 82, 22, { style: 'emerald' });
+      drawPixelText(ctx, POCKET_TITLES[pocket], 45, 11, {
+        color: EMERALD_PALETTE.emeraldDeep,
+        align: 'center',
+      });
 
-    // Pocket indicator dots (5 pockets)
-    drawWindow(ctx, 4, 28, 82, 74, { style: 'standard', fill: '#f8ecc8' });
-    for (let i = 0; i < BAG_POCKETS.length; i++) {
-      const dx = 15 + i * 13;
-      const active = i === this.pocketIndex;
-      ctx.fillStyle = active ? '#e04838' : '#a89878';
-      ctx.fillRect(dx, 35, 8, 5);
+      // Pocket indicator dots (5 pockets)
+      drawWindow(ctx, 4, 28, 82, 74, { style: 'standard', fill: '#f8ecc8' });
+      for (let i = 0; i < BAG_POCKETS.length; i++) {
+        const dx = 15 + i * 13;
+        const active = i === this.pocketIndex;
+        ctx.fillStyle = active ? '#e04838' : '#a89878';
+        ctx.fillRect(dx, 35, 8, 5);
+      }
+
+      if (bagImg) {
+        const frame = Math.min(5, this.pocketIndex + 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bagImg, 0, frame * 64, 64, 64, 17, 39, 54, 54);
+      } else {
+        ctx.fillStyle = '#a85028';
+        ctx.fillRect(26, 48, 38, 34);
+        ctx.fillStyle = '#d06838';
+        ctx.fillRect(28, 50, 34, 30);
+        ctx.fillStyle = '#f8d058';
+        ctx.fillRect(40, 62, 10, 6);
+      }
+      drawPixelText(ctx, '◀ / ▶', 45, 89, {
+        color: EMERALD_PALETTE.borderMid,
+        align: 'center',
+      });
     }
-
-    // Stylized Bag illustration
-    ctx.fillStyle = '#a85028';
-    ctx.fillRect(26, 48, 38, 34);
-    ctx.fillStyle = '#d06838';
-    ctx.fillRect(28, 50, 34, 30);
-    ctx.fillStyle = '#f8d058';
-    ctx.fillRect(40, 62, 10, 6);
-    drawPixelText(ctx, '◀ / ▶', 45, 89, {
-      color: EMERALD_PALETTE.borderMid,
-      align: 'center',
-    });
 
     // Right Item list
     const entries = this.getItemsInPocket();
-    drawWindow(ctx, 88, 4, 148, 98, { style: 'standard' });
+    const listX = hasEmeraldBagUi ? 110 : 88;
+    const listTextX = hasEmeraldBagUi ? 121 : 102;
+    const listRightX = hasEmeraldBagUi ? 226 : 226;
+    if (!hasEmeraldBagUi) {
+      drawWindow(ctx, 88, 4, 148, 98, { style: 'standard' });
+    }
 
     const totalRows = entries.length + 1;
     const endRow = Math.min(totalRows, this.scrollOffset + BagScene.VISIBLE_ROWS);
     for (let r = this.scrollOffset; r < endRow; r++) {
       const localIdx = r - this.scrollOffset;
-      const ry = 12 + localIdx * 14;
+      const ry = (hasEmeraldBagUi ? 16 : 12) + localIdx * 15;
       const selected = r === this.cursorIndex;
       if (selected) {
-        drawCursorArrow(ctx, 93, ry);
+        drawCursorArrow(ctx, listX + 3, ry);
       }
 
       if (r < entries.length) {
         const slot = entries[r];
         const name = getItemDisplayName(slot.itemId, this.context.data).slice(0, 14);
-        drawPixelText(ctx, name, 102, ry, {
+        drawPixelText(ctx, name, listTextX, ry, {
           color: selected ? EMERALD_PALETTE.emeraldDeep : EMERALD_PALETTE.textDark,
         });
         if (pocket !== 'key_items') {
-          drawPixelText(ctx, `x${slot.quantity}`, 226, ry, {
+          drawPixelText(ctx, `x${slot.quantity}`, listRightX, ry, {
             color: EMERALD_PALETTE.borderMid,
             align: 'right',
           });
         }
       } else {
-        drawPixelText(ctx, 'CLOSE BAG', 102, ry, {
+        drawPixelText(ctx, 'CLOSE BAG', listTextX, ry, {
           color: EMERALD_PALETTE.textRed,
         });
       }
@@ -644,30 +690,43 @@ export class BagScene implements GameScene<'bag'> {
       ctx,
       226,
       8,
-      92,
+      hasEmeraldBagUi ? 142 : 92,
       this.scrollOffset > 0,
       endRow < totalRows,
       this.timerMs,
     );
 
-    // Bottom description window
-    drawWindow(ctx, 4, 106, 232, 50, { style: 'emerald', fill: '#f8f8f4' });
+    // Bottom description window (in bag_bg_*.png, white desc box is x=0..108, y=102..156!)
     const selectedSlot = entries[this.cursorIndex];
     const desc = selectedSlot?.data?.description
       ? selectedSlot.data.description
       : this.cursorIndex >= entries.length
         ? 'Close the BAG and return.'
         : 'Select an item.';
-    const wrapped = wrapPixelText(desc, 34);
-    drawPixelText(ctx, wrapped[0] ?? '', 12, 114, {
-      color: EMERALD_PALETTE.textDark,
-    });
-    drawPixelText(ctx, wrapped[1] ?? '', 12, 127, {
-      color: EMERALD_PALETTE.textDark,
-    });
-    drawPixelText(ctx, wrapped[2] ?? '', 12, 140, {
-      color: EMERALD_PALETTE.borderMid,
-    });
+    if (hasEmeraldBagUi) {
+      const wrapped = wrapPixelText(desc, 16);
+      drawPixelText(ctx, wrapped[0] ?? '', 8, 110, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, wrapped[1] ?? '', 8, 122, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, wrapped[2] ?? '', 8, 134, {
+        color: EMERALD_PALETTE.borderMid,
+      });
+    } else {
+      drawWindow(ctx, 4, 106, 232, 50, { style: 'emerald', fill: '#f8f8f4' });
+      const wrapped = wrapPixelText(desc, 34);
+      drawPixelText(ctx, wrapped[0] ?? '', 12, 114, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, wrapped[1] ?? '', 12, 127, {
+        color: EMERALD_PALETTE.textDark,
+      });
+      drawPixelText(ctx, wrapped[2] ?? '', 12, 140, {
+        color: EMERALD_PALETTE.borderMid,
+      });
+    }
 
     if (this.actionOpen) {
       const h = this.actionOptions.length * 13 + 10;

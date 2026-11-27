@@ -23,6 +23,7 @@ import {
   PixelCanvasRenderer,
   PokemonSpriteRenderer,
 } from './render';
+import { preloadEmeraldAssets } from './render/emeraldAssets';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -165,6 +166,7 @@ export class PokemonEmeraldApp {
   private detachInput: (() => void) | null = null;
 
   constructor(options: CreateAppOptions = {}) {
+    preloadEmeraldAssets();
     this.renderer = new PixelCanvasRenderer(options.canvas);
     this.input = options.input ?? createInputManager();
     this.audio =

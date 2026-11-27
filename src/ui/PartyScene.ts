@@ -7,6 +7,11 @@ import {
   recomputePokemonStats,
 } from '../core';
 import {
+  canDrawEmeraldImage,
+  getEmeraldAsset,
+  getPokemonEmeraldSprite,
+} from '../render/emeraldAssets';
+import {
   GBA_HEIGHT,
   GBA_WIDTH,
   type GameScene,
@@ -774,62 +779,147 @@ export class PartyScene implements GameScene<'party'> {
       return;
     }
 
-    ctx.fillStyle = '#185058';
-    ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+    const bgImg = canDrawEmeraldImage(ctx) ? getEmeraldAsset('intro/party_bg.png') : null;
+    const slotMainImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/party_slot_main.png')
+      : null;
+    const slotMainSelImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/party_slot_main_sel.png')
+      : null;
+    const slotWideImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/party_slot_wide.png')
+      : null;
+    const slotWideSelImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/party_slot_wide_sel.png')
+      : null;
+    const slotEmptyImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('intro/party_slot_empty.png')
+      : null;
+    const hasEmeraldPartyUi = Boolean(
+      bgImg && slotMainImg && slotMainSelImg && slotWideImg && slotWideSelImg && slotEmptyImg,
+    );
+
+    if (hasEmeraldPartyUi && bgImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bgImg, 0, 0);
+    } else {
+      ctx.fillStyle = '#185058';
+      ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+    }
+
+    const drawSlotHpFill = (
+      barX: number,
+      barY: number,
+      barW: number,
+      curHp: number,
+      maxHp: number,
+    ): void => {
+      const ratio = Math.max(0, Math.min(1, curHp / Math.max(1, maxHp)));
+      let fillW = Math.round(barW * ratio);
+      if (curHp > 0 && fillW === 0) fillW = 1;
+      if (fillW <= 0) return;
+      const color =
+        ratio <= 0.2
+          ? EMERALD_PALETTE.hpRed
+          : ratio <= 0.5
+            ? EMERALD_PALETTE.hpYellow
+            : EMERALD_PALETTE.hpGreen;
+      const hi = ratio <= 0.2 ? '#f88878' : ratio <= 0.5 ? '#f8e878' : '#78f898';
+      ctx.fillStyle = color;
+      ctx.fillRect(barX, barY, fillW, 3);
+      ctx.fillStyle = hi;
+      ctx.fillRect(barX, barY, fillW, 1);
+    };
 
     // Lead slot (left)
     const lead = party[0];
     const leadSelected = this.cursorIndex === 0;
     const leadSwapping = this.swapSourceIndex === 0;
-    drawWindow(ctx, 4, 10, 88, 72, {
-      style: leadSelected ? 'emerald' : 'standard',
-      fill: leadSwapping
-        ? '#fff2c8'
-        : lead && lead.currentHp <= 0
-          ? '#e8d0d0'
-          : leadSelected
-            ? '#e8fff2'
-            : '#d0e4e8',
-    });
+    if (hasEmeraldPartyUi && slotMainImg && slotMainSelImg) {
+      ctx.drawImage(leadSelected || leadSwapping ? slotMainSelImg : slotMainImg, 4, 16);
+    } else {
+      drawWindow(ctx, 4, 10, 88, 72, {
+        style: leadSelected ? 'emerald' : 'standard',
+        fill: leadSwapping
+          ? '#fff2c8'
+          : lead && lead.currentHp <= 0
+            ? '#e8d0d0'
+            : leadSelected
+              ? '#e8fff2'
+              : '#d0e4e8',
+      });
+    }
 
     if (lead) {
       const species = this.context.data.getSpecies(lead.speciesId);
-      renderPokemonSprite(
-        ctx,
-        this.context.sprites,
-        species,
-        lead.speciesId,
-        8,
-        16,
-        28,
-        { shiny: lead.shiny },
-      );
-      drawPixelText(
-        ctx,
-        getPokemonDisplayName(lead, this.context.data).slice(0, 9),
-        38,
-        16,
-        { color: EMERALD_PALETTE.textDark },
-      );
-      drawPixelText(ctx, `Lv${lead.level}`, 38, 28, {
-        color: EMERALD_PALETTE.emeraldDeep,
-      });
-      drawGenderSymbol(ctx, lead.gender, 76, 28);
-      drawHpBar(ctx, 10, 48, 60, lead.currentHp, lead.stats.hp, true);
-      drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 84, 57, {
-        color: EMERALD_PALETTE.textDark,
-        align: 'right',
-      });
-      drawStatusBadge(ctx, lead.status, 10, 66);
-      if (lead.heldItemId) {
-        drawPixelText(ctx, 'ITM', 84, 67, {
-          color: EMERALD_PALETTE.textBlue,
+      const leadIcon = canDrawEmeraldImage(ctx)
+        ? getPokemonEmeraldSprite(lead.speciesId, 'icon')
+        : null;
+      if (hasEmeraldPartyUi && leadIcon) {
+        const bounceFrame = leadSelected && Math.floor(Date.now() / 220) % 2 === 1 ? 1 : 0;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(leadIcon, 0, bounceFrame * 32, 32, 32, 4, 16, 30, 30);
+      } else {
+        renderPokemonSprite(
+          ctx,
+          this.context.sprites,
+          species,
+          lead.speciesId,
+          8,
+          16,
+          28,
+          { shiny: lead.shiny },
+        );
+      }
+      if (hasEmeraldPartyUi) {
+        drawPixelText(
+          ctx,
+          getPokemonDisplayName(lead, this.context.data).slice(0, 8),
+          35,
+          22,
+          { color: '#ffffff', shadowColor: '#303840' },
+        );
+        drawPixelText(ctx, `Lv${lead.level}`, 35, 34, {
+          color: '#ffffff',
+          shadowColor: '#303840',
+        });
+        drawGenderSymbol(ctx, lead.gender, 73, 34);
+        drawSlotHpFill(28, 50, 46, lead.currentHp, lead.stats.hp);
+        drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 79, 55, {
+          color: '#ffffff',
+          shadowColor: '#303840',
           align: 'right',
+        });
+        drawStatusBadge(ctx, lead.status, 8, 55);
+      } else {
+        drawPixelText(
+          ctx,
+          getPokemonDisplayName(lead, this.context.data).slice(0, 9),
+          38,
+          16,
+          { color: EMERALD_PALETTE.textDark },
+        );
+        drawPixelText(ctx, `Lv${lead.level}`, 38, 28, {
+          color: EMERALD_PALETTE.emeraldDeep,
+        });
+        drawGenderSymbol(ctx, lead.gender, 76, 28);
+        drawHpBar(ctx, 10, 48, 60, lead.currentHp, lead.stats.hp, true);
+        drawPixelText(ctx, `${lead.currentHp}/${lead.stats.hp}`, 84, 57, {
+          color: EMERALD_PALETTE.textDark,
+          align: 'right',
+        });
+        drawStatusBadge(ctx, lead.status, 10, 66);
+      }
+      if (lead.heldItemId) {
+        drawPixelText(ctx, 'ITM', hasEmeraldPartyUi ? 26 : 84, hasEmeraldPartyUi ? 62 : 67, {
+          color: '#f8e058',
+          shadowColor: '#303840',
+          align: hasEmeraldPartyUi ? 'left' : 'right',
         });
       }
       const leadTeach = this.getTeachStatusLabel(lead);
       if (leadTeach) {
-        drawPixelText(ctx, leadTeach, 84, 67, {
+        drawPixelText(ctx, leadTeach, 80, 67, {
           color:
             leadTeach === 'ABLE'
               ? EMERALD_PALETTE.emeraldDeep
@@ -837,11 +927,11 @@ export class PartyScene implements GameScene<'party'> {
           align: 'right',
         });
       }
-      if (leadSelected) {
+      if (leadSelected && !hasEmeraldPartyUi) {
         drawCursorArrow(ctx, 4, 12);
       }
     } else {
-      drawPixelText(ctx, 'NO POKéMON', 48, 42, {
+      drawPixelText(ctx, 'NO POKéMON', 44, 42, {
         color: EMERALD_PALETTE.borderMid,
         align: 'center',
       });
@@ -854,39 +944,80 @@ export class PartyScene implements GameScene<'party'> {
       const selected = this.cursorIndex === i;
       const swapping = this.swapSourceIndex === i;
 
-      drawWindow(ctx, 96, ry, 140, 23, {
-        style: selected ? 'emerald' : 'standard',
-        fill: !mon
-          ? '#204850'
-          : swapping
-            ? '#fff2c8'
-            : mon.currentHp <= 0
-              ? '#e8d0d0'
-              : selected
-                ? '#e8fff2'
-                : '#d8e8ec',
-      });
+      if (hasEmeraldPartyUi && slotWideImg && slotWideSelImg && slotEmptyImg) {
+        const cardImg = !mon
+          ? slotEmptyImg
+          : selected || swapping
+            ? slotWideSelImg
+            : slotWideImg;
+        ctx.drawImage(cardImg, 90, ry);
+      } else {
+        drawWindow(ctx, 96, ry, 140, 23, {
+          style: selected ? 'emerald' : 'standard',
+          fill: !mon
+            ? '#204850'
+            : swapping
+              ? '#fff2c8'
+              : mon.currentHp <= 0
+                ? '#e8d0d0'
+                : selected
+                  ? '#e8fff2'
+                  : '#d8e8ec',
+        });
+      }
 
       if (mon) {
-        if (selected) {
+        if (selected && !hasEmeraldPartyUi) {
           drawCursorArrow(ctx, 99, ry + 7);
         }
+        const iconImg = canDrawEmeraldImage(ctx)
+          ? getPokemonEmeraldSprite(mon.speciesId, 'icon')
+          : null;
+        if (iconImg) {
+          const bounceFrame = selected && Math.floor(Date.now() / 220) % 2 === 1 ? 1 : 0;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            iconImg,
+            0,
+            bounceFrame * 32,
+            32,
+            32,
+            hasEmeraldPartyUi ? 92 : 101,
+            ry + 1,
+            20,
+            20,
+          );
+        }
+        const nameX = hasEmeraldPartyUi ? 114 : iconImg ? 122 : 107;
         drawPixelText(
           ctx,
-          getPokemonDisplayName(mon, this.context.data).slice(0, 9),
-          107,
+          getPokemonDisplayName(mon, this.context.data).slice(0, hasEmeraldPartyUi ? 7 : iconImg ? 7 : 9),
+          nameX,
           ry + 5,
-          { color: EMERALD_PALETTE.textDark },
+          {
+            color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.textDark,
+            shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
+          },
         );
-        drawPixelText(ctx, `Lv${mon.level}`, 107, ry + 14, {
-          color: EMERALD_PALETTE.emeraldDeep,
+        drawPixelText(ctx, `Lv${mon.level}`, nameX, ry + 14, {
+          color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.emeraldDeep,
+          shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
         });
-        drawGenderSymbol(ctx, mon.gender, 138, ry + 14);
-        drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
-        drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
-          color: EMERALD_PALETTE.textDark,
-          align: 'right',
-        });
+        drawGenderSymbol(ctx, mon.gender, nameX + 26, ry + 14);
+        if (hasEmeraldPartyUi) {
+          drawSlotHpFill(179, ry + 10, 46, mon.currentHp, mon.stats.hp);
+          drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 229, ry + 15, {
+            color: '#ffffff',
+            shadowColor: '#303840',
+            align: 'right',
+          });
+        } else {
+          drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
+          drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
+            color: EMERALD_PALETTE.textDark,
+            align: 'right',
+          });
+        }
         if (mon.status !== 'none') {
           drawStatusBadge(ctx, mon.status, 146, ry + 12);
         }
@@ -917,16 +1048,27 @@ export class PartyScene implements GameScene<'party'> {
     });
 
     if (this.isCancelable()) {
-      drawWindow(ctx, 170, 132, 66, 24, {
-        style: cancelSelected ? 'emerald' : 'standard',
-        fill: cancelSelected ? '#ffe8e8' : '#e8ecee',
-      });
-      if (cancelSelected) {
-        drawCursorArrow(ctx, 176, 140);
+      if (hasEmeraldPartyUi) {
+        if (cancelSelected) {
+          drawCursorArrow(ctx, 180, 140);
+        }
+        drawPixelText(ctx, 'CANCEL', 213, 140, {
+          color: cancelSelected ? '#fff060' : '#ffffff',
+          shadowColor: '#302850',
+          align: 'center',
+        });
+      } else {
+        drawWindow(ctx, 170, 132, 66, 24, {
+          style: cancelSelected ? 'emerald' : 'standard',
+          fill: cancelSelected ? '#ffe8e8' : '#e8ecee',
+        });
+        if (cancelSelected) {
+          drawCursorArrow(ctx, 176, 140);
+        }
+        drawPixelText(ctx, 'CANCEL', 186, 140, {
+          color: EMERALD_PALETTE.textRed,
+        });
       }
-      drawPixelText(ctx, 'CANCEL', 186, 140, {
-        color: EMERALD_PALETTE.textRed,
-      });
     }
 
     if (this.subMenuOpen) {

@@ -5,6 +5,7 @@ import {
   type SpeciesVisualHint,
   type WeatherType,
 } from '../types';
+import { canDrawEmeraldImage, getEmeraldAsset } from './emeraldAssets';
 import { drawWeatherOverlay } from './overworldRenderer';
 import { hexWithAlpha } from './pixelCanvas';
 import { PokemonSpriteRenderer, type PokeballFrame } from './pokemonSprites';
@@ -457,6 +458,25 @@ export class BattleSceneRenderer {
   ): void {
     ctx.imageSmoothingEnabled = false;
     const kind = resolveBattleBackgroundKind(bgKey);
+
+    if (canDrawEmeraldImage(ctx)) {
+      const bgImg = getEmeraldAsset(`battle_bg/${kind}.png`);
+      if (bgImg) {
+        ctx.drawImage(
+          bgImg,
+          0,
+          0,
+          bgImg.width,
+          bgImg.height,
+          0,
+          0,
+          GBA_WIDTH,
+          arenaHeight,
+        );
+        return;
+      }
+    }
+
     const pal = BATTLE_BG_PALETTES[kind];
 
     const horizonY = Math.round(arenaHeight * 0.48);
@@ -500,14 +520,20 @@ export class BattleSceneRenderer {
 
     this.renderBackground(ctx, state.bgKey, timeMs, arenaHeight);
 
-    // Enemy fighter (top-right pedestal, centered at x=176, bottom near y=64)
+    // Enemy fighter (top-right pedestal, centered at x=176, bottom near y=68)
     if (state.enemy && state.enemy.visible !== false) {
-      this.renderFighter(ctx, state.enemy, 176, 64, false, timeMs);
+      if (canDrawEmeraldImage(ctx) && !state.enemy.trainerKey) {
+        const shadowImg = getEmeraldAsset('battle_ui/enemy_shadow.png');
+        if (shadowImg) {
+          ctx.drawImage(shadowImg, 176 - 16, 61);
+        }
+      }
+      this.renderFighter(ctx, state.enemy, 176, 68, false, timeMs);
     }
 
-    // Player fighter (bottom-left pedestal, centered at x=62, bottom near y=110)
+    // Player fighter (bottom-left pedestal, centered at x=62, bottom near y=112)
     if (state.player && state.player.visible !== false) {
-      this.renderFighter(ctx, state.player, 62, Math.min(arenaHeight - 2, 110), true, timeMs);
+      this.renderFighter(ctx, state.player, 62, Math.min(arenaHeight, 112), true, timeMs);
     }
 
     // Poké Ball throw / shake / catch burst
@@ -584,7 +610,8 @@ export class BattleSceneRenderer {
         tintColor: flashTint,
         alpha,
         clipBottomRows: faintDrop,
-      });
+        animFrame: Math.floor(timeMs / 460) % 2,
+      } as Parameters<typeof this.sprites.drawPokemon>[4]);
     }
 
     if (fighter.shiny && fighter.shinySparkleProgress !== undefined) {

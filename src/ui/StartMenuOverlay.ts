@@ -1,4 +1,5 @@
 import { saveGame as defaultSaveGame } from '../core';
+import { canDrawEmeraldImage, getEmeraldAsset } from '../render/emeraldAssets';
 import { GBA_WIDTH, type GameScene, type InputState } from '../types';
 import { DialogueOverlay } from './DialogueOverlay';
 import {
@@ -75,6 +76,33 @@ export class MapPopupBanner {
     const y = this.getCurrentY();
     const longest = Math.max(this.locationName.length, this.subtitle.length);
     const w = Math.max(126, Math.min(232, longest * 6 + 24));
+
+    const popupImg = canDrawEmeraldImage(ctx)
+      ? getEmeraldAsset('battle_ui/map_popup_wood.png')
+      : null;
+    if (popupImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#281c10';
+      ctx.fillRect(3, y - 1, w + 2, 28);
+      for (let tx = 4; tx < 4 + w; tx += popupImg.width) {
+        const sw = Math.min(popupImg.width, 4 + w - tx);
+        ctx.drawImage(popupImg, 0, 0, sw, 24, tx, y, sw, 26);
+      }
+      const headerText =
+        this.subtitle === this.locationName ? 'HOENN REGION' : this.subtitle;
+      ctx.fillStyle = 'rgba(24, 56, 40, 0.78)';
+      ctx.fillRect(6, y + 2, w - 4, 9);
+      drawPixelText(ctx, headerText, 10, y + 3, {
+        color: '#e8ffe8',
+        shadowColor: '#0c281c',
+      });
+      drawPixelText(ctx, this.locationName, 10, y + 13, {
+        color: '#281810',
+        shadowColor: '#f8e0b8',
+      });
+      return;
+    }
+
     drawWindow(ctx, 4, y, w, 26, { style: 'sign' });
 
     ctx.fillStyle = '#187854';
