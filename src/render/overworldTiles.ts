@@ -57,6 +57,7 @@ export interface TileDrawContext {
   isOverlay?: boolean;
   treeQuadX?: number;
   treeQuadY?: number;
+  northWall?: boolean;
 }
 
 type TilePainter = (
@@ -946,7 +947,7 @@ function drawEmeraldTileImage(
           return true;
         }
       } else if (info.mapType === 'indoor') {
-        if (info.tileY <= 1) {
+        if (info.northWall) {
           const img = getEmeraldAsset('tilesets/indoor_wall.png');
           if (img) {
             ctx.drawImage(img, px, py);
@@ -1084,6 +1085,7 @@ export function drawOverworldTile(
     isOverlay: context.isOverlay ?? false,
     treeQuadX: context.treeQuadX ?? -1,
     treeQuadY: context.treeQuadY ?? -1,
+    northWall: context.northWall ?? false,
   };
   const rx = Math.round(px);
   const ry = Math.round(py);

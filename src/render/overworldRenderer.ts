@@ -916,7 +916,7 @@ interface BuildingCluster {
   bw: number;
   bh: number;
   assetKey: string;
-  kind: 'house_red' | 'house_blue' | 'pokecenter' | 'mart' | 'birch_lab';
+  kind: 'house_red' | 'house_blue' | 'pokecenter' | 'mart' | 'birch_lab' | 'cave_door';
   doors: { x: number; y: number }[];
 }
 
@@ -982,6 +982,11 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
         const warp = map.warps.find((w) => w.x === d.x && w.y === d.y);
         if (warp) {
           const target = warp.targetMapId.toLowerCase();
+          if (bw === 1 && bh === 1 && (target.includes('cave') || target.includes('tunnel') || target.includes('route'))) {
+            kind = 'cave_door';
+            assetKey = 'tilesets/cave_wall.png';
+            break;
+          }
           if (target.includes('pokecenter') || target.includes('center')) {
             kind = 'pokecenter';
             assetKey = 'tilesets/pokecenter.png';
@@ -992,7 +997,7 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
             assetKey = 'tilesets/mart.png';
             break;
           }
-          if (target.includes('lab') || target.includes('devon') || target.includes('museum')) {
+          if (target.includes('lab') || target.includes('devon') || target.includes('museum') || target.includes('gym') || target.includes('school')) {
             kind = 'birch_lab';
             assetKey = 'tilesets/birch_lab.png';
             break;
@@ -1018,16 +1023,67 @@ function getBuildingClusters(map: MapData): BuildingCluster[] {
 }
 
 function shouldDrawMonolithicBuilding(cl: BuildingCluster): boolean {
+  if (cl.kind === 'cave_door') return false;
   if (cl.bh < 3 || cl.bw < 3) return false;
-  if (cl.kind === 'birch_lab' && (cl.bw < 5 || cl.bh < 3)) return false;
-  if (cl.doors.length === 0) return cl.bw >= 4 && cl.bh >= 4;
-  // Check if the map's door aligns with the PNG's baked door column
+  if (cl.kind === 'birch_lab' && (cl.bw < 4 || cl.bh < 3)) return false;
+  if (cl.doors.length === 0) return cl.bw >= 4 && cl.bh >= 3;
   const dRelX = (cl.doors[0].x - cl.bx) / cl.bw;
-  if (cl.kind === 'house_red') return dRelX >= 0.45 && dRelX <= 0.78;
-  if (cl.kind === 'house_blue') return dRelX >= 0.15 && dRelX <= 0.45;
-  if (cl.kind === 'pokecenter' || cl.kind === 'mart') return dRelX >= 0.18 && dRelX <= 0.45;
+  if (cl.kind === 'house_red' || cl.kind === 'house_blue') return dRelX >= 0.15 && dRelX <= 0.78;
+  if (cl.kind === 'pokecenter' || cl.kind === 'mart') return dRelX >= 0.15 && dRelX <= 0.78;
   if (cl.kind === 'birch_lab') return dRelX >= 0.25 && dRelX <= 0.65;
   return false;
+}
+
+function drawMonolithicBuildingCluster(
+  ctx: CanvasRenderingContext2D,
+  bImg: HTMLImageElement,
+  cl: BuildingCluster,
+  bxPx: number,
+  byPx: number,
+  bwPx: number,
+  bhPx: number,
+): void {
+  const dRelX = cl.doors.length > 0 ? (cl.doors[0].x - cl.bx) / cl.bw : 0.25;
+
+  // house_blue.png has baked door on left (col 1 of 5); flip horizontally when map door is on right
+  if (cl.kind === 'house_blue' && dRelX > 0.45) {
+    ctx.save();
+    ctx.translate(bxPx + bwPx, byPx);
+    ctx.scale(-1, 1);
+    ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, 0, 0, bwPx, bhPx);
+    ctx.restore();
+    return;
+  }
+
+  // house_red.png has baked door on right (col 3 of 5); flip horizontally when map door is on left
+  if (cl.kind === 'house_red' && dRelX < 0.45) {
+    ctx.save();
+    ctx.translate(bxPx + bwPx, byPx);
+    ctx.scale(-1, 1);
+    ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, 0, 0, bwPx, bhPx);
+    ctx.restore();
+    return;
+  }
+
+  // pokecenter.png / mart.png (64x64 = 4x4 tiles): door is col 1 (x=16..32), sign is col 2 (x=32..48).
+  // When map door is at center-right (dRelX >= 0.45), swap col 1 and col 2 on the ground floor (y=46..64)
+  // so the door aligns with the warp tile while keeping P.C / MART text unmirrored!
+  if ((cl.kind === 'pokecenter' || cl.kind === 'mart') && dRelX >= 0.45) {
+    const splitY = Math.round((46 / bImg.height) * bhPx);
+    const colW = bwPx / 4;
+    // Top roof + Pokeball emblem
+    ctx.drawImage(bImg, 0, 0, bImg.width, 46, bxPx, byPx, bwPx, splitY);
+    // Bottom wall left corner (col 0) and right corner (col 3)
+    const botH = bhPx - splitY;
+    ctx.drawImage(bImg, 0, 46, 16, 18, bxPx, byPx + splitY, colW, botH);
+    ctx.drawImage(bImg, 48, 46, 16, 18, bxPx + colW * 3, byPx + splitY, colW, botH);
+    // Put sign in col 1 and sliding door in col 2
+    ctx.drawImage(bImg, 32, 46, 16, 18, bxPx + colW, byPx + splitY, colW, botH);
+    ctx.drawImage(bImg, 16, 46, 16, 18, bxPx + colW * 2, byPx + splitY, colW, botH);
+    return;
+  }
+
+  ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, bxPx, byPx, bwPx, bhPx);
 }
 
 function drawModularEmeraldBuilding(
@@ -1037,20 +1093,25 @@ function drawModularEmeraldBuilding(
   camX: number,
   camY: number,
 ): boolean {
+  if (cl.kind === 'cave_door') {
+    const px = cl.bx * TILE_SIZE - camX;
+    const py = cl.by * TILE_SIZE - camY;
+    const caveImg = getEmeraldAsset('tilesets/cave_wall.png');
+    if (caveImg) {
+      ctx.drawImage(caveImg, px, py);
+    }
+    ctx.fillStyle = '#181410';
+    ctx.fillRect(px + 3, py + 4, 10, 12);
+    ctx.fillStyle = '#080604';
+    ctx.fillRect(px + 4, py + 5, 8, 11);
+    return true;
+  }
+
   const roofKey =
-    cl.kind === 'pokecenter'
-      ? 'tilesets/roof_pc.png'
-      : cl.kind === 'mart'
-        ? 'tilesets/roof_mart.png'
-        : cl.kind === 'house_blue' || cl.kind === 'birch_lab'
-          ? 'tilesets/roof_blue.png'
-          : 'tilesets/roof_red.png';
-  const wallKey =
-    cl.kind === 'pokecenter'
-      ? 'tilesets/wall_pc.png'
-      : cl.kind === 'mart'
-        ? 'tilesets/wall_mart.png'
-        : 'tilesets/wall_house.png';
+    cl.kind === 'house_blue' || cl.kind === 'birch_lab' || cl.kind === 'mart'
+      ? 'tilesets/roof_blue.png'
+      : 'tilesets/roof_red.png';
+  const wallKey = 'tilesets/wall_house.png';
   const doorKey =
     cl.kind === 'pokecenter' || cl.kind === 'mart' || cl.kind === 'birch_lab'
       ? 'tilesets/door_auto.png'
@@ -1075,7 +1136,7 @@ function drawModularEmeraldBuilding(
         ctx.drawImage(doorImg, px, py);
       } else if (ry < roofRows) {
         ctx.drawImage(roofImg, px, py);
-      } else if (ry === cl.bh - 1 && rx % 2 === 1 && winImg && cl.kind !== 'pokecenter' && cl.kind !== 'mart') {
+      } else if (ry === cl.bh - 1 && rx % 2 === 1 && winImg) {
         ctx.drawImage(winImg, px, py);
       } else {
         ctx.drawImage(wallImg, px, py);
@@ -1246,6 +1307,20 @@ export class OverworldRenderer {
     ) {
       return { treeQuadX: qx, treeQuadY: qy };
     }
+    // Pair 1-tile map border trees with out-of-bounds forest trees for seamless 2x2 canopies
+    const altQx = !isTree(tx + 1, ty) && isTree(tx - 1, ty) ? 1 : !isTree(tx - 1, ty) && isTree(tx + 1, ty) ? 0 : qx;
+    const altBaseX = tx - altQx;
+    for (const tryQy of [qy, 1 - qy]) {
+      const altBaseY = ty - tryQy;
+      if (
+        isTree(altBaseX, altBaseY) &&
+        isTree(altBaseX + 1, altBaseY) &&
+        isTree(altBaseX, altBaseY + 1) &&
+        isTree(altBaseX + 1, altBaseY + 1)
+      ) {
+        return { treeQuadX: altQx, treeQuadY: tryQy };
+      }
+    }
     return { treeQuadX: -1, treeQuadY: -1 };
   }
 
@@ -1390,6 +1465,11 @@ export class OverworldRenderer {
             resolved.tile === 'tree'
               ? this.resolveTreeQuad(map, tx, ty, state.connectedMaps)
               : undefined;
+          let northWall = false;
+          if (resolved.tile === 'wall' && resolved.sourceMap.mapType === 'indoor') {
+            const below = resolved.sourceMap.tiles[resolved.localY + 1]?.[resolved.localX];
+            northWall = Boolean(below && below !== 'wall' && below !== 'void');
+          }
           drawOverworldTile(ctx, resolved.tile, px, py, {
             timeMs,
             tileX: resolved.localX,
@@ -1399,6 +1479,7 @@ export class OverworldRenderer {
             isOverlay: false,
             treeQuadX: treeQuad?.treeQuadX,
             treeQuadY: treeQuad?.treeQuadY,
+            northWall,
           });
         }
 
@@ -1433,7 +1514,7 @@ export class OverworldRenderer {
         }
         const bImg = getEmeraldAsset(cl.assetKey);
         if (bImg && shouldDrawMonolithicBuilding(cl)) {
-          ctx.drawImage(bImg, 0, 0, bImg.width, bImg.height, bxPx, byPx, bwPx, bhPx);
+          drawMonolithicBuildingCluster(ctx, bImg, cl, bxPx, byPx, bwPx, bhPx);
         } else {
           drawModularEmeraldBuilding(ctx, map, cl, camX, camY);
         }
