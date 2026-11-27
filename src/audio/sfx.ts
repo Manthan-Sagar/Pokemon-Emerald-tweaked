@@ -482,7 +482,7 @@ export function playSfxSynth(params: {
         dest,
         startTime: now,
         durationSec: 0.22,
-        gain: 0.3,
+        gain: 0.24,
         filterType: 'bandpass',
         filterFreq: 1650,
         metallic: true,
@@ -496,7 +496,7 @@ export function playSfxSynth(params: {
         freqEnd: 70,
         startTime: now,
         durationSec: 0.14,
-        gain: 0.22,
+        gain: 0.18,
         activeNodes,
       });
       playTone({
@@ -507,7 +507,7 @@ export function playSfxSynth(params: {
         freqEnd: 55,
         startTime: now + 0.09,
         durationSec: 0.16,
-        gain: 0.3,
+        gain: 0.26,
         activeNodes,
       });
       break;
@@ -759,16 +759,16 @@ export function playSfxSynth(params: {
         dest,
         instrument: 'pulse12',
         baseTime: now,
-        defaultGain: 0.16,
+        defaultGain: 0.13,
         stereoEnabled,
         activeNodes,
         notes: [
           { note: 'E6', offsetSec: 0, durationSec: 0.07 },
           { note: 'G#6', offsetSec: 0.06, durationSec: 0.07 },
           { note: 'B6', offsetSec: 0.12, durationSec: 0.07 },
-          { note: 'E7', offsetSec: 0.18, durationSec: 0.16, gain: 0.19 },
+          { note: 'E7', offsetSec: 0.18, durationSec: 0.16, gain: 0.15 },
           { note: 'B6', offsetSec: 0.28, durationSec: 0.07 },
-          { note: 'E7', offsetSec: 0.34, durationSec: 0.26, gain: 0.2 },
+          { note: 'E7', offsetSec: 0.34, durationSec: 0.26, gain: 0.15 },
         ],
       });
       break;

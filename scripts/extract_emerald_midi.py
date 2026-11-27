@@ -42,12 +42,21 @@ TRACK_TO_MIDI: dict[str, tuple[str, bool]] = {
     "victory_wild": ("mus_victory_wild.mid", True),
     "victory_trainer": ("mus_victory_trainer.mid", True),
     "victory_gym": ("mus_victory_gym_leader.mid", True),
-    "evolution": ("mus_evolution_intro.mid", True),
+    "evolution": ("mus_evolution.mid", True),
 }
 
 
-def midi_note_name(midi: int) -> str:
-    m = max(24, min(107, midi))
+def clamp_midi_register(midi: int, low: int, high: int) -> int:
+    m = midi
+    while m > high:
+        m -= 12
+    while m < low:
+        m += 12
+    return max(24, min(107, m))
+
+
+def midi_note_name(midi: int, low: int = 36, high: int = 84) -> str:
+    m = clamp_midi_register(midi, low, high)
     octave = (m // 12) - 1
     return f"{NOTE_NAMES[m % 12]}{octave}"
 
@@ -145,7 +154,13 @@ def parse_midi(path: Path):
     return tpqn, bpm, tracks, loop_start_tick, loop_end_tick
 
 
-def quantize_melodic(notes, ticks_per_step: float, total_steps: int) -> str:
+def quantize_melodic(
+    notes,
+    ticks_per_step: float,
+    total_steps: int,
+    low_midi: int = 48,
+    high_midi: int = 84,
+) -> str:
     # Map step -> (pitch, dur_steps) keeping highest note on simultaneous hits
     grid: dict[int, tuple[int, int]] = {}
     for start_t, dur_t, pitch, _vel, _ch in notes:
@@ -165,7 +180,7 @@ def quantize_melodic(notes, ticks_per_step: float, total_steps: int) -> str:
             max_d = 1
             while max_d < dur and idx + max_d < total_steps and (idx + max_d) not in grid:
                 max_d += 1
-            tok = midi_note_name(pitch)
+            tok = midi_note_name(pitch, low=low_midi, high=high_midi)
             if max_d > 1:
                 tok += f":{max_d}"
             tokens.append(tok)
@@ -267,7 +282,7 @@ def convert_all() -> None:
                 "instrument": "pulse25",
                 "volume": 0.16,
                 "pan": -0.1,
-                "pattern": quantize_melodic(lead[6], ticks_per_step, total_steps),
+                "pattern": quantize_melodic(lead[6], ticks_per_step, total_steps, low_midi=48, high_midi=84),
             },
         }
         if harmony:
@@ -275,20 +290,20 @@ def convert_all() -> None:
                 "instrument": "pulse12",
                 "volume": 0.09,
                 "pan": 0.2,
-                "pattern": quantize_melodic(harmony[6], ticks_per_step, total_steps),
+                "pattern": quantize_melodic(harmony[6], ticks_per_step, total_steps, low_midi=48, high_midi=84),
             }
         if bass:
             defn["bass"] = {
                 "instrument": "triangle",
                 "volume": 0.2,
-                "pattern": quantize_melodic(bass[6], ticks_per_step, total_steps),
+                "pattern": quantize_melodic(bass[6], ticks_per_step, total_steps, low_midi=31, high_midi=55),
             }
         if brass:
             defn["brass"] = {
                 "instrument": "brass",
                 "volume": 0.09,
                 "pan": 0.05,
-                "pattern": quantize_melodic(brass[6], ticks_per_step, total_steps),
+                "pattern": quantize_melodic(brass[6], ticks_per_step, total_steps, low_midi=43, high_midi=81),
             }
         if perc_notes:
             defn["perc"] = {

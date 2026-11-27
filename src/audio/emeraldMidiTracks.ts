@@ -13,24 +13,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "F4 C5 F5 C6 R:16 R:16 R:16 R:16 R:12 A3 R:2 C4 F4:3 . F4 R:2 A4 C5:4 Bb4 A4 . E4 A4:8 F4:4 G4 G#4 . A4 R:16 R:8 A5 A5 A5 A5 A5 R:2 A5 Bb5 R:2 Bb5 Bb5 Bb5 . G5 R:8 A5 Bb5 . C6 Bb5 A5 . G5 F5:3 G5:2 Eb5:3 Bb4 G4 . Bb4 E5:4 Eb5:4 G5 Eb5 . Bb4 R:16 R:16 R:16 A5 A5 R:2 A5 R:2 A5 Bb5 G5 R:2 Bb5 R:2 Bb5 F4 C4 . F4 A4 F4 . A4 C5 R:2 A4 F5:4 Eb5 R:2 Bb4 G5:4 G5 F#5 . G5 R:3 G5 G#4:4 F4 G#4 . D5 B4 R:3 F4 Bb4 . C5 D5 Bb4 . D5 B5 A5 G#5 F5 G3 C4 E4 Bb4 C5 G5 Bb5 E6 G#6 Eb6 C6 C6 Eb6 C6 G#5 G#5 C6 G#5 Eb5 Eb5 G#5 Eb5 C5 C5 Eb4 C5 Eb5 Eb5 G#5 Eb5 G#5 G#5 C6 G#5 C6 C6 Eb6 C6 Eb6 Eb6 Bb6 F6 D6 D6 F6 D6 Bb5 Bb5 D6 Bb5 F5 F5 Bb5 F5 D5 D5 D4 Bb4 D5 D5 F5 D5 F5 F5 Bb5 F5 Bb5 Bb5 D6 Bb5 D6 D6 F6 R:16 R:16 R:16 R:16 R:15 Bb3 F4 A4 D5 F5 C6 D6 A6 C7 A6 D6 C6 F5 D5 A4 F4 Bb3:4 R:12 G#3 Eb4 G4 C5 Eb5 G#5 C6 G6 Bb6 G6 C6 G#5 Eb5 C5 G4 Eb4 G#3:4 R:12 F#3 C#4 F4 Bb4 C#5 F#5 Bb5 F6 G#6 F6 Bb5 F#5 C#5 Bb4 F4 C#4 Eb3 G#3 C4 G4 G3 C4 Eb4 G#4 G#3 Eb4 G4 C5 C4 G4 G#4 Eb5 C#4 G#4 B4 Eb5 F5 B5 C#6 F6 G#6 F6 C#6 B5 F5 Eb5 B4 G#4 R:8 F#5:3 Bb5 C#6 Eb6 Eb6 Eb6 G#5:4 R:3 B5 E6 F#6 F#6 F#6 E6 Eb6 . D6 C#6 Eb6 Eb6 Eb6 C#6 Eb6 Eb6 Eb6 C#6:3 B5 Bb5:3 F#5 G#5 Bb5 . B5 Bb5 B5 . C#6 B5 C#6 . Eb6 C#6 Eb6 . F6 R:8 F#5 F5 F#5 Bb5 C#6 Eb6 Eb6 Eb6 G#5 Eb5 . G5 G#5 R:2 B5 F6 F#6 F#6 F#6 F6 Eb6 . C6 C#6 Eb6 Eb6 Eb6 C#6 Eb6 Eb6 Eb6 C#6:3 B5 Bb5:3 F#5 G#5 Bb5 . B5 Bb5 B5 . C#6 B5 C#6 . D6 C#6 F6 . G#6 R:8 F#3 F3 . F#3 Bb3 R:2 C#4 B3 R:2 C#4 F#4:4 Eb5 R:2 F#5 B5:12 R:16 R:4"
+      "pattern": "F4 C5 F5 C6 R:16 R:16 R:16 R:16 R:12 A3 R:2 C4 F4:3 . F4 R:2 A4 C5:4 Bb4 A4 . E4 A4:8 F4:4 G4 G#4 . A4 R:16 R:8 A5 A5 A5 A5 A5 R:2 A5 Bb5 R:2 Bb5 Bb5 Bb5 . G5 R:8 A5 Bb5 . C6 Bb5 A5 . G5 F5:3 G5:2 Eb5:3 Bb4 G4 . Bb4 E5:4 Eb5:4 G5 Eb5 . Bb4 R:16 R:16 R:16 A5 A5 R:2 A5 R:2 A5 Bb5 G5 R:2 Bb5 R:2 Bb5 F4 C4 . F4 A4 F4 . A4 C5 R:2 A4 F5:4 Eb5 R:2 Bb4 G5:4 G5 F#5 . G5 R:3 G5 G#4:4 F4 G#4 . D5 B4 R:3 F4 Bb4 . C5 D5 Bb4 . D5 B5 A5 G#5 F5 G3 C4 E4 Bb4 C5 G5 Bb5 E5 G#5 Eb5 C6 C6 Eb5 C6 G#5 G#5 C6 G#5 Eb5 Eb5 G#5 Eb5 C5 C5 Eb4 C5 Eb5 Eb5 G#5 Eb5 G#5 G#5 C6 G#5 C6 C6 Eb5 C6 Eb5 Eb5 Bb5 F5 D5 D5 F5 D5 Bb5 Bb5 D5 Bb5 F5 F5 Bb5 F5 D5 D5 D4 Bb4 D5 D5 F5 D5 F5 F5 Bb5 F5 Bb5 Bb5 D5 Bb5 D5 D5 F5 R:16 R:16 R:16 R:16 R:15 Bb3 F4 A4 D5 F5 C6 D5 A5 C6 A5 D5 C6 F5 D5 A4 F4 Bb3:4 R:12 G#3 Eb4 G4 C5 Eb5 G#5 C6 G5 Bb5 G5 C6 G#5 Eb5 C5 G4 Eb4 G#3:4 R:12 F#3 C#4 F4 Bb4 C#5 F#5 Bb5 F5 G#5 F5 Bb5 F#5 C#5 Bb4 F4 C#4 Eb3 G#3 C4 G4 G3 C4 Eb4 G#4 G#3 Eb4 G4 C5 C4 G4 G#4 Eb5 C#4 G#4 B4 Eb5 F5 B5 C#5 F5 G#5 F5 C#5 B5 F5 Eb5 B4 G#4 R:8 F#5:3 Bb5 C#5 Eb5 Eb5 Eb5 G#5:4 R:3 B5 E5 F#5 F#5 F#5 E5 Eb5 . D5 C#5 Eb5 Eb5 Eb5 C#5 Eb5 Eb5 Eb5 C#5:3 B5 Bb5:3 F#5 G#5 Bb5 . B5 Bb5 B5 . C#5 B5 C#5 . Eb5 C#5 Eb5 . F5 R:8 F#5 F5 F#5 Bb5 C#5 Eb5 Eb5 Eb5 G#5 Eb5 . G5 G#5 R:2 B5 F5 F#5 F#5 F#5 F5 Eb5 . C6 C#5 Eb5 Eb5 Eb5 C#5 Eb5 Eb5 Eb5 C#5:3 B5 Bb5:3 F#5 G#5 Bb5 . B5 Bb5 B5 . C#5 B5 C#5 . D5 C#5 F5 . G#5 R:8 F#3 F3 . F#3 Bb3 R:2 C#4 B3 R:2 C#4 F#4:4 Eb5 R:2 F#5 B5:12 R:16 R:4"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "C4 A3 E3 A2 F2 F2 R:3 E2 . F2 F#2 F2 . F2 . F2 . F2 F#2 F2 R:3 E2 . F2 F#2 F2 . F2 . E2 . F2 F#2 . F2 R:2 E2 . F2 F#2 F2 . F2 . F2 . F2 Eb2:2 Eb2 . Eb2 Eb2 . Eb2 Eb2 D2 . Eb2 Eb2 Bb2 . E3 A3:7 C4 F4:7 E4 Eb4:7 F4 G4:4 F4 E4 . Eb4 C4:7 B3 Bb3 R:3 C4:3 D4 Eb4:3 . Eb4 Eb4 Eb4 Eb4 G4 Eb4 . G4 B4 G#4 . E4 A3 R:2 C4 F4:4 E4 Eb4 . D4 C4:4 Bb3 R:2 Eb4 G4:4 Eb4:3 D4:2 Eb4:3 F4:8 Eb4:3 D4:2 Bb3:3 C4:4 C#4:4 Eb4:4 G4 Eb4 . C#5 F3:4 A3 C4 . E4 F4:4 A4:2 G#4 G4 E4 R:4 E4 G4 Bb4 C5:5 B4 . Bb4 A4:3 Bb4 C5:3 A4 F#4 R:2 G4 A4:3 G4 E4 R:7 E4:8 A3:2 G#3 F#3 A3 F3 . C4 F4:4 G4:3 A4 Bb4:3 A4:2 G4:3 F4:3 E4 D4:3 G4 D4:4 C4 Bb3 . G#3 F3:8 D4 F4 . Bb4 F4 Bb4 . D5 C5 G4 G4 E4 E4 C4 C4 G3 Eb3:4 C3 Eb3 . G3 G#3:4 Eb3 G#3 . Bb3 Eb4:3 C#4:2 C4:3 Bb3 C4 . Bb3 Bb2 F3 . A3 Bb3:4 F3 Bb3 . D4 F3:4 A3 Bb3 . C4 F4:3 Eb4:2 D4:3 C4:3 Bb3 G4 D4 . B3 C2:2 G3 G3 G3 G3 . G3 . G3 . G3 . F#3 . G3 C2:2 G3 G3 G3 G3 . G3 . G3 . G3 . G3 . G3 C2:2 G3 G3 G3 G3 . G3 . G3 . G3 . G3 . G3 C2:2 G3 G3 G3 G3 . G3 . G3 . G3 F3 F3 . F#3 G5:7 . A5:4 Eb5:4 D5:5 C#5 . D5 Bb4:4 C5 D5 . Eb5 F5:4 Eb5:4 C#5 Eb5 . C#5 C5:3 Bb4 Eb5:2 D5 C5 B4 A4 . Eb5 G#5:3 G5 E5 C#5 . D5 E5 R:7 C#5:4 B4:3 . C#5:2 . Bb4 F#4:2 . Bb4 F#5:3 C#5 Bb4:2 . C#5 Eb5:4 C#5:4 C5:3 G#4 G#4 R:2 Eb5 F5:7 F#5 C#5:4 B4 Bb4 . G#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 R:8 B2 Bb2 . B2 Eb3 R:2 F#3 Eb3 R:2 F#3 B3:4 F#4 R:2 B4 Eb5:12 F4 F#4 . G#4 Bb4 B4 . C#5 F5:3 Eb5:2 C#5:3 B4:4"
+      "pattern": "C4 A3 E3 A3 F3 F3 R:3 E3 . F3 F#3 F3 . F3 . F3 . F3 F#3 F3 R:3 E3 . F3 F#3 F3 . F3 . E3 . F3 F#3 . F3 R:2 E3 . F3 F#3 F3 . F3 . F3 . F3 Eb3:2 Eb3 . Eb3 Eb3 . Eb3 Eb3 D3 . Eb3 Eb3 Bb3 . E3 A3:7 C4 F4:7 E4 Eb4:7 F4 G4:4 F4 E4 . Eb4 C4:7 B3 Bb3 R:3 C4:3 D4 Eb4:3 . Eb4 Eb4 Eb4 Eb4 G4 Eb4 . G4 B4 G#4 . E4 A3 R:2 C4 F4:4 E4 Eb4 . D4 C4:4 Bb3 R:2 Eb4 G4:4 Eb4:3 D4:2 Eb4:3 F4:8 Eb4:3 D4:2 Bb3:3 C4:4 C#4:4 Eb4:4 G4 Eb4 . C#5 F3:4 A3 C4 . E4 F4:4 A4:2 G#4 G4 E4 R:4 E4 G4 Bb4 C5:5 B4 . Bb4 A4:3 Bb4 C5:3 A4 F#4 R:2 G4 A4:3 G4 E4 R:7 E4:8 A3:2 G#3 F#3 A3 F3 . C4 F4:4 G4:3 A4 Bb4:3 A4:2 G4:3 F4:3 E4 D4:3 G4 D4:4 C4 Bb3 . G#3 F3:8 D4 F4 . Bb4 F4 Bb4 . D5 C5 G4 G4 E4 E4 C4 C4 G3 Eb3:4 C3 Eb3 . G3 G#3:4 Eb3 G#3 . Bb3 Eb4:3 C#4:2 C4:3 Bb3 C4 . Bb3 Bb3 F3 . A3 Bb3:4 F3 Bb3 . D4 F3:4 A3 Bb3 . C4 F4:3 Eb4:2 D4:3 C4:3 Bb3 G4 D4 . B3 C3:2 G3 G3 G3 G3 . G3 . G3 . G3 . F#3 . G3 C3:2 G3 G3 G3 G3 . G3 . G3 . G3 . G3 . G3 C3:2 G3 G3 G3 G3 . G3 . G3 . G3 . G3 . G3 C3:2 G3 G3 G3 G3 . G3 . G3 . G3 F3 F3 . F#3 G5:7 . A5:4 Eb5:4 D5:5 C#5 . D5 Bb4:4 C5 D5 . Eb5 F5:4 Eb5:4 C#5 Eb5 . C#5 C5:3 Bb4 Eb5:2 D5 C5 B4 A4 . Eb5 G#5:3 G5 E5 C#5 . D5 E5 R:7 C#5:4 B4:3 . C#5:2 . Bb4 F#4:2 . Bb4 F#5:3 C#5 Bb4:2 . C#5 Eb5:4 C#5:4 C5:3 G#4 G#4 R:2 Eb5 F5:7 F#5 C#5:4 B4 Bb4 . G#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 Eb4:3 C#4 R:3 C#4 R:8 B3 Bb3 . B3 Eb3 R:2 F#3 Eb3 R:2 F#3 B3:4 F#4 R:2 B4 Eb5:12 F4 F#4 . G#4 Bb4 B4 . C#5 F5:3 Eb5:2 C#5:3 B4:4"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:4 F4 C4 . F4 A4 F4 . A4 C5 R:2 Eb5 F5:4 C5 A4 . C5 F5 C5 . F5 A5 R:2 Bb5 C6:4 F5 C5 . F5 A5 F5 . A5 C6 R:2 Eb6 F6 C6 . G5 Bb5:2 R:2 Bb5 R:2 Bb5 Bb5 A5 . Bb5 Bb5 Bb5 . B5 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2:3 . Eb2 Eb2 Eb2 Eb2 Eb2 Bb2 . Eb3 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 D2 . Eb2 C#3:4 Bb2:3 Eb2 Bb2 C#2 . E2 F2 R:2 F2 F2 C3 . F3 F2 C3 . F3 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 Bb2 . Eb3 Eb2 R:2 Eb2 E2 R:2 E2 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 Eb2 R:2 Eb2:2 . E2 Eb2 F2:3 G2 R:2 E2 F2 R:2 F2 F2 R:2 F2 F2 C3 . F3 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 Bb2 . Eb3 D2 R:2 D2 C2 R:2 C2 Bb2:7 G#2 D2:4 F2 E2 . Eb2 D2:4 Bb2 D2 . F2 C3:4 Bb2 G#2 . F2 Eb2:4 C2 Eb2 . G#2 Eb3:2 . D3:2 C#3:2 . C3:2 . B2:2 Bb2:2 . G#2 Bb2 . G#2 G2 F2 . Eb2 Bb2:4 A2 F2 . Bb2 F3:2 . E3:2 Eb3:2 . D3:2 . C#3:2 C3:2 . Bb2 C3 . Bb2 G2 Bb2 . B2 C3:4 G3:4 E3:4 Bb3:4 C4:8 Bb3:4 C4 Bb3 . G3 C4 B3 . C4 G4 F#4 . G4 E4 Eb4 . E4 Bb4 A4 . Bb4 C5 . C5 C5 C5 C5 . C5 . C5 . C5 . C5 . C5 C6:7 . D6:4 A5:4 C6:5 Bb5 . A5 F5:4 G5 G#5 . A5 Bb5:8 C6:4 G5:4 Bb5:2 A5 G#5 . G#5 . C6 Eb6:3 D6 B5 F#5 . G5 G#5:8 Bb5:4 G#5:3 . G#5:3 F#5 F5:3 F#5 D6 R:2 Bb5 G#5:3 Bb5 G#5:11 Eb5 Eb5 R:2 G#5 F#5:7 G#5 F5:8 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 G#2 G#2:2 . B2 F2 Eb2 . C#2 R:16 R:16 R:16 R:12"
+      "pattern": "R:4 F3 C3 . F3 A2 F3 . A2 C3 R:2 Eb3 F3:4 C3 A2 . C3 F3 C3 . F3 A2 R:2 Bb2 C3:4 F3 C3 . F3 A2 F3 . A2 C3 R:2 Eb3 F3 C3 . G3 Bb2:2 R:2 Bb2 R:2 Bb2 Bb2 A2 . Bb2 Bb2 Bb2 . B2 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2:3 . Eb2 Eb2 Eb2 Eb2 Eb2 Bb2 . Eb3 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 E2 B2 . E3 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 D2 . Eb2 C#3:4 Bb2:3 Eb2 Bb2 C#2 . E2 F2 R:2 F2 F2 C3 . F3 F2 C3 . F3 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 Bb2 . Eb3 Eb2 R:2 Eb2 E2 R:2 E2 F2 R:2 F2 F2 C3 . F3 F2 R:2 F2 E2 R:2 E2 Eb2 Eb2 R:2 Eb2:2 . E2 Eb2 F2:3 G2 R:2 E2 F2 R:2 F2 F2 R:2 F2 F2 C3 . F3 E2 R:2 E2 Eb2 R:2 Eb2 Eb2 Bb2 . Eb3 D2 R:2 D2 C2 R:2 C2 Bb2:7 G#2 D2:4 F2 E2 . Eb2 D2:4 Bb2 D2 . F2 C3:4 Bb2 G#2 . F2 Eb2:4 C2 Eb2 . G#2 Eb3:2 . D3:2 C#3:2 . C3:2 . B2:2 Bb2:2 . G#2 Bb2 . G#2 G2 F2 . Eb2 Bb2:4 A2 F2 . Bb2 F3:2 . E3:2 Eb3:2 . D3:2 . C#3:2 C3:2 . Bb2 C3 . Bb2 G2 Bb2 . B2 C3:4 G3:4 E3:4 Bb2:4 C3:8 Bb2:4 C3 Bb2 . G3 C3 B2 . C3 G3 F#3 . G3 E3 Eb3 . E3 Bb2 A2 . Bb2 C3 . C3 C3 C3 C3 . C3 . C3 . C3 . C3 . C3 C3:7 . D3:4 A2:4 C3:5 Bb2 . A2 F3:4 G3 G#2 . A2 Bb2:8 C3:4 G3:4 Bb2:2 A2 G#2 . G#2 . C3 Eb3:3 D3 B2 F#3 . G3 G#2:8 Bb2:4 G#2:3 . G#2:3 F#3 F3:3 F#3 D3 R:2 Bb2 G#2:3 Bb2 G#2:11 Eb3 Eb3 R:2 G#2 F#3:7 G#2 F3:8 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 F2 F#2:2 . F#2 F#2 R:2 F2 F#2:2 . F2 F#2 R:2 G#2 G#2:2 . B2 F2 Eb2 . C#2 R:16 R:16 R:16 R:12"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:4 A3 F3 . A3 F4 C4 . F4 F4 R:2 G4 A4:4 F4 C4 . F4 A4 F4 . A4 C5 R:2 Eb5 F5:4 A4 F4 . A4 C5 A4 . C5 F5 R:2 G5 A5 F5 . A4 G4:2 R:2 G4 R:2 G4 G4 F#4 . G4 G4 G4 . G#4 F5 E5 . F5 C5 Bb4 . A4 F5 E5 . F5 C5 Bb4 . A4 R:16 R:16 R:16 F#4 Eb4 D4 A4 C#5 C5 . C5 F5 F5 F5 F5 F5 R:2 F5 G5 R:2 G5 G5 G5 . Eb5 R:8 F5 G5 . A5 G5 F5 . Eb5 C5:3 D5:2 Bb4:3 G4 Eb4 . G4 B4:4 Bb4:4 Eb5 Bb4 . Eb4 R:8 C4:4 F4 A4 . B4 C5 D5 . C5 Bb4 C5 . Bb4 A4 . A4 A4 A4 A4 . A4 A3 Bb3 . C4 Bb3 A3 . G3 F3:3 G3:2 F3:3 Eb3:8 G3:3 Bb3 D4 C4 . Bb3 C4 A3 . C4 F4 C4 . F4 A4 R:2 F4 C5:4 Bb4 R:2 F4 Eb5:4 Eb5 D5 . Eb5 R:3 Eb5 D4:4 Bb3 D4 . G#4 F#4 R:3 D4 F4 . G#4 Bb4 F4 . Bb4 F#5 E5 Eb5 C5 Bb4:8 G#6 Eb6 C6 C6 Eb6 C6 G#5 G#5 C6 G#5 Eb5 Eb5 G#5 Eb5 C5 C5 Eb4 C5 Eb5 Eb5 G#5 Eb5 G#5 G#5 C6 G#5 C6 C6 Eb6 C6 Eb6 Eb6 Bb6 F6 D6 D6 F6 D6 Bb5 Bb5 D6 Bb5 F5 F5 Bb5 F5 D5 D5 D4 Bb4 D5 D5 F5 D5 F5 F5 Bb5 F5 Bb5 Bb5 D6 Bb5 D6 D6 F6 . C3 C3 C3 C3 . C3 . C3 . C3 . B2 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 . C3 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 . C3 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 Bb2 Bb2 . B2 Bb3 A3 . Bb3 C4 Bb3 . C4 F3:4 G3:4 Bb3 A3 . Bb3 D4 C#4 D4 . Bb4:3 F4:2 D4:3 Bb4:8 F4:4 Eb4:4 C4 B3 . C4 Eb4 D4 . Eb4 G#4:4 G4 Eb4 Bb3 Eb4 F4:8 G#4:4 C#4:3 F4 G#4:3 F#4:2 F4:3 F#4:2 Bb3:3 C#4:3 C#4 C4 . C#4 Eb4 D4 . Eb4 F4 E4 . F4 F#4:2 F4 F#4 G#4:7 Bb4 F#4 G#4 . F#4 F4 Eb4 . C#4 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#5 F5 . F#5 Bb5 R:2 C#6 F#6:16 R:16 R:8 Eb3:3 F#3:2 B3:3 F#3:3 B3"
+      "pattern": "R:4 A3 F3 . A3 F4 C4 . F4 F4 R:2 G4 A4:4 F4 C4 . F4 A4 F4 . A4 C5 R:2 Eb5 F5:4 A4 F4 . A4 C5 A4 . C5 F5 R:2 G5 A5 F5 . A4 G4:2 R:2 G4 R:2 G4 G4 F#4 . G4 G4 G4 . G#4 F5 E5 . F5 C5 Bb4 . A4 F5 E5 . F5 C5 Bb4 . A4 R:16 R:16 R:16 F#4 Eb4 D4 A4 C#5 C5 . C5 F5 F5 F5 F5 F5 R:2 F5 G5 R:2 G5 G5 G5 . Eb5 R:8 F5 G5 . A5 G5 F5 . Eb5 C5:3 D5:2 Bb4:3 G4 Eb4 . G4 B4:4 Bb4:4 Eb5 Bb4 . Eb4 R:8 C4:4 F4 A4 . B4 C5 D5 . C5 Bb4 C5 . Bb4 A4 . A4 A4 A4 A4 . A4 A3 Bb3 . C4 Bb3 A3 . G3 F3:3 G3:2 F3:3 Eb3:8 G3:3 Bb3 D4 C4 . Bb3 C4 A3 . C4 F4 C4 . F4 A4 R:2 F4 C5:4 Bb4 R:2 F4 Eb5:4 Eb5 D5 . Eb5 R:3 Eb5 D4:4 Bb3 D4 . G#4 F#4 R:3 D4 F4 . G#4 Bb4 F4 . Bb4 F#5 E5 Eb5 C5 Bb4:8 G#5 Eb5 C5 C5 Eb5 C5 G#5 G#5 C5 G#5 Eb5 Eb5 G#5 Eb5 C5 C5 Eb4 C5 Eb5 Eb5 G#5 Eb5 G#5 G#5 C5 G#5 C5 C5 Eb5 C5 Eb5 Eb5 Bb4 F5 D5 D5 F5 D5 Bb4 Bb4 D5 Bb4 F5 F5 Bb4 F5 D5 D5 D4 Bb4 D5 D5 F5 D5 F5 F5 Bb4 F5 Bb4 Bb4 D5 Bb4 D5 D5 F5 . C3 C3 C3 C3 . C3 . C3 . C3 . B2 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 . C3 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 . C3 . C3 C3 . C3 C3 C3 C3 . C3 . C3 . C3 Bb2 Bb2 . B2 Bb3 A3 . Bb3 C4 Bb3 . C4 F3:4 G3:4 Bb3 A3 . Bb3 D4 C#4 D4 . Bb4:3 F4:2 D4:3 Bb4:8 F4:4 Eb4:4 C4 B3 . C4 Eb4 D4 . Eb4 G#4:4 G4 Eb4 Bb3 Eb4 F4:8 G#4:4 C#4:3 F4 G#4:3 F#4:2 F4:3 F#4:2 Bb3:3 C#4:3 C#4 C4 . C#4 Eb4 D4 . Eb4 F4 E4 . F4 F#4:2 F4 F#4 G#4:7 Bb4 F#4 G#4 . F#4 F4 Eb4 . C#4 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#3:3 F3 R:3 F3 F#5 F5 . F#5 Bb4 R:2 C#5 F#5:16 R:16 R:8 Eb3:3 F#3:2 B3:3 F#3:3 B3"
     },
     "perc": {
       "volume": 0.09,
@@ -47,27 +47,27 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "C5:2 F5:2 G5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 C6:6 D6:2 A5:2 R:2 A5:2 C#6:2 D6:2 D6:2 E6:4 D6:2 D6:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D6:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D6:2 A5 A5 A5:2 G5:2 F5:12 E5:2 D5:2 E5:6 F5:2 G5:2 C5:2 C6:2 Bb5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 R:2 C#6 R:3 D6:2 A5:2 G5:2 A5:2 C#6:2 D6:2 D6:2 E6:2 E6:2 F6:2 F6:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D6:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D6:2 A5 A5 A5:2 G5:2 F5:12 E5:2 F5:2 G5:6 A5:2 Bb5:2 Bb5:2 A5:2 Bb5:2 C6:8 C#6:2 Bb5:2 A5:2 G5:2 F5 . F5:4 E5:2 D5:2 D5:2 F5:2 A5:2 G5:8 G5:2 F5:2 D5:2 F5:2 E5 E5 E5:4 F5:2 G5:2 G5:2 A5:2 Bb5:2 C6:8 C6:2 A5:2 C#6:2 E6:2 G6:2 F6:2 E6:2 F6:2 D6:2 D6:2 F6:2 A6:2 G6:8 G6:2 F6:2 D6:2 F6:2 E6 E6 E6:4 F6:2 G6:4 Bb5:2 G5:2 R:10"
+      "pattern": "C5:2 F5:2 G5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 C6:6 D5:2 A5:2 R:2 A5:2 C#5:2 D5:2 D5:2 E5:4 D5:2 D5:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D5:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D5:2 A5 A5 A5:2 G5:2 F5:12 E5:2 D5:2 E5:6 F5:2 G5:2 C5:2 C6:2 Bb5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 R:2 C#5 R:3 D5:2 A5:2 G5:2 A5:2 C#5:2 D5:2 D5:2 E5:2 E5:2 F5:2 F5:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D5:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D5:2 A5 A5 A5:2 G5:2 F5:12 E5:2 F5:2 G5:6 A5:2 Bb5:2 Bb5:2 A5:2 Bb5:2 C6:8 C#5:2 Bb5:2 A5:2 G5:2 F5 . F5:4 E5:2 D5:2 D5:2 F5:2 A5:2 G5:8 G5:2 F5:2 D5:2 F5:2 E5 E5 E5:4 F5:2 G5:2 G5:2 A5:2 Bb5:2 C6:8 C6:2 A5:2 C#5:2 E5:2 G5:2 F5:2 E5:2 F5:2 D5:2 D5:2 F5:2 A5:2 G5:8 G5:2 F5:2 D5:2 F5:2 E5 E5 E5:4 F5:2 G5:4 Bb5:2 G5:2 R:10"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "C5:2 F5:2 G5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 C6:6 D6:2 A5:2 R:2 A5:2 C#6:2 D6:2 D6:2 E6:4 D6:2 D6:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D6:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D6:2 A5 A5 A5:2 G5:2 F5:12 E5:2 D5:2 E5:6 F5:2 G5:2 R:6 F3 F3 C4 C4 A4 A4 C4 C4 F3 F3 C4 C4 A4 A4 C5 C5 A3 A3 E4 E4 C5 C5 E4 E4 G3 G3 C#4 C#4 A4 A4 G4 G4 D4 D4 A4 A4 F5 F5 A4 A4 C#4 C#4 A4 A4 F5 F5 A4 A4 C4 C4 A4 A4 F5 F5 A4 A4 F5 F5 D5 D5 A4 A4 G4 G4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F5 F5 G3 G3 D4 D4 D5 D5 D4 D4 G3 G3 D4 D4 D5 D5 G5 G5 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 E5 E5 G4 G4 C4 C4 G4 G4 E5 E5 G4 G4 A3 A3 E4 E4 C5 C5 E4 E4 A3 A3 E4 E4 C#5 C#5 E4 E4 D4 D4 A4 A4 F5 F5 A4 A4 B3 B3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 G3 G3 D4 D4 Bb4 Bb4 D4 D4 C4 C4 G4 G4 C5 C5 D5 D5 C4 C4 G4 G4 E5 E5 G4 G4 A3 A3 E4 E4 A4 A4 E4 E4 A3 A3 E4 E4 C#5 C#5 E5 E5 D4 D4 A4 A4 F5 F5 A4 A4 B3 B3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 B3 B3 F4 F4 D5 D5 F5 F5 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 E5 E5 G5 G5 R:10"
+      "pattern": "C5:2 F5:2 G5:2 A5:5 . G5:2 A5:2 G5:2 A5:2 Bb5:2 C6:6 D5:2 A5:2 R:2 A5:2 C#5:2 D5:2 D5:2 E5:4 D5:2 D5:2 A5:2 G5:2 F5:2 E5:2 F5:2 A5:2 D5:4 D5:2 E5:2 F5:8 C6:2 Bb5 Bb5 Bb5:2 A5:2 F5:8 D5:2 A5 A5 A5:2 G5:2 F5:12 E5:2 D5:2 E5:6 F5:2 G5:2 R:6 F3 F3 C4 C4 A4 A4 C4 C4 F3 F3 C4 C4 A4 A4 C5 C5 A3 A3 E4 E4 C5 C5 E4 E4 G3 G3 C#4 C#4 A4 A4 G4 G4 D4 D4 A4 A4 F5 F5 A4 A4 C#4 C#4 A4 A4 F5 F5 A4 A4 C4 C4 A4 A4 F5 F5 A4 A4 F5 F5 D5 D5 A4 A4 G4 G4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F5 F5 G3 G3 D4 D4 D5 D5 D4 D4 G3 G3 D4 D4 D5 D5 G5 G5 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 E5 E5 G4 G4 C4 C4 G4 G4 E5 E5 G4 G4 A3 A3 E4 E4 C5 C5 E4 E4 A3 A3 E4 E4 C#5 C#5 E4 E4 D4 D4 A4 A4 F5 F5 A4 A4 B3 B3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 G3 G3 D4 D4 Bb4 Bb4 D4 D4 C4 C4 G4 G4 C5 C5 D5 D5 C4 C4 G4 G4 E5 E5 G4 G4 A3 A3 E4 E4 A4 A4 E4 E4 A3 A3 E4 E4 C#5 C#5 E5 E5 D4 D4 A4 A4 F5 F5 A4 A4 B3 B3 F4 F4 D5 D5 F4 F4 Bb3 Bb3 F4 F4 D5 D5 F4 F4 B3 B3 F4 F4 D5 D5 F5 F5 C4 C4 G4 G4 F5 F5 G4 G4 C4 C4 G4 G4 E5 E5 G5 G5 R:10"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "C2 . E2:4 F2:4 F2:2 F2 F2 C3 C3 F2:3 F2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 . G2 . D2:4 D2:2 A2 A2 C#3 C#3 A2:3 A2 G2 G2 C2:4 C2:2 A2 A2 B2 B2 F2:2 A2:2 G2:2 F2:4 F2:2 Bb1 Bb1 Bb2 Bb2 Bb2:3 Bb2 D3 D3 G2:4 G2:2 D2 D2 G2 G2 G2:3 G2 D3 D3 C3:4 C3:2 C3 C3 G3 G3 C3:2 Bb2:2 G2:2 E2:4 E2:2 E2 E2 C2 C2 C3:2 C4 C4 Bb2:2 F2:4 F2:2 F2 F2 C3 C3 F2:3 F2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 A2 G2 G2 D2:4 D2:2 A2 A2 C#3 C#3 A2:3 . G2 G2 C2:4 C2:2 A2 A2 B2 B2 F2:2 D2:2 E2:2 F2:4 F2:2 Bb1 Bb1 Bb2 Bb2 Bb2:3 Bb2 F#2 F#2 G2:4 G2:2 G2 G2 D3 D3 G2:3 G2 Bb2 Bb2 C3:4 C3:2 C3 C3 G3 G3 C3:2 Bb2:2 G2:2 E2:4 E2:2 E2 E2 C2 C2 C3:2 C4 C4 Bb2:2 C3:4 C3:2 C3 C3 C#3 C#3 C#3:3 C#3 Bb2 Bb2 A2:4 A2:2 D3 D3 B2 B2 F2:3 F2 A2 A2 Bb2:4 Bb2:2 G2 G2 E2 E2 G2:3 G2 D3 D3 C3:4 C3:2 A2 A2 Bb2 Bb2 Bb2:3 Bb2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 A2 C#3 C#3 F2:4 F2:2 D3 D3 B2 B2 B2:3 B2 G2 G2 Bb2:4 Bb2:2 G2 G2 B2 B2 B2:3 B2 G2 G2 C3:4 C3:2 F3 F3 C3 C3 C3:3 C3 G2 G2 R:10"
+      "pattern": "C2 . E2:4 F2:4 F2:2 F2 F2 C3 C3 F2:3 F2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 . G2 . D2:4 D2:2 A2 A2 C#3 C#3 A2:3 A2 G2 G2 C2:4 C2:2 A2 A2 B2 B2 F2:2 A2:2 G2:2 F2:4 F2:2 Bb1 Bb1 Bb2 Bb2 Bb2:3 Bb2 D3 D3 G2:4 G2:2 D2 D2 G2 G2 G2:3 G2 D3 D3 C3:4 C3:2 C3 C3 G3 G3 C3:2 Bb2:2 G2:2 E2:4 E2:2 E2 E2 C2 C2 C3:2 C3 C3 Bb2:2 F2:4 F2:2 F2 F2 C3 C3 F2:3 F2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 A2 G2 G2 D2:4 D2:2 A2 A2 C#3 C#3 A2:3 . G2 G2 C2:4 C2:2 A2 A2 B2 B2 F2:2 D2:2 E2:2 F2:4 F2:2 Bb1 Bb1 Bb2 Bb2 Bb2:3 Bb2 F#2 F#2 G2:4 G2:2 G2 G2 D3 D3 G2:3 G2 Bb2 Bb2 C3:4 C3:2 C3 C3 G3 G3 C3:2 Bb2:2 G2:2 E2:4 E2:2 E2 E2 C2 C2 C3:2 C3 C3 Bb2:2 C3:4 C3:2 C3 C3 C#3 C#3 C#3:3 C#3 Bb2 Bb2 A2:4 A2:2 D3 D3 B2 B2 F2:3 F2 A2 A2 Bb2:4 Bb2:2 G2 G2 E2 E2 G2:3 G2 D3 D3 C3:4 C3:2 A2 A2 Bb2 Bb2 Bb2:3 Bb2 G2 G2 A2:4 A2:2 A2 A2 C#3 C#3 A2:3 A2 C#3 C#3 F2:4 F2:2 D3 D3 B2 B2 B2:3 B2 G2 G2 Bb2:4 Bb2:2 G2 G2 B2 B2 B2:3 B2 G2 G2 C3:4 C3:2 F3 F3 C3 C3 C3:3 C3 G2 G2 R:10"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
       "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:6 C5:5 . Bb4:2 C5:2 Bb4:2 C5:2 D5:2 R:2 F5 R:3 F5:2 C#5:2 A4:2 C#5:2 E5:2 F5:2 F5:2 G5:2 G5:2 A5:2 A5:2 F5:2 C#5:2 A4:2 G#4:2 A4:2 C5:2 F5:4 A4:2 C5:2 Bb4:8 D5:2 D5 . D5:2 F5:2 Bb4:8 F5:2 D5 . D5:2 F5:2 G4:12 G4:2 F4:2 E4:6 D4:2 C4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
     },
     "perc": {
-      "volume": 0.09,
+      "volume": 0.06,
       "pattern": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . . . . . . . . . . ."
     }
   },
@@ -81,13 +81,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "A4:2 R:4 D4 D4 A4:3 D4:3 E4:2 F#4:2 R:2 B4:2 R:2 E4:4 C#5:2 B4:2 A4:2 R:4 F#4 A4 Bb4:3 F#4:3 Bb4:2 D4:2 R:2 G4:2 R:2 A3:4 D4:2 C#4:2 B3:2 . C#4:3 D4:2 F#4:2 F#4:2 B4:4 A4 C#5 E5 A5 F#5 A5 C#6 F#6 A6 E6 C#6 A5 F#5 C#5 A4 F#4 B3:2 . C#4:3 D4:2 Bb4:2 A4:2 G4:3 . A4 D5 F#5 A5 E5 G5 C#6 E6 F#6 D6 B5 F#5 E5 C#5 A4 E4 A4:2 R:4 D4 D4 Bb4:3 D4:3 F#4:2 G4:2 R:2 D4:2 . G3 B3:2 . G4:2 . D4:2 E4:4 D4:2 . D4 C#4:2 A3:2 E4:2 . A3 D4:2 R:4 A3 B3 D4:2 R:6"
+      "pattern": "A4:2 R:4 D4 D4 A4:3 D4:3 E4:2 F#4:2 R:2 B4:2 R:2 E4:4 C#5:2 B4:2 A4:2 R:4 F#4 A4 Bb4:3 F#4:3 Bb4:2 D4:2 R:2 G4:2 R:2 A3:4 D4:2 C#4:2 B3:2 . C#4:3 D4:2 F#4:2 F#4:2 B4:4 A4 C#5 E5 A5 F#5 A5 C#5 F#5 A5 E5 C#5 A5 F#5 C#5 A4 F#4 B3:2 . C#4:3 D4:2 Bb4:2 A4:2 G4:3 . A4 D5 F#5 A5 E5 G5 C#5 E5 F#5 D5 B5 F#5 E5 C#5 A4 E4 A4:2 R:4 D4 D4 Bb4:3 D4:3 F#4:2 G4:2 R:2 D4:2 . G3 B3:2 . G4:2 . D4:2 E4:4 D4:2 . D4 C#4:2 A3:2 E4:2 . A3 D4:2 R:4 A3 B3 D4:2 R:6"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "A4 . F#4 . A4:2 . D4 A4 . F#4 . A4:2 . D4 D4:6 R:2 C#4:4 E4:2 G4:2 A4 . F#4 . A4:2 . D4 Bb4 . F#4 . Bb4:2 . D4 D5:2 R:2 G5:2 . F#5 E5:4 A4:2 G4:2 F#4:2 R:14 E4:2 . E4 F#4:2 . C#4 E4:2 . C#4 C#4:2 . A3 G4:2 R:14 F#4:2 . F#4 E4:2 . C#4 D4:2 . B3 C#4:2 . E4 A4 . F#4 . A4:2 . D4 Bb4 . F#4 . Bb4:2 . D4 B4 . G4 . B4:2 . G4 G4:2 D5:2 G6:2 B5:2 D5:2 A4:2 D6 R:2 A4 C#5:2 A4:2 C#6 R:2 A4 D5:2 R:6 D5:2 R:6"
+      "pattern": "A4 . F#4 . A4:2 . D4 A4 . F#4 . A4:2 . D4 D4:6 R:2 C#4:4 E4:2 G4:2 A4 . F#4 . A4:2 . D4 Bb4 . F#4 . Bb4:2 . D4 D5:2 R:2 G5:2 . F#5 E5:4 A4:2 G4:2 F#4:2 R:14 E4:2 . E4 F#4:2 . C#4 E4:2 . C#4 C#4:2 . A3 G4:2 R:14 F#4:2 . F#4 E4:2 . C#4 D4:2 . B3 C#4:2 . E4 A4 . F#4 . A4:2 . D4 Bb4 . F#4 . Bb4:2 . D4 B4 . G4 . B4:2 . G4 G4:2 D5:2 G5:2 B5:2 D5:2 A4:2 D5 R:2 A4 C#5:2 A4:2 C#5 R:2 A4 D5:2 R:6 D5:2 R:6"
     },
     "bass": {
       "instrument": "triangle",
@@ -96,9 +96,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:4 A6 A6 A6 R:5 A6 A6 A6 . D6:2 R:2 F#6:2 R:2 E6:6 R:6 F#6 F#6 F#6 R:5 F#6 F#6 F#6 . G6:2 F#6:2 G6:3 B6 A6:6 R:2 F#5:2 . F#5:3 E5:2 D5:2 D5:2 F#5:4 C#5:2 . C#5:3 B4:2 A4:2 A4:2 C#5:2 R:2 G5:2 G5:2 G5:2 . G5 D6:2 C#6:2 B5:3 A5 A4:2 A4:2 B4:2 . C#5 F#5:2 E5:2 F#5:2 . C#5 R:4 F#6 F#6 F#6 R:5 F#6 F#6 F#6 . D6:2 C#6:2 D6:3 F#6 G6:7 R:3 A6 A6 A6 R:3 C#6 E6 A6 A6 A6 R:3 A5:2 R:2 D6:2 R:2 F#5:4 R:4"
+      "pattern": "R:4 A5 A5 A5 R:5 A5 A5 A5 . D5:2 R:2 F#5:2 R:2 E5:6 R:6 F#5 F#5 F#5 R:5 F#5 F#5 F#5 . G5:2 F#5:2 G5:3 B4 A5:6 R:2 F#5:2 . F#5:3 E5:2 D5:2 D5:2 F#5:4 C#5:2 . C#5:3 B4:2 A4:2 A4:2 C#5:2 R:2 G5:2 G5:2 G5:2 . G5 D5:2 C#5:2 B4:3 A5 A4:2 A4:2 B4:2 . C#5 F#5:2 E5:2 F#5:2 . C#5 R:4 F#5 F#5 F#5 R:5 F#5 F#5 F#5 . D5:2 C#5:2 D5:3 F#5 G5:7 R:3 A5 A5 A5 R:3 C#5 E5 A5 A5 A5 R:3 A5:2 R:2 D5:2 R:2 F#5:4 R:4"
     },
     "perc": {
       "volume": 0.09,
@@ -115,13 +115,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "A5 B5 A5 . A5 . G5 . F#5 R:3 F#5 . G5 . A5 . G5 R:3 F#5 R:3 E5 R:3 B5 R:3 A5:12 R:2 F#5 G5 A5 G5 A5 G5 A5 . G5 F#5 E5 R:5 A5 B5 A5 . A5 . G5 . F#5 R:3 F#5 . G5 . A5 . G5 R:3 F#5 R:3 E5 R:3 B5 R:3 A5:12 R:2 F#5 G5 A5 G5 A5 G5 A5 . G5 F#5 E5 R:5 C#6 D6 B5 . B5 . B5 . B5 C#6 D6:4 D5:4 A5 . A5 . A5 . A5 B5 A5:6 R:2 G5 . B4 . C#5 . E5 F#5 G5:4 B5:4 A5 . A5 . A5 . A5 B5 A5:6 R:2 B5 . B5 . B5 . B5 C#6 D6:4 G5:4 F#6 . G6 . F#6 . F#6 E6 D6:6 R:2 D6:6 C6:2 Bb5:4 F5:2 D6:2 C#6:13 . A5 B5 R:14"
+      "pattern": "A5 B5 A5 . A5 . G5 . F#5 R:3 F#5 . G5 . A5 . G5 R:3 F#5 R:3 E5 R:3 B5 R:3 A5:12 R:2 F#5 G5 A5 G5 A5 G5 A5 . G5 F#5 E5 R:5 A5 B5 A5 . A5 . G5 . F#5 R:3 F#5 . G5 . A5 . G5 R:3 F#5 R:3 E5 R:3 B5 R:3 A5:12 R:2 F#5 G5 A5 G5 A5 G5 A5 . G5 F#5 E5 R:5 C#5 D5 B5 . B5 . B5 . B5 C#5 D5:4 D5:4 A5 . A5 . A5 . A5 B5 A5:6 R:2 G5 . B4 . C#5 . E5 F#5 G5:4 B5:4 A5 . A5 . A5 . A5 B5 A5:6 R:2 B5 . B5 . B5 . B5 C#5 D5:4 G5:4 F#5 . G5 . F#5 . F#5 E5 D5:6 R:2 D5:6 C6:2 Bb5:4 F5:2 D5:2 C#5:13 . A5 B5 R:14"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:2 F#4 R:5 F#4 R:11 G4 G4 R:2 G4 R:3 G4 G4 G4 R:11 E4:4 R:4 A4 G4 A4 G4 A4 R:2 E4 A4 R:7 F#4 R:5 F#4 R:11 G4 G4 R:2 G4 R:3 G4 G4 G4 R:11 E4:4 R:4 A4 G4 A4 G4 A4 R:2 E4 A4 R:7 B4 R:3 B4 R:3 G5:4 G4:4 A4 R:3 A4 R:3 D5:4 D4:4 R:16 D6 . D6 . D6 . D6 E6 C#6:2 C#6:2 C#6:2 R:2 B4 R:3 B4 R:3 G5:4 B5:4 A4 R:3 A4 R:3 D5:4 F#5:4 F5:2 F5:2 F5:2 E5:2 D5:4 Bb4:2 F5:2 E5:2 E5:2 E5:2 E5:2 E5:2 E5:3 R:16 ."
+      "pattern": "R:2 F#4 R:5 F#4 R:11 G4 G4 R:2 G4 R:3 G4 G4 G4 R:11 E4:4 R:4 A4 G4 A4 G4 A4 R:2 E4 A4 R:7 F#4 R:5 F#4 R:11 G4 G4 R:2 G4 R:3 G4 G4 G4 R:11 E4:4 R:4 A4 G4 A4 G4 A4 R:2 E4 A4 R:7 B4 R:3 B4 R:3 G5:4 G4:4 A4 R:3 A4 R:3 D5:4 D4:4 R:16 D5 . D5 . D5 . D5 E5 C#5:2 C#5:2 C#5:2 R:2 B4 R:3 B4 R:3 G5:4 B5:4 A4 R:3 A4 R:3 D5:4 F#5:4 F5:2 F5:2 F5:2 E5:2 D5:4 Bb4:2 F5:2 E5:2 E5:2 E5:2 E5:2 E5:2 E5:3 R:16 ."
     },
     "bass": {
       "instrument": "triangle",
@@ -130,9 +130,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:2 C#6:8 D6:8 C#6 B5 C#6 B5 C#6 R:3 A5 R:16 R:16 R:7 C#6:8 D6:8 C#6 B5 C#6 B5 C#6 R:3 A5 R:16 R:15 D6 . D6 . D6 . E6 F#6 G6:8 E6:4 D6:4 E6 . E6 . E6 . E6 F#6 E6:6 R:16 R:16 R:2 Bb6:6 A6:2 G6:4 F6:2 Bb6:2 A6:13 R:16 ."
+      "pattern": "R:16 R:16 R:2 C#5:8 D5:8 C#5 B4 C#5 B4 C#5 R:3 A5 R:16 R:16 R:7 C#5:8 D5:8 C#5 B4 C#5 B4 C#5 R:3 A5 R:16 R:15 D5 . D5 . D5 . E5 F#5 G5:8 E5:4 D5:4 E5 . E5 . E5 . E5 F#5 E5:6 R:16 R:16 R:2 Bb4:6 A5:2 G5:4 F5:2 Bb4:2 A5:13 R:16 ."
     },
     "perc": {
       "volume": 0.09,
@@ -144,33 +144,33 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     "bpm": 128,
     "stepsPerBeat": 4,
     "loop": true,
-    "loopStartStep": 32,
+    "loopStartStep": 4,
     "pulse1": {
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:16 R:16 Eb4 R:3 Eb4 R:4 Eb4 . Eb4 . Eb4 . Eb4 C#4 R:3 C#4 R:4 C#4 . C#4 . C#4 . D4 Eb4 R:2 Eb4 Eb4 R:4 Eb4 . Eb4 . Eb4 . D4 C#4 R:2 C#4 C#4 R:4 Bb3 . Bb3 Bb3 G3 . C#4 Eb5 R:3 Eb5 R:4 Eb5 . Eb5 . Eb5 . Eb5 C#5 R:2 C#5 C#5 R:4 C#5 . C#5 . C#5 . C#5 F4 R:3 F4 R:4 F4 . F4 . F4 . F4 E5:5 F#5 . E5 Eb5:4 Eb6:4 G#3:11 G3 G#3 C4 . Eb4 Bb3:11 A3 Bb3 F4 . G4 C4:11 B3 C4 E4 . G4 Bb4 F4 . C4 G#4 E4 . C4 G4 Eb4 . C4 G#4 D4 . C4 G#4:11 G4 Eb5 C#5 . G#4 Bb4:11 A4 G5 F5 . Bb4 C5:11 B4 C5 E5 . G5 F4 C4 . F4 A4 F4 . A4 C5:8 G#4 F5 C#5 G#5 F5 C#6 G#5 F6 C#6 G#6 F6 C#7 G#6 F7 C#7 G#7 Bb7 G7 G7 Eb7 Eb7 Bb6 Bb6 G6 G6 Eb6 Eb6 Bb5 Bb5 G5 G5 Eb5 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 Eb3 Bb3 C#4 G4 Bb4 Eb5 G5 C#6"
+      "pattern": "R:4 Eb4 R:3 Eb4 R:4 Eb4 . Eb4 . Eb4 . Eb4 C#4 R:3 C#4 R:4 C#4 . C#4 . C#4 . D4 Eb4 R:2 Eb4 Eb4 R:4 Eb4 . Eb4 . Eb4 . D4 C#4 R:2 C#4 C#4 R:4 Bb3 . Bb3 Bb3 G3 . C#4 Eb5 R:3 Eb5 R:4 Eb5 . Eb5 . Eb5 . Eb5 C#5 R:2 C#5 C#5 R:4 C#5 . C#5 . C#5 . C#5 F4 R:3 F4 R:4 F4 . F4 . F4 . F4 E5:5 F#5 . E5 Eb5:4 Eb5:4 G#3:11 G3 G#3 C4 . Eb4 Bb3:11 A3 Bb3 F4 . G4 C4:11 B3 C4 E4 . G4 Bb4 F4 . C4 G#4 E4 . C4 G4 Eb4 . C4 G#4 D4 . C4 G#4:11 G4 Eb5 C#5 . G#4 Bb4:11 A4 G5 F5 . Bb4 C5:11 B4 C5 E5 . G5 F4 C4 . F4 A4 F4 . A4 C5:8 G#4 F5 C#5 G#5 F5 C#5 G#5 F5 C#5 G#5 F5 C#5 G#5 F5 C#5 G#5 Bb5 G5 G5 Eb5 Eb5 Bb5 Bb5 G5 G5 Eb5 Eb5 Bb5 Bb5 G5 G5 Eb5 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 Eb3 Bb3 C#4 G4 Bb4 Eb5 G5 C#5"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:16 R:16 R:8 Eb5 Eb5 . C5 Bb5 Bb5 . G#5:3 G5 G#5 F5 F5 . Eb5 C#5 C#5 . C5 G#4 G#4 . Bb4 C5:8 C5 R:16 F#5 F#5 F#5 F#5 F#5 F#5 G5 G#5 G#5 R:6 Eb5 Eb5 . C5 Eb6 Eb6 . C#6:3 C6 C#6 Bb5 Bb5 . G#5 F#5:8 F#5 R:3 F5 F5 . F#5 G#5:8 Bb5:8 Bb5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:7 G#4 C#5 F5 F5 G#5 G#5 C#6 C#6 F6 F6 G#6 G#6 C#7 C#7 F7 F7 Bb7 G7 G7 Eb7 Eb7 Bb6 Bb6 G6 G6 Eb6 Eb6 Bb5 Bb5 G5 G5 Eb5 Bb4 A3 Eb4 F4 C5 A4 F4 C4 A3 A3 Eb4 F4 C5 A4 F4 C4 A3 A3 Eb4 F4 C5 A4 F4 C4 A3 G3 C#4 Eb4 Bb4 C#5 G5 Bb5"
+      "pattern": "R:12 Eb5 Eb5 . C5 Bb5 Bb5 . G#5:3 G5 G#5 F5 F5 . Eb5 C#5 C#5 . C5 G#4 G#4 . Bb4 C5:8 C5 R:16 F#5 F#5 F#5 F#5 F#5 F#5 G5 G#5 G#5 R:6 Eb5 Eb5 . C5 Eb5 Eb5 . C#5:3 C6 C#5 Bb5 Bb5 . G#5 F#5:8 F#5 R:3 F5 F5 . F#5 G#5:8 Bb5:8 Bb5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:7 G#4 C#5 F5 F5 G#5 G#5 C#5 C#5 F5 F5 G#5 G#5 C#5 C#5 F5 F5 Bb5 G5 G5 Eb5 Eb5 Bb5 Bb5 G5 G5 Eb5 Eb5 Bb5 Bb5 G5 G5 Eb5 Bb4 A3 Eb4 F4 C5 A4 F4 C4 A3 A3 Eb4 F4 C5 A4 F4 C4 A3 A3 Eb4 F4 C5 A4 F4 C4 A3 G3 C#4 Eb4 Bb4 C#5 G5 Bb5"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:16 R:12 Eb2:4 G#2 R:7 Eb2 R:7 F#2 R:7 C#2 R:6 Eb2 G#2 R:7 Eb2 R:7 F#2 R:3 C#2 R:4 Eb2 . Eb2 Eb2 Eb2 . G2 G#2 R:7 Eb2 R:7 F#2 R:7 C#2 R:7 F2 R:7 C#2:8 F#2 R:3 C#2 R:3 Eb2 R:2 Eb2 G2:4 C#2 R:2 C#2 G#1 Bb1 . C2 C#2 R:3 C6 R:2 C3 Eb2 R:2 Eb2 R:4 Eb2 R:2 Eb3 C#2 R:2 C#2 C2 R:2 C2 G1 A1 . B1 C2 R:3 Eb6 R:2 C3 F2 R:2 F2 R:3 E2 Eb2 R:2 Eb3 Bb1 C2 . D2 C#2 R:2 C#2 G#1 Bb1 . C2 C#2 R:6 C3 Eb2 R:2 Eb2 R:4 Eb2 R:2 Eb2 Eb6 R:2 Bb2 C2 R:2 C2 G1 A1 . B1 C2 R:6 C3 F2 R:2 F2 R:3 E2 Eb2 R:2 Eb3 D2 R:2 D2 C#2:3 R:13 Eb2:3 R:13 F2:12 R:16 Eb2:4"
+      "pattern": "Eb2:4 G#2 R:7 Eb2 R:7 F#2 R:7 C#2 R:6 Eb2 G#2 R:7 Eb2 R:7 F#2 R:3 C#2 R:4 Eb2 . Eb2 Eb2 Eb2 . G2 G#2 R:7 Eb2 R:7 F#2 R:7 C#2 R:7 F2 R:7 C#2:8 F#2 R:3 C#2 R:3 Eb2 R:2 Eb2 G2:4 C#2 R:2 C#2 G#1 Bb1 . C2 C#2 R:3 C3 R:2 C3 Eb2 R:2 Eb2 R:4 Eb2 R:2 Eb3 C#2 R:2 C#2 C2 R:2 C2 G1 A1 . B1 C2 R:3 Eb3 R:2 C3 F2 R:2 F2 R:3 E2 Eb2 R:2 Eb3 Bb1 C2 . D2 C#2 R:2 C#2 G#1 Bb1 . C2 C#2 R:6 C3 Eb2 R:2 Eb2 R:4 Eb2 R:2 Eb2 Eb3 R:2 Bb2 C2 R:2 C2 G1 A1 . B1 C2 R:6 C3 F2 R:2 F2 R:3 E2 Eb2 R:2 Eb3 D2 R:2 D2 C#2:3 R:13 Eb2:3 R:13 F2:12 R:16 Eb2:4"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 Bb3:8 Eb4 Eb4 G4 G4 Bb4 Bb4 Eb5 G5 Eb4:3 C#3 F4:3 C#3 Eb4:3 C#3 F4:3 C#3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 Bb4:3 G#3 G#4:3 G#3 G4:3 G#3 G#4:3 G#3 Eb4:3 C#3 F4:3 C#3 Eb4:3 C#3 F4:3 C#3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 A4:6 F4 C5 F5 C5 C5 A4 A4 F4 F4 C4 G#3 F4 C#4 G#4 F4 C#5 G#4 F5 C#5 G#5 F5 C#6 G#5 F6 C#6 G#6 Bb6 G6 G6 Eb6 Eb6 Bb5 Bb5 G5 G5 Eb5 Eb5 Bb4 Bb4 G4 G4 Eb4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 Eb3 Bb3 C#4 G4 Bb4 Eb5 G5 C#6"
+      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:4 Bb3:8 Eb4 Eb4 G4 G4 Bb4 Bb4 Eb5 G5 Eb4:3 C#3 F4:3 C#3 Eb4:3 C#3 F4:3 C#3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 Bb4:3 G#3 G#4:3 G#3 G4:3 G#3 G#4:3 G#3 Eb4:3 C#3 F4:3 C#3 Eb4:3 C#3 F4:3 C#3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 F4:3 Eb3 G4:3 Eb3 A4:6 F4 C5 F5 C5 C5 A4 A4 F4 F4 C4 G#3 F4 C#4 G#4 F4 C#5 G#4 F5 C#5 G#5 F5 C#5 G#5 F5 C#5 G#5 Bb4 G5 G5 Eb5 Eb5 Bb4 Bb4 G5 G5 Eb5 Eb5 Bb4 Bb4 G4 G4 Eb4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 F3 C4 Eb4 A4 C5 A4 Eb4 C4 Eb3 Bb3 C#4 G4 Bb4 Eb5 G5 C#5"
     },
     "perc": {
       "volume": 0.09,
-      "pattern": "H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . . H+S . . H+S H+S H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H . . H . H . H H+S . . H+S H+S H+S H+S H+S C+H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H . H+S H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H+K+S . H+K C+H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H . H+S H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H+K+S . H+K C+H+S . . H+S H+S H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S H+S . H+S H+S . . H+S H+S . . H+S H+S H+S . H+S C+H+S . H+S . H+S H+S H+S H+S H+S . H+S . H+S H+S H+S H+S H+S . . H+S H+S H+S . H+S H+S . . H+S H+S H+S H+S H+S"
+      "pattern": "H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S . . H+S . H+S . H+S H+S . . H+S H+S H+S H+S H+S H . . H . H . H H+S . . H+S H+S H+S H+S H+S C+H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H . H+S H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H+K+S . H+K C+H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H . H+S H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H . H+K H+S H . H+K H+K H+S . H+K H+S H+K+S . H+K C+H+S . . H+S H+S H+S . H+S H+S . . H+S H+S H+S H+S H+S H+S H+S . H+S H+S . . H+S H+S . . H+S H+S H+S . H+S C+H+S . H+S . H+S H+S H+S H+S H+S . H+S . H+S H+S H+S H+S H+S . . H+S H+S H+S . H+S H+S . . H+S H+S H+S H+S H+S"
     }
   },
   "petalburg": {
@@ -183,13 +183,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "Eb5:2 R:2 F5:2 R:2 G5:3 G#5:3 Bb5:2 G#5:2 R:2 G#5 Bb5 G#5:2 G5:2 R:2 G5 G#5 G5:2 F5:7 R:3 G#5:2 C#6:2 C6:2 Bb5:2 R:2 Bb5 C6 C#6:2 F5:2 R:2 F5 G5 G#5:2 G5:5 . F5 . Eb5:6 R:2 C6:2 R:2 C6 C#6 C6:2 Bb5:2 R:2 Bb5 C6 Bb5:2 G#5:7 R:3 F5:2 C6:2 Eb6:2 C#6:2 R:2 C#6 Eb6 C#6:2 C6:2 R:2 C6 C#6 C6:2 Bb5:5 . C6 . C#6:6 R:2 G#4:3 Eb3:2 . G#3:4 C5:2 C#5:2 Eb5:2 C5:3 F3:2 . A3:4 A4:2 C5:2 A4:2 Bb4:3 F3:2 . Bb3:4 F4:2 G4:2 G#4:2 Bb4:2 R:2 G#4:2 R:2 G4:2 F4:4 Eb4:2 Eb6:9 . Eb6:2 F6:2 F#6:2 F6:9 . C6:2 Eb6:2 F6:2 C#6:9 . C#6:2 C6:2 C#6:2 Bb5:2 R:2 C6:2 R:2 C#6:3 C6:3 Bb5:2"
+      "pattern": "Eb5:2 R:2 F5:2 R:2 G5:3 G#5:3 Bb5:2 G#5:2 R:2 G#5 Bb5 G#5:2 G5:2 R:2 G5 G#5 G5:2 F5:7 R:3 G#5:2 C#5:2 C6:2 Bb5:2 R:2 Bb5 C6 C#5:2 F5:2 R:2 F5 G5 G#5:2 G5:5 . F5 . Eb5:6 R:2 C6:2 R:2 C6 C#5 C6:2 Bb5:2 R:2 Bb5 C6 Bb5:2 G#5:7 R:3 F5:2 C6:2 Eb5:2 C#5:2 R:2 C#5 Eb5 C#5:2 C6:2 R:2 C6 C#5 C6:2 Bb5:5 . C6 . C#5:6 R:2 G#4:3 Eb3:2 . G#3:4 C5:2 C#5:2 Eb5:2 C5:3 F3:2 . A3:4 A4:2 C5:2 A4:2 Bb4:3 F3:2 . Bb3:4 F4:2 G4:2 G#4:2 Bb4:2 R:2 G#4:2 R:2 G4:2 F4:4 Eb4:2 Eb5:9 . Eb5:2 F5:2 F#5:2 F5:9 . C6:2 Eb5:2 F5:2 C#5:9 . C#5:2 C6:2 C#5:2 Bb5:2 R:2 C6:2 R:2 C#5:3 C6:3 Bb5:2"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 G#5:7 . Eb6:7 . C6:2 R:2 C6 Bb5 . C6 G#5:2 C5:2 G#5:2 C6:2 Bb5:2 R:2 Bb5 C6 Bb5:2 F5:2 R:2 G#5 Bb5 G#5:2 G#5:5 . G#5 . G5:6 R:16 R:16 R:16 R:2 Eb3:6 R:2 G3:6 R:2 G#3:5 . C6:9 . C6:2 C#6:2 Eb6:2 C6:4 A5:2 Bb5:2 C6:2 Bb5:9 . F5:2 Eb5:2 F5:2 Eb5:2 R:2 F5:2 R:2 G5:3 F5:3 Eb5:2"
+      "pattern": "R:16 R:16 R:16 R:16 R:16 G#5:7 . Eb5:7 . C6:2 R:2 C6 Bb5 . C6 G#5:2 C5:2 G#5:2 C6:2 Bb5:2 R:2 Bb5 C6 Bb5:2 F5:2 R:2 G#5 Bb5 G#5:2 G#5:5 . G#5 . G5:6 R:16 R:16 R:16 R:2 Eb3:6 R:2 G3:6 R:2 G#3:5 . C6:9 . C6:2 C#5:2 Eb5:2 C6:4 A5:2 Bb5:2 C6:2 Bb5:9 . F5:2 Eb5:2 F5:2 Eb5:2 R:2 F5:2 R:2 G5:3 F5:3 Eb5:2"
     },
     "bass": {
       "instrument": "triangle",
@@ -198,7 +198,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
       "pattern": "R:8 Eb3:3 F3:3 G3:2 G#3:8 G3:8 F3:4 C3:4 G#3:2 G#3:2 C#4:2 C4:2 Bb3:8 G#3:8 G3:4 Eb3:4 Bb3:2 Eb3 . F3 . C#3 . C3:4 C#3:4 Eb3:4 G3:4 G#3:4 Bb3:4 C4:4 Eb4:4 C#4:3 . C#4 Eb4 C#4:2 C4:3 . C4 C#4 C4:2 Bb3:6 G#3:2 G3:4 C5:2 C#5:2 Eb5:9 . Eb5:2 F5:2 F#5:2 F5:9 . C5:2 F5:2 C5:2 C#5:9 . Bb4:2 C5:2 C#5:2 Eb5:2 R:2 C#5:2 R:2 C5:2 Bb4:4 G4:2 Eb3:2 . Eb3 R:2 C4:6 Eb4:4 F4:2 . F4 R:2 C4:6 A3:4 Bb3:2 . Bb3 R:2 F3:6 C#3:4 G#3:8 Bb3:3 G#3:3 G3:2"
     },
@@ -217,7 +217,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "D5 . Bb5 . F#5 . D6:8 R:2 C#6 C6 B5 R:11 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 Bb6 R:16 R:15 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 Eb7 G6 R:7 D7 Eb7 D7 . D7 Eb7 D7 R:16 R:16 R:16 R:5 C#7 D7 C#7 . C#7 D7 C#7 R:3 D7 Eb7 Bb6 R:16 R:16 R:16 R:11 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 D7 Bb6 R:13 D5 . Bb5 . F#5 . D6:8 R:2 C#6 C6 B5 R:13"
+      "pattern": "D5 . Bb5 . F#5 . D5:8 R:2 C#5 C6 B5 R:11 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 Bb5 R:16 R:3 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 Eb5 G5 R:7 D5 Eb5 D5 . D5 Eb5 D5 R:3 B5 R:15 B4 R:3 B4 R:3 B4 . B4 R:13 Bb4 R:3 Bb4 R:3 Bb4 . C#5 D5 C#5 . C#5 D5 C#5 R:3 D5 Eb5 Bb5 . Bb4 R:3 Bb4 R:3 Bb4 . Bb4 R:16 . D4 . F#4 . D5 . Bb5 . D5 . Bb5 . D5 . Bb5 R:15 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 D5 Bb5 R:13 D5 . Bb5 . F#5 . D5:8 R:2 C#5 C6 B5 R:13"
     },
     "pulse2": {
       "instrument": "pulse12",
@@ -228,16 +228,16 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:16 R:4 D3 . D3 . D3 . D3 . D3 . D3:6 D3 R:3 D3 . D2:16 R:6 D2 D2 D2:16 R:8 Bb2:6 Bb2 R:3 Bb2 . Eb2:16 R:2 Eb3 . B3 . G3 . Eb4:8 R:2 D4 C#4 C4 R:16 R:16 . Eb3 . Eb2:16 R:10 D3 R:3 D3 R:3 D3 . D3 R:13 D3 R:3 D3 R:3 D3 . D2:16 R:16 R:2 D6 . D6:16 R:16 R:4 F#2:16 R:16 R:16 R:2 D3 . D3 . D3 . D3 . D3 R:3"
+      "pattern": "R:16 R:4 D3 . D3 . D3 . D3 . D3 . D3:6 D3 R:3 D3 . D2:16 R:6 D2 D2 D2:16 R:8 Bb2:6 Bb2 R:3 Bb2 . Eb2:16 R:2 Eb3 . B2 . G3 . Eb3:8 R:2 D3 C#3 C3 R:16 R:16 . Eb3 . Eb2:16 R:10 D3 R:3 D3 R:3 D3 . D3 R:13 D3 R:3 D3 R:3 D3 . D2:16 R:16 R:2 D3 . D3:16 R:16 R:4 F#2:16 R:16 R:16 R:2 D3 . D3 . D3 . D3 . D3 R:3"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:10 D5:12 Eb5:16 R:16 R:16 R:2 B5 R:3 B5 R:3 B5 R:15 B4 R:3 B4 R:3 B4 . B4 R:13 Bb4 R:3 Bb4 R:3 Bb4 . Bb4 R:13 Bb4 R:3 Bb4 R:3 Bb4 . Bb4 R:16 . D4 . F#4 . D5 . Bb5 . D5 . Bb5 . D5 . Bb5 R:16 R:5 D4 . F#4 . D5 . Bb5 . D5 . Bb5 . D5 . Bb5 R:16 R:5 D3 . F#3 . D4 . Bb4 . D4 . Bb4 . D4 . Bb4 R:16 R:13"
+      "pattern": "R:16 R:16 R:16 R:16 R:16 R:10 D5:12 Eb5:16 R:16 R:16 R:2 B4 R:3 B4 R:3 B4 R:15 B4 R:3 B4 R:3 B4 . B4 R:13 Bb4 R:3 Bb4 R:3 Bb4 . Bb4 R:13 Bb4 R:3 Bb4 R:3 Bb4 . Bb4 R:16 . D4 . F#4 . D5 . Bb4 . D5 . Bb4 . D5 . Bb4 R:16 R:5 D4 . F#4 . D5 . Bb4 . D5 . Bb4 . D5 . Bb4 R:16 R:5 D3 . F#3 . D4 . Bb4 . D4 . Bb4 . D4 . Bb4 R:16 R:13"
     },
     "perc": {
-      "volume": 0.09,
+      "volume": 0.06,
       "pattern": ". . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . . . H . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . K . H+K . . . . . . . . . H . H . . . . . . . . . . . . ."
     }
   },
@@ -251,24 +251,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "A4:2 Bb4:2 C5:2 Bb4:2 Bb4 A4 G4:2 A4:2 F4:8 R:2 F4 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G4:7 R:3 G4 . G4:2 A4:2 Bb4:5 . C5 Bb4 A4:4 R:2 G4:2 R:2 A4:2 R:2 F4:6 A4 Bb4 Eb5 E5 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . G#5:2 R:2 G#5 F#5 F5:2 Eb5:2 C5:4 D5:2 B4 R:7 A4 R:2 C5 Bb4 R:3 G4 . A4 R:3 Bb4:4 D5:4 Eb5:2 C#5 R:7 G4 . C5 . A4 . Bb4 . C5:2 R:2 G4 . G4:2 A4:2 Bb4:6 C5 Bb4 A4:8 G4:8 F#4:2 G#4:2 Bb4:2 C5:2 C#5:4 Eb5 . C5:6 Bb4 Eb5 F5 Bb5 C6 Bb5 Bb5 C6 D6 C6 C6 D6 Eb6 D6 D6 Eb6 F6 Eb6 Eb6 F6 G6:2 F6 C#6 C6 R:3 G5 . G5 G5 A5 A5 C#6 . C6 . C6:2 Bb5 Bb5 R:2 D6 D6 C6 C6 D6:2 Eb6:2 F6:8 F6 . Eb6 Eb6 Eb6 Eb6 F6 F6 G6:4 F6:4 C6 C6 B5 B5 C6:2 D6 C#6 Eb6:6 Bb5 Bb5 R:2 Bb5 Bb5 Eb6 Eb6 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 A5:4 A5 . G5 G5 A5:2 G5 B5 C6 C6 Bb5 Bb5 A5 A5 Bb5 Bb5 R:2 A5:4 F5 F5 D6:16 G6:2 F6 C#6 C6 R:5 Bb5 . C6 . Eb6 R:3 Eb6 . D6 R:3 Eb6:4 F6:2 E6 Eb6 D6:4 R:2 D6:4 C#6 . C#6 . D6:2 G6:2 F6 R:3 Eb6:4 D6 Eb6 F6:2 E6 Eb6 D6:4 Bb5 R:5 Bb5 . Bb5 . C6 . Eb6 . Eb6 . D6:4 Eb6:4 F6:2 E6 Eb6 D6 . C6 . Bb5 . G5 R:3 A5 R:3 F5 R:3 Bb5 . Bb5 . Bb5 . Bb4:2 Bb4 A4 G4:2 A4:2 R:2"
+      "pattern": "A4:2 Bb4:2 C5:2 Bb4:2 Bb4 A4 G4:2 A4:2 F4:8 R:2 F4 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G4:7 R:3 G4 . G4:2 A4:2 Bb4:5 . C5 Bb4 A4:4 R:2 G4:2 R:2 A4:2 R:2 F4:6 A4 Bb4 Eb5 E5 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . G#5:2 R:2 G#5 F#5 F5:2 Eb5:2 C5:4 D5:2 B4 R:7 A4 R:2 C5 Bb4 R:3 G4 . A4 R:3 Bb4:4 D5:4 Eb5:2 C#5 R:7 G4 . C5 . A4 . Bb4 . C5:2 R:2 G4 . G4:2 A4:2 Bb4:6 C5 Bb4 A4:8 G4:8 F#4:2 G#4:2 Bb4:2 C5:2 C#5:4 Eb5 . C5:6 Bb4 Eb5 F5 Bb5 C6 Bb5 Bb5 C6 D5 C6 C6 D5 Eb5 D5 D5 Eb5 F5 Eb5 Eb5 F5 G5:2 F5 C#5 C6 R:3 G5 . G5 G5 A5 A5 C#5 . C6 . C6:2 Bb5 Bb5 R:2 D5 D5 C6 C6 D5:2 Eb5:2 F5:8 F5 . Eb5 Eb5 Eb5 Eb5 F5 F5 G5:4 F5:4 C6 C6 B5 B5 C6:2 D5 C#5 Eb5:6 Bb5 Bb5 R:2 Bb5 Bb5 Eb5 Eb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 A5:4 A5 . G5 G5 A5:2 G5 B5 C6 C6 Bb5 Bb5 A5 A5 Bb5 Bb5 R:2 A5:4 F5 F5 D5:16 G5:2 F5 C#5 C6 R:5 Bb5 . C6 . Eb5 R:3 Eb5 . D5 R:3 Eb5:4 F5:2 E5 Eb5 D5:4 R:2 D5:4 C#5 . C#5 . D5:2 G5:2 F5 R:3 Eb5:4 D5 Eb5 F5:2 E5 Eb5 D5:4 Bb5 R:5 Bb5 . Bb5 . C6 . Eb5 . Eb5 . D5:4 Eb5:4 F5:2 E5 Eb5 D5 . C6 . Bb5 . G5 R:3 A5 R:3 F5 R:3 Bb5 . Bb5 . Bb5 . Bb4:2 Bb4 A4 G4:2 A4:2 R:2"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "A5:2 Bb5:2 C6:2 Bb5:2 Bb5 A5 G5:2 A5:2 F5:8 R:2 F5 . G6:2 F#6 R:3 F6:2 R:2 Eb6:2 D6 . Bb5 . C6:2 C#6:2 D6:8 R:2 Eb6:2 R:2 D6:2 G5:7 R:3 G5 . G5:2 A5:2 Bb5:5 . C6 Bb5 A5:4 R:2 G5:2 R:2 A5:2 R:2 F5:6 A5 Bb5 Eb6 E6 C#4:6 G#3:6 R:2 G3:6 R:6 F#3:4 C#4:2 R:16 R:16 R:16 R:16 R:16 R:16 C#4:6 G#3:6 R:2 Bb4:4 C5 R:3 A4:2 C5:2 A4:2 F4 A4 C5 Eb5 G5:2 F5 C#5 C5 R:5 G4 . A4 . C#5 R:3 C5:2 Bb4 R:3 D5 . C5 . D5:2 Eb5:2 F5:8 R:2 Eb5 . Eb5 . F5 . G5:4 F5:4 C5 . B4 . C5:2 D5 C#5 Eb5:6 Bb4 R:3 Bb4 . Eb5 . Bb4 . Bb4 . Bb4 . A4:4 R:2 G4 . A4:2 G4 B4 C5 . Bb4 . A4 . Bb4 R:3 A5:4 F5 . D6:16 G6:2 F6 C#6 C6 R:3 Bb5 . Bb5 Bb5 C6 C6 Eb6 Eb6 R:2 Eb6 Eb6 D6 D6 R:2 Eb6:4 F6:2 E6 Eb6 D6:4 D6 . D6:4 C#6 C#6 C#6 C#6 D6:2 G6:2 F6 F6 R:2 Eb6:4 D6 Eb6 F6:2 E6 Eb6 D6:4 Bb5 Bb5 R:4 Bb5 Bb5 Bb5 Bb5 C6 C6 Eb6 Eb6 Eb6 Eb6 D6:4 Eb6:4 F6:2 E6 Eb6 D6 D6 C6 C6 Bb5 Bb5 G5 G5 R:2 A5 A5 R:2 F5 F5 R:2 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5:2 Bb5 A5 G5:2 A5:2 R:2"
+      "pattern": "A5:2 Bb5:2 C6:2 Bb5:2 Bb5 A5 G5:2 A5:2 F5:8 R:2 F5 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb5 . C6:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G5:7 R:3 G5 . G5:2 A5:2 Bb5:5 . C6 Bb5 A5:4 R:2 G5:2 R:2 A5:2 R:2 F5:6 A5 Bb5 Eb5 E5 C#4:6 G#3:6 R:2 G3:6 R:6 F#3:4 C#4:2 R:16 R:16 R:16 R:16 R:16 R:16 C#4:6 G#3:6 R:2 Bb4:4 C5 R:3 A4:2 C5:2 A4:2 F4 A4 C5 Eb5 G5:2 F5 C#5 C5 R:5 G4 . A4 . C#5 R:3 C5:2 Bb4 R:3 D5 . C5 . D5:2 Eb5:2 F5:8 R:2 Eb5 . Eb5 . F5 . G5:4 F5:4 C5 . B4 . C5:2 D5 C#5 Eb5:6 Bb4 R:3 Bb4 . Eb5 . Bb4 . Bb4 . Bb4 . A4:4 R:2 G4 . A4:2 G4 B4 C5 . Bb4 . A4 . Bb4 R:3 A5:4 F5 . D5:16 G5:2 F5 C#5 C6 R:3 Bb5 . Bb5 Bb5 C6 C6 Eb5 Eb5 R:2 Eb5 Eb5 D5 D5 R:2 Eb5:4 F5:2 E5 Eb5 D5:4 D5 . D5:4 C#5 C#5 C#5 C#5 D5:2 G5:2 F5 F5 R:2 Eb5:4 D5 Eb5 F5:2 E5 Eb5 D5:4 Bb5 Bb5 R:4 Bb5 Bb5 Bb5 Bb5 C6 C6 Eb5 Eb5 Eb5 Eb5 D5:4 Eb5:4 F5:2 E5 Eb5 D5 D5 C6 C6 Bb5 Bb5 G5 G5 R:2 A5 A5 R:2 F5 F5 R:2 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5:2 Bb5 A5 G5:2 A5:2 R:2"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:12 A2:2 Bb2:4 R:2 Bb2 . F2:4 R:2 F2 . Bb2:4 R:2 Bb2 . F2 . F3 . F2:4 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . G2 . G3 . G2:4 F3:4 R:2 F3 . C3:4 R:2 C3 . F3:4 R:2 F3 . C3 . F3 . Eb3:3 F2 F#3:6 C#3:6 R:2 C3:6 R:2 B2:6 R:2 A2 A2 Bb2:4 R:2 Bb2 . F3:4 R:2 F2 . Bb2:4 R:2 Bb2 . Bb3 . F3 . F2:2 Bb2 Bb2 C3:4 R:2 C3 . G3:4 R:2 G2 . C3:4 R:2 C3 . C4 . G3 . G2:2 Eb3 Eb3 F3:4 R:2 F3 . F3:4 R:2 F3 . F2:2 F3 R:3 F2 . C3:2 G#3 . C3:2 G#2 G#2 F#3:6 C#3:6 R:2 C3:6 R:2 F3:6 R:2 D3 D3 Eb3:4 R:2 Eb3 . Bb2:4 R:2 Bb2 . Eb3:4 R:2 Eb3 . Bb2:2 Eb3:2 R:2 Bb2:2 D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 F3 . G#2 . G#2:4 D3 . C3:4 R:2 Eb3 . G2:4 R:2 G#2 . A2:4 R:2 F3 . Eb3:4 R:2 A2 . Bb2:4 R:2 Bb2 . Bb2 . Bb2:4 F2 . G#3:4 R:2 G#3 . D3 D3 G3:4 D3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Bb2 . Eb3:4 Bb2 . D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 D3 . G#2 . C3 . B2:2 D3 B2 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . F#2:4 R:2 F#2 . Bb2:4 R:2 Bb2 . F2:4 R:2 F2 R:3 Bb2 . Bb2 . Bb2 . Bb2 . Bb2 . F2:4 R:2"
+      "pattern": "R:12 A2:2 Bb2:4 R:2 Bb2 . F2:4 R:2 F2 . Bb2:4 R:2 Bb2 . F2 . F3 . F2:4 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . G2 . G3 . G2:4 F3:4 R:2 F3 . C3:4 R:2 C3 . F3:4 R:2 F3 . C3 . F3 . Eb3:3 F2 F#3:6 C#3:6 R:2 C3:6 R:2 B2:6 R:2 A2 A2 Bb2:4 R:2 Bb2 . F3:4 R:2 F2 . Bb2:4 R:2 Bb2 . Bb2 . F3 . F2:2 Bb2 Bb2 C3:4 R:2 C3 . G3:4 R:2 G2 . C3:4 R:2 C3 . C3 . G3 . G2:2 Eb3 Eb3 F3:4 R:2 F3 . F3:4 R:2 F3 . F2:2 F3 R:3 F2 . C3:2 G#2 . C3:2 G#2 G#2 F#3:6 C#3:6 R:2 C3:6 R:2 F3:6 R:2 D3 D3 Eb3:4 R:2 Eb3 . Bb2:4 R:2 Bb2 . Eb3:4 R:2 Eb3 . Bb2:2 Eb3:2 R:2 Bb2:2 D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 F3 . G#2 . G#2:4 D3 . C3:4 R:2 Eb3 . G2:4 R:2 G#2 . A2:4 R:2 F3 . Eb3:4 R:2 A2 . Bb2:4 R:2 Bb2 . Bb2 . Bb2:4 F2 . G#2:4 R:2 G#2 . D3 D3 G3:4 D3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Bb2 . Eb3:4 Bb2 . D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 D3 . G#2 . C3 . B2:2 D3 B2 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . F#2:4 R:2 F#2 . Bb2:4 R:2 Bb2 . F2:4 R:2 F2 R:3 Bb2 . Bb2 . Bb2 . Bb2 . Bb2 . F2:4 R:2"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:6 G#5:2 G#5 F#5 F5:2 Eb5:2 F5:4 F6 F5:5 F6 F5:3 F6 F5:3 F6 . C5 . Bb4 . F#4:2 Bb4:2 G#5:2 F#5:2 F5:8 R:2 F5 . G6:2 F6:2 R:2 G6 F6 R:2 Eb6:2 D6 . Bb5 . C6:2 C#6 C6 D6:8 R:2 Eb6:2 R:2 D6:2 C6:2 Bb5 R:3 G5:2 R:2 G5 . G5:2 A5:2 Bb5:6 C6 Bb5 A5:4 R:2 G5 R:3 A5 R:3 G5 . G#5:2 G#5 F#5 F5:2 Eb5:2 F6 . Bb5 . C6 . F#6 R:3 Bb5 . C6 . F6:4 Bb5 . C6 . F6:6 F#6:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:2"
+      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:6 G#5:2 G#5 F#5 F5:2 Eb5:2 F5:4 F5 F5:5 F5 F5:3 F5 F5:3 F5 . C5 . Bb4 . F#4:2 Bb4:2 G#5:2 F#5:2 F5:8 R:2 F5 . G5:2 F5:2 R:2 G5 F5 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5 C5 D5:8 R:2 Eb5:2 R:2 D5:2 C5:2 Bb4 R:3 G5:2 R:2 G5 . G5:2 A5:2 Bb4:6 C5 Bb4 A5:4 R:2 G5 R:3 A5 R:3 G5 . G#5:2 G#5 F#5 F5:2 Eb5:2 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . F5:6 F#5:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:2"
     },
     "perc": {
       "volume": 0.09,
@@ -300,9 +300,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "A5 G5 C#5 B4 G5 E5 B4 A4 E5 C#5 A4 G4 C#5 B4 G4 E4 A4 G4 G4 C#5 E5 C#5 C#5 G5 A5 G5 G5 E5 E5 C#5 C#5 A4 D5:7 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8 A5 E6:3 D6 R:3 A5 E6:3 D6 R:3 Bb5 E6:3 D6 C#6 D6 . A5 G6 R:3 E6:3 D6 G6 F#6 . E6 D6:6 B5 Bb5 F#6 E6 . D6 E6:8 R:4 A6 G6 E6 Eb6 E6:3 D6 A5 D6 . A5 E6:3 D6 Bb5 D6 . Bb5 E6:3 D6 C#6 D6 . A5 F#6 G6 . A6 B6 A6 . F#6 D6:4 G6 F#6 D6 D6 B5:4 C#6:3 D6 Eb6 R:15"
+      "pattern": "A5 G5 C#5 B4 G5 E5 B4 A4 E5 C#5 A4 G4 C#5 B4 G4 E4 A4 G4 G4 C#5 E5 C#5 C#5 G5 A5 G5 G5 E5 E5 C#5 C#5 A4 D5:7 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8 A5 E5:3 D5 R:3 A5 E5:3 D5 R:3 Bb4 E5:3 D5 C#5 D5 . A5 G5 R:3 E5:3 D5 G5 F#5 . E5 D5:6 B4 Bb4 F#5 E5 . D5 E5:8 R:4 A5 G5 E5 Eb5 E5:3 D5 A5 D5 . A5 E5:3 D5 Bb4 D5 . Bb4 E5:3 D5 C#5 D5 . A5 F#5 G5 . A5 B4 A5 . F#5 D5:4 G5 F#5 D5 D5 B4:4 C#5:3 D5 Eb5 R:15"
     },
     "perc": {
       "volume": 0.09,
@@ -319,24 +319,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:8 A5 D6 C#6 D6 A6 C#6 D6 C#6 A6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 A6 C#6 D6 C#6 B6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 F#6 A5 E6 A5 D6 A5 C#6 A5 B5 A5 C#6 A5 R:2 B3:2 A3:4 B3:4 C#4:4 B4:5 . B4 B4 B4:2 Bb4 . B4:4 E5:4 C#5 . C5 C#5 A4:4 C#5:4 C5:6 B4 C5 E5:2 C5 . A4 . B4:6 Eb5 . D5 Eb5 F#4:2 Eb5:4 F#5 . B4:4 G4 . F#4 G4 D5 . B4 D5 B4 . Bb4 B4 C#5:4 A4 . G#4 A4 E5 E5 Eb5 E5 C#5:4 F5:4 F5 . F5 F5 E5:4 E5 . E5 E5 E5:6 C#5 E5 A4:4 C#5:4 B4:14 D5 B4 C#5:8 E5:4 C#5:4 C5:14 B4 C5 B4:8 Eb5:4 F#5:4 G5:16 G5:16 A5:16 A5 R:3 G5 R:3 F#5 R:3 G5 R:3 A5 D6 C#6 D6 A6 C#6 D6 C#6 A6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 A6 C#6 D6 C#6 B6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 F#6 A5 E6 A5 D6 A5 C#6 A5 B5 A5 C#6 A5 B3:4 A3:4 B3:4 C#4:4 A5 D6 C#6 D6 A6 C#6 D6 C#6 A6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 A6 C#6 D6 C#6 B6 D6 C#6 D6 A6 D6 A6 G6 F#6 D6 E6 D6 F#6 A5 E6 A5 D6 A5 C#6 A5 B5 A5 C#6 A5 B3:4 A3:4 B3:4 E4:4 B4:4 A4:4 B4:4 E5:4 R:2 B4:2 A4:4 B4:4 C#5:4 F5:14 G5 F5 E5:16 Eb5:16 G3 D3 G3 B3 D4 B3 D4 F#4 G4 D4 G4 A4 B4 C5 D5 G4 F5:14 C6 A5 G5:16 E5:16 D5:8 F#5:8 B5 E6 Eb6 E6 B6 Eb6 E6 Eb6 B6 E6 Eb6 E6 B6 E6 B6 A6 G#6 E6 F#6 E6 B6 Eb6 E6 Eb6 C#7 E6 Eb6 E6 B6 E6 B6 A6 G#6 E6 F#6 E6 G#6 B5 F#6 B5 E6 B5 Eb6 B5 C#6 B5 Eb6 B5 R:2 C#5:2 B4:4 B4:4 C#5:4 R:8"
+      "pattern": "R:8 A5 D5 C#5 D5 A5 C#5 D5 C#5 A5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 A5 C#5 D5 C#5 B5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 F#5 A5 E5 A5 D5 A5 C#5 A5 B5 A5 C#5 A5 R:2 B3:2 A3:4 B3:4 C#4:4 B4:5 . B4 B4 B4:2 Bb4 . B4:4 E5:4 C#5 . C5 C#5 A4:4 C#5:4 C5:6 B4 C5 E5:2 C5 . A4 . B4:6 Eb5 . D5 Eb5 F#4:2 Eb5:4 F#5 . B4:4 G4 . F#4 G4 D5 . B4 D5 B4 . Bb4 B4 C#5:4 A4 . G#4 A4 E5 E5 Eb5 E5 C#5:4 F5:4 F5 . F5 F5 E5:4 E5 . E5 E5 E5:6 C#5 E5 A4:4 C#5:4 B4:14 D5 B4 C#5:8 E5:4 C#5:4 C5:14 B4 C5 B4:8 Eb5:4 F#5:4 G5:16 G5:16 A5:16 A5 R:3 G5 R:3 F#5 R:3 G5 R:3 A5 D5 C#5 D5 A5 C#5 D5 C#5 A5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 A5 C#5 D5 C#5 B5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 F#5 A5 E5 A5 D5 A5 C#5 A5 B5 A5 C#5 A5 B3:4 A3:4 B3:4 C#4:4 A5 D5 C#5 D5 A5 C#5 D5 C#5 A5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 A5 C#5 D5 C#5 B5 D5 C#5 D5 A5 D5 A5 G5 F#5 D5 E5 D5 F#5 A5 E5 A5 D5 A5 C#5 A5 B5 A5 C#5 A5 B3:4 A3:4 B3:4 E4:4 B4:4 A4:4 B4:4 E5:4 R:2 B4:2 A4:4 B4:4 C#5:4 F5:14 G5 F5 E5:16 Eb5:16 G3 D3 G3 B3 D4 B3 D4 F#4 G4 D4 G4 A4 B4 C5 D5 G4 F5:14 C6 A5 G5:16 E5:16 D5:8 F#5:8 B5 E5 Eb5 E5 B5 Eb5 E5 Eb5 B5 E5 Eb5 E5 B5 E5 B5 A5 G#5 E5 F#5 E5 B5 Eb5 E5 Eb5 C#5 E5 Eb5 E5 B5 E5 B5 A5 G#5 E5 F#5 E5 G#5 B5 F#5 B5 E5 B5 Eb5 B5 C#5 B5 Eb5 B5 R:2 C#5:2 B4:4 B4:4 C#5:4 R:8"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:9 F#6:4 D6:4 E6:4 A5:4 F#6:4 D6:4 E6:4 A6:4 B6:4 G6:4 A6:4 F#6:5 G5:2 F#5:4 D5:4 E5:4 G4:5 . G4 G4 G4:2 F#4 . G4:4 C#5:4 A4 . G#4 A4 E4:4 A4:4 A4:6 F#4 A4 C5:2 A4 . F4 . F#4:6 A4 . G#4 A4 Eb4:2 A4:4 B4 . G4:4 D4 . C#4 D4 B4 . E4 G4 G4 . F#4 G4 A4:4 G4 . F#4 G4 C#5 C#5 C5 C#5 A4:4 D5:4 D5 . D5 D5 D5:4 D5 . D5 D5 C#5:6 A4 C#5 E4:4 A4:4 G4:14 A4 G4 A4:8 C#5:4 A4:4 A4:14 G#4 G4 F#4:8 E4:4 F#4:4 E5:16 E5:16 G5:16 E4 . E4 . E4 . E4 . E4 . E4 . E4 . E4 . F#5:4 D5:4 E5:4 A4:4 F#5:4 D5:4 E5:4 A5:4 B5:4 G5:4 A5:4 F#5:4 G4:4 F#4:4 E4:4 A4:4 F#6:4 D6:4 E6:4 A5:4 F#6:4 D6:4 E6:4 A6:4 B6:4 G6:4 A6:4 F#6:4 G4:4 F#4:4 D4:4 A4:4 G4:4 F#4:4 D4:4 A4:4 R:2 G5:2 F#5:4 D5:4 A5:4 D5:14 F5 D5 C5:16 C5:16 B3 G3 B3 D4 G4 F#4 G4 B4 D5 B4 D5 F#5 G5 A5 B5 Eb5 D5:14 G5 F5 E5:16 C5:16 C5:16 G#5:4 E5:4 F#5:4 B4:4 G#5:4 E5:4 F#5:4 B5:4 C#6:4 A5:4 B5:4 G#5:4 R:2 A5:2 G#5:4 D5:4 E5:4 R:8"
+      "pattern": "R:9 F#5:4 D5:4 E5:4 A5:4 F#5:4 D5:4 E5:4 A5:4 B5:4 G5:4 A5:4 F#5:5 G5:2 F#5:4 D5:4 E5:4 G4:5 . G4 G4 G4:2 F#4 . G4:4 C#5:4 A4 . G#4 A4 E4:4 A4:4 A4:6 F#4 A4 C5:2 A4 . F4 . F#4:6 A4 . G#4 A4 Eb4:2 A4:4 B4 . G4:4 D4 . C#4 D4 B4 . E4 G4 G4 . F#4 G4 A4:4 G4 . F#4 G4 C#5 C#5 C5 C#5 A4:4 D5:4 D5 . D5 D5 D5:4 D5 . D5 D5 C#5:6 A4 C#5 E4:4 A4:4 G4:14 A4 G4 A4:8 C#5:4 A4:4 A4:14 G#4 G4 F#4:8 E4:4 F#4:4 E5:16 E5:16 G5:16 E4 . E4 . E4 . E4 . E4 . E4 . E4 . E4 . F#5:4 D5:4 E5:4 A4:4 F#5:4 D5:4 E5:4 A5:4 B5:4 G5:4 A5:4 F#5:4 G4:4 F#4:4 E4:4 A4:4 F#5:4 D5:4 E5:4 A5:4 F#5:4 D5:4 E5:4 A5:4 B5:4 G5:4 A5:4 F#5:4 G4:4 F#4:4 D4:4 A4:4 G4:4 F#4:4 D4:4 A4:4 R:2 G5:2 F#5:4 D5:4 A5:4 D5:14 F5 D5 C5:16 C5:16 B3 G3 B3 D4 G4 F#4 G4 B4 D5 B4 D5 F#5 G5 A5 B5 Eb5 D5:14 G5 F5 E5:16 C5:16 C5:16 G#5:4 E5:4 F#5:4 B4:4 G#5:4 E5:4 F#5:4 B5:4 C#5:4 A5:4 B5:4 G#5:4 R:2 A5:2 G#5:4 D5:4 E5:4 R:8"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:8 D3 D3:2 . D3 D3 A2 A2 C#3 C#3 A2 A2 C#3 C#3 A2 A2 B2 B2 R:2 B2 B2 F#2 F#2 A2 A2 E2 E2 A2 A2 E2 F#2 G2:5 G2 A2 A2 F#2:5 F#2 D2 D2 E3 E3 E2 E2 E2:4 G2:4 A2:4 E2 E2 R:4 E2 E2 E2 E2 E2 E2 C#3 C#3 B2 B2 A2 A2 R:4 A2 A2 G2 A2 E2:2 G2 A2 G#2:2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:4 Eb2 Eb2 F#2 F#2 R:4 F#2 F#2 Eb2 Eb2 F#2:2 Bb2 B2 F2:2 E2 E2 R:4 E2 E2 E2 E2 D2:3 D2 Eb2 Eb2 E2 E2 R:4 E2 E2 A2 A2 A2:3 A2 G2 G2 Bb2 Bb2 R:4 Bb2 Bb2 E2 E2 D3:2 D3 . B2 B2 A2 A2 R:4 A2 A2 G2 G2 A2 A2 G2 A2 F2:2 E2 E2 R:4 E2 E2 E2 E2 E2 E2 C#3 C#3 B2 B2 A2 A2 R:4 A2 A2 G2 G2 A2:3 A2 G2 G2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:3 F#2 E2 E2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:4 F2 F2 C3 . C3:2 C3 . C3:2 C3 . C3:2 B3 C4 C3:2 C#3 . C#3:2 C#3 . C#3:2 C#3 . C#3:2 C4 C#4 B3:2 A3 . A3:2 A3 . A3:2 A3 . A3:2 A3 . A3:2 A3 A3 R:2 A3 . A3 A3 G3 . A3:2 G3 A3 E3:2 D3 D3 R:2 D3 D3 A2 A2 C#3 C#3 A2 A2 C#3 C#3 A2 A2 B2 B2 R:2 B2 B2 F#2 F#2 A2 A2 F#2 F#2 A2 A2 F#2 F#2 G2:5 G2 A2 A2 F#2:5 F#2 D2 D2 G#2 A2 E2 E2 E2 E2 Eb2 Eb2 A2 A2 E2 A2 C#3:4 D3 D3 R:2 D3 D3 E3 E3 C#3 C#3 C#3:4 A2 A2 B2 B2 R:2 B2 B2 D3 D3 A2 A2 A2:4 F#2 F#2 G2 G2 R:2 G2 G2 A2 A2 F#2 F#2 F#2:4 D2 D2 E2 E2 E2 E2 E2:4 G2:4 A2:2 G2 G#2 A2 A2 E2 E2 E2:4 G2:4 A2:3 A2 E2 E2 G2 G2 G2:4 G#2:4 A2:4 Bb2 Bb2 R:4 Bb2 Bb2 F2 F2 F2:2 Bb2 Bb2 F2 F2 A2 A2 R:4 A2 A2 E2 E2 E2:2 G#2 A2 E2:2 G#2 G#2 R:4 G#2 G#2 Eb2 Eb2 Eb2:2 G#2 G#2 Eb2 Eb2 G2 G2 R:4 G2 G2 D2 D2 D2:2 G2 G2 D2 D2 Bb2 Bb2 R:4 Bb2 Bb2 F2 F2 F2:2 Bb2 Bb2 R:2 C3 C3 R:4 C3 C3 G2 G2 G2:2 B2 C3 G2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A3 . A2:2 A2 . A2:2 A2 . A2:2 D3 . D3:2 D4 . C4:2 E3:5 . E3 E3 Eb3:5 Eb3 Eb3 Eb3 C#3:5 C#3 C#3 C#3 B2:5 B2 B2 B2 A2:5 A2 A2 A2 G#2:5 G#2 G#2 G#2 F#3 F#3 F#2 F#2 F#2:4 G2:4 A2:4 R:8"
+      "pattern": "R:8 D3 D3:2 . D3 D3 A2 A2 C#3 C#3 A2 A2 C#3 C#3 A2 A2 B2 B2 R:2 B2 B2 F#2 F#2 A2 A2 E2 E2 A2 A2 E2 F#2 G2:5 G2 A2 A2 F#2:5 F#2 D2 D2 E3 E3 E2 E2 E2:4 G2:4 A2:4 E2 E2 R:4 E2 E2 E2 E2 E2 E2 C#3 C#3 B2 B2 A2 A2 R:4 A2 A2 G2 A2 E2:2 G2 A2 G#2:2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:4 Eb2 Eb2 F#2 F#2 R:4 F#2 F#2 Eb2 Eb2 F#2:2 Bb2 B2 F2:2 E2 E2 R:4 E2 E2 E2 E2 D2:3 D2 Eb2 Eb2 E2 E2 R:4 E2 E2 A2 A2 A2:3 A2 G2 G2 Bb2 Bb2 R:4 Bb2 Bb2 E2 E2 D3:2 D3 . B2 B2 A2 A2 R:4 A2 A2 G2 G2 A2 A2 G2 A2 F2:2 E2 E2 R:4 E2 E2 E2 E2 E2 E2 C#3 C#3 B2 B2 A2 A2 R:4 A2 A2 G2 G2 A2:3 A2 G2 G2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:3 F#2 E2 E2 F#2 F#2 R:4 F#2 F#2 E2 E2 F#2:4 F2 F2 C3 . C3:2 C3 . C3:2 C3 . C3:2 B2 C3 C3:2 C#3 . C#3:2 C#3 . C#3:2 C#3 . C#3:2 C3 C#3 B2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A2 A2 R:2 A2 . A2 A2 G3 . A2:2 G3 A2 E3:2 D3 D3 R:2 D3 D3 A2 A2 C#3 C#3 A2 A2 C#3 C#3 A2 A2 B2 B2 R:2 B2 B2 F#2 F#2 A2 A2 F#2 F#2 A2 A2 F#2 F#2 G2:5 G2 A2 A2 F#2:5 F#2 D2 D2 G#2 A2 E2 E2 E2 E2 Eb2 Eb2 A2 A2 E2 A2 C#3:4 D3 D3 R:2 D3 D3 E3 E3 C#3 C#3 C#3:4 A2 A2 B2 B2 R:2 B2 B2 D3 D3 A2 A2 A2:4 F#2 F#2 G2 G2 R:2 G2 G2 A2 A2 F#2 F#2 F#2:4 D2 D2 E2 E2 E2 E2 E2:4 G2:4 A2:2 G2 G#2 A2 A2 E2 E2 E2:4 G2:4 A2:3 A2 E2 E2 G2 G2 G2:4 G#2:4 A2:4 Bb2 Bb2 R:4 Bb2 Bb2 F2 F2 F2:2 Bb2 Bb2 F2 F2 A2 A2 R:4 A2 A2 E2 E2 E2:2 G#2 A2 E2:2 G#2 G#2 R:4 G#2 G#2 Eb2 Eb2 Eb2:2 G#2 G#2 Eb2 Eb2 G2 G2 R:4 G2 G2 D2 D2 D2:2 G2 G2 D2 D2 Bb2 Bb2 R:4 Bb2 Bb2 F2 F2 F2:2 Bb2 Bb2 R:2 C3 C3 R:4 C3 C3 G2 G2 G2:2 B2 C3 G2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 A2 . A2:2 D3 . D3:2 D3 . C3:2 E3:5 . E3 E3 Eb3:5 Eb3 Eb3 Eb3 C#3:5 C#3 C#3 C#3 B2:5 B2 B2 B2 A2:5 A2 A2 A2 G#2:5 G#2 G#2 G#2 F#3 F#3 F#2 F#2 F#2:4 G2:4 A2:4 R:8"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:8 E4:8 E5 . G5 . B5 . E6 . G4:8 A5 . C#6 . E6 . A6 . G6 R:3 E4:4 C4:4 D4:2 Eb4:6 F#4:4 Eb4:4 R:4 D4:16 C#4:8 G4:8 A4:7 . G4:8 A4:8 G5 E5 G5 A5 B5 C#6 D6 B5 D4:2 G4:2 B4:2 E5:2 F#5:4 E5 . F#5:4 E5 . F#5:2 C#5:4 A4:2 G4:4 E4:2 A4:2 C5:2 F#5:2 A5:4 G5 . A5:4 G5 . A5:2 G5:2 Eb5:2 B4:2 A4:2 Eb4:2 B4:2 Bb4:2 B4:2 E5:4 B4:6 B4:2 Bb4:2 B4:2 G5:4 E5:6 B4:6 A4 B4 C#5:4 E5:2 D5 A4 E4 C#4 E4 A4 C#5 A4 C#5 E5 A5 E5 A5 C#6 E6 C#6 A5 E5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8 F5:2 E5 . F5:2 G5 . D6:4 C6 . Bb5:4 C6 R:5 Bb5:6 G#5:4 G5 . G#5 . C6 . B5:12 R:12 C6:2 B5 . C6:2 D6 . E6:4 D6 . C6:4 G5 R:5 C6:2 B5 . A5 . B5:4 C6 . G5:4 F#5:2 F5 . F#5:2 G5 . G#5:2 A5 . Bb5:2 D5 R:16 R:16 R:16 R:16 R:9"
+      "pattern": "R:16 R:16 R:16 R:16 R:8 E4:8 E5 . G5 . B4 . E5 . G4:8 A5 . C#5 . E5 . A5 . G5 R:3 E4:4 C4:4 D4:2 Eb4:6 F#4:4 Eb4:4 R:4 D4:16 C#4:8 G4:8 A4:7 . G4:8 A4:8 G5 E5 G5 A5 B4 C#5 D5 B4 D4:2 G4:2 B4:2 E5:2 F#5:4 E5 . F#5:4 E5 . F#5:2 C#5:4 A4:2 G4:4 E4:2 A4:2 C5:2 F#5:2 A5:4 G5 . A5:4 G5 . A5:2 G5:2 Eb5:2 B4:2 A4:2 Eb4:2 B4:2 Bb4:2 B4:2 E5:4 B4:6 B4:2 Bb4:2 B4:2 G5:4 E5:6 B4:6 A4 B4 C#5:4 E5:2 D5 A4 E4 C#4 E4 A4 C#5 A4 C#5 E5 A5 E5 A5 C#5 E5 C#5 A5 E5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8 F5:2 E5 . F5:2 G5 . D5:4 C5 . Bb4:4 C5 R:5 Bb4:6 G#5:4 G5 . G#5 . C5 . B4:12 R:12 C5:2 B4 . C5:2 D5 . E5:4 D5 . C5:4 G5 R:5 C5:2 B4 . A5 . B4:4 C5 . G5:4 F#5:2 F5 . F#5:2 G5 . G#5:2 A5 . Bb4:2 D5 R:16 R:16 R:16 R:16 R:9"
     },
     "perc": {
       "volume": 0.09,
@@ -353,13 +353,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:2 F#3:2 . C#3 R:2 F#3:2 R:2 F#3:2 R:2 F#3 Bb3 C#4:6 B3:4 G#3 . B3 . G#3 . F#3:2 . C#3 R:2 F#3:2 R:2 F#3:2 R:2 F#3 Bb3 C#4:4 F4 F#4 G#4:4 F4:4 G#4:2 Bb4:2 . F#4 F#4:4 R:2 Bb4:2 B4:2 Bb4:2 G#4:5 . F4 G#4 F4:7 . Eb4:2 . F4 F#4:4 R:2 F#5:2 F5:2 Eb5:2 F#5:5 . G#5 F#5 F5:7 . Bb4:2 . F#4 F#4:4 Bb4:2 . F#4 F#4:4 F4:4 F#4:4 G#4:4 F4:4 F#4:2 . F4 Eb4:4 F#4:2 . F4 Eb4:4 C#3 C#3 C#3 . G#3 . C#3 C#3 C#3 . G#4:2 Bb4:2 B4:2 F#4 Bb4 C#5 Bb4 F#5 Bb5 C#6 Bb5 F#6 F6 C#6 Bb5 F#5 F5 C#5 Bb4 F4 G#4 C#5 G#4 F5 G#5 C#6 G#5 F6 Eb6 C#6 G#5 F5 Eb5 C#5 G#4 E4 G#4 C#5 G#4 E5 G#5 C#6 G#5 E6 Eb6 C#6 G#5 E5 Eb5 C#5 G#4 Eb4 F#4 B4 F#4 Eb5 F#5 B5 F#5 Eb6 C#6 B5 F#5 Eb5 C#5 B4 F#4 R:16 R:16 R:16 R:16 R:14"
+      "pattern": "R:2 F#3:2 . C#4 R:2 F#3:2 R:2 F#3:2 R:2 F#3 Bb3 C#4:6 B3:4 G#3 . B3 . G#3 . F#3:2 . C#4 R:2 F#3:2 R:2 F#3:2 R:2 F#3 Bb3 C#4:4 F4 F#4 G#4:4 F4:4 G#4:2 Bb4:2 . F#4 F#4:4 R:2 Bb4:2 B4:2 Bb4:2 G#4:5 . F4 G#4 F4:7 . Eb4:2 . F4 F#4:4 R:2 F#5:2 F5:2 Eb5:2 F#5:5 . G#5 F#5 F5:7 . Bb4:2 . F#4 F#4:4 Bb4:2 . F#4 F#4:4 F4:4 F#4:4 G#4:4 F4:4 F#4:2 . F4 Eb4:4 F#4:2 . F4 Eb4:4 C#4 C#4 C#4 . G#3 . C#4 C#4 C#4 . G#4:2 Bb4:2 B4:2 F#4 Bb4 C#5 Bb4 F#5 Bb5 C#5 Bb5 F#5 F5 C#5 Bb5 F#5 F5 C#5 Bb4 F4 G#4 C#5 G#4 F5 G#5 C#5 G#5 F5 Eb5 C#5 G#5 F5 Eb5 C#5 G#4 E4 G#4 C#5 G#4 E5 G#5 C#5 G#5 E5 Eb5 C#5 G#5 E5 Eb5 C#5 G#4 Eb4 F#4 B4 F#4 Eb5 F#5 B5 F#5 Eb5 C#5 B5 F#5 Eb5 C#5 B4 F#4 R:16 R:16 R:16 R:16 R:14"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:16 R:2 C#5:3 Eb5:3 F5:2 G#4:6 R:16 R:2 F5:3 Eb5:3 C#5:2 G#5:6 R:16 R:2 C#3 C#3 C#3 R:3 C#3 C#3 C#3 R:3 C#4:4 B3:2 . C#4 Eb4:4 R:8 C#3 C#3 C#3 R:3 C#4 Bb4 B4:2 . Bb4 G#4:4 R:16 C#4 F4 G#4 F4 G#4 C#5 G#5 C#6 G#4 C#5 F5 G#5 F5 G#5 C#6 G#6 Eb4:2 . C#4 B3:4 R:2 B4:2 C#5:2 Eb5:2 C#5:5 . C#5 Eb5 F5:7 R:16 R:9 G#4:3 F5:3 C#5:2 E5:6 R:4 E5:2 G#5:2 C#6:2 B5:5 . Bb5 B5 F#5:7 R:5 F#5:8 R:2 D5:2 F#5:6 R:2 C#5:6 R:2 C#4:2 . F#4 G#4:11 . G#4:2 . Bb4 B4:11 R:15"
+      "pattern": "R:16 R:2 C#5:3 Eb5:3 F5:2 G#4:6 R:16 R:2 F5:3 Eb5:3 C#5:2 G#5:6 R:16 R:2 C#3 C#3 C#3 R:3 C#3 C#3 C#3 R:3 C#4:4 B3:2 . C#4 Eb4:4 R:8 C#3 C#3 C#3 R:3 C#4 Bb4 B4:2 . Bb4 G#4:4 R:16 C#4 F4 G#4 F4 G#4 C#5 G#5 C#5 G#4 C#5 F5 G#5 F5 G#5 C#5 G#5 Eb4:2 . C#4 B3:4 R:2 B4:2 C#5:2 Eb5:2 C#5:5 . C#5 Eb5 F5:7 R:16 R:9 G#4:3 F5:3 C#5:2 E5:6 R:4 E5:2 G#5:2 C#5:2 B5:5 . Bb5 B5 F#5:7 R:5 F#5:8 R:2 D5:2 F#5:6 R:2 C#5:6 R:2 C#4:2 . F#4 G#4:11 . G#4:2 . Bb4 B4:11 R:15"
     },
     "bass": {
       "instrument": "triangle",
@@ -368,7 +368,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
       "pattern": "R:2 Bb3:2 R:2 F#3 . Bb3:2 R:2 Bb3:2 F#3 . Bb3:2 F3:2 R:2 C#4 . F3:2 R:2 F3:2 C#4 . F3:2 Bb3:2 R:2 F#3 . Bb3:2 R:2 Bb3:2 F#3 . Bb3:2 G#3:2 R:2 C#4 . G#3:2 R:2 G#4:4 B4:2 C#5:2 . Bb4 Bb4:5 . Bb3:2 B3:2 Bb3:2 G#3 G#3 G#3 . F4 . G#3 F3 G#3 C#4 F4 G#4 F5 C#5 G#4 F4 F#4:2 . Bb4 B4:5 . F#3:2 Bb3:2 B3:2 Bb3 Bb3 Bb3 . F#4 . Eb4 C#4 F4:2 . Eb4 C#4:4 C#5:2 . Bb4 Bb4:5 . Bb3:2 B3:2 Bb3:2 F3 F3 F3 . G#3 . F3:2 G#3:2 . C#4:2 . G#4:2 B4:2 . Bb4 F#4:5 . F#3:2 Bb3:2 B3:2 G#3 G#3 G#3 . C#4 . G#3 B3 C#4:2 C#4:2 C#4:2 C#4:2 C#4:2 R:2 F#3 . C#4:2 R:2 C#4:2 F#3 . C#4:2 C#4:2 R:2 F3 . G#3:2 C#4:2 . C#4:2 . C#4:2 C#4:2 R:2 E3 . C#4:2 R:2 C#4:2 E3 . C#4:2 B3:2 R:2 Eb3 . B3:2 R:2 Eb4:6 . D4:2 . E4 F#4:2 F#4:2 F#4:2 F#4:2 G#4:2 F#4:2 Bb4:2 Bb4:2 Bb4:2 G#4 G4 F#4:2 F#4:2 F#4:3 F#3 F#3 F#3 . G#3 . F#3 F#3 F#3 R:2 F#3 G#3 . F#3:2 F3 F3 F3 . G#3 . F3 F3 F3 . B3:6 R:14"
     },
@@ -387,24 +387,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "A4:2 Bb4:2 C5:2 Bb4:2 Bb4 A4 G4:2 A4:2 F4:8 R:2 F4 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G4:7 R:3 G4 . G4:2 A4:2 Bb4:5 . C5 Bb4 A4:4 R:2 G4:2 R:2 A4:2 R:2 F4:6 A4 Bb4 Eb5 E5 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . G#5:2 R:2 G#5 F#5 F5:2 Eb5:2 C5:4 D5:2 B4 R:7 A4 R:2 C5 Bb4 R:3 G4 . A4 R:3 Bb4:4 D5:4 Eb5:2 C#5 R:7 G4 . C5 . A4 . Bb4 . C5:2 R:2 G4 . G4:2 A4:2 Bb4:6 C5 Bb4 A4:8 G4:8 F#4:2 G#4:2 Bb4:2 C5:2 C#5:4 Eb5 . C5:6 Bb4 Eb5 F5 Bb5 C6 Bb5 Bb5 C6 D6 C6 C6 D6 Eb6 D6 D6 Eb6 F6 Eb6 Eb6 F6 G6:2 F6 C#6 C6 R:3 G5 . G5 G5 A5 A5 C#6 . C6 . C6:2 Bb5 Bb5 R:2 D6 D6 C6 C6 D6:2 Eb6:2 F6:8 F6 . Eb6 Eb6 Eb6 Eb6 F6 F6 G6:4 F6:4 C6 C6 B5 B5 C6:2 D6 C#6 Eb6:6 Bb5 Bb5 R:2 Bb5 Bb5 Eb6 Eb6 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 A5:4 A5 . G5 G5 A5:2 G5 B5 C6 C6 Bb5 Bb5 A5 A5 Bb5 Bb5 R:2 A5:4 F5 F5 D6:16 G6:2 F6 C#6 C6 R:5 Bb5 . C6 . Eb6 R:3 Eb6 . D6 R:3 Eb6:4 F6:2 E6 Eb6 D6:4 R:2 D6:4 C#6 . C#6 . D6:2 G6:2 F6 R:3 Eb6:4 D6 Eb6 F6:2 E6 Eb6 D6:4 Bb5 R:5 Bb5 . Bb5 . C6 . Eb6 . Eb6 . D6:4 Eb6:4 F6:2 E6 Eb6 D6 . C6 . Bb5 . G5 R:3 A5 R:3 F5 R:3 Bb5 . Bb5 . Bb5 . Bb4:2 Bb4 A4 G4:2 A4:2 R:2"
+      "pattern": "A4:2 Bb4:2 C5:2 Bb4:2 Bb4 A4 G4:2 A4:2 F4:8 R:2 F4 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G4:7 R:3 G4 . G4:2 A4:2 Bb4:5 . C5 Bb4 A4:4 R:2 G4:2 R:2 A4:2 R:2 F4:6 A4 Bb4 Eb5 E5 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . G#5:2 R:2 G#5 F#5 F5:2 Eb5:2 C5:4 D5:2 B4 R:7 A4 R:2 C5 Bb4 R:3 G4 . A4 R:3 Bb4:4 D5:4 Eb5:2 C#5 R:7 G4 . C5 . A4 . Bb4 . C5:2 R:2 G4 . G4:2 A4:2 Bb4:6 C5 Bb4 A4:8 G4:8 F#4:2 G#4:2 Bb4:2 C5:2 C#5:4 Eb5 . C5:6 Bb4 Eb5 F5 Bb5 C6 Bb5 Bb5 C6 D5 C6 C6 D5 Eb5 D5 D5 Eb5 F5 Eb5 Eb5 F5 G5:2 F5 C#5 C6 R:3 G5 . G5 G5 A5 A5 C#5 . C6 . C6:2 Bb5 Bb5 R:2 D5 D5 C6 C6 D5:2 Eb5:2 F5:8 F5 . Eb5 Eb5 Eb5 Eb5 F5 F5 G5:4 F5:4 C6 C6 B5 B5 C6:2 D5 C#5 Eb5:6 Bb5 Bb5 R:2 Bb5 Bb5 Eb5 Eb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 A5:4 A5 . G5 G5 A5:2 G5 B5 C6 C6 Bb5 Bb5 A5 A5 Bb5 Bb5 R:2 A5:4 F5 F5 D5:16 G5:2 F5 C#5 C6 R:5 Bb5 . C6 . Eb5 R:3 Eb5 . D5 R:3 Eb5:4 F5:2 E5 Eb5 D5:4 R:2 D5:4 C#5 . C#5 . D5:2 G5:2 F5 R:3 Eb5:4 D5 Eb5 F5:2 E5 Eb5 D5:4 Bb5 R:5 Bb5 . Bb5 . C6 . Eb5 . Eb5 . D5:4 Eb5:4 F5:2 E5 Eb5 D5 . C6 . Bb5 . G5 R:3 A5 R:3 F5 R:3 Bb5 . Bb5 . Bb5 . Bb4:2 Bb4 A4 G4:2 A4:2 R:2"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "A5:2 Bb5:2 C6:2 Bb5:2 Bb5 A5 G5:2 A5:2 F5:8 R:2 F5 . G6:2 F#6 R:3 F6:2 R:2 Eb6:2 D6 . Bb5 . C6:2 C#6:2 D6:8 R:2 Eb6:2 R:2 D6:2 G5:7 R:3 G5 . G5:2 A5:2 Bb5:5 . C6 Bb5 A5:4 R:2 G5:2 R:2 A5:2 R:2 F5:6 A5 Bb5 Eb6 E6 C#4:6 G#3:6 R:2 G3:6 R:6 F#3:4 C#4:2 R:16 R:16 R:16 R:16 R:16 R:16 C#4:6 G#3:6 R:2 Bb4:4 C5 R:3 A4:2 C5:2 A4:2 F4 A4 C5 Eb5 G5:2 F5 C#5 C5 R:5 G4 . A4 . C#5 R:3 C5:2 Bb4 R:3 D5 . C5 . D5:2 Eb5:2 F5:8 R:2 Eb5 . Eb5 . F5 . G5:4 F5:4 C5 . B4 . C5:2 D5 C#5 Eb5:6 Bb4 R:3 Bb4 . Eb5 . Bb4 . Bb4 . Bb4 . A4:4 R:2 G4 . A4:2 G4 B4 C5 . Bb4 . A4 . Bb4 R:3 A5:4 F5 . D6:16 G6:2 F6 C#6 C6 R:3 Bb5 . Bb5 Bb5 C6 C6 Eb6 Eb6 R:2 Eb6 Eb6 D6 D6 R:2 Eb6:4 F6:2 E6 Eb6 D6:4 D6 . D6:4 C#6 C#6 C#6 C#6 D6:2 G6:2 F6 F6 R:2 Eb6:4 D6 Eb6 F6:2 E6 Eb6 D6:4 Bb5 Bb5 R:4 Bb5 Bb5 Bb5 Bb5 C6 C6 Eb6 Eb6 Eb6 Eb6 D6:4 Eb6:4 F6:2 E6 Eb6 D6 D6 C6 C6 Bb5 Bb5 G5 G5 R:2 A5 A5 R:2 F5 F5 R:2 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5:2 Bb5 A5 G5:2 A5:2 R:2"
+      "pattern": "A5:2 Bb5:2 C6:2 Bb5:2 Bb5 A5 G5:2 A5:2 F5:8 R:2 F5 . G5:2 F#5 R:3 F5:2 R:2 Eb5:2 D5 . Bb5 . C6:2 C#5:2 D5:8 R:2 Eb5:2 R:2 D5:2 G5:7 R:3 G5 . G5:2 A5:2 Bb5:5 . C6 Bb5 A5:4 R:2 G5:2 R:2 A5:2 R:2 F5:6 A5 Bb5 Eb5 E5 C#4:6 G#3:6 R:2 G3:6 R:6 F#3:4 C#4:2 R:16 R:16 R:16 R:16 R:16 R:16 C#4:6 G#3:6 R:2 Bb4:4 C5 R:3 A4:2 C5:2 A4:2 F4 A4 C5 Eb5 G5:2 F5 C#5 C5 R:5 G4 . A4 . C#5 R:3 C5:2 Bb4 R:3 D5 . C5 . D5:2 Eb5:2 F5:8 R:2 Eb5 . Eb5 . F5 . G5:4 F5:4 C5 . B4 . C5:2 D5 C#5 Eb5:6 Bb4 R:3 Bb4 . Eb5 . Bb4 . Bb4 . Bb4 . A4:4 R:2 G4 . A4:2 G4 B4 C5 . Bb4 . A4 . Bb4 R:3 A5:4 F5 . D5:16 G5:2 F5 C#5 C6 R:3 Bb5 . Bb5 Bb5 C6 C6 Eb5 Eb5 R:2 Eb5 Eb5 D5 D5 R:2 Eb5:4 F5:2 E5 Eb5 D5:4 D5 . D5:4 C#5 C#5 C#5 C#5 D5:2 G5:2 F5 F5 R:2 Eb5:4 D5 Eb5 F5:2 E5 Eb5 D5:4 Bb5 Bb5 R:4 Bb5 Bb5 Bb5 Bb5 C6 C6 Eb5 Eb5 Eb5 Eb5 D5:4 Eb5:4 F5:2 E5 Eb5 D5 D5 C6 C6 Bb5 Bb5 G5 G5 R:2 A5 A5 R:2 F5 F5 R:2 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5 Bb5:2 Bb5 A5 G5:2 A5:2 R:2"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:12 A2:2 Bb2:4 R:2 Bb2 . F2:4 R:2 F2 . Bb2:4 R:2 Bb2 . F2 . F3 . F2:4 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . G2 . G3 . G2:4 F3:4 R:2 F3 . C3:4 R:2 C3 . F3:4 R:2 F3 . C3 . F3 . Eb3:3 F2 F#3:6 C#3:6 R:2 C3:6 R:2 B2:6 R:2 A2 A2 Bb2:4 R:2 Bb2 . F3:4 R:2 F2 . Bb2:4 R:2 Bb2 . Bb3 . F3 . F2:2 Bb2 Bb2 C3:4 R:2 C3 . G3:4 R:2 G2 . C3:4 R:2 C3 . C4 . G3 . G2:2 Eb3 Eb3 F3:4 R:2 F3 . F3:4 R:2 F3 . F2:2 F3 R:3 F2 . C3:2 G#3 . C3:2 G#2 G#2 F#3:6 C#3:6 R:2 C3:6 R:2 F3:6 R:2 D3 D3 Eb3:4 R:2 Eb3 . Bb2:4 R:2 Bb2 . Eb3:4 R:2 Eb3 . Bb2:2 Eb3:2 R:2 Bb2:2 D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 F3 . G#2 . G#2:4 D3 . C3:4 R:2 Eb3 . G2:4 R:2 G#2 . A2:4 R:2 F3 . Eb3:4 R:2 A2 . Bb2:4 R:2 Bb2 . Bb2 . Bb2:4 F2 . G#3:4 R:2 G#3 . D3 D3 G3:4 D3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Bb2 . Eb3:4 Bb2 . D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 D3 . G#2 . C3 . B2:2 D3 B2 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . F#2:4 R:2 F#2 . Bb2:4 R:2 Bb2 . F2:4 R:2 F2 R:3 Bb2 . Bb2 . Bb2 . Bb2 . Bb2 . F2:4 R:2"
+      "pattern": "R:12 A2:2 Bb2:4 R:2 Bb2 . F2:4 R:2 F2 . Bb2:4 R:2 Bb2 . F2 . F3 . F2:4 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . G2 . G3 . G2:4 F3:4 R:2 F3 . C3:4 R:2 C3 . F3:4 R:2 F3 . C3 . F3 . Eb3:3 F2 F#3:6 C#3:6 R:2 C3:6 R:2 B2:6 R:2 A2 A2 Bb2:4 R:2 Bb2 . F3:4 R:2 F2 . Bb2:4 R:2 Bb2 . Bb2 . F3 . F2:2 Bb2 Bb2 C3:4 R:2 C3 . G3:4 R:2 G2 . C3:4 R:2 C3 . C3 . G3 . G2:2 Eb3 Eb3 F3:4 R:2 F3 . F3:4 R:2 F3 . F2:2 F3 R:3 F2 . C3:2 G#2 . C3:2 G#2 G#2 F#3:6 C#3:6 R:2 C3:6 R:2 F3:6 R:2 D3 D3 Eb3:4 R:2 Eb3 . Bb2:4 R:2 Bb2 . Eb3:4 R:2 Eb3 . Bb2:2 Eb3:2 R:2 Bb2:2 D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 F3 . G#2 . G#2:4 D3 . C3:4 R:2 Eb3 . G2:4 R:2 G#2 . A2:4 R:2 F3 . Eb3:4 R:2 A2 . Bb2:4 R:2 Bb2 . Bb2 . Bb2:4 F2 . G#2:4 R:2 G#2 . D3 D3 G3:4 D3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Eb3:4 R:2 Eb3 . Bb2 . Eb3:4 Bb2 . D3:4 R:2 D3 . A2:4 R:2 A2 . D3:4 R:2 D3 . G#2 . C3 . B2:2 D3 B2 C3:4 R:2 C3 . G2:4 R:2 G2 . C3:4 R:2 C3 . F#2:4 R:2 F#2 . Bb2:4 R:2 Bb2 . F2:4 R:2 F2 R:3 Bb2 . Bb2 . Bb2 . Bb2 . Bb2 . F2:4 R:2"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:6 G#5:2 G#5 F#5 F5:2 Eb5:2 F5:4 F6 F5:5 F6 F5:3 F6 F5:3 F6 . C5 . Bb4 . F#4:2 Bb4:2 G#5:2 F#5:2 F5:8 R:2 F5 . G6:2 F6:2 R:2 G6 F6 R:2 Eb6:2 D6 . Bb5 . C6:2 C#6 C6 D6:8 R:2 Eb6:2 R:2 D6:2 C6:2 Bb5 R:3 G5:2 R:2 G5 . G5:2 A5:2 Bb5:6 C6 Bb5 A5:4 R:2 G5 R:3 A5 R:3 G5 . G#5:2 G#5 F#5 F5:2 Eb5:2 F6 . Bb5 . C6 . F#6 R:3 Bb5 . C6 . F6:4 Bb5 . C6 . F6:6 F#6:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:2"
+      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:6 G#5:2 G#5 F#5 F5:2 Eb5:2 F5:4 F5 F5:5 F5 F5:3 F5 F5:3 F5 . C5 . Bb4 . F#4:2 Bb4:2 G#5:2 F#5:2 F5:8 R:2 F5 . G5:2 F5:2 R:2 G5 F5 R:2 Eb5:2 D5 . Bb4 . C5:2 C#5 C5 D5:8 R:2 Eb5:2 R:2 D5:2 C5:2 Bb4 R:3 G5:2 R:2 G5 . G5:2 A5:2 Bb4:6 C5 Bb4 A5:4 R:2 G5 R:3 A5 R:3 G5 . G#5:2 G#5 F#5 F5:2 Eb5:2 F5 . Bb4 . C5 . F#5 R:3 Bb4 . C5 . F5:4 Bb4 . C5 . F5:6 F#5:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:2"
     },
     "perc": {
       "volume": 0.09,
@@ -421,13 +421,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:4 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 . D7 G6 D6 . G5 D5 G4 . G4 D5 G5 . D6 G6 D7 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 . C#7 G6 C#6 . G5 C#5 G4 . G4 C#5 G5 . C#6 G6 C#7 G#4 Eb4 . G#3 G#4 Eb4 . G#3 G#4 Eb4 . G#3 G#4 Eb4 . G#3 . C7 F#6 C6 . F#5 C5 F#4 . F#4 C5 F#5 . C6 F#6 C7 . Bb6 E6 C#7 . G#6 Bb5 Bb6 . E6 C#7 G#6 . Bb5 Bb6 R:9 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4 C#4 . Bb3 E4 C#4 . Bb3 E4 C#4 . Bb3 E4 C#4 . Bb3 G4:2 R:3 G4 . G4 G4 R:4 G4 . G4 G4:2 R:14 G#4:2 R:3 G#4 . G#4 G#4 R:4 G#4 . G#4 G#4:2 R:14 F4:2 R:3 F4 . F4 F4 R:4 F4 . F4 E4:2 R:3 E4 . E4 E4 R:4 E4 . E4 Eb4:2 R:3 Eb4 . Eb4 Eb4 R:4 Eb4 . Eb4 F4 Eb4 . Bb3 F4 Eb4 . Bb3 F4 D4 . A3 F4 D4 . A3 R:12"
+      "pattern": "R:4 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 G4:2 . D5 G5 D5 . G5 D5 G4 . G4 D5 G5 . D5 G5 D5 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 . C#5 G5 C#5 . G5 C#5 G4 . G4 C#5 G5 . C#5 G5 C#5 G#4 Eb4 . G#3 G#4 Eb4 . G#3 G#4 Eb4 . G#3 G#4 Eb4 . G#3 . C6 F#5 C6 . F#5 C5 F#4 . F#4 C5 F#5 . C6 F#5 C6 . Bb5 E5 C#5 . G#5 Bb5 Bb5 . E5 C#5 G#5 . Bb5 Bb5 R:9 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 E4 C#4 . Bb3 E4 C#4 . Bb3 E4 C#4 . Bb3 E4 C#4 . Bb3 G4:2 R:3 G4 . G4 G4 R:4 G4 . G4 G4:2 R:14 G#4:2 R:3 G#4 . G#4 G#4 R:4 G#4 . G#4 G#4:2 R:14 F4:2 R:3 F4 . F4 F4 R:4 F4 . F4 E4:2 R:3 E4 . E4 E4 R:4 E4 . E4 Eb4:2 R:3 Eb4 . Eb4 Eb4 R:4 Eb4 . Eb4 F4 Eb4 . Bb3 F4 Eb4 . Bb3 F4 D4 . A3 F4 D4 . A3 R:12"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:4 Bb4 D5 . Eb5 D5 Bb4 . Eb4 Bb3 D4 . Eb4 D4 Eb5 . Bb5 Eb4 G4 . G#4 G4 Eb4 . Bb3 Bb4:8 A4 C#5 . C#5 C#5 A4 . Eb4 A3 C#4 . C#4 C#4 A4 . A5 C#4 Eb4 . E4 Eb4 C#4 . A3 A4:8 R:16 R:16 R:16 R:16 R:8 Bb3:8 Bb3:2 R:2 Bb3:2 R:2 Bb3:2 R:2 Bb3:4 C4:2 R:3 C4 . C4 C4 R:4 C4 . C4 C4:2 R:4 Eb6 D6 . G5 Eb5 C5 . D5 Eb5 D5 F3:2 R:3 F3 . F3 F3 R:4 F3 . F3 F3:2 R:4 Eb6 D6 . C6 G#5 F5 . G5 G#5 G5 B3:2 R:3 B3 . B3 B3 R:4 B3 . B3 Bb3:2 R:3 Bb3 . Bb3 Bb3 R:4 Bb3 . Bb3 A3:2 R:3 A3 . A3 A3 R:4 A3 . A3 R:16 R:12"
+      "pattern": "R:4 Bb4 D5 . Eb5 D5 Bb4 . Eb4 Bb3 D4 . Eb4 D4 Eb5 . Bb5 Eb4 G4 . G#4 G4 Eb4 . Bb3 Bb4:8 A4 C#5 . C#5 C#5 A4 . Eb4 A3 C#4 . C#4 C#4 A4 . A5 C#4 Eb4 . E4 Eb4 C#4 . A3 A4:8 R:16 R:16 R:16 R:16 R:8 Bb3:8 Bb3:2 R:2 Bb3:2 R:2 Bb3:2 R:2 Bb3:4 C4:2 R:3 C4 . C4 C4 R:4 C4 . C4 C4:2 R:4 Eb5 D5 . G5 Eb5 C5 . D5 Eb5 D5 F3:2 R:3 F3 . F3 F3 R:4 F3 . F3 F3:2 R:4 Eb5 D5 . C6 G#5 F5 . G5 G#5 G5 B3:2 R:3 B3 . B3 B3 R:4 B3 . B3 Bb3:2 R:3 Bb3 . Bb3 Bb3 R:4 Bb3 . Bb3 A3:2 R:3 A3 . A3 A3 R:4 A3 . A3 R:16 R:12"
     },
     "bass": {
       "instrument": "triangle",
@@ -436,12 +436,12 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:4 Bb4:15 . Eb7 Bb6 . Eb6 Bb5 Eb5 . Bb4 Eb4 Bb4 . Eb5 Bb5 Eb6 . Bb6 A4:15 . Eb7 A6 . Eb6 A5 Eb5 . A4 Eb4 A4 . Eb5 A5 Eb6 . A6 C5 F#4 . C4 C5 F#4 . C4 C5 F#4 . C4 C5 F#4 . C4 Eb7 G#6 . Eb6 G#5 Eb5 . G#4 Eb4 G#4 . Eb5 G#5 Eb6 . G#6 C#7 G#6 . Bb5 Bb6 E6 . C#7 G#6 Bb5 . Bb6 E6 C#7 R:10 G#4:8 G4:16 G4 E4 . C#4 G4 E4 . C#4 G4 E4 . C#4 G4 E4 . C#4 Bb4:2 R:3 Bb4 . Bb4 Bb4 R:4 Bb4 . Bb4 Bb4:2 R:14 C5:2 R:3 C5 . C5 C5 R:4 C5 . C5 C5:2 R:14 G#4:2 R:3 G#4 . G#4 G#4 R:4 G#4 . G#4 G4:2 R:3 G4 . G4 G4 R:4 G4 . G4 F#4:2 R:3 F#4 . F#4 F#4 R:4 F#4 . F#4 Bb4 F4 . Eb4 Bb4 F4 . Eb4 Bb4 F4 . D4 Bb4 F4 . D4 R:12"
+      "pattern": "R:4 Bb4:15 . Eb5 Bb4 . Eb5 Bb4 Eb5 . Bb4 Eb4 Bb4 . Eb5 Bb4 Eb5 . Bb4 A4:15 . Eb5 A5 . Eb5 A5 Eb5 . A4 Eb4 A4 . Eb5 A5 Eb5 . A5 C5 F#4 . C4 C5 F#4 . C4 C5 F#4 . C4 C5 F#4 . C4 Eb5 G#5 . Eb5 G#5 Eb5 . G#4 Eb4 G#4 . Eb5 G#5 Eb5 . G#5 C#5 G#5 . Bb4 Bb4 E5 . C#5 G#5 Bb4 . Bb4 E5 C#5 R:10 G#4:8 G4:16 G4 E4 . C#4 G4 E4 . C#4 G4 E4 . C#4 G4 E4 . C#4 Bb4:2 R:3 Bb4 . Bb4 Bb4 R:4 Bb4 . Bb4 Bb4:2 R:14 C5:2 R:3 C5 . C5 C5 R:4 C5 . C5 C5:2 R:14 G#4:2 R:3 G#4 . G#4 G#4 R:4 G#4 . G#4 G4:2 R:3 G4 . G4 G4 R:4 G4 . G4 F#4:2 R:3 F#4 . F#4 F#4 R:4 F#4 . F#4 Bb4 F4 . Eb4 Bb4 F4 . Eb4 Bb4 F4 . D4 Bb4 F4 . D4 R:12"
     },
     "perc": {
-      "volume": 0.09,
+      "volume": 0.06,
       "pattern": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C . . . . C . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
     }
   },
@@ -455,7 +455,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "G3:16 R:16 R:16 R:16 R:4 G4:16 R:16 R:16 R:16 Bb3:16 R:16 R:16 R:16 Bb4:16 R:16 R:16 R:16 R:5 Bb4 Bb4 Bb4 Bb4 Bb4 Bb4 Bb4 B4 Bb4 G#4 F#4 F4 F#4 G#4:14 Eb5 C5 . A4 F#4 A4 C4 Eb4 A3 C4 F#3 A3 C4 F#4 C5 F5 R:12"
+      "pattern": "R:4 G4:2 R:2 Eb4:2 R:2 G4:2 R:2 G#4:2 R:2 G4:2 R:2 Eb4:2 R:2 D4:2 R:2 C4:2 R:2 B4:2 R:2 G4:2 R:2 B4:2 R:2 C4:2 R:2 D4:2 R:2 Eb4:2 R:2 D4:2 R:2 G#4:2 R:2 G4 . G4 . Eb4 . Eb4 . G4 . G4 . G#4 . G#4 . G4 . G4 . Eb4 . Eb4 . D4 . D4 . C4 . C4 . B4 . B4 . G4 . G4 . B4 . B4 . C4 . C4 . D4 . D4 . Eb4 . Eb4 . D4 . D4 . G#4 . G#4 . Bb4:2 R:2 F#4:2 R:2 Bb4:2 R:2 B4:2 R:2 Bb4:2 R:2 F#4:2 R:2 F4:2 R:2 Eb4:2 R:2 D4:2 R:2 Bb4:2 R:2 D4:2 R:2 Eb4:2 R:2 F4:2 R:2 F#4:2 R:2 F4:2 R:2 B4:2 R:2 Bb4 . Bb4 . F#4 . F#4 . Bb4 . Bb4 . B4 . B4 . Bb4 . Bb4 . F#4 . F#4 . F4 . F4 . Eb4 . Eb4 . D4 . D4 . Bb4 . Bb4 . D4 . D4 . Eb4 . Eb4 . F4 . F4 . F#4 . F#4 . F4 . F4 R:10 Bb4 Bb4 Bb4 Bb4 Bb4 Bb4 Bb4 B4 Bb4 G#4 F#4 F4 F#4 G#4:14 Eb5 C5 . A4 F#4 A4 C4 Eb4 A3 C4 F#3 A3 C4 F#4 C5 F5 R:12"
     },
     "pulse2": {
       "instrument": "pulse12",
@@ -466,16 +466,16 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:6 G4:2 R:2 Eb4:2 R:2 G4:2 R:2 G#4:2 R:2 G4:2 R:2 Eb4:2 R:2 D4:2 R:2 C4:2 R:2 B3:2 R:2 G3:2 R:2 B3:2 R:2 C4:2 R:2 D4:2 R:2 Eb4:2 R:2 D4:2 R:2 G#4:2 . G4 . G4 . Eb4 . Eb4 . G4 . G4 . G#4 . G#4 . G4 . G4 . Eb4 . Eb4 . D4 . D4 . C4 . C4 . B3 . B3 . G3 . G3 . B3 . B3 . C4 . C4 . D4 . D4 . Eb4 . Eb4 . D4 . D4 . G#4 . G#4 R:2 Bb4:2 R:2 F#4:2 R:2 Bb4:2 R:2 B4:2 R:2 Bb4:2 R:2 F#4:2 R:2 F4:2 R:2 Eb4:2 R:2 D4:2 R:2 Bb3:2 R:2 D4:2 R:2 Eb4:2 R:2 F4:2 R:2 F#4:2 R:2 F4:2 R:2 B4:2 . Bb4 . Bb4 . F#4 . F#4 . Bb4 . Bb4 . B4 . B4 . Bb4 . Bb4 . F#4 . F#4 . F4 . F4 . Eb4 . Eb4 . D4 . D4 . Bb3 . Bb3 . D4 . D4 . Eb4 . Eb4 . F4 . F4 . F#4 . F#4 . F4 . F4 . B4 R:2 Bb2 . Bb1:14 Bb1:4 D2 Bb1 A1 Bb1 F2 D2 C#2 D2 Bb2 F2 E2 F2 A1:12 A1 Eb2 F#2 Bb2 R:8 Bb1 R:3"
+      "pattern": "G2:16 R:16 R:16 R:16 R:4 G2:16 R:16 R:16 R:16 Bb2:16 R:16 R:16 R:16 Bb2:16 R:16 R:16 R:13 B2 R:2 Bb2 . Bb1:14 Bb1:4 D2 Bb1 A1 Bb1 F2 D2 C#2 D2 Bb2 F2 E2 F2 A1:12 A1 Eb2 F#2 Bb2 R:8 Bb1 R:3"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:4 G4:2 R:2 Eb4:2 R:2 G4:2 R:2 G#4:2 R:2 G4:2 R:2 Eb4:2 R:2 D4:2 R:2 C4:2 R:2 B3:2 R:2 G3:2 R:2 B3:2 R:2 C4:2 R:2 D4:2 R:2 Eb4:2 R:2 D4:2 R:2 G#4:2 R:2 G4 . G4 . Eb4 . Eb4 . G4 . G4 . G#4 . G#4 . G4 . G4 . Eb4 . Eb4 . D4 . D4 . C4 . C4 . B3 . B3 . G3 . G3 . B3 . B3 . C4 . C4 . D4 . D4 . Eb4 . Eb4 . D4 . D4 . G#4 . G#4 . Bb4:2 R:2 F#4:2 R:2 Bb4:2 R:2 B4:2 R:2 Bb4:2 R:2 F#4:2 R:2 F4:2 R:2 Eb4:2 R:2 D4:2 R:2 Bb3:2 R:2 D4:2 R:2 Eb4:2 R:2 F4:2 R:2 F#4:2 R:2 F4:2 R:2 B4:2 R:2 Bb4 . Bb4 . F#4 . F#4 . Bb4 . Bb4 . B4 . B4 . Bb4 . Bb4 . F#4 . F#4 . F4 . F4 . Eb4 . Eb4 . D4 . D4 . Bb3 . Bb3 . D4 . D4 . Eb4 . Eb4 . F4 . F4 . F#4 . F#4 . F4 . F4 . B4 R:2 Bb2 Bb2 . Bb1 R:16 R:4 A3 Bb3 . Bb2 . Bb3 Bb3 Bb2 R:13 Bb2 Bb2 F3 Bb3 R:8 Bb2:2 R:2"
+      "pattern": "R:4 G4:2 R:2 Eb4:2 R:2 G4:2 R:2 G#4:2 R:2 G4:2 R:2 Eb4:2 R:2 D4:2 R:2 C4:2 R:2 B3:2 R:2 G3:2 R:2 B3:2 R:2 C4:2 R:2 D4:2 R:2 Eb4:2 R:2 D4:2 R:2 G#4:2 R:2 G4 . G4 . Eb4 . Eb4 . G4 . G4 . G#4 . G#4 . G4 . G4 . Eb4 . Eb4 . D4 . D4 . C4 . C4 . B3 . B3 . G3 . G3 . B3 . B3 . C4 . C4 . D4 . D4 . Eb4 . Eb4 . D4 . D4 . G#4 . G#4 . Bb4:2 R:2 F#4:2 R:2 Bb4:2 R:2 B4:2 R:2 Bb4:2 R:2 F#4:2 R:2 F4:2 R:2 Eb4:2 R:2 D4:2 R:2 Bb3:2 R:2 D4:2 R:2 Eb4:2 R:2 F4:2 R:2 F#4:2 R:2 F4:2 R:2 B4:2 R:2 Bb4 . Bb4 . F#4 . F#4 . Bb4 . Bb4 . B4 . B4 . Bb4 . Bb4 . F#4 . F#4 . F4 . F4 . Eb4 . Eb4 . D4 . D4 . Bb3 . Bb3 . D4 . D4 . Eb4 . Eb4 . F4 . F4 . F#4 . F#4 . F4 . F4 . B4 R:2 Bb2 Bb2 . Bb2 R:16 R:4 A3 Bb3 . Bb2 . Bb3 Bb3 Bb2 R:13 Bb2 Bb2 F3 Bb3 R:8 Bb2:2 R:2"
     },
     "perc": {
-      "volume": 0.09,
+      "volume": 0.06,
       "pattern": ". . . . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H . H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H H . . . . C . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
     }
   },
@@ -504,9 +504,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:2 C4 E4 . G4 B4 D5 . F#5 G#5:16 R:8 A4 C5 D5 F#5 G#5 B5 C6 E6 F6:8 C#6:3 Eb6:2 F6:3 G#6:8 F6:3 Eb6:2 C#6:3 C6:16 C5:14 R:8"
+      "pattern": "R:2 C4 E4 . G4 B4 D5 . F#5 G#5:16 R:8 A4 C5 D5 F#5 G#5 B4 C5 E5 F5:8 C#5:3 Eb5:2 F5:3 G#5:8 F5:3 Eb5:2 C#5:3 C5:16 C5:14 R:8"
     },
     "perc": {
       "volume": 0.09,
@@ -523,13 +523,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "E4:12 A4 G#4 F#4 G#4 R:6 E5 . E5 . E5 . E5 D5 C#5 A4 B4 . G#4:2 G#4:2 R:6 F#4 . G4 R:7 C#5 . C#5 . B4 . B4 . G#4 . A4 . C#5:4 E4 . F#4 . G#4 . Bb4 G#4 F#4 G#4 R:6 E6 . E6 . D6 . D6 . C#6 . B5 . G#5:2 G#5:2 R:6 C#6 B5 Bb5 B5 G#5 R:3 G#5 . C#6 . C#6 . B5 . B5 . G#5 . A4:4 A4 Bb4 C#5 D5 E5:4 F#5 G5 Bb5 B5 C#6:8 E6:6 C6 C#6 D6:2 E6:2 D6:2 C#6:2 B5:2 . G#5 D6 C#6 B5 A5 B5 E5 . E5 B5 E5 . E5 D6 A5 . A5 D6:2 G#5:2 C#6:2 D6:2 C#6:2 B5:2 A5 G#5 F#5 G#5 F#6 E6 C#6 B5 . E5 F#5 G#5 A5 B5 C#6 D6 E6 A5 B5 C#6 D6 E6 F#6 G#6 A6 G#6 F#6 E6 D6 C#6 B5 A5 F#6 E6 D6 C#6 B5 C#6 D6 F#6 E6:4 D6:2 C#6:2 D6:8 C#6:2 D6:2 C#6:2 B5:2 A5:4 A5 G#5 F#5 G#5"
+      "pattern": "E4:12 A4 G#4 F#4 G#4 R:6 E5 . E5 . E5 . E5 D5 C#5 A4 B4 . G#4:2 G#4:2 R:6 F#4 . G4 R:7 C#5 . C#5 . B4 . B4 . G#4 . A4 . C#5:4 E4 . F#4 . G#4 . Bb4 G#4 F#4 G#4 R:6 E5 . E5 . D5 . D5 . C#5 . B5 . G#5:2 G#5:2 R:6 C#5 B5 Bb5 B5 G#5 R:3 G#5 . C#5 . C#5 . B5 . B5 . G#5 . A4:4 A4 Bb4 C#5 D5 E5:4 F#5 G5 Bb5 B5 C#5:8 E5:6 C6 C#5 D5:2 E5:2 D5:2 C#5:2 B5:2 . G#5 D5 C#5 B5 A5 B5 E5 . E5 B5 E5 . E5 D5 A5 . A5 D5:2 G#5:2 C#5:2 D5:2 C#5:2 B5:2 A5 G#5 F#5 G#5 F#5 E5 C#5 B5 . E5 F#5 G#5 A5 B5 C#5 D5 E5 A5 B5 C#5 D5 E5 F#5 G#5 A5 G#5 F#5 E5 D5 C#5 B5 A5 F#5 E5 D5 C#5 B5 C#5 D5 F#5 E5:4 D5:2 C#5:2 D5:8 C#5:2 D5:2 C#5:2 B5:2 A5:4 A5 G#5 F#5 G#5"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "E5 E5 A5 A5 C#5 C#5 B4 B4 A4 A4 B4 B4 C#5 C#5 E5 E5 A5 E5 G#5 A5 C#6 . E6 . E6 . E6 . E6 D6 C#6 A5 B5 . D6 . D6 . B5 . G#5 . E5 B4 F#5 . G5 . G#5 B4 E5 F#5 G#5 . C#6 . C#6 . B5 . B5 . G#5 . A5 . C#6:4 R:6 Bb5 G#5 F#5 G#5 A4 E4 G#4 A4 C#5 . E5 . E5 . D5 . D5 . C#5 . B4 . D5 . D5 . B4 . G#4 . E4 . Eb4 . E4 . G#4 B3 E4 F#4 G#4 . C#5 . C#5 . B4 . B4 . G#4 . A4:2 G#4:2 F#4:2 G#4:2 A4:2 B4:2 C#5 E5 F#5 A5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
+      "pattern": "E5 E5 A5 A5 C#5 C#5 B4 B4 A4 A4 B4 B4 C#5 C#5 E5 E5 A5 E5 G#5 A5 C#5 . E5 . E5 . E5 . E5 D5 C#5 A5 B5 . D5 . D5 . B5 . G#5 . E5 B4 F#5 . G5 . G#5 B4 E5 F#5 G#5 . C#5 . C#5 . B5 . B5 . G#5 . A5 . C#5:4 R:6 Bb5 G#5 F#5 G#5 A4 E4 G#4 A4 C#5 . E5 . E5 . D5 . D5 . C#5 . B4 . D5 . D5 . B4 . G#4 . E4 . Eb4 . E4 . G#4 B3 E4 F#4 G#4 . C#5 . C#5 . B4 . B4 . G#4 . A4:2 G#4:2 F#4:2 G#4:2 A4:2 B4:2 C#5 E5 F#5 A5 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
     },
     "bass": {
       "instrument": "triangle",
@@ -538,7 +538,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
       "pattern": "R:16 R:16 R:16 R:16 R:12 C#4 B3 A3 C4 D4 R:5 E3:2 A3:2 E4:2 D4:2 C#4:2 D4:6 B3:2 A3 G#3 G3 G#3 Eb3:2 E3:2 C4 R:5 G#3:2 D4:2 E4:2 F#4:2 G#4:2 D5 D4 E4 D4 B4 D4 E4 D4 C#5 E4 F#4 G#4 C#5 B4 A4 B4 C#5 E4 F#4 E4 C#5 E4 F#4 E4 E5 G#4 A4 G#4 E5 G#4 A4 G#4 D5 A4 E5 A4 D5 F#4 C#5 F#4 B4 E4 F#4 E4 G#4 E4 F#4 E4 B4 D4 E4 D4 B4 D4 E4 D4 D5 F4 A4 F4 D5 F4 G#4 F4 C#5 E4 D5 E4 C#5 E4 B4 E4 A4 E4 F#4 G#4 A4 G#4 A4 B4 C#5 E4 F#4 E4 C#5 E4 F#4 E4 E5 G#4 A4 G#4 E5 G#4 A4 G#4 D5 A4 C#5 A4 D5 F#4 E5 F#4 F#5 A4 B4 A4 D5 A4 F#5 A4 E5 D4 E4 D4 D5 D4 C#5 D4 D5 F4 A4 F4 D5 F4 G#4 F4 C#5 E4 D5 E4 C#5 E4 B4 E4 A4 E4 F#4 G#4 A4 G#4 A4 B4"
     },
@@ -552,33 +552,33 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     "bpm": 172,
     "stepsPerBeat": 4,
     "loop": true,
-    "loopStartStep": 64,
+    "loopStartStep": 16,
     "pulse1": {
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:16 R:16 R:16 R:12 F#4 G#4 . Bb4 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 R:2 E5:2 Eb5 C#5 A4 Eb5 E5 . F#5 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 . G5 G#5:2 G5 F5 C5 E5 Eb5 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:6 B4 Bb4 E4 R:4 G#4:4 Bb4:4 B4:4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5:2 C5 G4 Eb4 G#4 C#5 F#5 B5 C6 R:2 F#5 E5 . Eb5 C#5:3 D5 Eb5:3 B4:5 . B4 . C#5 Eb5 R:6 E5 R:3 Eb5 E5 E5 . F#5 F#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:5 G5 G#5 R:3 F#5 . B4 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:9 C#5 R:3 G#4 . G4 G#4 Bb4 A4 . Bb4 B4 Bb4 . B4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5 R:11 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5 R:2 D5 Eb5 D5 . Bb5 R:4 G5 G5 R:2 Eb5 Eb5 R:2 C#5 C#5 R:2 C#5:3 D5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5:3 D5 Eb5 D5 . Bb5 Bb5 R:3 G5 F#5 . G5 G#5 G5 . G#5 Bb5 A5 . Bb5 Bb5:4 B5 B5 . G#5 G#5 R:2 G5 G#5 G#5 . Bb5:5 B5 B5 . G#5:4 C#6 B5 B5 . Bb5 B6:15 Bb6 B6:12 G#6 Bb6 . B6 Bb6:12 G#6 Bb6 . G#6 F#6:4 E7 C#7 . G#6 Bb6 G#6 . F#6 E6 G#5 . Bb5"
+      "pattern": "R:12 F#4 G#4 . Bb4 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 R:2 E5:2 Eb5 C#5 A4 Eb5 E5 . F#5 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 . G5 G#5:2 G5 F5 C5 E5 Eb5 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:6 B4 Bb4 E4 R:4 G#4:4 Bb4:4 B4:4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5:2 C5 G4 Eb4 G#4 C#5 F#5 B5 C6 R:2 F#5 E5 . Eb5 C#5:3 D5 Eb5:3 B4:5 . B4 . C#5 Eb5 R:6 E5 R:3 Eb5 E5 E5 . F#5 F#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:5 G5 G#5 R:3 F#5 . B4 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:9 C#5 R:3 G#4 . G4 G#4 Bb4 A4 . Bb4 B4 Bb4 . B4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5 R:11 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5 R:2 D5 Eb5 D5 . Bb5 R:4 G5 G5 R:2 Eb5 Eb5 R:2 C#5 C#5 R:2 C#5:3 D5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5:3 D5 Eb5 D5 . Bb5 Bb5 R:3 G5 F#5 . G5 G#5 G5 . G#5 Bb5 A5 . Bb5 Bb5:4 B5 B5 . G#5 G#5 R:2 G5 G#5 G#5 . Bb5:5 B5 B5 . G#5:4 C#5 B5 B5 . Bb5 B5:15 Bb5 B5:12 G#5 Bb5 . B5 Bb5:12 G#5 Bb5 . G#5 F#5:4 E5 C#5 . G#5 Bb5 G#5 . F#5 E5 G#5 . Bb5"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:16 R:16 R:16 R:16 R:4 F#4 F#4 . Eb4 R:4 F#4 F#4 R:6 G4 G4 . Eb4 R:4 G4 G4 R:6 G#4 G#4 . Eb4 R:4 G#4 G#4 R:6 A4 A4 . Eb4 R:4 A4 A4 R:6 B4 B4 . G#4 R:4 B4 B4 G#4 B4 R:4 G#4 G#4 . E4 R:4 G#4 G#4 R:6 Bb4 Bb4 . F#4 R:4 Bb4 Bb4 R:6 C#5 C#5 B4 C#5 . Eb5 . Eb5 E5 E5 . F#5 R:4 F#4 F#4 . Eb4 R:4 F#4 F#4 R:6 G4 G4 . Eb4 R:4 G4 G4 R:6 G#4 G#4 . Eb4 R:4 G#4 G#4 R:6 A4 A4 . Eb4 R:4 A4 A4 R:6 B4 B4 . G#4 R:4 B4 B4 G#4 B4 R:4 G#4 G#4 . E4 R:4 G#4 G#4 R:6 Bb4 Bb4 . F#4 R:4 Bb4 Bb4 R:6 C#5 C#5 B4 C#5 . Eb5 . Eb5 E5 E5 . F#5 Bb4 Bb4 R:2 Bb4 Bb4 R:2 Bb4:3 F#4 Bb4 Bb4 G4 Eb5 Eb5 R:3 Bb4 Bb4 R:2 G4 G4 R:2 Eb4 Eb4 R:2 G#4 G#4 . G4 G#4 G#4 . Bb4 B4 B4 . Bb4 B4 B4 . C#5 Eb5 Eb5 . D5 Eb5 Eb5 . G#5:4 Eb5 C#5 B4 . G#4 Bb4 Bb4 R:2 Bb4 Bb4 R:2 Bb4:3 F#4 Bb4 Bb4 F#4 Eb5 Eb5 R:3 Bb4 A4 . Bb4 B4 Bb4 . B4 C#5 C5 . C#5 C#5:4 Eb5 Eb5 . B4 B4 R:2 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 E5 Eb5 Eb5 . C#5 B3 E4 . G#4 B4 E5 . G#5 B5 E6 . B5 G#5 E5 . B4 G#4 F4 . G#4 B4 F5 . G#5 B5 F6 . B5 G#5 E5 . B4 F#4 B4 . C#5 F#5 B5 . C#6 F#6 C#6 . Bb5 C#6 Bb5 . F#5 R:4 E7 C#7 . G#6 Bb6 G#6 . F#6 E6 G#5 . Bb5"
+      "pattern": "R:16 R:4 F#4 F#4 . Eb4 R:4 F#4 F#4 R:6 G4 G4 . Eb4 R:4 G4 G4 R:6 G#4 G#4 . Eb4 R:4 G#4 G#4 R:6 A4 A4 . Eb4 R:4 A4 A4 R:6 B4 B4 . G#4 R:4 B4 B4 G#4 B4 R:4 G#4 G#4 . E4 R:4 G#4 G#4 R:6 Bb4 Bb4 . F#4 R:4 Bb4 Bb4 R:6 C#5 C#5 B4 C#5 . Eb5 . Eb5 E5 E5 . F#5 R:4 F#4 F#4 . Eb4 R:4 F#4 F#4 R:6 G4 G4 . Eb4 R:4 G4 G4 R:6 G#4 G#4 . Eb4 R:4 G#4 G#4 R:6 A4 A4 . Eb4 R:4 A4 A4 R:6 B4 B4 . G#4 R:4 B4 B4 G#4 B4 R:4 G#4 G#4 . E4 R:4 G#4 G#4 R:6 Bb4 Bb4 . F#4 R:4 Bb4 Bb4 R:6 C#5 C#5 B4 C#5 . Eb5 . Eb5 E5 E5 . F#5 Bb4 Bb4 R:2 Bb4 Bb4 R:2 Bb4:3 F#4 Bb4 Bb4 G4 Eb5 Eb5 R:3 Bb4 Bb4 R:2 G4 G4 R:2 Eb4 Eb4 R:2 G#4 G#4 . G4 G#4 G#4 . Bb4 B4 B4 . Bb4 B4 B4 . C#5 Eb5 Eb5 . D5 Eb5 Eb5 . G#5:4 Eb5 C#5 B4 . G#4 Bb4 Bb4 R:2 Bb4 Bb4 R:2 Bb4:3 F#4 Bb4 Bb4 F#4 Eb5 Eb5 R:3 Bb4 A4 . Bb4 B4 Bb4 . B4 C#5 C5 . C#5 C#5:4 Eb5 Eb5 . B4 B4 R:2 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 E5 Eb5 Eb5 . C#5 B3 E4 . G#4 B4 E5 . G#5 B5 E5 . B5 G#5 E5 . B4 G#4 F4 . G#4 B4 F5 . G#5 B5 F5 . B5 G#5 E5 . B4 F#4 B4 . C#5 F#5 B5 . C#5 F#5 C#5 . Bb5 C#5 Bb5 . F#5 R:4 E5 C#5 . G#5 Bb5 G#5 . F#5 E5 G#5 . Bb5"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:16 R:16 R:16 R:16 B1 B1 R:2 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 . B1 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 R:2 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 . B1 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 E2 E2 R:2 G#4 G#4 . B3 E2 E2 R:2 G#4 G#4 E4 G#4 C#2 C#2 . C#2 E4 E4 . B3 C#2 C#2 R:2 E4 E4 R:2 F#2 F#2 R:2 C#4 C#4 . C#4 F#2 F#2 R:2 C#4 C#4 R:2 F#2 F#2 . F#2 Bb4 Bb4 F#4 Bb4 F#2 Bb4 . Bb4 B4 B4 . C#5 B1 B1 R:2 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 . B1 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 R:2 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 B1 B1 . B1 Eb4 Eb4 . B3 B1 B1 R:2 Eb4 Eb4 R:2 E2 E2 R:2 G#4 G#4 . B3 E2 E2 R:2 G#4 G#4 E4 G#4 C#2 C#2 . C#2 E4 E4 . B3 C#2 C#2 R:2 E4 E4 R:2 F#2 F#2 R:2 C#4 C#4 . C#4 F#2 F#2 R:2 C#4 C#4 R:2 F#2 F#2 . F#2 Bb4 Bb4 F#4 Bb4 F#2 Bb4 . Bb4 B4 B4 . C#5 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Bb1:4 Bb1 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 G2 G2 . Eb2 C#2 C#2 . Bb1 G#2:3 B2 Eb3 Eb3 . G2:4 B2 Eb3 Eb3 R:2 F#2:3 G#2 F#2 F#2 . F2:5 Eb2 Eb2 . F#2 G2 G2 R:2 G2 G2 R:2 Eb2:3 Bb1 G2 G2 . Eb2 Eb2 R:2 Bb2 Bb2 R:2 Bb2 Eb3 Eb3 . Bb2 G2 G2 . Eb2 G#2:3 B2 Eb3 Eb3 . G2:2 G2 . B2 Eb3:4 F#2:3 G#2 F#2 F#2 . F2:5 Eb2 Eb2 . F2 E2 E2 . B1 E2 E2 . B1 E2 E2 . B1 E2 E2 . B1 F2 F2 . B1 F2 F2 . B1 F2 F2 . B1 F2 F2 . B1 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . F#2 E2 E2 . C#2 Bb1 Bb1 . G#1 F#1 F#1 . Bb1"
+      "pattern": "R:16 B1 B1 R:2 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 . B1 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 R:2 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 . B1 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 E2 E2 R:2 G#2 G#2 . B2 E2 E2 R:2 G#2 G#2 E3 G#2 C#2 C#2 . C#2 E3 E3 . B2 C#2 C#2 R:2 E3 E3 R:2 F#2 F#2 R:2 C#3 C#3 . C#3 F#2 F#2 R:2 C#3 C#3 R:2 F#2 F#2 . F#2 Bb2 Bb2 F#3 Bb2 F#2 Bb2 . Bb2 B2 B2 . C#3 B1 B1 R:2 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 . B1 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 R:2 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 B1 B1 . B1 Eb3 Eb3 . B2 B1 B1 R:2 Eb3 Eb3 R:2 E2 E2 R:2 G#2 G#2 . B2 E2 E2 R:2 G#2 G#2 E3 G#2 C#2 C#2 . C#2 E3 E3 . B2 C#2 C#2 R:2 E3 E3 R:2 F#2 F#2 R:2 C#3 C#3 . C#3 F#2 F#2 R:2 C#3 C#3 R:2 F#2 F#2 . F#2 Bb2 Bb2 F#3 Bb2 F#2 Bb2 . Bb2 B2 B2 . C#3 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Bb1:4 Bb1 R:2 Eb2 Eb2 R:2 Eb2 Eb2 R:2 Eb2 G2 G2 . Eb2 C#2 C#2 . Bb1 G#2:3 B2 Eb3 Eb3 . G2:4 B2 Eb3 Eb3 R:2 F#2:3 G#2 F#2 F#2 . F2:5 Eb2 Eb2 . F#2 G2 G2 R:2 G2 G2 R:2 Eb2:3 Bb1 G2 G2 . Eb2 Eb2 R:2 Bb2 Bb2 R:2 Bb2 Eb3 Eb3 . Bb2 G2 G2 . Eb2 G#2:3 B2 Eb3 Eb3 . G2:2 G2 . B2 Eb3:4 F#2:3 G#2 F#2 F#2 . F2:5 Eb2 Eb2 . F2 E2 E2 . B1 E2 E2 . B1 E2 E2 . B1 E2 E2 . B1 F2 F2 . B1 F2 F2 . B1 F2 F2 . B1 F2 F2 . B1 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . C#2 F#2 F#2 . F#2 E2 E2 . C#2 Bb1 Bb1 . G#1 F#2 F#2 . Bb1"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 B6 . A6 F6 E6 B5 A5 E5 D5 A4 G4 . F#4 G#4 . Bb4 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 R:2 E5:2 Eb5 C#5 A4 Eb5 E5 . F#5 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 . G5 G#5:2 G5 F5 C5 E5 Eb5 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:6 B4 Bb4 E4 R:4 G#4:4 Bb4:4 B4:4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5:2 C5 G4 Eb4 G#4 C#5 F#5 B5 C6 R:2 F#5 E5 . Eb5 C#5:3 D5 Eb5:3 B4:5 . B4 . C#5 Eb5 R:6 E5 R:3 Eb5 E5 E5 . F#5 F#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:5 G5 G#5 R:3 F#5 . B4 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:9 C#5 R:3 G#4 . G4 G#4 Bb4 A4 . Bb4 B4 Bb4 . B4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5 R:11 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5 R:2 D5 Eb5 D5 . Bb5 R:4 G5 G5 R:2 Eb5 Eb5 R:2 C#5 C#5 R:2 C#5:3 D5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5:3 D5 Eb5 D5 . Bb5 Bb5 R:3 G5 F#5 . G5 G#5 G5 . G#5 Bb5 A5 . Bb5 Bb5:4 B5 B5 . G#5 G#5 R:2 G5 G#5 G#5 . Bb5:5 B5 B5 . G#5:4 C#6 B5 B5 . Bb5 B6:15 Bb6 B6:12 G#6 Bb6 . B6 Bb6:12 G#6 Bb6 . G#6 F#6:4 E6 C#6 . G#5 Bb5 G#5 . F#5 E5 G#4 . Bb4"
+      "pattern": "B4 . A5 F5 E5 B4 A5 E5 D5 A4 G4 . F#4 G#4 . Bb4 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 R:2 E5:2 Eb5 C#5 A4 Eb5 E5 . F#5 C#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:2 D5 Eb5 . G5 G#5:2 G5 F5 C5 E5 Eb5 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:6 B4 Bb4 E4 R:4 G#4:4 Bb4:4 B4:4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5:2 C5 G4 Eb4 G#4 C#5 F#5 B4 C5 R:2 F#5 E5 . Eb5 C#5:3 D5 Eb5:3 B4:5 . B4 . C#5 Eb5 R:6 E5 R:3 Eb5 E5 E5 . F#5 F#5 C#5 . F#4 Eb5 Eb5 . B4:5 . B4 . C#5 Eb5 R:5 G5 G#5 R:3 F#5 . B4 . C#5 Eb5 Eb5 . G#4 E5 E5 . C#5:9 C#5 R:3 G#4 . G4 G#4 Bb4 A4 . Bb4 B4 Bb4 . B4 Eb5:7 E5 C#5:4 B4 Bb4 . B4 C#5 R:11 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5 R:2 D5 Eb5 D5 . Bb4 R:4 G5 G5 R:2 Eb5 Eb5 R:2 C#5 C#5 R:2 C#5:3 D5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5:5 Eb5 Eb5 . B4:4 Bb4 B4 B4 . C#5 Eb5 Eb5 R:2 Eb5 Eb5 R:2 Eb5:3 D5 Eb5 D5 . Bb4 Bb4 R:3 G5 F#5 . G5 G#5 G5 . G#5 Bb4 A5 . Bb4 Bb4:4 B4 B4 . G#5 G#5 R:2 G5 G#5 G#5 . Bb4:5 B4 B4 . G#5:4 C#5 B4 B4 . Bb4 B4:15 Bb4 B4:12 G#5 Bb4 . B4 Bb4:12 G#5 Bb4 . G#5 F#5:4 E5 C#5 . G#5 Bb4 G#5 . F#5 E5 G#4 . Bb4"
     },
     "perc": {
       "volume": 0.09,
-      "pattern": "H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H+S H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+S H . H+S H+K K . H+S H+K . . H+S H+K H+K K H+S C+K . . . S . . . H+K . . H H+S H . H+K H+K H . H+K H+S . . H H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H C+S . . . K . . . C+S . . K K . . K C+S S . S K S . . S . . S C+K . . . S . . . H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H C+S . . . K . . . C+S . . K K . . K C+S . . K S S . K H+K H+S . H+K H+S . . H+K O+S . . K S . . S K+O . . . S S . S S . . S C+S . . S S . . S H . . H H . . H H . . H H . . H H H . H H . . H H . . H H . . H H+S . . H+K O+S . . K S . . K H . . H S S . S O+S . . S C+S . . S K . . K H H . H H . . H H . . H H . . H H . . H H . . H H H . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H K H . K S H . K S H . S K H K S"
+      "pattern": "H+S H . H+S H+K K . H+S H+K . . H+S H+K H+K K H+S C+K . . . S . . . H+K . . H H+S H . H+K H+K H . H+K H+S . . H H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H C+S . . . K . . . C+S . . K K . . K C+S S . S K S . . S . . S C+K . . . S . . . H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H H+S . . H H+K . . H H+S H . H+K H+K H . H+K H+S . . H+K H+K . . H H+S H . H+K H+K H . H C+S . . . K . . . C+S . . K K . . K C+S . . K S S . K H+K H+S . H+K H+S . . H+K O+S . . K S . . S K+O . . . S S . S S . . S C+S . . S S . . S H . . H H . . H H . . H H . . H H H . H H . . H H . . H H . . H H+S . . H+K O+S . . K S . . K H . . H S S . S O+S . . S C+S . . S K . . K H H . H H . . H H . . H H . . H H . . H H . . H H H . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H H . . H K H . K S H . K S H . S K H K S"
     }
   },
   "gym": {
@@ -591,13 +591,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "B4:2 B3 B3 B3:2 R:2 A4:2 A3 A3 A3:2 R:2 A4:2 A3 A3 A3:2 R:2 A4:8 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4 . D4:2 F#4 A4:3 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4 . D4:2 F#4 A4:3 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4:2 . F#4 F#4:4 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4:4 E4:4 R:16 R:16 R:12 B4 G#4:3 G4:8 A4:8 E5:2 E4 E4 E4:2 B4 Eb5 E5 . E5 . B4 E5:3 D5:2 D4 D4 D4:2 A4 C#5 D5 . D5 . A4 D5:3 E4 G#4 B4 E5 E6 B5 G#5 E5 D4 F#4 B4 D5 D6 B5 F#5 D5 B3 E4 G#4 B4 B5 G#5 E5 B4 B3 Eb4 F#4 G#4 B4 F#5 B5 Eb6"
+      "pattern": "B4:2 B3 B3 B3:2 R:2 A4:2 A3 A3 A3:2 R:2 A4:2 A3 A3 A3:2 R:2 A4:8 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4 . D4:2 F#4 A4:3 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4 . D4:2 F#4 A4:3 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4:2 . F#4 F#4:4 G#4:8 B3 . G#3 . B3 E4:3 F#4:8 A4:4 E4:4 R:16 R:16 R:12 B4 G#4:3 G4:8 A4:8 E5:2 E4 E4 E4:2 B4 Eb5 E5 . E5 . B4 E5:3 D5:2 D4 D4 D4:2 A4 C#5 D5 . D5 . A4 D5:3 E4 G#4 B4 E5 E5 B5 G#5 E5 D4 F#4 B4 D5 D5 B5 F#5 D5 B3 E4 G#4 B4 B5 G#5 E5 B4 B3 Eb4 F#4 G#4 B4 F#5 B5 Eb5"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "E5:5 . B4 E5 D5:5 . B4 D5 C#5:11 . Eb5:4 E5:11 . B4 E5:3 F#5 R:2 D5 D5:11 . E5:11 . B4 E5:3 D5 . D5 E5 F#5:11 . G#5:11 . F#5 G#5:3 A5:2 . F#5 F#5:4 D6:2 . A5 A5:4 G#5:11 . F#5 G#5:3 A5:2 F#5 A5 D6:8 C#6:4 B3:6 E4:6 B3:4 D4:4 C#4:4 B3:4 A3:4 G#3 . G#3 A3 B3:5 . B3:2 E4 B3:3 D4:4 C4:4 B3:4 A3:4 B5:6 E6:6 B5:4 D6:4 C#6:4 B5:4 A5:4 G#5 . G#5 A5 B5:4 B5 . B5 C#6 D6:4 E6 . E6 F#6 G#6:8 F#6:4"
+      "pattern": "E5:5 . B4 E5 D5:5 . B4 D5 C#5:11 . Eb5:4 E5:11 . B4 E5:3 F#5 R:2 D5 D5:11 . E5:11 . B4 E5:3 D5 . D5 E5 F#5:11 . G#5:11 . F#5 G#5:3 A5:2 . F#5 F#5:4 D5:2 . A5 A5:4 G#5:11 . F#5 G#5:3 A5:2 F#5 A5 D5:8 C#5:4 B3:6 E4:6 B3:4 D4:4 C#4:4 B3:4 A3:4 G#3 . G#3 A3 B3:5 . B3:2 E4 B3:3 D4:4 C4:4 B3:4 A3:4 B5:6 E5:6 B5:4 D5:4 C#5:4 B5:4 A5:4 G#5 . G#5 A5 B5:4 B5 . B5 C#5 D5:4 E5 . E5 F#5 G#5:8 F#5:4"
     },
     "bass": {
       "instrument": "triangle",
@@ -606,9 +606,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "G#4:2 G#3 G#3 G#3:2 R:2 F#4:2 F#3 F#3 F#3:2 R:2 E4:2 E3 E3 E3:2 R:2 F#4:2 F#4:2 F#4:2 F#4:2 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4 . A3:2 D4 F#4:3 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4 . A3:2 D4 F#4:3 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4:2 . D4 D4:4 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4:4 A3:4 R:16 R:16 R:12 G#4 E4:3 E4:2 E4:2 E4:2 E4:2 F#4:2 F#4:2 F#4:2 F#4:2 B4:2 B3 B3 B3:2 E4 A4 B4 . B4 . E4 G#4:3 A4:2 A3 A3 A3:2 D4 F#4 A4 . A4 . F#4 A4:3 G#3 . G#3 G#3 . E6 B5 G#5 F#3 . F#3 F#3 . D6 B5 F#5 E3 . E3 E3 . B5 G#5 E5 Eb3:2 R:3 B4 F#5 B5"
+      "pattern": "G#4:2 G#3 G#3 G#3:2 R:2 F#4:2 F#3 F#3 F#3:2 R:2 E4:2 E3 E3 E3:2 R:2 F#4:2 F#4:2 F#4:2 F#4:2 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4 . A3:2 D4 F#4:3 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4 . A3:2 D4 F#4:3 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4:2 . D4 D4:4 E4:2 E4:2 E4:2 E4:2 G#3 . E3 . G#3 B3:3 D4:2 D4:2 D4:2 D4:2 F#4:4 A3:4 R:16 R:16 R:12 G#4 E4:3 E4:2 E4:2 E4:2 E4:2 F#4:2 F#4:2 F#4:2 F#4:2 B4:2 B3 B3 B3:2 E4 A4 B4 . B4 . E4 G#4:3 A4:2 A3 A3 A3:2 D4 F#4 A4 . A4 . F#4 A4:3 G#3 . G#3 G#3 . E5 B4 G#5 F#3 . F#3 F#3 . D5 B4 F#5 E3 . E3 E3 . B4 G#5 E5 Eb3:2 R:3 B4 F#5 B4"
     },
     "perc": {
       "volume": 0.09,
@@ -625,24 +625,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:6 C#5 F4 G#4 C#5 F5 G#5 B4 F4 G#4 B4 F5 G#5 Bb4 C#4 F#4 Bb4 C#5 F#5 A5 F#5 A5 C#6 Eb6 F#6 C#5 F4 G#4 C#5 F5 G#5 B4 F4 G#4 B4 F5 G#5 Bb4 C#5 C#6 R:3 Eb6 Eb6 F6 F6 F#6 F#6 R:6 C#5 C#5 G#5 G#5 C#6 C#6 R:6 B4 B4 G#5 G#5 B5 B5 R:6 Bb4 Bb4 F#5 F#5 Bb5 Bb5 F#3:6 A3:6 G#3:12 R:6 G#3:6 Bb3:4 G#3:2 F#3:3 C#4 Eb4 F4 F#4:2 F4:2 Eb4:2 C#4:5 R:13 C#6:3 G#5 Bb5 C6 C#6:2 G#6 G#6 F6 F6 R:12 Eb6:3 Bb5 C6 C#6 Eb6:2 Bb6 Bb6 F#6 F#6 R:16 R:14 G#4:6 Bb4:6 C5:2 C#5:2 Eb5:2 G#3 C#4 F4 G#4 C#5 G#4 G#3 C#4 F4 G#4 C#5 G#5 A3 C#4 F4 A4 C#5 A4 A3 C#4 F4 A4 C#5 A5 Bb3 C#4 F4 Bb4 C#5 Bb4 Bb3 F4 Bb4 C#5 F5 Bb5 C4 Eb4 G#4 C5 Eb5 G#5 Eb6 C6 G#5 F#5 Eb5 C5 G#3 C#4 F4 G#4 C#5 G#4 G#3 C#4 F4 G#4 C#5 G#5 A3 C#4 F4 A4 C#5 A4 A3 C#4 F4 A4 C#5 A5 Bb3 C#4 F4 Bb4 C#5 Bb4 Bb3 F4 Bb4 C#5 F5 Bb5 C4 F4 G#4 C5 F5 G#5 F6 Eb6 C6 G#5 F5 C5 F#4 Bb4 C#5 F#5 Bb5 C#6 F#5 F#5 C#6 F#6 C#6 F#5 C#4 F4 G#4 C#5 F5 G#5 C#5 C#5 G#5 C#6 G#5 C#5 F#5:5 . Eb5:2 F5:2 F#5:2 F5:5 . G#3:5 R:11"
+      "pattern": "R:6 C#5 F4 G#4 C#5 F5 G#5 B4 F4 G#4 B4 F5 G#5 Bb4 C#4 F#4 Bb4 C#5 F#5 A5 F#5 A5 C#5 Eb5 F#5 C#5 F4 G#4 C#5 F5 G#5 B4 F4 G#4 B4 F5 G#5 Bb4 C#5 C#5 R:3 Eb5 Eb5 F5 F5 F#5 F#5 R:6 C#5 C#5 G#5 G#5 C#5 C#5 R:6 B4 B4 G#5 G#5 B5 B5 R:6 Bb4 Bb4 F#5 F#5 Bb5 Bb5 F#3:6 A3:6 G#3:12 R:6 G#3:6 Bb3:4 G#3:2 F#3:3 C#4 Eb4 F4 F#4:2 F4:2 Eb4:2 C#4:5 R:13 C#5:3 G#5 Bb5 C6 C#5:2 G#5 G#5 F5 F5 R:12 Eb5:3 Bb5 C6 C#5 Eb5:2 Bb5 Bb5 F#5 F#5 R:16 R:14 G#4:6 Bb4:6 C5:2 C#5:2 Eb5:2 G#3 C#4 F4 G#4 C#5 G#4 G#3 C#4 F4 G#4 C#5 G#5 A3 C#4 F4 A4 C#5 A4 A3 C#4 F4 A4 C#5 A5 Bb3 C#4 F4 Bb4 C#5 Bb4 Bb3 F4 Bb4 C#5 F5 Bb5 C4 Eb4 G#4 C5 Eb5 G#5 Eb5 C6 G#5 F#5 Eb5 C5 G#3 C#4 F4 G#4 C#5 G#4 G#3 C#4 F4 G#4 C#5 G#5 A3 C#4 F4 A4 C#5 A4 A3 C#4 F4 A4 C#5 A5 Bb3 C#4 F4 Bb4 C#5 Bb4 Bb3 F4 Bb4 C#5 F5 Bb5 C4 F4 G#4 C5 F5 G#5 F5 Eb5 C6 G#5 F5 C5 F#4 Bb4 C#5 F#5 Bb5 C#5 F#5 F#5 C#5 F#5 C#5 F#5 C#4 F4 G#4 C#5 F5 G#5 C#5 C#5 G#5 C#5 G#5 C#5 F#5:5 . Eb5:2 F5:2 F#5:2 F5:5 . G#3:5 R:11"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "C#5 C5 C#5 G#4 C#5 Eb5 F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 . G#5 F#5 F5 A4 C#5 Eb5 F5:3 F#5 F5 . F5:3 F#5 F5 . F#5:3 Bb4 C5 C#5 Eb5:2 F5:2 F#5:2 G#5:2 . G#5 F#5 . F5:3 C#5 F5 F#5 G#5:2 . G#5 Bb5 . G#5:3 F#5 F5 G#5 F#5:3 F5 Eb5 F5 F#5:3 Bb5 C6 Bb5 C#6:2 C6:2 Bb5:2 C#6:2 Eb6:2 C#6:2 F6:16 R:8 Bb5 C6 C#6 C6 C#6 . Bb5 C6 C#6 C6 C#6 F6 F#6:2 F6:2 Eb6:2 C#6:5 . C4:3 G#3 Bb3 C4 Eb4:3 C4 C#4 Eb4 F4:10 R:2 F4:3 D4 Eb4 F4 G#4:3 F4 F#4 G#4 F#4:10 R:2 Bb5:2 . Bb5 C6 Bb5 G#5:2 . F5 Eb5 F5 F#5:2 . F5 Eb5 F#5 F5 . F#5 . G#5:2 Bb5:2 . Bb5 C6 Bb5 G#5:2 . F5 F#5 G#5 Bb5:2 C6:2 C#6:2 C6:6 F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 Eb5 C#5:2 F5:2 G#5:2 Bb5:3 A5 Bb5 C6 C#6:2 Eb6:2 C#6:2 C6:3 Bb5 C6:2 G#5:5 . F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 Eb5 C#5:2 F5:2 G#5:2 Bb5:3 A5 Bb5 C6 C#6:2 Eb6:2 F6:2 Eb6:3 F6 Eb6 Bb5 C6:5 . C#6:9 Eb6 C#6 Eb6 C#6:9 Eb6 C#6 Eb6 C#6:2 C6:2 C#6:2 Eb6:2 F6:2 F#6:2 F6:5 . C#6:5 R:11"
+      "pattern": "C#5 C5 C#5 G#4 C#5 Eb5 F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 . G#5 F#5 F5 A4 C#5 Eb5 F5:3 F#5 F5 . F5:3 F#5 F5 . F#5:3 Bb4 C5 C#5 Eb5:2 F5:2 F#5:2 G#5:2 . G#5 F#5 . F5:3 C#5 F5 F#5 G#5:2 . G#5 Bb5 . G#5:3 F#5 F5 G#5 F#5:3 F5 Eb5 F5 F#5:3 Bb5 C6 Bb5 C#5:2 C6:2 Bb5:2 C#5:2 Eb5:2 C#5:2 F5:16 R:8 Bb5 C6 C#5 C6 C#5 . Bb5 C6 C#5 C6 C#5 F5 F#5:2 F5:2 Eb5:2 C#5:5 . C4:3 G#3 Bb3 C4 Eb4:3 C4 C#4 Eb4 F4:10 R:2 F4:3 D4 Eb4 F4 G#4:3 F4 F#4 G#4 F#4:10 R:2 Bb5:2 . Bb5 C6 Bb5 G#5:2 . F5 Eb5 F5 F#5:2 . F5 Eb5 F#5 F5 . F#5 . G#5:2 Bb5:2 . Bb5 C6 Bb5 G#5:2 . F5 F#5 G#5 Bb5:2 C6:2 C#5:2 C6:6 F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 Eb5 C#5:2 F5:2 G#5:2 Bb5:3 A5 Bb5 C6 C#5:2 Eb5:2 C#5:2 C6:3 Bb5 C6:2 G#5:5 . F5:3 F#5 F5 . F5:3 F#5 F5 . F5:3 F#5 F5 Eb5 C#5:2 F5:2 G#5:2 Bb5:3 A5 Bb5 C6 C#5:2 Eb5:2 F5:2 Eb5:3 F5 Eb5 Bb5 C6:5 . C#5:9 Eb5 C#5 Eb5 C#5:9 Eb5 C#5 Eb5 C#5:2 C6:2 C#5:2 Eb5:2 F5:2 F#5:2 F5:5 . C#5:5 R:11"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:6 C#2:4 C#2 . B1:6 Bb1:4 Bb1 . A1:4 F#1:2 C#2:4 C#2 . B1:6 Bb1:5 . F#1:6 C#2:4 G#1 . C#2:6 B1:4 G#1 . B1:6 Bb1:4 F#1 . Bb1:2 C2:2 C#2:2 A2:4 G#2:2 F#2:4 C#2:2 C#2:4 G#1 . C#2:6 B1:4 G#1 . B1:6 Bb1:4 F#1 . Bb1:4 G#1:2 F#2:2 F2:2 Eb2:2 C#2:3 C#3 C3 Bb2 G#2:8 R:2 G#2:2 C#3:5 . C#3:2 G#2:2 C#3:2 D3:8 R:2 G#2:2 Eb3:11 . F#3:5 . F3:5 . Eb3:5 . C#3:5 . F#3:5 . F3:5 . Eb3:5 . G#1:2 Bb1:2 C2:2 C#2:4 C#2 . C#2:6 C#2:4 C#2 . C#2:6 Bb1:4 Bb1 . Bb1:6 G#1:4 G#1 . G#1:2 Bb1:2 C2:2 C#2:4 R:2 G#1:4 R:2 C#2:4 C#2:2 A1:4 R:2 Bb1:4 R:2 F1:6 F2:4 F2:2 G#2:2 F#2:2 F2:2 F#2:4 F#2:2 F#2:6 C#2:4 C#2:2 C#2:6 F#2:5 . F#2:2 G#2:2 A2:2 G#2:5 . C#2:5 R:11"
+      "pattern": "R:6 C#2:4 C#2 . B1:6 Bb1:4 Bb1 . A1:4 F#2:2 C#2:4 C#2 . B1:6 Bb1:5 . F#2:6 C#2:4 G#1 . C#2:6 B1:4 G#1 . B1:6 Bb1:4 F#2 . Bb1:2 C2:2 C#2:2 A2:4 G#2:2 F#2:4 C#2:2 C#2:4 G#1 . C#2:6 B1:4 G#1 . B1:6 Bb1:4 F#2 . Bb1:4 G#1:2 F#2:2 F2:2 Eb2:2 C#2:3 C#3 C3 Bb2 G#2:8 R:2 G#2:2 C#3:5 . C#3:2 G#2:2 C#3:2 D3:8 R:2 G#2:2 Eb3:11 . F#3:5 . F3:5 . Eb3:5 . C#3:5 . F#3:5 . F3:5 . Eb3:5 . G#1:2 Bb1:2 C2:2 C#2:4 C#2 . C#2:6 C#2:4 C#2 . C#2:6 Bb1:4 Bb1 . Bb1:6 G#1:4 G#1 . G#1:2 Bb1:2 C2:2 C#2:4 R:2 G#1:4 R:2 C#2:4 C#2:2 A1:4 R:2 Bb1:4 R:2 F2:6 F2:4 F2:2 G#2:2 F#2:2 F2:2 F#2:4 F#2:2 F#2:6 C#2:4 C#2:2 C#2:6 F#2:5 . F#2:2 G#2:2 A2:2 G#2:5 . C#2:5 R:11"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:6 F4:4 G#4 . C#4:2 C#4:2 C#4:2 C#4:4 F#4 . A3:4 F#4:2 F4:4 G#4 . C#4:2 C#4:2 C#4:2 C#4:5 . F#4:2 G#4:2 A4:2 G#4:2 F4 . C#4:2 G#4:4 F4:2 G#4:2 F4 . B3:2 G#4:4 F4:2 F#4:2 C#4 . Bb3:2 F#4:4 G#4:2 A4:2 G#4 . C#4:2 F#3 . C#4 . C#5 . F5 . G#4 . F5 . C#6 . G#5 . C#5 . G#4 . G#4 . F5 . B5 . G#5 . B4 . B3 . F#4 . F#5 . C#6 . Bb5 . C#5 . A4:2 G#4:2 F#4:2 F4:5 . G#4:2 G#4:2 G#4:2 Eb5:2 Eb5:2 Eb5:2 G#4:4 C#5 . F5:2 F5:2 F5:2 G#4:2 G#4:2 G#4:2 D5:2 D5:2 D5:2 Bb4:4 Eb5 . F#5:2 F#5:2 F#5:2 R:16 R:8 Bb4:2 Bb4:2 Bb4:2 G#4:2 G#4:2 G#4:2 F#4:2 F#4:2 F#4:2 G#3:2 Bb3:2 C4:2 C#4:2 F4 . C#4 . C#4:2 C#4 . C#4 . C#4:2 F4 . C#4 . C#4:2 C#4 . C#4 . F4:2 Bb4 . F4 . F4:2 Bb4 . C#4 . Eb4:2 F4:2 G#4:2 C5:2 Bb4:2 G#4:2 G#3:4 G#3 . G#3:2 G#3:2 G#3:2 A3:4 A3 . A3:2 A3:2 A3:2 C#4:4 C#4 . Bb3:2 C4:2 C#4:2 Eb4:4 C#4 . C4:2 C4:2 C4:2 C#4:2 Bb4 . Bb4 . C#4:2 Bb4 . Bb4 . F4:2 G#4 . G#4 . F4:2 G#4 . G#4 . A4:2 A4:2 A4:2 A3:2 A3:2 A3:2 G#4:2 G#4:2 G#4:2 C#4:2 C#4:2 C#4:2 R:10"
+      "pattern": "R:6 F4:4 G#4 . C#4:2 C#4:2 C#4:2 C#4:4 F#4 . A3:4 F#4:2 F4:4 G#4 . C#4:2 C#4:2 C#4:2 C#4:5 . F#4:2 G#4:2 A4:2 G#4:2 F4 . C#4:2 G#4:4 F4:2 G#4:2 F4 . B3:2 G#4:4 F4:2 F#4:2 C#4 . Bb3:2 F#4:4 G#4:2 A4:2 G#4 . C#4:2 F#3 . C#4 . C#5 . F5 . G#4 . F5 . C#5 . G#5 . C#5 . G#4 . G#4 . F5 . B4 . G#5 . B4 . B3 . F#4 . F#5 . C#5 . Bb4 . C#5 . A4:2 G#4:2 F#4:2 F4:5 . G#4:2 G#4:2 G#4:2 Eb5:2 Eb5:2 Eb5:2 G#4:4 C#5 . F5:2 F5:2 F5:2 G#4:2 G#4:2 G#4:2 D5:2 D5:2 D5:2 Bb4:4 Eb5 . F#5:2 F#5:2 F#5:2 R:16 R:8 Bb4:2 Bb4:2 Bb4:2 G#4:2 G#4:2 G#4:2 F#4:2 F#4:2 F#4:2 G#3:2 Bb3:2 C4:2 C#4:2 F4 . C#4 . C#4:2 C#4 . C#4 . C#4:2 F4 . C#4 . C#4:2 C#4 . C#4 . F4:2 Bb4 . F4 . F4:2 Bb4 . C#4 . Eb4:2 F4:2 G#4:2 C5:2 Bb4:2 G#4:2 G#3:4 G#3 . G#3:2 G#3:2 G#3:2 A3:4 A3 . A3:2 A3:2 A3:2 C#4:4 C#4 . Bb3:2 C4:2 C#4:2 Eb4:4 C#4 . C4:2 C4:2 C4:2 C#4:2 Bb4 . Bb4 . C#4:2 Bb4 . Bb4 . F4:2 G#4 . G#4 . F4:2 G#4 . G#4 . A4:2 A4:2 A4:2 A3:2 A3:2 A3:2 G#4:2 G#4:2 G#4:2 C#4:2 C#4:2 C#4:2 R:10"
     }
   },
   "wild_battle": {
@@ -655,13 +655,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "C6 B5 Bb5 A5 Bb5 A5 G#5 G5 G#5 G5 F#5 F5 F#5 F5 E5 Eb5 E5 Eb5 D5 C#5 D5 C#5 C5 B4 C5 B4 Bb4 A4 Bb4 A4 G#4 G4 G4:2 R:4 C4:2 R:4 G4:2 R:2 G#4:2 R:4 F4:2 R:4 G#4:2 R:2 G4:2 R:4 C4:2 R:4 G4:2 R:2 G#4:2 R:4 Bb4:2 R:4 B4:4 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 G#5:2 R:2 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 Bb5:2 R:4 B5:4 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4 F4:2 E4:2 F4:2 G4:4 E4:2 C4:2 E4:2 F4:8 Bb4:8 D5:6 F5:4 F5:2 E5:2 C5:2 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4 C4:2 D4:2 E4:2 F4:4 G4:2 A4:2 F4:2 F4:8 Bb4:8 D5:6 F5:4 E5:2 D5:2 B4:2 C5:6 G4:6 E4:4 E5:6 D5:6 C5:4 Bb4:6 F4:6 D4:4 D5:6 C5:6 Bb4:4 C5:6 G4:6 E4:4 E5:16 C5:12 G4:4 E5:10 E5:2 F5:2 R:2 Bb4:8 D5:8 Bb4:4 C5:4 D5:4 B4:4 C5:12 G4:4 E5:10 E5:2 G5:2 R:2 G#5:10 C#5:2 G5:2 R:2 G#5:4 G5:4 F5:4 C#5:4 C5:10 R:14 E5:8 G3:2 R:4 C3:2 R:4 G3:2 R:2 G#3:2 R:4 F3:2 R:4 G#3:2 R:2 G3:2 R:4 C3:2 R:4 G3:2 R:2 G#3:2 R:4 F3:2 R:4 B3:4 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 G#5:2 R:2 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 B5:4 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4"
+      "pattern": "C6 B5 Bb5 A5 Bb5 A5 G#5 G5 G#5 G5 F#5 F5 F#5 F5 E5 Eb5 E5 Eb5 D5 C#5 D5 C#5 C5 B4 C5 B4 Bb4 A4 Bb4 A4 G#4 G4 G4:2 R:4 C4:2 R:4 G4:2 R:2 G#4:2 R:4 F4:2 R:4 G#4:2 R:2 G4:2 R:4 C4:2 R:4 G4:2 R:2 G#4:2 R:4 Bb4:2 R:4 B4:4 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 G#5:2 R:2 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 Bb5:2 R:4 B5:4 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4 F4:2 E4:2 F4:2 G4:4 E4:2 C4:2 E4:2 F4:8 Bb4:8 D5:6 F5:4 F5:2 E5:2 C5:2 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4 C4:2 D4:2 E4:2 F4:4 G4:2 A4:2 F4:2 F4:8 Bb4:8 D5:6 F5:4 E5:2 D5:2 B4:2 C5:6 G4:6 E4:4 E5:6 D5:6 C5:4 Bb4:6 F4:6 D4:4 D5:6 C5:6 Bb4:4 C5:6 G4:6 E4:4 E5:16 C5:12 G4:4 E5:10 E5:2 F5:2 R:2 Bb4:8 D5:8 Bb4:4 C5:4 D5:4 B4:4 C5:12 G4:4 E5:10 E5:2 G5:2 R:2 G#5:10 C#5:2 G5:2 R:2 G#5:4 G5:4 F5:4 C#5:4 C5:10 R:14 E5:8 G3:2 R:4 C4:2 R:4 G3:2 R:2 G#3:2 R:4 F3:2 R:4 G#3:2 R:2 G3:2 R:4 C4:2 R:4 G3:2 R:2 G#3:2 R:4 F3:2 R:4 B3:4 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 G#5:2 R:2 G5:2 R:4 C5:2 R:4 G5:2 R:2 G#5:2 R:4 F5:2 R:4 B5:4 C4:2 D4:2 E4:2 F4:4 G4:2 E4:4"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:6 G3:2 R:4 C4:2 R:2 C#4:2 R:4 G#3:2 R:4 C#4:2 R:2 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 G#3:2 R:4 F4:4 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 G#4:2 R:4 C#5:2 R:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 G3:2 R:2 G3:6 R:2 G3:2 R:2 G3:2 R:2 G3:6 R:2 G3:2 R:2 Bb3:2 R:2 Bb3:6 R:2 Bb3:2 R:2 Bb3:2 R:2 A3:6 R:2 F3:4 G3:2 R:2 G3:6 R:2 G3:2 R:2 G3:2 R:2 G3:6 R:2 A3:2 R:2 Bb3:2 R:2 Bb3:4 R:4 D4:4 R:4 F4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:10 E3:12 C3:4 G3:10 R:2 C5:2 R:2 D5:8 F5:8 F5:4 E5:4 F6:4 D6:4 E6:8 R:16 R:2 C5:2 E5:2 R:2 F5:10 R:16 R:16 R:16 R:6 C5:6 G4:6 C5:4 C#5:4 C5:4 Bb4:4 C#5:4 C5:6 G4:6 C5:4 E5:6 C5:4 C#5:2 B4:4 C5:2 G4:2 C5:2 C#5:4 C5:2 Bb4:2 C#5:2 C5:2 G4:2 C5:2 E5:4 C5:2 C#5:2 B4:2 C5:2 G4:2 C5:2 C#5:4 C5:2 Bb4:2 C#5:2 C5:2 G4:2 C5:2 F5:4 C5:2 C#5:2 B4:2 G3:2 R:2 G3:6 R:2 G3:2 R:2"
+      "pattern": "R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:6 G3:2 R:4 C4:2 R:2 C#4:2 R:4 G#3:2 R:4 C#4:2 R:2 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 G#3:2 R:4 F4:4 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 G#4:2 R:4 C#5:2 R:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 G3:2 R:2 G3:6 R:2 G3:2 R:2 G3:2 R:2 G3:6 R:2 G3:2 R:2 Bb3:2 R:2 Bb3:6 R:2 Bb3:2 R:2 Bb3:2 R:2 A3:6 R:2 F3:4 G3:2 R:2 G3:6 R:2 G3:2 R:2 G3:2 R:2 G3:6 R:2 A3:2 R:2 Bb3:2 R:2 Bb3:4 R:4 D4:4 R:4 F4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:10 E3:12 C3:4 G3:10 R:2 C5:2 R:2 D5:8 F5:8 F5:4 E5:4 F5:4 D5:4 E5:8 R:16 R:2 C5:2 E5:2 R:2 F5:10 R:16 R:16 R:16 R:6 C5:6 G4:6 C5:4 C#5:4 C5:4 Bb4:4 C#5:4 C5:6 G4:6 C5:4 E5:6 C5:4 C#5:2 B4:4 C5:2 G4:2 C5:2 C#5:4 C5:2 Bb4:2 C#5:2 C5:2 G4:2 C5:2 E5:4 C5:2 C#5:2 B4:2 C5:2 G4:2 C5:2 C#5:4 C5:2 Bb4:2 C#5:2 C5:2 G4:2 C5:2 F5:4 C5:2 C#5:2 B4:2 G3:2 R:2 G3:6 R:2 G3:2 R:2"
     },
     "bass": {
       "instrument": "triangle",
@@ -670,9 +670,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 C6:2 R:4 G5:2 R:4 C6:2 R:2 C#6:2 R:4 Eb6:2 R:4 C#6:2 R:2 C6:2 R:4 G5:2 R:4 C6:2 R:2 C#6:2 R:4 Eb6:2 R:4 F6:4 C5:6 D5:6 G5:4 F5:2 E5:2 D5:2 C5:2 E5:2 D5:2 C5:2 G4:2 Bb4:8 D5:8 F5:6 A5:4 A5:2 G5:2 E5:2 C5:6 D5:6 G5:4 F5:2 E5:2 D5:2 F5:4 E5:2 D5:2 C5:2 Bb4:8 D5:8 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:12 C5:4 G5:16 D5:12 Bb4:4 F5:16 E5:12 C5:4 G5:16 R:16 R:10 G5:2 A5:2 R:2 Bb5:16 Bb5:4 A5:4 G5:4 F5:4 E5:12 C5:4 G5:10 G5:2 C6:2 R:2 C#6:14 C6:2 C#6:4 C6:4 Bb5:4 G#5:2 Bb5:2 G#5:10 Bb5:2 G#5:2 F5:2 G5:8 C6:8 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 Eb4:2 R:4 C#4:2 R:2 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 Eb4:2 R:4 F4:4 C6:2 R:4 G5:2 R:4 C6:2 R:2 C#6:2 R:4 Eb6:2 R:4 C#6:2 R:2 C6:2 R:4 G5:2 R:4 C6:2 R:2 C#6:2 R:4 Eb6:2 R:4 F6:4 C5:6 D5:6 G5:4"
+      "pattern": "G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 R:4 G4:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 C5:2 R:4 G5:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 R:4 G5:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 C5:6 D5:6 G5:4 F5:2 E5:2 D5:2 C5:2 E5:2 D5:2 C5:2 G4:2 Bb4:8 D5:8 F5:6 A5:4 A5:2 G5:2 E5:2 C5:6 D5:6 G5:4 F5:2 E5:2 D5:2 F5:4 E5:2 D5:2 C5:2 Bb4:8 D5:8 F5:6 Bb4:4 A5:2 G5:2 F5:2 E5:12 C5:4 G5:16 D5:12 Bb4:4 F5:16 E5:12 C5:4 G5:16 R:16 R:10 G5:2 A5:2 R:2 Bb4:16 Bb4:4 A5:4 G5:4 F5:4 E5:12 C5:4 G5:10 G5:2 C5:2 R:2 C#5:14 C5:2 C#5:4 C5:4 Bb4:4 G#5:2 Bb4:2 G#5:10 Bb4:2 G#5:2 F5:2 G5:8 C5:8 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 Eb4:2 R:4 C#4:2 R:2 C4:2 R:4 G3:2 R:4 C4:2 R:2 C#4:2 R:4 Eb4:2 R:4 F4:4 C5:2 R:4 G5:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 R:4 G5:2 R:4 C5:2 R:2 C#5:2 R:4 Eb5:2 R:4 F5:4 C5:6 D5:6 G5:4"
     },
     "perc": {
       "volume": 0.09,
@@ -689,7 +689,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 G6 F#6 G6:2 C5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 C#5:2 R:2 Eb5:2 R:4 G#4:4 C5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 C#5:2 R:2 Eb5:2 R:4 G#5:4 C6:2 R:4 Eb6:2 R:4 C#6:2 R:2 C6:2 C#6:2 R:2 Eb6:2 R:4 C#6:4 C6:2 R:4 Eb6:2 R:4 C#6:2 R:2 C6:2 C#6:2 R:2 Eb6:2 R:4 G6:4 C5:8 Bb4:8 D5:6 G4:4 G4:2 D5:2 G5:2 G#5:12 G#5:2 G5:2 F5:8 C#5:8 C5:8 Bb4:7 C5 D5:6 G4:4 G4:2 D5:2 G5:2 G#5:12 G#5:2 G5:2 Bb5:6 G#5:4 G5:2 F5:2 G#5:2 G5:10 F5:2 G5:2 F5:2 E5:15 . Bb3:8 D4:8 F4:6 Bb4:4 A4:2 G4:2 F4:2 E4:12 C4:4 G4:16 Bb3:8 D4:8 F4:6 Bb4:4 F4:2 Bb4:2 D5:2 E5:12 G5:4 C6:15 . C5:6 G4:6 C5:2 E5:2 F5:6 Bb4:4 D5:6 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:8 C5:8 C5:6 G5:6 F5:2 E5:2 D5:6 Bb5:10 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:6 C5:10 C6:6 G5:6 C6:2 E6:2 F6:6 Bb5:4 D6:6 F6:6 Bb6:4 A6:2 G6:2 F6:2 E6:6 C6:6 G6:4 C7:6 C#7:6 C5:4 G6:6 G#6:6 C#5:4 C6:6 C#6:6 C4:4 G5:6 G#5:6 C#4:4 C4:16 C3:14 C4:2 C#4:16 C#3:14 C#4:2"
+      "pattern": "G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 G5 F#5 G5:2 C5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 C#5:2 R:2 Eb5:2 R:4 G#4:4 C5:2 R:4 Eb5:2 R:4 C#5:2 R:2 C5:2 C#5:2 R:2 Eb5:2 R:4 G#5:4 C6:2 R:4 Eb5:2 R:4 C#5:2 R:2 C6:2 C#5:2 R:2 Eb5:2 R:4 C#5:4 C6:2 R:4 Eb5:2 R:4 C#5:2 R:2 C6:2 C#5:2 R:2 Eb5:2 R:4 G5:4 C5:8 Bb4:8 D5:6 G4:4 G4:2 D5:2 G5:2 G#5:12 G#5:2 G5:2 F5:8 C#5:8 C5:8 Bb4:7 C5 D5:6 G4:4 G4:2 D5:2 G5:2 G#5:12 G#5:2 G5:2 Bb5:6 G#5:4 G5:2 F5:2 G#5:2 G5:10 F5:2 G5:2 F5:2 E5:15 . Bb3:8 D4:8 F4:6 Bb4:4 A4:2 G4:2 F4:2 E4:12 C4:4 G4:16 Bb3:8 D4:8 F4:6 Bb4:4 F4:2 Bb4:2 D5:2 E5:12 G5:4 C6:15 . C5:6 G4:6 C5:2 E5:2 F5:6 Bb4:4 D5:6 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:8 C5:8 C5:6 G5:6 F5:2 E5:2 D5:6 Bb5:10 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:6 C5:10 C6:6 G5:6 C6:2 E5:2 F5:6 Bb5:4 D5:6 F5:6 Bb5:4 A5:2 G5:2 F5:2 E5:6 C6:6 G5:4 C6:6 C#5:6 C5:4 G5:6 G#5:6 C#5:4 C6:6 C#5:6 C4:4 G5:6 G#5:6 C#4:4 C4:16 C4:14 C4:2 C#4:16 C#4:14 C#4:2"
     },
     "pulse2": {
       "instrument": "pulse12",
@@ -704,9 +704,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "G4 . C4 C5 G4 . C4 C5 G4 . C4 C5 G4 . C4 C5 F4 . Bb3 Bb4 F4 . Bb3 Bb4 F4 . Bb3 Bb4 F4 . Bb3 F#5 R:16 R:16 R:16 R:16 G5:2 R:4 Bb5:2 R:4 G#5:2 R:2 G5:2 G#5:2 R:2 Bb5:2 R:4 G#5:4 G5:2 R:4 Bb5:2 R:4 G#5:2 R:2 G5:2 G#5:2 R:2 Bb5:2 R:4 C#6:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 C4:16 G3:8 Bb3:8 D4:6 F4:4 Bb3:2 D4:2 F4:2 G4:12 E5:4 G5:15 R:16 R:16 R:16 R:11 G3 . G3 . G3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . F3 . F3 . F3 . F3:4 F3 . F3 . F3 . Bb3 . Bb3 . Bb3 . Bb3:4 Bb3 . Bb3 . Bb3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . F3 . F3 . F3 . F3:4 F3 . F3 . F3 . Bb3 . Bb3 . Bb3 . Bb3:4 Bb3 . Bb3 . Bb3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . C5:6 C#5:6 C3:4 G4:6 G#4:6 C#3:4 C4:6 C#4:6 C2:4 G3:6 G#3:6 C#2:4 R:16 R:16 R:16 R:16"
+      "pattern": "G4 . C4 C5 G4 . C4 C5 G4 . C4 C5 G4 . C4 C5 F4 . Bb3 Bb4 F4 . Bb3 Bb4 F4 . Bb3 Bb4 F4 . Bb3 F#5 R:16 R:16 R:16 R:16 G5:2 R:4 Bb4:2 R:4 G#5:2 R:2 G5:2 G#5:2 R:2 Bb4:2 R:4 G#5:4 G5:2 R:4 Bb4:2 R:4 G#5:2 R:2 G5:2 G#5:2 R:2 Bb4:2 R:4 C#5:4 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 C4:16 G3:8 Bb3:8 D4:6 F4:4 Bb3:2 D4:2 F4:2 G4:12 E5:4 G5:15 R:16 R:16 R:16 R:11 G3 . G3 . G3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . F3 . F3 . F3 . F3:4 F3 . F3 . F3 . Bb3 . Bb3 . Bb3 . Bb3:4 Bb3 . Bb3 . Bb3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . F3 . F3 . F3 . F3:4 F3 . F3 . F3 . Bb3 . Bb3 . Bb3 . Bb3:4 Bb3 . Bb3 . Bb3 . G3 . G3 . G3 . G3:4 G3 . G3 . G3 . C5:6 C#5:6 C3:4 G4:6 G#4:6 C#3:4 C4:6 C#4:6 C3:4 G3:6 G#3:6 C#3:4 R:16 R:16 R:16 R:16"
     },
     "perc": {
       "volume": 0.09,
@@ -723,13 +723,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:4 G3 G#3 A3 Bb3 B3 C4 C#4 D4 C3 C#3 D3 Eb3 E3 F3 F#3 G3 G#3 A3 Bb3 B3 C4 C#4 D4 Eb4 E4 F4 F#4 G4 R:16 R:16 R:16 R:16 C4:8 C3:8 G3:8 C#3:8 C4:8 C3:8 C#4:8 Eb3:8 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 F5:8 E5:8 F5:4 E5:4 A5:4 D6:4 C6:12 A5:4 G5:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:10 C5:2 G5:2 R:2 F5:8 E5:8 F5:4 E5:4 A5:4 D6:4 C6:12 E5:4 C6:15 R:16 R:16 R:16 . C2:12 C2:2 Bb1:2 C#2:16 Eb2:16 C2:16 R:12 C2:2 Bb1:2 C#2:16 Eb2:16 C2:16 G3:12 G3:2 F3:2 G#3:16 Bb3:16"
+      "pattern": "R:4 G3 G#3 A3 Bb3 B3 C4 C#4 D4 C4 C#4 D3 Eb3 E3 F3 F#3 G3 G#3 A3 Bb3 B3 C4 C#4 D4 Eb4 E4 F4 F#4 G4 C4:2 C4:2 C4:2 C4:2 C4:2 C4:2 C4:2 C4:2 G3:2 G3:2 G3:2 G3:2 C#4:2 C#4:2 C#4:2 C#4:2 C4:2 C4:2 C4:2 C4:2 G4:2 G4:2 G4:2 G4:2 C5:2 C5:2 C5:2 C5:2 C#4:2 C#4:2 C#4:2 C#4:2 C4:8 C4:8 G3:8 C#4:8 C4:8 C4:8 C#4:8 Eb3:8 E5:2 R:4 F5:2 R:4 G5:2 R:12 G5:2 Bb5:2 D5:2 E5:6 C6:6 D5:2 E5:2 F5:2 E5:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 E4:2 C4:2 G3:2 F5:8 E5:8 F5:4 E5:4 A5:4 D5:4 C6:12 A5:4 G5:16 C6:2 G5:2 C6:2 F5:4 E5:2 D5:2 C6:2 Bb5:2 F5:2 Bb5:2 D5:4 C6:2 Bb5:2 D5:2 E5:6 C6:6 D5:2 E5:2 F5:2 E5:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 C5:2 G5:2 R:2 F5:8 E5:8 F5:4 E5:4 A5:4 D5:4 C6:12 E5:4 C6:15 . G4:6 F4:6 G4:4 A4:6 F4:6 A4:4 G4:16 C4:12 C4:2 Bb3:2 C#4:16 Eb4:16 C4:16 R:12 C4:2 Bb3:2 C#4:16 Eb4:16 C4:16 G3:12 G3:2 F3:2 G#3:16 Bb3:16"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:2 C7 . B6 . C7 R:3 C7 R:3 C7 R:3 C7 . B6 . C7 R:3 C7 R:3 C7 . C4:2 C4:2 C4:2 C4:2 C3:2 C3:2 C3:2 C3:2 G3:2 G3:2 G3:2 G3:2 C#3:2 C#3:2 C#3:2 C#3:2 C4:2 C4:2 C4:2 C4:2 G4:2 G4:2 G4:2 G4:2 C5:2 C5:2 C5:2 C5:2 C#4:2 C#4:2 C#4:2 C#4:2 G5:2 R:4 G#5:2 R:4 G4:2 R:2 E5:2 R:4 F5:2 R:4 G4:4 G5:2 R:4 G#5:2 R:4 C5:4 G5:2 R:4 G#5:2 R:4 G#5:4 E5:2 R:4 F5:2 R:4 G5:2 R:12 G5:2 Bb5:2 D6:2 E6:6 C6:6 D6:2 E6:2 F6:2 E6:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 E4:2 C4:2 G3:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C6:2 G5:2 C6:2 F6:4 E6:2 D6:2 C6:2 Bb5:2 F5:2 Bb5:2 D6:4 C6:2 Bb5:2 D6:2 E6:6 C6:6 D6:2 E6:2 F6:2 E6:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 E4:2 C4:2 G3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 R:16 R:16 R:16 C3:12 C3:2 Bb2:2 C#3:16 Eb3:16 C3:16 R:12 C3:2 Bb2:2 C#3:16 Eb3:16 C3:16 R:12 C3:2 Bb2:2 C#3:16 Eb3:16"
+      "pattern": "R:2 C6 . B5 . C6 R:3 C6 R:3 C6 R:3 C6 . B5 . C6 R:3 C6 R:3 C6 . C4:2 C4:2 C4:2 C4:2 C3:2 C3:2 C3:2 C3:2 G3:2 G3:2 G3:2 G3:2 C#3:2 C#3:2 C#3:2 C#3:2 C4:2 C4:2 C4:2 C4:2 G4:2 G4:2 G4:2 G4:2 C5:2 C5:2 C5:2 C5:2 C#4:2 C#4:2 C#4:2 C#4:2 G5:2 R:4 G#5:2 R:4 G4:2 R:2 E5:2 R:4 F5:2 R:4 G4:4 G5:2 R:4 G#5:2 R:4 C5:4 G5:2 R:4 G#5:2 R:4 G#5:4 E5:2 R:4 F5:2 R:4 G5:2 R:12 G5:2 Bb5:2 D5:2 E5:6 C6:6 D5:2 E5:2 F5:2 E5:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 E4:2 C4:2 G3:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C6:2 G5:2 C6:2 F5:4 E5:2 D5:2 C6:2 Bb5:2 F5:2 Bb5:2 D5:4 C6:2 Bb5:2 D5:2 E5:6 C6:6 D5:2 E5:2 F5:2 E5:2 R:2 C6:10 Bb4:8 A4:8 G4:4 A4:4 G4:4 F4:4 E4:12 C4:4 G4:10 E4:2 C4:2 G3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 F3:2 Bb3:2 D4:2 F4:2 A4:2 F4:2 D4:2 Bb3:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 G3:2 C4:2 E4:2 G4:2 C5:2 G4:2 E4:2 C4:2 R:16 R:16 R:16 C3:12 C3:2 Bb3:2 C#3:16 Eb3:16 C3:16 R:12 C3:2 Bb3:2 C#3:16 Eb3:16 C3:16 R:12 C3:2 Bb3:2 C#3:16 Eb3:16"
     },
     "bass": {
       "instrument": "triangle",
@@ -738,9 +738,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "C6 B5 Bb5 A5 G#5 G5 F#5 F5 G#5 G5 F#5 F5 E5 Eb5 D5 C#5 E5 Eb5 D5 C#5 C5 B4 Bb4 A4 C5 B4 Bb4 A4 Bb4 A4 Bb4 B4 G4:2 R:4 G#4:2 R:4 G3:2 R:2 E4:2 R:4 F4:2 R:4 Bb3:4 G4:2 R:4 G#4:2 R:4 G3:2 R:2 E4:2 R:4 F4:2 R:4 G#4:4 C5:8 C4:8 G4:8 C#4:8 C5:8 C4:8 C#5:8 Eb4:4 C#5:4 G4:8 F4:7 G#4 G4:6 C4:2 R:2 C4:2 D4:2 F4:2 G4:6 C5:6 Bb4:2 A4:2 Bb4:2 C5:2 R:2 G4:10 D5:8 C5:8 Bb4:4 C5:4 Bb4:4 A4:4 G4:12 E4:4 C5:15 . D5:8 C5:8 Bb4:8 D5:8 E5:12 D5:4 C5:15 . C4:6 F4:6 E4:4 F4:6 C4:2 R:2 C4:2 D4:2 F4:2 G4:6 C4:6 Bb4:2 A4:2 Bb4:2 C5:2 R:2 G4:10 D5:8 C5:8 Bb4:4 C5:4 Bb4:4 A4:4 G4:12 E4:4 C5:9 . G4:2 C5:2 R:2 D5:8 C5:8 Bb4:8 D5:8 E5:12 C5:4 G5:15 . G4:6 F4:6 G4:4 A4:6 F4:6 A4:4 G4:16 R:16 R:16 R:16 C4:16 R:12 C4:2 Bb3:2 C#4:16 Eb4:16 C4:16 R:12 C4:2 Bb3:2 C#4:16 Eb4:16"
+      "pattern": "C5 B4 Bb4 A5 G#5 G5 F#5 F5 G#5 G5 F#5 F5 E5 Eb5 D5 C#5 E5 Eb5 D5 C#5 C5 B4 Bb4 A4 C5 B4 Bb4 A4 Bb4 A4 Bb4 B4 G4:2 R:4 G#4:2 R:4 G3:2 R:2 E4:2 R:4 F4:2 R:4 Bb3:4 G4:2 R:4 G#4:2 R:4 G3:2 R:2 E4:2 R:4 F4:2 R:4 G#4:4 C5:8 C4:8 G4:8 C#4:8 C5:8 C4:8 C#5:8 Eb4:4 C#5:4 G4:8 F4:7 G#4 G4:6 C4:2 R:2 C4:2 D4:2 F4:2 G4:6 C5:6 Bb4:2 A4:2 Bb4:2 C5:2 R:2 G4:10 D5:8 C5:8 Bb4:4 C5:4 Bb4:4 A4:4 G4:12 E4:4 C5:15 . D5:8 C5:8 Bb4:8 D5:8 E5:12 D5:4 C5:15 . C4:6 F4:6 E4:4 F4:6 C4:2 R:2 C4:2 D4:2 F4:2 G4:6 C4:6 Bb4:2 A4:2 Bb4:2 C5:2 R:2 G4:10 D5:8 C5:8 Bb4:4 C5:4 Bb4:4 A4:4 G4:12 E4:4 C5:9 . G4:2 C5:2 R:2 D5:8 C5:8 Bb4:8 D5:8 E5:12 C5:4 G5:15 . G4:6 F4:6 G4:4 A4:6 F4:6 A4:4 G4:16 R:16 R:16 R:16 C4:16 R:12 C4:2 Bb3:2 C#4:16 Eb4:16 C4:16 R:12 C4:2 Bb3:2 C#4:16 Eb4:16"
     },
     "perc": {
       "volume": 0.09,
@@ -763,7 +763,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:3 C7 R:16 R:16 R:16 R:12 F4:4 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 A4:2 R:2 F4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 C5:4 F4:6 C4:6 Bb4:2 A4:2 G4:2 Bb4:2 C5:2 Eb5:4 C5:2 Bb4:2 A4:2 Bb4:16 R:10 G4:2 G#4:4 R:4 D4:4 Bb3:8 D4:4 F4:4 Bb4:4 F3:4 G#3:8 D4:2 Bb3:2 G#3:2 Bb3:2 C4:8 G#3:8 R:2 Bb3:2 R:2 F4:2 Bb3:2 F3:2 Bb3:2 R:16 R:4 C4:2 R:2 G4:2 C4:2 G3:2 C4:2 R:12 Bb3:2 A3:2 G3:2 R:2 C4:2 R:2 G4:2 C4:2 G3:2 C4:2 R:8 C4:4 D4:2 Eb4:2 F4:2 G4:2 Eb4:2 C4:2 C5:2 A4:2 F4:2 C5:2 F4:2 C4:2 F4:2 A4:2 Bb4:2 C5:2 Bb4:2 A4:2 F4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 F3:2 D3:2 F3:2 Bb3:4 B3:4 Bb3:2 G#3:2 R:6 B3:8 F3:2 D3:2 F3:2 Bb3:4 B3:4 Bb3:2 G#3:2 R:6 B3:8 R:16 R:16 R:16 R:16 C6 C6 C6 C6 C6 R:3 C6 . Bb5 . G#5 . G5 R:3 G#5 R:3 A5 R:3 Bb5 . Eb6 R:3 C6 C6 C6 C6 C6 R:3 C6 . Bb5 . G#5 . G5 R:3 G#5 R:3 A5 R:3 Bb5 . Eb6 R:16 R:16 R:16 R:3"
+      "pattern": "R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:3 C6 R:16 R:16 R:16 R:12 F4:4 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 A4:2 R:2 F4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 C5:4 F4:6 C4:6 Bb4:2 A4:2 G4:2 Bb4:2 C5:2 Eb5:4 C5:2 Bb4:2 A4:2 Bb4:16 R:10 G4:2 G#4:4 R:4 D4:4 Bb3:8 D4:4 F4:4 Bb4:4 F3:4 G#3:8 D4:2 Bb3:2 G#3:2 Bb3:2 C4:8 G#3:8 R:2 Bb3:2 R:2 F4:2 Bb3:2 F3:2 Bb3:2 R:16 R:4 C4:2 R:2 G4:2 C4:2 G3:2 C4:2 R:12 Bb3:2 A3:2 G3:2 R:2 C4:2 R:2 G4:2 C4:2 G3:2 C4:2 R:8 C4:4 D4:2 Eb4:2 F4:2 G4:2 Eb4:2 C4:2 C5:2 A4:2 F4:2 C5:2 F4:2 C4:2 F4:2 A4:2 Bb4:2 C5:2 Bb4:2 A4:2 F4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 F3:2 D3:2 F3:2 Bb3:4 B3:4 Bb3:2 G#3:2 R:6 B3:8 F3:2 D3:2 F3:2 Bb3:4 B3:4 Bb3:2 G#3:2 R:6 B3:8 R:16 R:16 R:16 R:16 C6 C6 C6 C6 C6 R:3 C6 . Bb5 . G#5 . G5 R:3 G#5 R:3 A5 R:3 Bb5 . Eb5 R:3 C6 C6 C6 C6 C6 R:3 C6 . Bb5 . G#5 . G5 R:3 G#5 R:3 A5 R:3 Bb5 . Eb5 R:16 R:16 R:16 R:3"
     },
     "bass": {
       "instrument": "triangle",
@@ -772,9 +772,9 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C6 F6:2 G6 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 A4:2 R:2 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 C5:4 C5:2 R:4 A4:2 R:4 C5:2 R:2 F5:2 R:4 G5:2 R:4 A5:2 R:2 C5:2 R:4 A4:2 R:4 C5:2 R:2 F5:2 R:4 G5:2 R:4 C6:4 C5:6 F4:6 Eb5:2 D5:2 C5:2 Eb5:2 G5:2 Bb5:4 A5:2 G5:2 F5:2 Eb5:16 R:16 D5:6 F5:6 Bb5:4 D6:4 Bb5:4 F5:4 D5:2 Bb4:2 Eb5:8 D5:8 C5:8 Eb5:8 F5:4 D5:4 Bb4:8 F5:4 D5:4 Bb4:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 A5:6 Bb5:6 C6:2 R:4 C6:6 D6:2 D6:2 C6:4 Bb3:8 Bb4:8 F4:12 Eb4:2 F4:2 F#4:8 A4:8 F4:12 Eb4:2 F4:2 F#4:8 A4:8 F4:12 Eb4:2 D4:2 Eb4:8 A3:8 Bb4:16 R:16 Bb5:16 R:8 B4:8 Bb4:4 F4:4 B4:4 G#4:4 Bb4:4 F4:4 G#4:4 Eb4:4 Bb4:4 F4:4 B4:4 G#4:4 Bb4:4 D5:4 B4:4 Bb4:4 C5:16 R:16 F4:16 R:16 C5:16 C4:12 D4:4 Eb4:16"
+      "pattern": "C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C5 F5:2 G5 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 A4:2 R:2 C4:2 R:4 A3:2 R:4 C4:2 R:2 F4:2 R:4 G4:2 R:4 C5:4 C5:2 R:4 A4:2 R:4 C5:2 R:2 F5:2 R:4 G5:2 R:4 A5:2 R:2 C5:2 R:4 A4:2 R:4 C5:2 R:2 F5:2 R:4 G5:2 R:4 C5:4 C5:6 F4:6 Eb5:2 D5:2 C5:2 Eb5:2 G5:2 Bb4:4 A5:2 G5:2 F5:2 Eb5:16 R:16 D5:6 F5:6 Bb4:4 D5:4 Bb4:4 F5:4 D5:2 Bb4:2 Eb5:8 D5:8 C5:8 Eb5:8 F5:4 D5:4 Bb4:8 F5:4 D5:4 Bb4:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 G5:4 Eb5:4 C5:8 A5:6 Bb4:6 C5:2 R:4 C5:6 D5:2 D5:2 C5:4 Bb3:8 Bb4:8 F4:12 Eb4:2 F4:2 F#4:8 A4:8 F4:12 Eb4:2 F4:2 F#4:8 A4:8 F4:12 Eb4:2 D4:2 Eb4:8 A3:8 Bb4:16 R:16 Bb4:16 R:8 B4:8 Bb4:4 F4:4 B4:4 G#4:4 Bb4:4 F4:4 G#4:4 Eb4:4 Bb4:4 F4:4 B4:4 G#4:4 Bb4:4 D5:4 B4:4 Bb4:4 C5:16 R:16 F4:16 R:16 C5:16 C4:12 D4:4 Eb4:16"
     },
     "perc": {
       "volume": 0.09,
@@ -791,24 +791,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 F6 E6 F6:2 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:4 A4:4 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 B4:4 F6:2 R:4 F6:2 R:4 F6:2 R:2 F6:2 R:4 F6:2 R:4 F#6:4 F6:2 R:4 F6:2 R:4 F6:2 R:2 F6:2 R:4 F6:2 R:2 F6:2 F#6:4 F5:6 Bb4:12 F5:2 Eb5:2 F5:2 G#5:2 F#5:2 F5:2 Eb5:2 F#5:16 Eb5:16 F5:6 Bb4:12 F5:2 Eb5:2 F5:2 G#5:2 Bb5:2 B5:2 Bb5:2 B5:16 Eb6:16 D6:16 R:16 R:16 R:16 Bb5:2 R:4 Bb5:2 R:4 Bb5:4 B5:2 R:4 B5:2 R:4 B5:4 C#6:2 R:4 C#6:2 R:4 B5:4 Bb5:2 R:4 Bb5:2 C#6:8 D4:6 Bb3:6 D4:4 Eb4:6 F4:6 G#4:4 F#4:10 G#4:2 F#4:2 Eb4:2 F4:16 D4:6 Bb3:6 D4:4 Eb4:6 F#4:6 Eb4:4 F#3:8 G#3:8 Bb3:8 B3:8 C#4:16 R:2 C#4:2 B3:2 C#4:2 F4:2 D4:2 C#4:2 B3:2 C#4:16 R:2 C#4:2 B3:2 C#4:2 F4:2 D4:2 G#4:2 F4:2 C#4:16 R:2 C#4:2 B3:2 C#4:2 E4:2 D4:2 C#4:2 B3:2 C#4:8 D4:8 Eb4:8 E4:8 Eb4:8 E4:8 F4:8 F#4:8 G#5:16 R:14 A5:2 Bb5:16 R:16"
+      "pattern": "F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 F5 E5 F5:2 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:4 A4:4 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 B4:4 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:4 F#5:4 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:2 F5:2 F#5:4 F5:6 Bb4:12 F5:2 Eb5:2 F5:2 G#5:2 F#5:2 F5:2 Eb5:2 F#5:16 Eb5:16 F5:6 Bb4:12 F5:2 Eb5:2 F5:2 G#5:2 Bb5:2 B5:2 Bb5:2 B5:16 Eb5:16 D5:16 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 R:2 Bb5:2 R:4 Bb5:2 R:4 Bb5:4 B5:2 R:4 B5:2 R:4 B5:4 C#5:2 R:4 C#5:2 R:4 B5:4 Bb5:2 R:4 Bb5:2 C#5:8 D4:6 Bb3:6 D4:4 Eb4:6 F4:6 G#4:4 F#4:10 G#4:2 F#4:2 Eb4:2 F4:16 D4:6 Bb3:6 D4:4 Eb4:6 F#4:6 Eb4:4 F#3:8 G#3:8 Bb3:8 B3:8 C#4:16 R:2 C#4:2 B3:2 C#4:2 F4:2 D4:2 C#4:2 B3:2 C#4:16 R:2 C#4:2 B3:2 C#4:2 F4:2 D4:2 G#4:2 F4:2 C#4:16 R:2 C#4:2 B3:2 C#4:2 E4:2 D4:2 C#4:2 B3:2 C#4:8 D4:8 Eb4:8 E4:8 Eb4:8 E4:8 F4:8 F#4:8 G#5:16 R:14 A5:2 Bb5:16 R:16"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:3 Bb6 R:3 Bb6 R:3 Bb6 R:3 Bb6 R:3 Bb6 R:3 Bb6 R:3 Bb6 R:3 Bb6 R:16 R:16 R:16 R:16 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:4 A4:4 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 B4:4 R:16 R:10 Bb4:2 G#4:2 Bb4:2 B4:16 R:16 R:8 Bb3:6 F3:10 R:2 Bb4:2 G#4:2 Bb4:2 B4:16 R:16 Bb4:2 D4:2 Bb3:2 Bb4:2 D4:2 Bb3:2 Bb4:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 C#5:2 F4:2 Bb3:2 C#5:2 F4:2 Bb3:2 C#5:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 Bb4:2 D4:2 Bb3:2 Bb4:2 D4:2 Bb3:2 Bb4:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 C#5:2 F4:2 Bb3:2 C#5:2 F4:2 Bb3:2 B4:4 Bb4:2 Bb4:2 Bb3:2 Bb4:2 C#5:8 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#6:2 R:2 D6:2 R:10 C#6:2 B5:2 C#6:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#6:2 R:2 D6:2 R:10 C#6:2 B5:2 C#6:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:14"
+      "pattern": "R:3 Bb5 R:3 Bb5 R:3 Bb5 R:3 Bb5 R:3 Bb5 R:3 Bb5 R:3 Bb5 R:3 Bb5 R:16 R:16 R:16 R:16 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:4 A4:4 Bb4:2 R:4 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 R:4 Bb4:2 R:2 Bb4:2 B4:4 R:16 R:10 Bb4:2 G#4:2 Bb4:2 B4:16 R:16 R:8 Bb3:6 F3:10 R:2 Bb4:2 G#4:2 Bb4:2 B4:16 R:16 Bb4:2 D4:2 Bb3:2 Bb4:2 D4:2 Bb3:2 Bb4:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 C#5:2 F4:2 Bb3:2 C#5:2 F4:2 Bb3:2 C#5:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 Bb4:2 D4:2 Bb3:2 Bb4:2 D4:2 Bb3:2 Bb4:4 B4:2 Eb4:2 Bb3:2 B4:2 Eb4:2 Bb3:2 B4:4 C#5:2 F4:2 Bb3:2 C#5:2 F4:2 Bb3:2 B4:4 Bb4:2 Bb4:2 Bb3:2 Bb4:2 C#5:8 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#5:2 R:2 D5:2 R:10 C#5:2 B5:2 C#5:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#5:2 R:2 D5:2 R:10 C#5:2 B5:2 C#5:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:14"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "Bb5 F5 Bb5 B5 C#6 C#6 B5 G#5 Bb5 F5 Bb5 B5 C#6 C#6 B5 G#5 Bb5 F5 Bb5 B5 C#6 C#6 B5 G#5 Bb5 F5 Bb5 B5 C#5:2 E5:2 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:4 F#5:4 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:2 F5:2 A5:4 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:4 F#5:4 F5:2 R:4 F5:2 R:4 F5:2 R:2 F5:2 R:4 F5:2 R:2 F5:2 A5:4 Bb4:6 F4:6 Eb4:4 D4:6 Eb4:6 F4:4 B3:2 F#3:2 B3:2 Eb4:2 F#4:2 G#4:2 F#4:2 Eb4:2 B3:2 F#3:2 B3:2 Eb4:2 F#4:2 G#4:2 F#4:2 Eb4:2 Bb4:6 F4:6 Eb4:4 D4:6 Eb4:6 F4:4 B3:2 F#3:2 B3:2 Eb4:2 F#4:2 G#4:2 F#4:2 Eb4:2 B3:2 F#3:2 B3:2 Eb4:2 F#4:2 G#4:2 F#4:2 Eb4:2 D5:2 R:4 D5:2 R:4 D5:4 Eb5:2 R:4 Eb5:2 R:4 Eb5:4 F5:2 R:4 F5:2 R:4 F5:4 Eb5:2 R:4 Eb5:2 R:4 Eb5:4 D5:2 R:4 D5:2 R:4 D5:4 Eb5:2 R:4 Eb5:2 R:4 Eb5:4 F5:2 R:4 F5:2 R:4 Eb5:4 D5:2 R:4 D5:2 F5:8 Bb2:16 R:2 Bb2:2 G#2:2 Bb2:2 D3:2 B2:2 Bb2:2 G#2:2 Bb2:16 R:2 Bb2:2 G#2:2 Bb2:2 D3:2 B2:2 Bb2:2 G#2:2 Bb2:16 R:2 Bb3:2 G#3:2 Bb3:2 C#4:2 B3:2 Bb3:2 G#3:2 D3:8 Eb3:8 F3:8 F#3:8 G#3:16 R:2 G#3:2 F#3:2 G#3:2 B3:2 A3:2 G#3:2 F#3:2 G#3:16 R:2 G#3:2 F#3:2 G#3:2 B3:2 A3:2 G#3:2 F#3:2 G#3:16 R:16 G#3:8 A3:8 Bb3:8 B3:8 Bb3:8 B3:8 C4:8 C#4:8 Bb4:2 F5:2 Eb5:2 B4:2 Bb4:2 F4:2 Bb4:2 Eb5:2 Bb4:2 F4:2 Bb4:2 Eb5:2 F5:2 Eb5:2 Bb4:2 F4:2 Bb4:2 F5:2 Eb5:2 B4:2 Bb4:2 F4:2 Bb4:2 Eb5:2 Bb4:2 F4:2 Bb4:2 Eb5:2 F5:2 Eb5:2 Bb4:2 F4:2"
+      "pattern": "Bb2 F3 Bb2 B2 C#3 C#3 B2 G#2 Bb2 F3 Bb2 B2 C#3 C#3 B2 G#2 Bb2 F3 Bb2 B2 C#3 C#3 B2 G#2 Bb2 F3 Bb2 B2 C#3:2 E3:2 F3:2 R:4 F3:2 R:4 F3:2 R:2 F3:2 R:4 F3:2 R:4 F#3:4 F3:2 R:4 F3:2 R:4 F3:2 R:2 F3:2 R:4 F3:2 R:2 F3:2 A2:4 F3:2 R:4 F3:2 R:4 F3:2 R:2 F3:2 R:4 F3:2 R:4 F#3:4 F3:2 R:4 F3:2 R:4 F3:2 R:2 F3:2 R:4 F3:2 R:2 F3:2 A2:4 Bb2:6 F3:6 Eb3:4 D3:6 Eb3:6 F3:4 B2:2 F#3:2 B2:2 Eb3:2 F#3:2 G#2:2 F#3:2 Eb3:2 B2:2 F#3:2 B2:2 Eb3:2 F#3:2 G#2:2 F#3:2 Eb3:2 Bb2:6 F3:6 Eb3:4 D3:6 Eb3:6 F3:4 B2:2 F#3:2 B2:2 Eb3:2 F#3:2 G#2:2 F#3:2 Eb3:2 B2:2 F#3:2 B2:2 Eb3:2 F#3:2 G#2:2 F#3:2 Eb3:2 D3:2 R:4 D3:2 R:4 D3:4 Eb3:2 R:4 Eb3:2 R:4 Eb3:4 F3:2 R:4 F3:2 R:4 F3:4 Eb3:2 R:4 Eb3:2 R:4 Eb3:4 D3:2 R:4 D3:2 R:4 D3:4 Eb3:2 R:4 Eb3:2 R:4 Eb3:4 F3:2 R:4 F3:2 R:4 Eb3:4 D3:2 R:4 D3:2 F3:8 Bb2:16 R:2 Bb2:2 G#2:2 Bb2:2 D3:2 B2:2 Bb2:2 G#2:2 Bb2:16 R:2 Bb2:2 G#2:2 Bb2:2 D3:2 B2:2 Bb2:2 G#2:2 Bb2:16 R:2 Bb2:2 G#2:2 Bb2:2 C#3:2 B2:2 Bb2:2 G#2:2 D3:8 Eb3:8 F3:8 F#3:8 G#2:16 R:2 G#2:2 F#3:2 G#2:2 B2:2 A2:2 G#2:2 F#3:2 G#2:16 R:2 G#2:2 F#3:2 G#2:2 B2:2 A2:2 G#2:2 F#3:2 G#2:16 R:16 G#2:8 A2:8 Bb2:8 B2:8 Bb2:8 B2:8 C3:8 C#3:8 Bb2:2 F3:2 Eb3:2 B2:2 Bb2:2 F3:2 Bb2:2 Eb3:2 Bb2:2 F3:2 Bb2:2 Eb3:2 F3:2 Eb3:2 Bb2:2 F3:2 Bb2:2 F3:2 Eb3:2 B2:2 Bb2:2 F3:2 Bb2:2 Eb3:2 Bb2:2 F3:2 Bb2:2 Eb3:2 F3:2 Eb3:2 Bb2:2 F3:2"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 Bb3 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 B5:2 B5:2 B5:2 B5:2 B5:2 B5:2 B5:2 B5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 Bb5:2 R:16 R:16 R:16 R:16 R:8 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 Bb4:2 R:4 F5:2 R:4 Bb5:2 R:2 B5:2 R:10 Bb5:2 G#5:2 Bb5:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#6:2 R:2 D6:2 R:10 C#6:2 B5:2 C#6:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#6:2 R:2 D6:2 R:10 C#6:2 B5:2 C#6:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8"
+      "pattern": "Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 . Bb3 . F4 Bb3 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 F#5:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 Bb4:2 R:16 R:16 R:16 R:16 R:8 Bb4:2 R:4 F5:2 R:4 Bb4:2 R:2 B4:2 R:10 Bb4:2 G#5:2 Bb4:2 R:16 R:14 Bb4:2 R:4 F5:2 R:4 Bb4:2 R:2 B4:2 R:10 Bb4:2 G#5:2 Bb4:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#5:2 R:2 D5:2 R:10 C#5:2 B4:2 C#5:2 R:16 R:14 C#5:2 R:4 G#5:2 R:4 C#5:2 R:2 D5:2 R:10 C#5:2 B4:2 C#5:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:8"
     },
     "perc": {
       "volume": 0.09,
@@ -820,33 +820,33 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     "bpm": 196,
     "stepsPerBeat": 4,
     "loop": true,
-    "loopStartStep": 128,
+    "loopStartStep": 32,
     "pulse1": {
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "C4:8 R:8 C4:8 R:8 C4:8 R:8 C4:8 R:16 R:16 R:16 R:16 R:8 G5:2 R:6 G5:4 G#5:2 R:6 D5:12 G5:2 R:6 G5:4 G#5:2 R:6 Bb5:12 G5:2 R:6 G5:4 G#5:2 R:6 D5:12 G5:2 R:6 G5:4 G#5:2 R:6 B5:12 C6:2 R:6 C6:4 C#6:2 R:6 G5:12 C6:2 R:6 C6:4 C#6:2 R:6 Eb6:12 C6:6 G5:6 F#5:4 C#5:16 C6:6 G5:6 F5:4 C#6:16 C6:6 G5:6 F#5:4 C#5:16 C6:6 G5:6 F5:4 C#6:16 G5:6 Bb5:6 Eb6:4 E6:16 Eb6:6 Bb5:6 G#5:4 E6:16 C5:4 R:4 E2:8 C5:4 R:4 C2:8 C5:4 R:4 E2:8 C5:4 R:4 C2:8 E2:4 A2:4 E2:4 A2:4 E2:2 E2:4 A2:2 E2:4 A2:2 A2:2 E2:4 A2:2 E2:4 E2:2 A2:2 A2:2 E2:4 A2:4 E2:2 E2:2 A2:2 A2:2"
+      "pattern": "C4:8 R:16 R:8 G5:2 R:6 G5:4 G#5:2 R:6 D5:12 G5:2 R:6 G5:4 G#5:2 R:6 Bb5:12 G5:2 R:6 G5:4 G#5:2 R:6 D5:12 G5:2 R:6 G5:4 G#5:2 R:6 B5:12 C6:2 R:6 C6:4 C#5:2 R:6 G5:12 C6:2 R:6 C6:4 C#5:2 R:6 Eb5:12 C6:6 G5:6 F#5:4 C#5:16 C6:6 G5:6 F5:4 C#5:16 C6:6 G5:6 F#5:4 C#5:16 C6:6 G5:6 F5:4 C#5:16 G5:6 Bb5:6 Eb5:4 E5:16 Eb5:6 Bb5:6 G#5:4 E5:16 C5:4 R:4 E4:8 C5:4 R:4 C4:8 C5:4 R:4 E4:8 C5:4 R:4 C4:8 E4:4 A3:4 E4:4 A3:4 E4:2 E4:4 A3:2 E4:4 A3:2 A3:2 E4:4 A3:2 E4:4 E4:2 A3:2 A3:2 E4:4 A3:4 E4:2 E4:2 A3:2 A3:2"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "A3:16 A3:16 A3:16 A3:16 R:16 R:16 R:16 R:16 G4:2 R:6 G4:4 G#4:2 R:6 D4:12 G4:2 R:6 G4:4 G#4:2 R:6 Bb4:12 G4:2 R:6 G4:4 G#4:2 R:6 D4:12 G4:2 R:6 G4:4 G#4:2 R:6 B4:12 C5:2 R:6 C5:4 C#5:2 R:6 G4:12 C5:2 R:6 C5:4 C#5:2 R:6 Eb5:12 R:16 R:16 R:16 C#5:16 R:16 R:16 R:16 C#5:16 Bb4:8 Eb5:4 Bb5:4 G#5:16 G5:6 Eb5:2 Bb4:8 E5:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
+      "pattern": "A3:16 R:16 G4:2 R:6 G4:4 G#4:2 R:6 D4:12 G4:2 R:6 G4:4 G#4:2 R:6 Bb4:12 G4:2 R:6 G4:4 G#4:2 R:6 D4:12 G4:2 R:6 G4:4 G#4:2 R:6 B4:12 C5:2 R:6 C5:4 C#5:2 R:6 G4:12 C5:2 R:6 C5:4 C#5:2 R:6 Eb5:12 R:16 R:16 R:16 C#5:16 R:16 R:16 R:16 C#5:16 Bb4:8 Eb5:4 Bb5:4 G#5:16 G5:6 Eb5:2 Bb4:8 E5:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 F#1:4 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 F#1:4 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 B1:4 C2:2 R:6 C2:2 R:6 C2:2 R:6 C2:2 R:2 B1:4 C2:2 R:6 C2:2 R:6 C2:2 R:6 C2:2 R:2 C#2:4 C2:2 R:6 C2:2 R:6 C#2:2 R:6 C#2:2 R:6 C2:2 R:6 C2:2 R:6 C#2:2 R:6 C#2:2 R:2 B1:4 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 C2:2 R:6 C2:2 R:6 C2:2 R:6 B1:8 C2:2 R:6 C2:2 R:6 C2:2 R:6 G#2:6 G2 F2 C2:2 R:6 C2:2 R:6 C2:2 R:6 B1:8 C2:2 R:6 C2:2 R:6 C2:2 R:6 G1:2 G#1:2 G1:2 F1:2"
+      "pattern": "C2:16 C2:8 D2:4 G2:4 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 F#2:4 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 F#2:4 G1:2 R:6 G1:2 R:6 G1:2 R:6 G1:2 R:2 B1:4 C2:2 R:6 C2:2 R:6 C2:2 R:6 C2:2 R:2 B1:4 C2:2 R:6 C2:2 R:6 C2:2 R:6 C2:2 R:2 C#2:4 C2:2 R:6 C2:2 R:6 C#2:2 R:6 C#2:2 R:6 C2:2 R:6 C2:2 R:6 C#2:2 R:6 C#2:2 R:2 B1:4 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C2:2 G2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 C#2:2 G#2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 Eb2:2 Bb2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 E2:2 B2:2 C2:2 R:6 C2:2 R:6 C2:2 R:6 B1:8 C2:2 R:6 C2:2 R:6 C2:2 R:6 G#2:6 G2 F2 C2:2 R:6 C2:2 R:6 C2:2 R:6 B1:8 C2:2 R:6 C2:2 R:6 C2:2 R:6 G1:2 G#1:2 G1:2 F2:2"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 C4:2 R:6 C4:4 C#4:2 R:6 G3:2 G3:2 G3:2 G3:2 G3:2 G3:2 C4:2 R:6 C4:4 C#4:2 R:6 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 C4:2 R:6 C4:4 C#4:2 R:6 G3:2 G3:2 G3:2 G3:2 G3:2 G3:2 C4:2 R:6 C4:4 C#4:2 R:6 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 F4:2 R:6 F4:4 F#4:2 R:6 C4:2 C4:2 C4:2 C4:2 C4:2 C4:2 F4:2 R:6 F4:4 F#4:2 R:6 G#4:2 G#4:2 G#4:2 G#4:2 G#4:2 G#4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
+      "pattern": "R:16 R:16 C4:2 R:6 C4:4 C#4:2 R:6 G3:2 G3:2 G3:2 G3:2 G3:2 G3:2 C4:2 R:6 C4:4 C#4:2 R:6 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 Eb4:2 C4:2 R:6 C4:4 C#4:2 R:6 G3:2 G3:2 G3:2 G3:2 G3:2 G3:2 C4:2 R:6 C4:4 C#4:2 R:6 E4:2 E4:2 E4:2 E4:2 E4:2 E4:2 F4:2 R:6 F4:4 F#4:2 R:6 C4:2 C4:2 C4:2 C4:2 C4:2 C4:2 F4:2 R:6 F4:4 F#4:2 R:6 G#4:2 G#4:2 G#4:2 G#4:2 G#4:2 G#4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 B4:2 R:16 R:16 R:16 R:16 R:16 R:16 R:16 R:16"
     },
     "perc": {
       "volume": 0.09,
-      "pattern": "T . . . . . . . . . . . . . . . T . . . . . . . . . . . . . . . T . . . . . . . . . . . . . . . K . . . . . . . . . . . . . . . . . K . . . . . K . . . . . K . . . K . K . . . K . . . K . . . . . . . K . . . K . . . . . K . . . K . . . . . K . . . . . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . O . C . O . O . C . O . O . C . O . C . C . O . C . O . C . O . O . O . C . O . C . O . O . C . O . C . O . O . C . O . O . C . . . K . . . . . K . . . . . K . . . K . K . . . K . . . K . . . . . . . K . . . K . . . . . K . . . K . . . . . K . . . . . K . . . K . . . . . K . . . . . K . . . K . K . . . K . . . K . . . . . . . K . . . K . . . . . K . . . K . . . . . K . . . . . K ."
+      "pattern": "T . . . . . . . . . . . . . . . . . K . . . . . K . . . . . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . T . T . K . T . T . K . T . K . K . T . K . T . K . T . T . T . K . T . K . T . T . K . T . K . T . T . K . T . T . K . O . C . O . O . C . O . O . C . O . C . C . O . C . O . C . O . O . O . C . O . C . O . O . C . O . C . O . O . C . O . O . C . . . K . . . . . K . . . . . K . . . K . K . . . K . . . K . . . . . . . K . . . K . . . . . K . . . K . . . . . K . . . . . K . . . K . . . . . K . . . . . K . . . K . K . . . K . . . K . . . . . . . K . . . K . . . . . K . . . K . . . . . K . . . . . K ."
     }
   },
   "victory_wild": {
@@ -859,13 +859,13 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:2 F#5 . A5 . B5:11 . B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#6 . C#6 . C#6:4 B5 . B5 . B5 R:3 B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#6 . C#6 . C#6:4 B5 R:3 E5 . Bb5 . C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D6 . D6 . D6:4 C6 . C6 . C6 R:3 C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D6 . D6 . D6:4 C6 R:3 Eb5 . A5 R:15"
+      "pattern": "R:2 F#5 . A5 . B5:11 . B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#5 . C#5 . C#5:4 B5 . B5 . B5 R:3 B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#5 . C#5 . C#5:4 B5 R:3 E5 . Bb5 . C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D5 . D5 . D5:4 C6 . C6 . C6 R:3 C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D5 . D5 . D5:4 C6 R:3 Eb5 . A5 R:15"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "R:2 A3 . Eb4 . E4:12 B6 . A6 . G#6 . A6 . B6 . B6 . B6 R:3 C#7 . C#7 . C#7 R:3 B6 . B6 . B6 R:3 B6 . A6 . G#6 . A6 . B6 . B6 . B6 R:3 C#7 . C#7 . C#7 R:3 B6 R:7 C7 . Bb6 . A6 . Bb6 . C7 . C7 . C7 R:3 D7 . D7 . D7 R:3 C7 . C7 . C7 R:3 C7 . Bb6 . A6 . Bb6 . C7 . C7 . C7 R:3 D7 . D7 . D7 R:3 C7 R:16 R:5"
+      "pattern": "R:2 A3 . Eb4 . E4:12 B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#5 . C#5 . C#5 R:3 B5 . B5 . B5 R:3 B5 . A5 . G#5 . A5 . B5 . B5 . B5 R:3 C#5 . C#5 . C#5 R:3 B5 R:7 C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D5 . D5 . D5 R:3 C6 . C6 . C6 R:3 C6 . Bb5 . A5 . Bb5 . C6 . C6 . C6 R:3 D5 . D5 . D5 R:3 C6 R:16 R:5"
     },
     "bass": {
       "instrument": "triangle",
@@ -874,7 +874,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
       "pattern": "R:2 A4 . Eb5 . E5:11 R:3 E4 R:3 E4 R:3 E4 R:3 E4 . E4 R:5 A2:2 B2:2 R:8 E4 R:3 E4 R:3 E4 R:3 E4 . E4 R:3 A2:2 R:2 B2:2 R:8 F4 R:3 F4 R:3 F4 R:3 F4 . F4 R:5 Bb2:2 C3:2 R:8 F4 R:3 F4 R:3 F4 R:3 F4 . F4 R:3 Bb2:2 R:2 C3:2 R:16 R:4"
     },
@@ -893,24 +893,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:2 F4 F#4 F#4 F#4 F#4 F#4 G4 A4 A4 B4:4 D5:4 G5 B5 D6 D6 G6 D6 D6 B5 G5 C#6 E6 E6 A6 E6 E6 C#6 G5 D6 F#6 F#6 B6 F#6 F#6 D6 G5 C6 E6 E6 A6 E6 E6 C6 G5 B5 D6 D6 G6 D6 D6 B5 G5 C#6 E6 E6 A6 E6 E6 C#6 F#6 D6 B5 . B5 D6 G6 G#6 A6 E6 C6 . A6 E6 D6 A5 G5 B5 D6 D6 G6 D6 D6 B5 G5 C#6 E6 E6 A6 E6 E6 C#6 F5 Bb5 D6 D6 F6 D6 D6 Bb5 G5 C6 E6 E6 G6 E6 E6 C6 B5 D6 G6 B6 D7 G6 F#6 B5 B6 F#6 D6 G5 G6 D6 B5 F#5 B5 C#6 G6 B6 C#7 G6 E6 B5 B6 E6 C#6 G5 G6 D6 B5 E5 R:13"
+      "pattern": "R:2 F4 F#4 F#4 F#4 F#4 F#4 G4 A4 A4 B4:4 D5:4 G5 B5 D5 D5 G5 D5 D5 B5 G5 C#5 E5 E5 A5 E5 E5 C#5 G5 D5 F#5 F#5 B5 F#5 F#5 D5 G5 C6 E5 E5 A5 E5 E5 C6 G5 B5 D5 D5 G5 D5 D5 B5 G5 C#5 E5 E5 A5 E5 E5 C#5 F#5 D5 B5 . B5 D5 G5 G#5 A5 E5 C6 . A5 E5 D5 A5 G5 B5 D5 D5 G5 D5 D5 B5 G5 C#5 E5 E5 A5 E5 E5 C#5 F5 Bb5 D5 D5 F5 D5 D5 Bb5 G5 C6 E5 E5 G5 E5 E5 C6 B5 D5 G5 B5 D5 G5 F#5 B5 B5 F#5 D5 G5 G5 D5 B5 F#5 B5 C#5 G5 B5 C#5 G5 E5 B5 B5 E5 C#5 G5 G5 D5 B5 E5 R:13"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": ". Bb3 C#4 D4 D4 D4 D4 D4 C4 A3 . G3:4 B3:4 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#6 A5 A5 E5 D5 G5 B5 B5 D6 B5 B5 G5 C5 E5 G5 G5 C6 G5 G5 E5 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#6 A5 A5 E5 D6 B5 G5 . D5 F#5 B5 C6 E6 C6 A5 . C6 F#5 E5 C5 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#6 A5 A5 E5 Bb4 D5 F5 F5 Bb5 F5 F5 D5 C5 E5 G5 G5 C6 G5 G5 E5 D5 F#5 B5 D6 F#6 B5 G5 D5 D6 G5 F#5 B4 B5 F#5 D5 G4 C#5 E5 B5 C#6 E6 B5 G5 C#5 C#6 G5 E5 B4 B5 E5 C#5 G4 R:13"
+      "pattern": ". Bb3 C#4 D4 D4 D4 D4 D4 C4 A3 . G3:4 B3:4 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#5 A5 A5 E5 D5 G5 B5 B5 D5 B5 B5 G5 C5 E5 G5 G5 C6 G5 G5 E5 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#5 A5 A5 E5 D5 B5 G5 . D5 F#5 B5 C6 E5 C6 A5 . C6 F#5 E5 C5 B4 D5 G5 G5 B5 G5 G5 D5 B4 E5 A5 A5 C#5 A5 A5 E5 Bb4 D5 F5 F5 Bb5 F5 F5 D5 C5 E5 G5 G5 C6 G5 G5 E5 D5 F#5 B5 D5 F#5 B5 G5 D5 D5 G5 F#5 B4 B5 F#5 D5 G4 C#5 E5 B5 C#5 E5 B5 G5 C#5 C#5 G5 E5 B4 B5 E5 C#5 G4 R:13"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": ". Bb2 C#3 D3 D3 D3 D3 D3 C3 A2 . G2 F#2 E2 . D2:2 E2 F#2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 D3 G2 G2 G2 G3 G3 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 D3 G2 G2 G2 G3 G2 G2 G3 G3 G2 G2 G2 . G2 G2 G3 G2 G2 F#2 G2 . G2 G2 G2 D3 G3 G3 G2 . G2 G2 G2 E3 A3 A3 G2 . G2 G2 G2 F3 Bb3 Bb3 G2 . G2 G2 G2 G3 C4 C4 G2 . G2 G2 G2 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 G3 G2 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 R:13"
+      "pattern": ". Bb2 C#3 D3 D3 D3 D3 D3 C3 A2 . G2 F#2 E2 . D2:2 E2 F#2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 D3 G2 G2 G2 G3 G3 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 . G2 G2 G3 D3 G2 G2 G2 G3 G2 G2 G3 G3 G2 G2 G2 . G2 G2 G3 G2 G2 F#2 G2 . G2 G2 G2 D3 G3 G3 G2 . G2 G2 G2 E3 A2 A2 G2 . G2 G2 G2 F3 Bb2 Bb2 G2 . G2 G2 G2 G3 C3 C3 G2 . G2 G2 G2 . G2 G2 G2 . G2 G2 G3 . G2 G2 G2 G3 G2 G2 G3 . G2 G2 G2 . G2 G2 G3 . G2 G2 R:13"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": ". Bb4 C#5 D5 D5 D5 D5 D5 E5 F#5 . G5:4 D6 C#6 B5 F#5 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 B5 G5 C6 Eb6 D6:4 A5 E5 B5 C#6 C6:4 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 B5 G5 C6 Eb6 D6:4 B5 G5 C6 Eb6 D6:4 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 Bb5 D5 F5 B5 Bb5:4 C6 E5 G5 C#6 C6:3 C6 C6 R:7 B5 B5 B5 . B5 C6 B5 B5 Bb5 R:7 E5:4 C5 C#5 E5 F#5 R:13"
+      "pattern": ". Bb4 C#5 D5 D5 D5 D5 D5 E5 F#5 . G5:4 D5 C#5 B4 F#5 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 B4 G5 C5 Eb5 D5:4 A5 E5 B4 C#5 C5:4 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 B4 G5 C5 Eb5 D5:4 B4 G5 C5 Eb5 D5:4 G5 B4 D5 F#5 G5:4 A5 C#5 E5 G#5 A5:4 Bb4 D5 F5 B4 Bb4:4 C5 E5 G5 C#5 C5:3 C5 C5 R:7 B4 B4 B4 . B4 C5 B4 B4 Bb4 R:7 E5:4 C5 C#5 E5 F#5 R:13"
     },
     "perc": {
       "volume": 0.09,
@@ -927,24 +927,24 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "R:2 Eb4 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 G6 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 G6 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 D7 Bb6 F6 D6 Bb5 D5 Bb4 F4 D4 D4 F4 Bb4 F5 Bb5 D6 F6 Bb6 R:16 R:16 R:16 R:15 Bb3:2 R:2 G4:2 R:2 Bb3:2 R:2 F4:2 R:2 G#3:2 R:2 Eb4:2 R:2 F3:2 R:2 D4:4 G5 . F5 . Eb5 R:3 F5 . Eb5 . D5 R:3 Eb5 . D5 . C5 . Bb4 . G4 R:7 G3:4 R:2 G3 . G3 . Bb3:3 . G3 . G3 . G3 R:3 G3 . G3 . Eb4:3 . G3 . A3:4 R:2 A3 . A3 . C4:3 . A3 . A3 . A3 R:3 A3 . A3 . F4:3 . A3 . Bb3:4 R:2 Bb3 . Bb3 . D4:3 . Bb3 . F3 . F3 R:3 F3 . F3 . F4:3 . Bb3 . Bb3 . Bb3:2 R:2 Bb3 . G4:2 Bb3 . G3:2 Bb3:2 D4:2 Bb3:2 C4:2 F3:2 D4:2 C4:2 R:2 Bb3:2 R:16 R:16 R:16 R:16 R:16 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Eb4 . Eb4 . G#4 . Eb4 . Eb4 . Bb4 . G#5 . Eb6 . Eb4 . Eb4 . G4 . Eb4 . Eb4 . Bb4 . G5 . Eb6 R:16 R:7"
+      "pattern": "R:2 Eb4 G4 Bb4 Eb5 G5 G5 Bb5 Eb5 G5 G4 Bb4 Eb5 G5 G5 Bb5 Eb5 G5 G4 Bb4 Eb5 G5 G5 Bb5 Eb5 D5 Bb5 F5 D5 Bb5 D5 Bb4 F4 D4 D4 F4 Bb4 F5 Bb5 D5 F5 Bb5 . Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . Eb5 R:3 D4:2 Bb4 . D5 R:3 Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . F4 . F4 . G4 R:7 Bb3:2 R:2 G4:2 R:2 Bb3:2 R:2 F4:2 R:2 G#3:2 R:2 Eb4:2 R:2 F3:2 R:2 D4:4 G5 . F5 . Eb5 R:3 F5 . Eb5 . D5 R:3 Eb5 . D5 . C5 . Bb4 . G4 R:7 G3:4 R:2 G3 . G3 . Bb3:3 . G3 . G3 . G3 R:3 G3 . G3 . Eb4:3 . G3 . A3:4 R:2 A3 . A3 . C4:3 . A3 . A3 . A3 R:3 A3 . A3 . F4:3 . A3 . Bb3:4 R:2 Bb3 . Bb3 . D4:3 . Bb3 . F3 . F3 R:3 F3 . F3 . F4:3 . Bb3 . Bb3 . Bb3:2 R:2 Bb3 . G4:2 Bb3 . G3:2 Bb3:2 D4:2 Bb3:2 C4:2 F3:2 D4:2 C4:2 R:2 Bb3:2 G4:16 G4:16 A4:16 A4:16 Bb4:16 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Bb3:2 Eb4 . Eb4 . G#4 . Eb4 . Eb4 . Bb4 . G#5 . Eb5 . Eb4 . Eb4 . G4 . Eb4 . Eb4 . Bb4 . G5 . Eb5 . Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:9"
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": "C4:2 Eb3:5 . Eb3 . Eb3 . Eb3:2 Eb3:2 Eb3 . Eb3:8 D3:16 R:16 R:16 Eb7 . D7 . C7 R:3 D7 . C7 . Bb6 R:3 C7 . Bb6 . G#6 . G6 . Eb6 R:7 Eb4:2 R:2 Bb4:2 R:2 D4:2 R:2 Bb4:2 R:2 C4:2 R:2 G#4:2 R:2 Bb3:2 R:2 F4:4 Eb6 . D6 . C6 R:3 D6 . C6 . Bb5 R:3 C6 . Bb5 . G#5 . G5 . Eb5 R:7 Bb3:4 R:2 Bb3 . Bb3 . Eb4:3 . Bb3 . Bb3 . Bb3 R:3 Bb3 . Bb3 . G4:3 . Bb3 . C4:4 R:2 C4 . C4 . F4:3 . C4 . C4 . C4 R:3 C4 . C4 . A4:3 . C4 . D4:4 R:2 D4 . D4 . F4:3 . D4 . Bb3 . Bb3 R:3 Bb3 . Bb3 . Bb4:3 . D4 . Eb4 . Eb4:2 R:2 Eb4 . Bb4:2 Eb4 . Bb3:2 Eb4:2 F4:2 D4:2 Eb4:2 Bb3:2 F4:2 Eb4:2 R:2 D4:2 R:16 R:16 R:16 R:16 R:16 D4:16 G#4 . G#4 . Eb5 . G#4 . G#4 . Eb5 . Bb5 . Bb6 . G4 . G4 . Eb5 . G4 . G4 . Eb5 . Bb5 . G6 R:16 R:7"
+      "pattern": "C4:2 Eb3:5 . Eb3 . Eb3 . Eb3:2 Eb3:2 Eb3 . Eb3:8 D3:16 R:16 R:16 Eb5 . D5 . C6 R:3 D5 . C6 . Bb5 R:3 C6 . Bb5 . G#5 . G5 . Eb5 R:7 Eb4:2 R:2 Bb4:2 R:2 D4:2 R:2 Bb4:2 R:2 C4:2 R:2 G#4:2 R:2 Bb3:2 R:2 F4:4 Eb5 . D5 . C6 R:3 D5 . C6 . Bb5 R:3 C6 . Bb5 . G#5 . G5 . Eb5 R:7 Bb3:4 R:2 Bb3 . Bb3 . Eb4:3 . Bb3 . Bb3 . Bb3 R:3 Bb3 . Bb3 . G4:3 . Bb3 . C4:4 R:2 C4 . C4 . F4:3 . C4 . C4 . C4 R:3 C4 . C4 . A4:3 . C4 . D4:4 R:2 D4 . D4 . F4:3 . D4 . Bb3 . Bb3 R:3 Bb3 . Bb3 . Bb4:3 . D4 . Eb4 . Eb4:2 R:2 Eb4 . Bb4:2 Eb4 . Bb3:2 Eb4:2 F4:2 D4:2 Eb4:2 Bb3:2 F4:2 Eb4:2 R:2 D4:2 R:16 R:16 R:16 R:16 R:16 D4:16 G#4 . G#4 . Eb5 . G#4 . G#4 . Eb5 . Bb5 . Bb5 . G4 . G4 . Eb5 . G4 . G4 . Eb5 . Bb5 . G5 R:16 R:7"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": "R:2 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 G6 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 G6 G4 Bb4 Eb5 G5 G5 Bb5 Eb6 G6 D7 F6 D6 Bb5 F5 Bb4 F4 D4 D4 F4 Bb4 D5 Bb5 D6 F6 Bb6 Eb3 R:7 D3 R:7 C3 R:7 Bb2 R:7 Eb3 R:7 D3 R:7 C3 R:3 F3 . D3 . Eb3 R:7 Eb2 R:3 Eb2 R:3 Bb2 R:3 Bb2 R:3 G#2 R:3 G#2 R:3 Bb2 R:3 D2:4 Eb2 R:3 Eb2 R:3 Bb2 R:3 Bb2 R:3 G#2 . Bb2 . C3 . D3 . Eb3 R:7 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2 . Eb2:4 Eb2 . Eb2:2 Eb3:3 . G2:2 F2:2 R:2 F2:2 R:2 F2:2 R:2 F2:2 R:2 F2 . F2:4 F2 . C3:2 F2:3 . C3:2 Bb2:2 R:2 Bb2:2 R:2 Bb2:2 R:2 Bb2:2 R:2 Bb2 . Bb2:4 Bb2 . F2:2 Eb2:3 . D2:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Bb2:8 Bb2:2 C3:2 R:2 D3:2 Eb3:16 R:16 F3:16 R:16 Bb2:16 R:16 Eb3 . Eb3 R:3 Eb3 . Eb3 . G#3:2 R:2 Eb3 . Eb3 . Eb3 R:3 Eb3 . Eb3 . G3:2 R:2 Eb3 . Eb3 R:7 D3 R:13"
+      "pattern": "R:2 G3 Bb2 Eb3 G3 G3 Bb2 Eb3 G3 G3 Bb2 Eb3 G3 G3 Bb2 Eb3 G3 G3 Bb2 Eb3 G3 G3 Bb2 Eb3 G3 D3 F3 D3 Bb2 F3 Bb2 F3 D3 D3 F3 Bb2 D3 Bb2 D3 F3 Bb2 Eb3 R:7 D3 R:7 C3 R:7 Bb2 R:7 Eb3 R:7 D3 R:7 C3 R:3 F3 . D3 . Eb3 R:7 Eb2 R:3 Eb2 R:3 Bb2 R:3 Bb2 R:3 G#2 R:3 G#2 R:3 Bb2 R:3 D2:4 Eb2 R:3 Eb2 R:3 Bb2 R:3 Bb2 R:3 G#2 . Bb2 . C3 . D3 . Eb3 R:7 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2 . Eb2:4 Eb2 . Eb2:2 Eb3:3 . G2:2 F2:2 R:2 F2:2 R:2 F2:2 R:2 F2:2 R:2 F2 . F2:4 F2 . C3:2 F2:3 . C3:2 Bb2:2 R:2 Bb2:2 R:2 Bb2:2 R:2 Bb2:2 R:2 Bb2 . Bb2:4 Bb2 . F2:2 Eb2:3 . D2:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Eb2:2 R:2 Bb2:8 Bb2:2 C3:2 R:2 D3:2 Eb3:16 R:16 F3:16 R:16 Bb2:16 R:16 Eb3 . Eb3 R:3 Eb3 . Eb3 . G#2:2 R:2 Eb3 . Eb3 . Eb3 R:3 Eb3 . Eb3 . G3:2 R:2 Eb3 . Eb3 R:7 D3 R:13"
     },
     "brass": {
       "instrument": "brass",
-      "volume": 0.09,
+      "volume": 0.08,
       "pan": 0.05,
-      "pattern": "R:2 G4:5 . G4 . Bb4:5 . Bb4 . Eb5:5 . Eb5 . F5:15 . Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . Eb5 R:3 D4:2 Bb4 . D5 R:3 Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . F4 . F4 . G4 R:16 R:16 R:7 G4 . F4 . Eb4 R:3 F4 . Eb4 . D4 R:3 Eb4 . D4 . C4 . Bb3 . G3 R:15 Bb5 . Bb5:2 G#5 G5 Eb5 . G4:6 G4 . Bb4:8 A4:7 . C6 . C6:2 Bb5 A5 F5 . A4:6 A4 . C5:7 R:5 F5:2 G5:2 Bb5 . Bb5:2 G#5 F5 D5 . F4:6 F4 . Bb4:7 . Bb4 . Bb4:2 G#4 . F4 . G4:5 . Eb4:2 D4:7 . Bb3 F4 Bb4 . D5 F5 G#5 . G4:16 G4:16 A4:16 A4:16 Bb4:16 Bb4:16 R:16 R:16 Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:9"
+      "pattern": "R:2 G4:5 . G4 . Bb4:5 . Bb4 . Eb5:5 . Eb5 . F5:15 . Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . Eb5 R:3 D4:2 Bb4 . D5 R:3 Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:3 C4:2 C5 . F4 . F4 . G4 R:16 R:16 R:7 G4 . F4 . Eb4 R:3 F4 . Eb4 . D4 R:3 Eb4 . D4 . C4 . Bb3 . G3 R:15 Bb4 . Bb4:2 G#5 G5 Eb5 . G4:6 G4 . Bb4:8 A4:7 . C5 . C5:2 Bb4 A5 F5 . A4:6 A4 . C5:7 R:5 F5:2 G5:2 Bb4 . Bb4:2 G#5 F5 D5 . F4:6 F4 . Bb4:7 . Bb4 . Bb4:2 G#4 . F4 . G4:5 . Eb4:2 D4:7 . Bb3 F4 Bb4 . D5 F5 G#5 . G4:16 G4:16 A4:16 A4:16 Bb4:16 Bb4:16 R:16 R:16 Eb4:2 Eb5 . G5 R:3 D4:2 D5 . F5 R:9"
     },
     "perc": {
       "volume": 0.09,
@@ -953,7 +953,7 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
   },
   "evolution": {
     "id": "evolution",
-    "bpm": 120,
+    "bpm": 124,
     "stepsPerBeat": 4,
     "loop": true,
     "loopStartStep": 0,
@@ -961,22 +961,28 @@ export const EMERALD_MIDI_TRACKS: Partial<Record<PlayableTrackId, TrackDefinitio
       "instrument": "pulse25",
       "volume": 0.16,
       "pan": -0.1,
-      "pattern": "G5 D5 G5 D5 R:16 R:16 R:16 R:12"
+      "pattern": "G5 D5 G5 D5 C5 . E5 . G5 . C6 . G5 . E5 . D5 . F#5 . A5 . D5 . A5 . F#5 . D5 . F#5 . E5 . G#5 . B5 . E5 . B5 . G#5 . E5 . G#5 . F5 . A5 . C6 . F5 . C6 . A5 . G5 . B5 ."
     },
     "pulse2": {
       "instrument": "pulse12",
       "volume": 0.09,
       "pan": 0.2,
-      "pattern": ". G5 D5 G5 D5 R:16 R:16 R:16 R:11"
+      "pattern": "R:4 E4:4 G4:4 E4:4 D4:4 F#4:4 A4:4 F#4:4 E4:4 G#4:4 B4:4 G#4:4 F4:4 A4:4 G4:4 B4:4"
     },
     "bass": {
       "instrument": "triangle",
       "volume": 0.2,
-      "pattern": ". G5 D5 G5 D5 R:16 R:16 R:16 R:11"
+      "pattern": "G2:2 D2:2 C3 . C3 . C3 . C3 . C3 . C3 . D3 . D3 . D3 . D3 . D3 . D3 . D3 . D3 . E3 . E3 . E3 . E3 . E3 . E3 . E3 . E3 . F3 . F3 . F3 . F3 . G3 . G3 . G3 . G3 ."
+    },
+    "brass": {
+      "instrument": "brass",
+      "volume": 0.08,
+      "pan": 0.05,
+      "pattern": "G4:4 C5:12 D5:16 E5:16 F5:8 G5:8"
     },
     "perc": {
-      "volume": 0.09,
-      "pattern": "C+K . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+      "volume": 0.06,
+      "pattern": "C+K . . . H . . . H . . . H . . . H . . . H . . . H . . . H . T . H . . . H . . . H . . . H . . . H . H . H . H . S . S . S T S T"
     }
   }
 };

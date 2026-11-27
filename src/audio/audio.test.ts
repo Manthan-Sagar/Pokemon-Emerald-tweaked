@@ -300,6 +300,61 @@ describe('src/audio', () => {
       expect(new Set(ALL_SFX_IDS)).toEqual(new Set(EXPECTED_SFX));
       expect(ALL_SFX_IDS).toHaveLength(EXPECTED_SFX.length);
     });
+
+    it('enforces valid loopStartStep, non-empty lead patterns, low leading silence, and safe gain bounds on all 29 tracks', () => {
+      const playableIds = EXPECTED_TRACKS.filter((id): id is PlayableTrackId => id !== 'none');
+      expect(playableIds).toHaveLength(29);
+
+      for (const id of playableIds) {
+        const track = BGM_TRACKS[id];
+        expect(track.loopStartStep, `${id} loopStartStep >= 0`).toBeGreaterThanOrEqual(0);
+        expect(track.loopStartStep, `${id} loopStartStep < totalSteps`).toBeLessThan(track.totalSteps);
+
+        // Lead channel (pulse1) must have substantive melodic notes and no excessive leading silence.
+        const leadNotes = track.pulse1.steps.filter((step) => step !== null);
+        expect(leadNotes.length, `${id} pulse1 lead note count`).toBeGreaterThanOrEqual(16);
+
+        let leadingRests = 0;
+        for (const step of track.pulse1.steps) {
+          if (step !== null) break;
+          leadingRests += 1;
+        }
+        expect(leadingRests, `${id} pulse1 leading rest steps`).toBeLessThanOrEqual(16);
+
+        // Keep lead notes in a clean, non-piercing GBA register (<= C6 ~ 1046.5 Hz, >= C3 ~ 130.8 Hz).
+        for (const step of leadNotes) {
+          expect(step.freq, `${id} lead pitch too low`).toBeGreaterThanOrEqual(130);
+          expect(step.freq, `${id} lead pitch too high`).toBeLessThanOrEqual(1050);
+        }
+
+        // Verify safe gain bounds across all channels so multi-channel playback never clips.
+        const melodicChannels = [track.pulse1, track.pulse2, track.bass, track.brass].filter(
+          (ch): ch is NonNullable<typeof ch> => Boolean(ch),
+        );
+        let nominalGainSum = 0;
+        let maxAccentedSum = 0;
+        for (const ch of melodicChannels) {
+          expect(ch.volume, `${id} channel volume > 0`).toBeGreaterThan(0);
+          expect(ch.volume, `${id} channel volume <= 0.35`).toBeLessThanOrEqual(0.35);
+          expect(Math.abs(ch.pan), `${id} pan in [-1, 1]`).toBeLessThanOrEqual(1);
+          nominalGainSum += ch.volume;
+          const maxScale = ch.steps.reduce(
+            (acc, s) => (s ? Math.max(acc, s.gainScale) : acc),
+            1,
+          );
+          maxAccentedSum += ch.volume * maxScale;
+        }
+        if (track.perc) {
+          expect(track.perc.volume, `${id} perc volume > 0`).toBeGreaterThan(0);
+          expect(track.perc.volume, `${id} perc volume <= 0.25`).toBeLessThanOrEqual(0.25);
+          nominalGainSum += track.perc.volume;
+          maxAccentedSum += track.perc.volume;
+        }
+
+        expect(nominalGainSum, `${id} nominal gain sum`).toBeLessThanOrEqual(0.75);
+        expect(maxAccentedSum, `${id} accented gain sum`).toBeLessThanOrEqual(0.85);
+      }
+    });
   });
 
   describe('graceful no-op when AudioContext is undefined', () => {
@@ -536,6 +591,30 @@ describe('src/audio', () => {
       const beforeHeal = mockCtx.oscillators.length;
       audio.playSfx('heal');
       expect(mockCtx.oscillators.length - beforeHeal).toBe(10);
+
+      // Verify key combat, capture, and progression SFX spawn their expected oscillators/noise bursts.
+      const beforeBadge = mockCtx.oscillators.length;
+      audio.playSfx('badge_get');
+      expect(mockCtx.oscillators.length - beforeBadge).toBe(14);
+
+      const beforeLevelUp = mockCtx.oscillators.length;
+      audio.playSfx('level_up');
+      expect(mockCtx.oscillators.length - beforeLevelUp).toBe(5);
+
+      const beforeHitSuper = mockCtx.oscillators.length + mockCtx.bufferSources.length;
+      audio.playSfx('hit_super');
+      expect(mockCtx.oscillators.length + mockCtx.bufferSources.length - beforeHitSuper).toBe(3);
+
+      const beforeThrow = mockCtx.oscillators.length + mockCtx.bufferSources.length;
+      audio.playSfx('pokeball_throw');
+      expect(mockCtx.oscillators.length + mockCtx.bufferSources.length - beforeThrow).toBe(2);
+
+      // Verify all scheduled SFX/BGM gain ramps stay within safe non-clipping bounds.
+      for (const gainNode of mockCtx.gainNodes) {
+        expect(Number.isFinite(gainNode.gain.value)).toBe(true);
+        expect(gainNode.gain.value).toBeGreaterThanOrEqual(0);
+        expect(gainNode.gain.value).toBeLessThanOrEqual(1);
+      }
 
       // Verify species-specific cries differ in pitch by dexNumber.
       const beforeTreecko = mockCtx.oscillators.length;

@@ -351,8 +351,9 @@ export class WebAudioController implements AudioController {
     this.sfxGain.connect(this.masterGain);
     this.masterGain.connect(ctx.destination);
 
-    setAudioParam(this.bgmGain.gain, 1, ctx.currentTime);
-    setAudioParam(this.sfxGain.gain, 1, ctx.currentTime);
+    // Keep slight bus headroom so simultaneous multi-channel BGM + SFX peaks never clip.
+    setAudioParam(this.bgmGain.gain, 0.88, ctx.currentTime);
+    setAudioParam(this.sfxGain.gain, 0.9, ctx.currentTime);
     this.applyMasterGain();
 
     if (ctx.state !== 'suspended') {

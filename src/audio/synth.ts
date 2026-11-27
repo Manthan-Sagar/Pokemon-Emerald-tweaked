@@ -245,6 +245,7 @@ export function expRampAudioParam(param: AudioParamLike, value: number, time: nu
 export interface SynthCache {
   pulse12?: PeriodicWave;
   pulse25?: PeriodicWave;
+  pulse50?: PeriodicWave;
   brassWave?: PeriodicWave;
   whiteNoise?: AudioBufferLike | null;
   lfsrNoise?: AudioBufferLike | null;
@@ -263,11 +264,15 @@ function getSynthCache(ctx: AudioContextLike): SynthCache {
 
 function buildPulseWave(ctx: AudioContextLike, duty: number): PeriodicWave | undefined {
   if (typeof ctx.createPeriodicWave !== 'function') return undefined;
-  const harmonics = 32;
+  const harmonics = 28;
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
   for (let n = 1; n <= harmonics; n++) {
-    real[n] = (2 / (Math.PI * n)) * Math.sin(Math.PI * n * duty);
+    // Lanczos sigma + gentle GBA DAC rolloff tames harsh upper-harmonic aliasing while keeping pulse duty snap.
+    const x = (Math.PI * n) / (harmonics + 1);
+    const lanczos = Math.sin(x) / x;
+    const dacRolloff = 1 / (1 + (n / 18) * (n / 18));
+    real[n] = (2 / (Math.PI * n)) * Math.sin(Math.PI * n * duty) * lanczos * dacRolloff;
   }
   try {
     return ctx.createPeriodicWave(real, imag);
@@ -281,8 +286,8 @@ function buildBrassWave(ctx: AudioContextLike): PeriodicWave | undefined {
   const harmonics = 12;
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
-  // Warm Hoenn horn spectrum with strong fundamental + odd/even presence.
-  const weights = [0, 1.0, 0.72, 0.58, 0.36, 0.28, 0.18, 0.12, 0.08, 0.05, 0.03, 0.02, 0.01];
+  // Warm Hoenn horn spectrum with rich fundamental and smoothly tapered upper harmonics.
+  const weights = [0, 1.0, 0.74, 0.54, 0.34, 0.24, 0.14, 0.08, 0.045, 0.025, 0.012, 0.006, 0.003];
   for (let n = 1; n <= harmonics; n++) {
     imag[n] = weights[n] ?? 0;
   }
@@ -335,7 +340,7 @@ function getLfsrNoiseBuffer(ctx: AudioContextLike): AudioBufferLike | null {
       if (i % holdSamples === 0) {
         const bit = ((lfsr ^ (lfsr >> 1)) & 1) >>> 0;
         lfsr = ((lfsr >> 1) | (bit << 14)) & 0x7fff;
-        heldVal = lfsr & 1 ? 0.85 : -0.85;
+        heldVal = lfsr & 1 ? 0.72 : -0.72;
       }
       data[i] = heldVal;
     }
@@ -379,6 +384,11 @@ export function applyInstrumentWaveform(
     return;
   }
   if (instrument === 'pulse50') {
+    cache.pulse50 ??= buildPulseWave(ctx, 0.5);
+    if (cache.pulse50 && typeof osc.setPeriodicWave === 'function') {
+      osc.setPeriodicWave(cache.pulse50);
+      return;
+    }
     osc.type = 'square';
     return;
   }
@@ -424,6 +434,7 @@ export function scheduleMelodicNote(params: {
   } = params;
 
   if (gain <= 0.0001 || durationSec <= 0.002) return;
+  const clampedGain = Math.min(0.95, gain);
 
   const osc = ctx.createOscillator();
   const env = ctx.createGain();
@@ -432,20 +443,25 @@ export function scheduleMelodicNote(params: {
 
   const attack =
     instrument === 'brass'
-      ? Math.min(0.018, durationSec * 0.2)
-      : Math.min(0.005, durationSec * 0.25);
-  const release = Math.min(0.035, durationSec * 0.25);
-  const sustainRatio = instrument === 'triangle' ? 0.85 : instrument === 'brass' ? 0.78 : 0.62;
+      ? Math.min(0.026, durationSec * 0.24)
+      : Math.min(0.006, durationSec * 0.22);
+  const release =
+    instrument === 'brass'
+      ? Math.min(0.045, durationSec * 0.28)
+      : instrument === 'triangle'
+        ? Math.min(0.03, durationSec * 0.22)
+        : Math.min(0.036, durationSec * 0.25);
+  const sustainRatio = instrument === 'triangle' ? 0.88 : instrument === 'brass' ? 0.76 : 0.64;
   const peakTime = startTime + attack;
   const decayTime = Math.max(peakTime, startTime + Math.min(durationSec * 0.45, attack + 0.06));
   const releaseStart = Math.max(decayTime, startTime + durationSec - release);
   const stopTime = startTime + durationSec + 0.01;
 
   setAudioParam(env.gain, 0.0001, startTime);
-  linearRampAudioParam(env.gain, gain, peakTime);
-  linearRampAudioParam(env.gain, gain * sustainRatio, decayTime);
+  linearRampAudioParam(env.gain, clampedGain, peakTime);
+  linearRampAudioParam(env.gain, clampedGain * sustainRatio, decayTime);
   if (releaseStart > decayTime) {
-    setAudioParam(env.gain, gain * sustainRatio, releaseStart);
+    setAudioParam(env.gain, clampedGain * sustainRatio, releaseStart);
   }
   expRampAudioParam(env.gain, 0.0001, stopTime);
 
@@ -540,9 +556,10 @@ export function schedulePercussionHit(params: {
       const osc = ctx.createOscillator();
       const env = ctx.createGain();
       osc.type = 'triangle';
-      setAudioParam(osc.frequency, 150, startTime);
+      setAudioParam(osc.frequency, 145, startTime);
       expRampAudioParam(osc.frequency, 44, startTime + 0.085);
-      setAudioParam(env.gain, volume * 0.95, startTime);
+      setAudioParam(env.gain, 0.0001, startTime);
+      linearRampAudioParam(env.gain, volume * 0.9, startTime + 0.002);
       expRampAudioParam(env.gain, 0.0001, startTime + 0.095);
       osc.connect(env);
       env.connect(dest);
@@ -556,20 +573,21 @@ export function schedulePercussionHit(params: {
         ctx,
         dest,
         startTime,
-        durationSec: 0.11,
-        gain: volume * 0.65,
+        durationSec: 0.105,
+        gain: volume * 0.5,
         filterType: 'bandpass',
-        filterFreq: 1900,
-        filterQ: 0.8,
+        filterFreq: 1750,
+        filterQ: 0.9,
         metallic: true,
         activeNodes,
       });
       const body = ctx.createOscillator();
       const bodyEnv = ctx.createGain();
       body.type = 'triangle';
-      setAudioParam(body.frequency, 195, startTime);
-      expRampAudioParam(body.frequency, 95, startTime + 0.055);
-      setAudioParam(bodyEnv.gain, volume * 0.45, startTime);
+      setAudioParam(body.frequency, 185, startTime);
+      expRampAudioParam(body.frequency, 88, startTime + 0.055);
+      setAudioParam(bodyEnv.gain, 0.0001, startTime);
+      linearRampAudioParam(bodyEnv.gain, volume * 0.42, startTime + 0.002);
       expRampAudioParam(bodyEnv.gain, 0.0001, startTime + 0.065);
       body.connect(bodyEnv);
       bodyEnv.connect(dest);
@@ -583,10 +601,10 @@ export function schedulePercussionHit(params: {
         ctx,
         dest,
         startTime,
-        durationSec: 0.042,
-        gain: volume * 0.34,
+        durationSec: 0.036,
+        gain: volume * 0.25,
         filterType: 'highpass',
-        filterFreq: 6200,
+        filterFreq: 6800,
         metallic: true,
         activeNodes,
       });
@@ -597,10 +615,10 @@ export function schedulePercussionHit(params: {
         ctx,
         dest,
         startTime,
-        durationSec: 0.15,
-        gain: volume * 0.38,
+        durationSec: 0.13,
+        gain: volume * 0.3,
         filterType: 'highpass',
-        filterFreq: 5200,
+        filterFreq: 5600,
         metallic: true,
         activeNodes,
       });
@@ -611,10 +629,10 @@ export function schedulePercussionHit(params: {
         ctx,
         dest,
         startTime,
-        durationSec: 0.34,
-        gain: volume * 0.48,
+        durationSec: 0.3,
+        gain: volume * 0.36,
         filterType: 'highpass',
-        filterFreq: 3400,
+        filterFreq: 3800,
         metallic: true,
         activeNodes,
       });
@@ -624,9 +642,10 @@ export function schedulePercussionHit(params: {
       const osc = ctx.createOscillator();
       const env = ctx.createGain();
       osc.type = 'triangle';
-      setAudioParam(osc.frequency, 260, startTime);
-      expRampAudioParam(osc.frequency, 130, startTime + 0.075);
-      setAudioParam(env.gain, volume * 0.55, startTime);
+      setAudioParam(osc.frequency, 240, startTime);
+      expRampAudioParam(osc.frequency, 115, startTime + 0.075);
+      setAudioParam(env.gain, 0.0001, startTime);
+      linearRampAudioParam(env.gain, volume * 0.48, startTime + 0.002);
       expRampAudioParam(env.gain, 0.0001, startTime + 0.085);
       osc.connect(env);
       env.connect(dest);
