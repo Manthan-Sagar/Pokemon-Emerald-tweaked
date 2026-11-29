@@ -15,11 +15,12 @@
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
 | Last code commit | `987dd2d` — `feat(app): add touch controls, save version guard, and chunk splitting` |
-| Working tree | **Clean** after Wave 7 (docs commit follows) |
+| Working tree | **Clean** after Wave 7 + backlog docs |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
 | Tests | **81 / 81 passing** across 9 suites |
 | Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 174 kB (31 kB gzip) |
 | Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Lavaridge (Gym 4 Flannery) + Sky Pillar summit |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — 24 small chunks (C01–C24) |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
@@ -185,6 +186,8 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 ---
 
 ## 5. Known Gaps / Good Next Tasks
+
+> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). Tell the next agent to do one chunk (for example `C01`) and stop.
 
 1. **Continue the Hoenn arc** — Fallarbor Town, Mt. Chimney, Jagged Pass, Routes 105–109 sea routes, and Gyms 5+ (Norman, Winona, Tate & Liza, Wallace/Juan).
 2. **Lavaridge extras** — hot-spring egg event, herb shop, and the canonical **TM50 Overheat** (the move/item are not implemented yet; Flannery currently rewards TM35 Flamethrower).
