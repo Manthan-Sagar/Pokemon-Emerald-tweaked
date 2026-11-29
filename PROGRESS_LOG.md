@@ -9,21 +9,21 @@
 
 ---
 
-## 0. Current Status Snapshot (last updated 2026-11-28)
+## 0. Current Status Snapshot (last updated 2026-11-30)
 
 | Item | Value |
 |---|---|
-| Branch | `main` (ahead of `origin/main` by 1 commit) |
-| Last commit | `849e155` — `chore(render,assets): commit Wave 5 cleaned tileset PNGs and overworld base` |
-| Working tree | **Dirty** — 37 modified files (render, audio, UI, assets, one script). Nothing reset or stashed. |
+| Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
+| Last code commit | `987dd2d` — `feat(app): add touch controls, save version guard, and chunk splitting` |
+| Working tree | **Clean** after Wave 7 (docs commit follows) |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **75 / 75 passing** across 8 suites |
-| Production build | `npm run build` → **clean** (`dist/assets/index-*.js` ≈ 775 kB, 185 kB gzip) |
-| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) + Sky Pillar summit |
+| Tests | **81 / 81 passing** across 9 suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 174 kB (31 kB gzip) |
+| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Lavaridge (Gym 4 Flannery) + Sky Pillar summit |
 
-> ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** The dirty working tree *is* the latest work (Wave 6). Commit it before any risky operation.
+> ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
-### Test breakdown (8 files, 75 tests)
+### Test breakdown (9 files, 81 tests)
 
 | Suite | Tests |
 |---|---|
@@ -34,6 +34,7 @@
 | `src/audio/audio.test.ts` | 12 |
 | `src/render/render.test.ts` | 10 |
 | `src/ui/ui.test.ts` | 15 |
+| `src/app/touchControls.test.ts` | 6 |
 | `src/App.test.ts` | 3 |
 
 ---
@@ -63,8 +64,8 @@ Two commits: `0dc1fee` (assets + code) and `849e155` (cleaned tilesets + overwor
 - **Audio:** `scripts/extract_emerald_midi.py` → `src/audio/emeraldMidiTracks.ts`, all 29 BGM tracks transcribed from `pret/pokeemerald` MIDI and wired into `src/audio/tracks.ts`.
 - Verification: 72/72 tests, 0 TS errors, clean build, 10-screenshot live playtest.
 
-### Wave 6 — Visual fidelity pass (2026-11-28, **uncommitted**)
-The current dirty tree. Focus: make the canvas actually read as Emerald instead of "close enough".
+### Wave 6 — Visual fidelity pass (2026-11-28, committed on `main`)
+Committed in four commits (`2e47444`, `9bdf616`, `338945a`, `1e3e15b`). Focus: make the canvas actually read as Emerald instead of "close enough".
 
 **Render**
 - `overworldRenderer.ts` — building cluster detection rewritten (`kind: house_red | house_blue | pokecenter | mart | birch_lab | gym | cave_door`); proper 1:1 9-slice roof/emblem/door composition for PokéCenter & Mart (no stretched roofs, no mirrored `P.C`/`MART` signs); lab/gym/museum/school mapping; door alignment to warp tiles.
@@ -93,25 +94,52 @@ npm test                  # 75/75 passing
 npm run build             # clean dist/
 ```
 
+### Wave 7 — DeepSeek approach: touch, Lavaridge arc, delivery polish (2026-11-30)
+Branch `deepseek-approach`, two code commits plus this docs commit.
+
+**World expansion (Gym 4)**
+- New `src/world/maps/lavaridge.ts`: Route 111 (desert), Route 112 (mountain climb), Lavaridge Town, PokéCenter, Mart, and Lavaridge Gym.
+- Mauville City's north exit opened and wired to Route 111; reciprocal walk connections added for Route 111/112/Lavaridge.
+- Added National Dex species **Numel**, **Camerupt**, and **Torkoal** with Emerald-style stats, learnsets, abilities, palettes, and procedural sprites.
+- Added six trainers: Route 111 hiker/camper, Route 112 kindler, two Lavaridge Gym trainers, and **Leader Flannery** (Numel 24 / Slugma 24 / Camerupt 26 / Torkoal 29).
+- `script_flannery_gym` awards the **Heat Badge** and **TM35 Flamethrower**; `script_lavaridge_guide` and `script_mart_lavaridge` added.
+- World tests now assert every new map is reachable, warps are non-looping/passable, Flannery's roster is exact, and the Heat Badge/TM35 script actions exist.
+
+**Mobile / delivery**
+- `src/app/touchControls.ts` + `index.html`: coarse-pointer D-pad, A/B, SELECT/START overlay with multi-touch, pointer capture, and keyboard activation. Wired into `App.start()/stop()` with clean detach.
+- `src/app/touchControls.test.ts`: 6 tests (press/release, walk+A, multi-finger, right-click ignored, keyboard tap, detach).
+- `vite.config.ts`: `manualChunks` split into `audio`, `render`, `data`, `world`, `engine`, `ui`; production build now emits 7 chunks instead of one large bundle.
+- `src/core/save.ts`: `MIN_SUPPORTED_SAVE_VERSION` + `migrateSaveState()` guard rejects saves from newer schemas before validation; regression test added.
+- `StarterSelectScene`: Torchic ball raised (`ballY` 74 → 68) and labels tightened so TORCHIC clears the preview window.
+- `scripts/cdp_visual_check.mjs`: extended to screenshot Route 111, Route 112, Lavaridge Town, Lavaridge Gym, and the Flannery battle, plus the existing mobile touch check.
+
+**Verification for Wave 7**
+```bash
+npx tsc --noEmit          # 0 errors
+npx vitest run            # 81/81 passing
+npm run build             # clean, split chunks
+node scripts/cdp_visual_check.mjs   # 16 screenshots, 0 console errors
+```
+Live screenshots confirmed the new maps render, Flannery's Numel battle starts, and touch A press/release works at 390×844.
+
 ---
 
-## 2. Working-Tree Inventory (Wave 6, uncommitted)
+## 2. Wave 7 Commit Inventory
 
 ```
-public/assets/emerald/tilesets/  13 PNGs re-cleaned
-scripts/extract_emerald_midi.py  register clamp + melodic quantizer
-src/audio/                       WebAudioController, emeraldMidiTracks, sfx, synth, audio.test
-src/render/                      battleRenderer, overworldRenderer, overworldTiles,
-                                 pokemonSprites, render.test
-src/ui/                          Bag, BattleSceneController, DialogueOverlay, Intro,
-                                 MoveLearn, Party, PcBox, Pokedex, Shop, Title,
-                                 TrainerCard, primitives, ui.test
+0f0d591 feat(world): add Route 111/112 and Lavaridge Gym with Flannery
+        src/world/maps/lavaridge.ts (new), maps/index, mauvilleSkyPillar,
+        scripts, trainers, data/species, world.test, cdp_visual_check
+
+987dd2d feat(app): add touch controls, save version guard, and chunk splitting
+        src/app/touchControls.ts + test (new), App.ts, index.html,
+        core/save.ts, core.test, StarterSelectScene, vite.config
+
+<docs>  docs: record Wave 7 progress and next steps
+        PROGRESS_LOG.md
 ```
 
-Suggested commit split when you commit:
-1. `feat(render): 9-slice buildings, battle shadows, tileset cleanup`
-2. `fix(ui): layout clipping, fallback item icons, title/intro polish`
-3. `fix(audio): MIDI register clamping, synth envelopes, track validation`
+The Wave 6 work is already committed on `main` (`2e47444`, `9bdf616`, `338945a`, `1e3e15b`).
 
 ---
 
@@ -158,12 +186,12 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 
 ## 5. Known Gaps / Good Next Tasks
 
-1. **Commit Wave 6** (see split above) — the tree has been dirty across a quota interruption.
-2. **Live playtest Wave 6** — re-run `node scripts/cdp_visual_check.mjs` and eyeball roofs, doors, battle shadows, and the title screen.
-3. **World expansion past Mauville** — Route 111 desert, Fallarbor, Mt. Chimney, Lavaridge (Gym 4 Flannery), Route 105–109 sea routes.
-4. **Mobile touch D-pad** — `InputManager` already exposes `pressButton`/`releaseButton`/`tapButton`.
-5. **Bundle size** — 775 kB single chunk; split by screen or lazy-load audio/render modules if it matters.
-6. **Save migration** — no version field in `localStorage` saves yet; adding one is cheap insurance.
+1. **Continue the Hoenn arc** — Fallarbor Town, Mt. Chimney, Jagged Pass, Routes 105–109 sea routes, and Gyms 5+ (Norman, Winona, Tate & Liza, Wallace/Juan).
+2. **Lavaridge extras** — hot-spring egg event, herb shop, and the canonical **TM50 Overheat** (the move/item are not implemented yet; Flannery currently rewards TM35 Flamethrower).
+3. **Unique BGM** — Route 111/112 reuse `route_110`, and Lavaridge reuses `mauville`. Add dedicated `AudioTrackId`s when composing new tracks.
+4. **Flannery art** — her overworld/battle sprite currently uses the generic `lass` fallback; a dedicated asset would improve fidelity.
+5. **Deeper live checks** — the CDP script reaches the Flannery battle; extend it to finish the battle, verify the Heat Badge flag, and exercise save migration.
+6. **Touch polish** — test landscape/tablet breakpoints and optional haptics; current overlay targets coarse pointers only.
 
 ---
 
