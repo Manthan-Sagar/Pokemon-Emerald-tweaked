@@ -54,6 +54,14 @@ import {
   rydelCycles,
   skyPillarSummit,
 } from './mauvilleSkyPillar';
+import {
+  lavaridgeGym,
+  lavaridgeMart,
+  lavaridgePokecenter,
+  lavaridgeTown,
+  route111,
+  route112,
+} from './lavaridge';
 
 export const ALL_MAPS: readonly MapData[] = [
   littlerootPlayerHouse2f,
@@ -101,6 +109,12 @@ export const ALL_MAPS: readonly MapData[] = [
   rydelCycles,
   mauvilleGym,
   skyPillarSummit,
+  route111,
+  route112,
+  lavaridgeTown,
+  lavaridgePokecenter,
+  lavaridgeMart,
+  lavaridgeGym,
 ];
 
 export const MAPS_BY_ID: Record<string, MapData> = Object.fromEntries(

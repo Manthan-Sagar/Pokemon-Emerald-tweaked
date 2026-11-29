@@ -220,7 +220,7 @@ export const mauvilleCity: MapData = {
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([
-    'TTTTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTT,,TTTTTTTTTTTT',
     'T........................T',
     'T..BBBBBB.....BBBBBB.....T',
     'T..BBBBBB.....BBBBBB.....T',
@@ -261,6 +261,25 @@ export const mauvilleCity: MapData = {
       targetX: 12,
       targetY: 1,
       targetFacing: 'down',
+      transition: 'walk',
+    },
+    // North to Route 111
+    {
+      x: 12,
+      y: 0,
+      targetMapId: 'route_111',
+      targetX: 9,
+      targetY: 22,
+      targetFacing: 'up',
+      transition: 'walk',
+    },
+    {
+      x: 13,
+      y: 0,
+      targetMapId: 'route_111',
+      targetX: 10,
+      targetY: 22,
+      targetFacing: 'up',
       transition: 'walk',
     },
     // Mauville Gym
@@ -362,7 +381,10 @@ export const mauvilleCity: MapData = {
       text: ['RYDEL’S CYCLES — Speed & Trick Bikes!'],
     },
   ],
-  connections: [{ direction: 'down', targetMapId: 'route_110', offset: 1 }],
+  connections: [
+    { direction: 'down', targetMapId: 'route_110', offset: 1 },
+    { direction: 'up', targetMapId: 'route_111', offset: 3 },
+  ],
 };
 
 export const mauvillePokecenter = createPokecenterMap({

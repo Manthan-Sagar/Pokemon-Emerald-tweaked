@@ -238,6 +238,28 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
     ],
   },
 
+  script_mart_lavaridge: {
+    id: 'script_mart_lavaridge',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to LAVARIDGE MART!'] },
+      {
+        type: 'open_shop',
+        items: [
+          'poke_ball',
+          'great_ball',
+          'super_potion',
+          'hyper_potion',
+          'full_heal',
+          'revive',
+          'burn_heal',
+          'antidote',
+          'super_repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
+
   script_mom_house: {
     id: 'script_mom_house',
     actions: [
@@ -1419,6 +1441,54 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
             lines: [
               'Wahahaha! Sail with MR. BRINEY from SLATEPORT or DEWFORD to challenge SKY PILLAR SUMMIT!',
             ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_lavaridge_guide: {
+    id: 'script_lavaridge_guide',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'HOT SPRINGS GUIDE',
+        lines: [
+          'Welcome to LAVARIDGE TOWN!',
+          'The hot springs bubble up from the volcano and heal tired POKéMON.',
+          'FLANNERY, our GYM LEADER, trains FIRE POKéMON right next door!',
+        ],
+      },
+    ],
+  },
+
+  script_flannery_gym: {
+    id: 'script_flannery_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'heat_badge',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_flannery' } },
+          { type: 'award_badge', badge: 'heat' },
+          { type: 'set_flag', flag: 'heat_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            speaker: 'FLANNERY',
+            lines: [
+              'You’ve earned the HEAT BADGE! Your POKéMON can now use STRENGTH outside of battle.',
+              'Please take TM35 FLAMETHROWER as well!',
+            ],
+          },
+          { type: 'give_item', itemId: 'tm35_flamethrower', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'FLANNERY',
+            lines: ['The HEAT BADGE proves your POKéMON can withstand any blaze!'],
           },
         ],
       },

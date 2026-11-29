@@ -209,6 +209,74 @@ try {
   await cdp.tap('a', 2, 50);
   await cdp.snap('10_bag');
 
+  // New Lavaridge arc: Route 111 -> Route 112 -> Lavaridge Town -> Gym
+  await cdp.tap('b', 2, 50);
+  const warpShot = async (mapId, x, y, facing, name) => {
+    await cdp.evalExpr(
+      `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate(${JSON.stringify(mapId)}, ${x}, ${y}, ${JSON.stringify(facing)}, true); a.step(1400); a.render(); })()`,
+    );
+    await sleep(150);
+    await cdp.snap(name);
+  };
+  await warpShot('route_111', 9, 20, 'up', '12_route111');
+  await warpShot('route_112', 9, 15, 'up', '13_route112');
+  await warpShot('lavaridge_town', 10, 14, 'up', '14_lavaridge_town');
+  await warpShot('lavaridge_gym', 7, 4, 'up', '15_lavaridge_gym');
+
+  // Mobile / touch-control layout + wiring check
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 2,
+    mobile: true,
+  });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await sleep(350);
+  const mobile = await cdp.evalExpr(`(() => {
+    const controls = document.querySelector('.touch-controls');
+    const style = controls ? getComputedStyle(controls) : null;
+    const a = document.querySelector('[data-gba-button="a"]');
+    const rect = a ? a.getBoundingClientRect() : null;
+    return {
+      display: style ? style.display : null,
+      hasA: !!a,
+      rect: rect ? { x: rect.x, y: rect.y, w: rect.width, h: rect.height } : null,
+    };
+  })()`);
+  console.log('Mobile controls:', mobile);
+  await cdp.snap('11_mobile_touch');
+  if (mobile && mobile.rect) {
+    const x = mobile.rect.x + mobile.rect.w / 2;
+    const y = mobile.rect.y + mobile.rect.h / 2;
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y, id: 1 }],
+    });
+    const pressed = await cdp.evalExpr(
+      `document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
+    );
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(120);
+    const released = await cdp.evalExpr(
+      `!document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
+    );
+    console.log('Touch A pressed/released:', pressed, released);
+  }
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+  // Flannery encounter / battle intro
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('lavaridge_gym', 7, 3, 'up', false); a.step(200); a.render(); })()`,
+  );
+  await cdp.tap('a', 4, 80);
+  for (let i = 0; i < 24; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.battleUiMode === 'command') break;
+    await cdp.tap('a', 6, 100);
+  }
+  await cdp.snap('16_flannery_battle');
+
   console.log('Console errors:', cdp.consoleErrors.length, cdp.consoleErrors);
   cdp.close();
 } finally {
