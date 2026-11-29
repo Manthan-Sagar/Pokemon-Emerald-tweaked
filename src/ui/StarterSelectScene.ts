@@ -43,7 +43,7 @@ const STARTERS: readonly StarterDescriptor[] = [
     type: 'fire',
     category: 'CHICK POKéMON',
     ballX: 120,
-    ballY: 74,
+    ballY: 68,
   },
   {
     id: 'mudkip',
@@ -211,7 +211,7 @@ export class StarterSelectScene implements GameScene<'starter_select'> {
         drawCursorArrow(ctx, s.ballX - 18, s.ballY + bounce - 3);
       }
 
-      drawPixelText(ctx, s.name, s.ballX, s.ballY + 14, {
+      drawPixelText(ctx, s.name, s.ballX, s.ballY + 13, {
         color: selected ? '#fff078' : '#f8f8f8',
         shadowColor: '#281810',
         align: 'center',

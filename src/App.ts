@@ -77,6 +77,7 @@ import {
 } from './app/adapters';
 import { OverworldController } from './app/overworldController';
 import { ScriptRunner } from './app/scriptRunner';
+import { attachTouchControls } from './app/touchControls';
 
 export interface CreateAppOptions {
   canvas?: HTMLCanvasElement | CanvasRenderingContext2D;
@@ -86,6 +87,8 @@ export interface CreateAppOptions {
   storage?: Storage;
   autoStart?: boolean;
   autoAdvanceBattleMessages?: boolean;
+  /** Wires on-screen touch controls found in the DOM. Defaults to true in browsers. */
+  touchControls?: boolean;
 }
 
 export interface EmeraldDebugSnapshot {
@@ -164,6 +167,8 @@ export class PokemonEmeraldApp {
   private rafId: number | null = null;
   private lastRafTimestamp = 0;
   private detachInput: (() => void) | null = null;
+  private detachTouchControls: (() => void) | null = null;
+  private readonly touchControlsEnabled: boolean;
 
   constructor(options: CreateAppOptions = {}) {
     preloadEmeraldAssets();
@@ -177,6 +182,7 @@ export class PokemonEmeraldApp {
     this.rng = options.rng ?? defaultRng;
     this.storage = options.storage;
     this.autoAdvanceBattleMessages = options.autoAdvanceBattleMessages ?? true;
+    this.touchControlsEnabled = options.touchControls ?? true;
 
     const dataLookup = createUiDataLookup();
     const spriteDrawer = createSpriteDrawer(
@@ -365,6 +371,9 @@ export class PokemonEmeraldApp {
     if (typeof window !== 'undefined') {
       this.detachInput?.();
       this.detachInput = this.input.attach(window);
+      if (this.touchControlsEnabled && !this.detachTouchControls) {
+        this.detachTouchControls = attachTouchControls(this.input);
+      }
       window.__EMERALD_APP__ = this;
     }
     if (this.rafId !== null || typeof requestAnimationFrame !== 'function') {
@@ -390,6 +399,8 @@ export class PokemonEmeraldApp {
     }
     this.detachInput?.();
     this.detachInput = null;
+    this.detachTouchControls?.();
+    this.detachTouchControls = null;
   }
 
   getMode(): GameScreenMode {

@@ -1,6 +1,9 @@
 import type { PlayerSaveState } from '../types';
+import { SAVE_VERSION } from './gameState';
 
 export const SAVE_STORAGE_KEY = 'pokemon_emerald_save_v1';
+/** Oldest save schema this build can read. */
+export const MIN_SUPPORTED_SAVE_VERSION = 1;
 
 function resolveStorage(storage?: Storage): Storage | null {
   if (storage) return storage;
@@ -16,6 +19,17 @@ function resolveStorage(storage?: Storage): Storage | null {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Rejects saves written by a newer build and applies chained migrations for older
+ * schemas. Add a step here whenever SAVE_VERSION is incremented.
+ */
+function migrateSaveState(raw: unknown): unknown {
+  if (!isPlainObject(raw)) return raw;
+  const version = typeof raw.version === 'number' ? raw.version : 0;
+  if (version < MIN_SUPPORTED_SAVE_VERSION || version > SAVE_VERSION) return null;
+  return raw;
 }
 
 function isValidSaveState(raw: unknown): raw is PlayerSaveState {
@@ -50,7 +64,7 @@ export function saveGame(state: PlayerSaveState, storage?: Storage): boolean {
   }
 }
 
-/** Safely reads and validates the saved game from localStorage, or returns null. */
+/** Safely reads, migrates, and validates the saved game from localStorage, or returns null. */
 export function loadGame(storage?: Storage): PlayerSaveState | null {
   const target = resolveStorage(storage);
   if (!target) return null;
@@ -58,7 +72,8 @@ export function loadGame(storage?: Storage): PlayerSaveState | null {
     const raw = target.getItem(SAVE_STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isValidSaveState(parsed) ? parsed : null;
+    const migrated = migrateSaveState(parsed);
+    return isValidSaveState(migrated) ? migrated : null;
   } catch {
     return null;
   }

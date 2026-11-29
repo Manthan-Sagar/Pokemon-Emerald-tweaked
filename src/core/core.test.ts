@@ -79,6 +79,14 @@ describe('src/core smoke tests', () => {
     expect(loadGame()).toBeNull();
     expect(hasSave()).toBe(false);
 
+    // Saves from a newer schema must not be loaded or silently overwritten.
+    localStorage.setItem(
+      'pokemon_emerald_save_v1',
+      JSON.stringify({ ...state, version: 999 }),
+    );
+    expect(loadGame()).toBeNull();
+    expect(hasSave()).toBe(false);
+
     saveGame(state);
     clearSave();
     expect(hasSave()).toBe(false);

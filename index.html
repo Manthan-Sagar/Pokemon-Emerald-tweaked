@@ -130,6 +130,168 @@
         font-family: inherit;
         font-size: 11px;
       }
+
+      /* On-screen controls, shown only on touch-first devices. */
+      .touch-controls {
+        display: none;
+        width: 100%;
+        max-width: 520px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 2px 6px 4px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      @media (pointer: coarse) {
+        .touch-controls {
+          display: flex;
+        }
+
+        .controls-hint {
+          display: none;
+        }
+      }
+
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(3, 46px);
+        grid-template-areas:
+          '. up .'
+          'left center right'
+          '. down .';
+        gap: 2px;
+      }
+
+      .dpad-up {
+        grid-area: up;
+      }
+
+      .dpad-left {
+        grid-area: left;
+      }
+
+      .dpad-right {
+        grid-area: right;
+      }
+
+      .dpad-down {
+        grid-area: down;
+      }
+
+      .dpad-hub {
+        grid-area: center;
+        align-self: center;
+        justify-self: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: rgba(5, 26, 18, 0.55);
+        border: 2px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .touch-btn {
+        appearance: none;
+        -webkit-appearance: none;
+        margin: 0;
+        border: 2px solid rgba(255, 255, 255, 0.28);
+        background: rgba(5, 26, 18, 0.72);
+        color: #d6f5e6;
+        font: inherit;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: pointer;
+        transition:
+          transform 60ms ease,
+          background 60ms ease,
+          border-color 60ms ease;
+      }
+
+      .touch-btn.is-pressed {
+        background: rgba(56, 229, 154, 0.45);
+        border-color: rgba(214, 245, 230, 0.7);
+        transform: scale(0.94);
+      }
+
+      .dpad .touch-btn {
+        width: 46px;
+        height: 46px;
+        border-radius: 10px;
+        font-size: 13px;
+        line-height: 1;
+      }
+
+      .touch-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .touch-action-group {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+      }
+
+      .touch-a,
+      .touch-b {
+        border-radius: 50%;
+        font-size: 19px;
+      }
+
+      .touch-a {
+        width: 58px;
+        height: 58px;
+      }
+
+      .touch-b {
+        width: 50px;
+        height: 50px;
+      }
+
+      .touch-system {
+        display: flex;
+        gap: 8px;
+      }
+
+      .touch-small {
+        height: 24px;
+        padding: 0 10px;
+        border-radius: 12px;
+        font-size: 9px;
+        letter-spacing: 0.06em;
+      }
+
+      @media (max-width: 600px) {
+        .gba-shell {
+          padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+          gap: 10px;
+          border-radius: 16px;
+        }
+
+        .screen-bezel {
+          padding: 10px 10px 12px;
+          border-radius: 8px 8px 16px 8px;
+        }
+
+        #game-canvas {
+          width: calc(100vw - 68px);
+        }
+
+        .bezel-brand {
+          font-size: 9px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -153,6 +315,27 @@
         <span><kbd>X</kbd>/<kbd>Backspace</kbd> B</span>
         <span><kbd>M</kbd> Start</span>
         <span><kbd>Shift</kbd> Select</span>
+      </div>
+
+      <div class="touch-controls" role="group" aria-label="Touch controls">
+        <div class="dpad" role="group" aria-label="D-Pad">
+          <button type="button" class="touch-btn dpad-up" data-gba-button="up" aria-label="D-Pad up">&#9650;</button>
+          <button type="button" class="touch-btn dpad-left" data-gba-button="left" aria-label="D-Pad left">&#9664;</button>
+          <span class="dpad-hub" aria-hidden="true"></span>
+          <button type="button" class="touch-btn dpad-right" data-gba-button="right" aria-label="D-Pad right">&#9654;</button>
+          <button type="button" class="touch-btn dpad-down" data-gba-button="down" aria-label="D-Pad down">&#9660;</button>
+        </div>
+
+        <div class="touch-actions">
+          <div class="touch-action-group">
+            <button type="button" class="touch-btn touch-b" data-gba-button="b" aria-label="B button">B</button>
+            <button type="button" class="touch-btn touch-a" data-gba-button="a" aria-label="A button">A</button>
+          </div>
+          <div class="touch-system">
+            <button type="button" class="touch-btn touch-small" data-gba-button="select" aria-label="Select button">SELECT</button>
+            <button type="button" class="touch-btn touch-small" data-gba-button="start" aria-label="Start button">START</button>
+          </div>
+        </div>
       </div>
     </main>
 
