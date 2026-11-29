@@ -148,6 +148,15 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
     expect(getMove('giga_drain')).toMatchObject({ type: 'grass', category: 'special', power: 60, pp: 5 });
     expect(getMove('fly')).toMatchObject({ type: 'flying', category: 'physical', power: 70, accuracy: 95 });
     expect(getMove('surf')).toMatchObject({ type: 'water', category: 'special', power: 95, pp: 15 });
+    expect(getMove('overheat')).toMatchObject({
+      type: 'fire',
+      category: 'special',
+      power: 140,
+      accuracy: 90,
+      pp: 5,
+      effect: { kind: 'stat_change', target: 'self', changes: { spa: -2 } },
+      secondaryChance: 100,
+    });
     expect(getMove('selfdestruct')).toMatchObject({
       type: 'normal',
       category: 'physical',
@@ -172,6 +181,27 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       power: 0,
       effect: { kind: 'custom', id: 'splash' },
     });
+  });
+
+  it('defines TM50 Overheat as a teachable Fire TM for Fire-type species', () => {
+    expect(ITEMS_BY_ID.tm50_overheat).toMatchObject({
+      name: 'TM50 Overheat',
+      pocket: 'tms_hms',
+      effect: { kind: 'tm_hm', tmId: 'tm50', moveId: 'overheat', isHm: false },
+    });
+    const fireSpecies = [
+      'torchic',
+      'combusken',
+      'blaziken',
+      'slugma',
+      'magcargo',
+      'numel',
+      'camerupt',
+      'torkoal',
+    ];
+    for (const speciesId of fireSpecies) {
+      expect(SPECIES_BY_ID[speciesId].tmCompatibility).toContain('tm50');
+    }
   });
 
   it('matches exact Gen 3 starter, gym boss, and Rayquaza specs from #12', () => {

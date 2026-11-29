@@ -1478,10 +1478,10 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
             speaker: 'FLANNERY',
             lines: [
               'You’ve earned the HEAT BADGE! Your POKéMON can now use STRENGTH outside of battle.',
-              'Please take TM35 FLAMETHROWER as well!',
+              'Please take TM50 OVERHEAT as well!',
             ],
           },
-          { type: 'give_item', itemId: 'tm35_flamethrower', quantity: 1 },
+          { type: 'give_item', itemId: 'tm50_overheat', quantity: 1 },
           { type: 'play_sfx', sfx: 'item_get' },
         ],
         ifTrue: [

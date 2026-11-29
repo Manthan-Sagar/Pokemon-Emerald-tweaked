@@ -748,6 +748,14 @@ const RAW_ITEMS: ItemData[] = [
     isHm: false,
     description: 'Strikes the foe with hard wings spread wide.',
   }),
+  makeTmHm({
+    id: 'tm50_overheat',
+    name: 'TM50 Overheat',
+    tmId: 'tm50',
+    moveId: 'overheat',
+    isHm: false,
+    description: 'Unleashes full power, but sharply lowers the user’s Sp. Atk.',
+  }),
 ];
 
 /** All items keyed by lowercase snake_case ID. */

@@ -207,7 +207,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [34, 'slash'],
       [43, 'flamethrower'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm35', 'tm39', 'hm01', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm35', 'tm39', 'tm50', 'hm01', 'hm06'],
     evolutions: [{ method: 'level', level: 16, targetSpeciesId: 'combusken' }],
     pokedexEntry:
       'If attacked, it strikes back by spitting balls of fire it forms in its stomach. A Torchic dislikes darkness because it can’t see.',
@@ -247,7 +247,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [32, 'quick_attack'],
       [39, 'slash'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm35', 'tm39', 'hm01', 'hm04', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm35', 'tm39', 'tm50', 'hm01', 'hm04', 'hm06'],
     evolutions: [{ method: 'level', level: 36, targetSpeciesId: 'blaziken' }],
     pokedexEntry:
       'It lashes out with 10 kicks per second. Its strong fighting instinct compels it to keep up its offensive until the opponent gives up.',
@@ -286,7 +286,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [36, 'blaze_kick'],
       [42, 'slash'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm26', 'tm35', 'tm39', 'hm01', 'hm04', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm26', 'tm35', 'tm39', 'tm50', 'hm01', 'hm04', 'hm06'],
     evolutions: [],
     pokedexEntry:
       'It learns martial arts that use punches and kicks. Every several years, its old feathers burn off, and new, supple feathers grow back.',
@@ -3530,7 +3530,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [43, 'rock_slide'],
       [50, 'body_slam'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm16', 'tm33', 'tm35', 'tm39', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm16', 'tm33', 'tm35', 'tm39', 'tm50', 'hm06'],
     evolutions: [{ method: 'level', level: 38, targetSpeciesId: 'magcargo' }],
     pokedexEntry:
       'Molten magma courses throughout Slugma’s circulatory system. If it is chilled, the magma cools and hardens.',
@@ -3567,7 +3567,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [48, 'rock_slide'],
       [60, 'body_slam'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm16', 'tm26', 'tm33', 'tm35', 'tm39', 'hm04', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm16', 'tm26', 'tm33', 'tm35', 'tm39', 'tm50', 'hm04', 'hm06'],
     evolutions: [],
     pokedexEntry:
       'Magcargo’s shell is actually its skin that hardened as a result of cooling. Its shell is very brittle and fragile.',
@@ -3607,7 +3607,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [35, 'earthquake'],
       [41, 'double_edge'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39', 'hm04', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39', 'tm50', 'hm04', 'hm06'],
     evolutions: [{ method: 'level', level: 33, targetSpeciesId: 'camerupt' }],
     pokedexEntry:
       'Numel is extremely dull-witted. It is unable to recognize danger and remains oblivious to attacks.',
@@ -3644,7 +3644,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [37, 'earthquake'],
       [45, 'double_edge'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39', 'hm04', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39', 'tm50', 'hm04', 'hm06'],
     evolutions: [],
     pokedexEntry:
       'Camerupt has a volcano inside its body. Magma of 18,000 degrees Fahrenheit courses through its body.',
@@ -3686,7 +3686,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [36, 'sunny_day'],
       [40, 'rock_slide'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39'],
+    tmCompatibility: ['tm06', 'tm10', 'tm26', 'tm35', 'tm39', 'tm50'],
     evolutions: [],
     pokedexEntry:
       'Torkoal digs through mountains in search of coal. It fills its shell with coal and burns it to generate energy.',

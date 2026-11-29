@@ -109,7 +109,7 @@ const KNOWN_ITEM_IDS = new Set([
   'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav',
   'old_rod', 'wailmer_pail', 'mach_bike', 'itemfinder',
   'hm01_cut', 'hm05_flash', 'hm06_rock_smash',
-  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm46_thief', 'tm47_steel_wing',
+  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
 ]);
 
 function flattenScriptActions(actions: readonly ScriptAction[]): ScriptAction[] {
@@ -550,13 +550,14 @@ describe('src/world map integrity & Emerald story checks', () => {
       'torkoal:29',
     ]);
     expect(TRAINERS_BY_ID.leader_flannery.rewardBadge).toBe('heat');
+    expect(TRAINERS_BY_ID.leader_flannery.rewardItemId).toBe('tm50_overheat');
     const flanneryActions = flattenScriptActions(SCRIPTS_BY_ID.script_flannery_gym.actions);
     expect(
       flanneryActions.some((action) => action.type === 'award_badge' && action.badge === 'heat'),
     ).toBe(true);
     expect(
       flanneryActions.some(
-        (action) => action.type === 'give_item' && action.itemId === 'tm35_flamethrower',
+        (action) => action.type === 'give_item' && action.itemId === 'tm50_overheat',
       ),
     ).toBe(true);
   });

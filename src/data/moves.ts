@@ -1142,6 +1142,18 @@ const RAW_MOVES: MoveData[] = [
     description: 'A powerful fire attack that may inflict a burn.',
   }),
   defineMove({
+    id: 'overheat',
+    name: 'Overheat',
+    type: 'fire',
+    power: 140,
+    accuracy: 90,
+    pp: 5,
+    effect: { kind: 'stat_change', target: 'self', changes: { spa: -2 } },
+    secondaryChance: 100,
+    description:
+      'Allows the user to unleash full power, but sharply lowers its Sp. Atk.',
+  }),
+  defineMove({
     id: 'sunny_day',
     name: 'Sunny Day',
     type: 'fire',

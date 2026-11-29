@@ -918,6 +918,20 @@ const TEST_MOVES: Record<string, MoveData> = {
     secondaryChance: 0,
     description: 'Does nothing.',
   },
+  overheat: {
+    id: 'overheat',
+    name: 'Overheat',
+    type: 'fire',
+    category: 'special',
+    power: 140,
+    accuracy: 90,
+    pp: 5,
+    priority: 0,
+    target: 'single_enemy',
+    effect: { kind: 'stat_change', target: 'self', changes: { spa: -2 } },
+    secondaryChance: 100,
+    description: 'Huge damage but sharply lowers the user’s Sp. Atk.',
+  },
 };
 
 const TEST_ITEMS: Record<string, ItemData> = {
@@ -2091,5 +2105,36 @@ describe('Gen 3 Battle Engine', () => {
         (ev) => ev.type === 'use_move' && ev.side === 'player' && ev.moveId === 'tackle',
       ),
     ).toBe(true);
+  });
+
+  it('Overheat deals damage and sharply lowers the user Sp. Atk', () => {
+    const attacker = makeMon('torchic', 50, ['overheat'], {
+      stats: { hp: 150, atk: 60, def: 80, spa: 200, spd: 80, spe: 100 },
+    });
+    const defender = makeMon('zigzagoon', 50, ['splash'], {
+      stats: { hp: 500, atk: 10, def: 100, spa: 10, spd: 100, spe: 10 },
+    });
+
+    const { state } = createBattleState(
+      makeWildConfig(defender),
+      [attacker],
+      DATA,
+      createSeededRng(5),
+    );
+    const turn = executeTurn(
+      state,
+      { type: 'fight', moveIndex: 0 },
+      DATA,
+      createSeededRng(5),
+      { type: 'fight', moveIndex: 0 },
+    );
+
+    expect(
+      turn.events.some(
+        (ev) => ev.type === 'use_move' && ev.side === 'player' && ev.moveId === 'overheat',
+      ),
+    ).toBe(true);
+    expect(turn.state.player.statStages[0].spa).toBe(-2);
+    expect(turn.state.enemy.party[0].currentHp).toBeLessThan(500);
   });
 });

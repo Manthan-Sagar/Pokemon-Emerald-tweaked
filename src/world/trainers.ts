@@ -968,7 +968,7 @@ export const TRAINERS_BY_ID: Record<string, TrainerConfig> = {
     sightRange: 0,
     isBoss: true,
     rewardBadge: 'heat',
-    rewardItemId: 'tm35_flamethrower',
+    rewardItemId: 'tm50_overheat',
     party: [
       {
         speciesId: 'numel',
@@ -1003,7 +1003,7 @@ export const TRAINERS_BY_ID: Record<string, TrainerConfig> = {
     ],
     defeatDialogue: [
       'Oh... I lost... I was trying so hard to be a worthy GYM LEADER...',
-      'Please take the HEAT BADGE and TM35 FLAMETHROWER!',
+      'Please take the HEAT BADGE and TM50 OVERHEAT!',
     ],
     postBattleDialogue: [
       'Your POKéMON’s FIRE moves are now more powerful!',
