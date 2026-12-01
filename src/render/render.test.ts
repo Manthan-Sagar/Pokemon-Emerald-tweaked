@@ -287,12 +287,15 @@ describe('OverworldRenderer & 16x16 Hoenn Tiles', () => {
     const roxanne = renderer.getCharacterSprite('roxanne', 'down', 0);
     const flannery = renderer.getCharacterSprite('flannery', 'down', 0);
     const lass = renderer.getCharacterSprite('lass', 'down', 0);
+    const magmaGrunt = renderer.getCharacterSprite('magma_grunt', 'down', 0);
+    const magmaAdmin = renderer.getCharacterSprite('magma_admin', 'down', 0);
     const wattson = renderer.getCharacterSprite('wattson', 'left', 1);
     const brawly = renderer.getCharacterSprite('brawly', 'right', 3);
     expect(boyDown.spans).not.toEqual(girlDown.spans);
     expect(roxanne.spans).not.toEqual(wattson.spans);
     expect(wattson.spans).not.toEqual(brawly.spans);
     expect(flannery.spans).not.toEqual(lass.spans);
+    expect(magmaGrunt.spans).not.toEqual(magmaAdmin.spans);
 
     // Verify all weather modes and fade transitions execute cleanly
     for (const weather of ['sun', 'sandstorm', 'hail'] as const) {

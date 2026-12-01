@@ -229,6 +229,17 @@ const CHARACTER_APPEARANCES: Record<string, CharacterAppearance> = {
     shoes: '#302424',
     hatStyle: 'hood',
   },
+  magma_admin: {
+    skin: '#ecc094',
+    hair: '#482020',
+    hat: '#981c20',
+    hatAccent: '#f8d048',
+    shirt: '#a82024',
+    shirtAccent: '#1c181c',
+    pants: '#241c24',
+    shoes: '#281c1c',
+    hatStyle: 'hood',
+  },
   youngster: {
     skin: '#f4c498',
     hair: '#483424',

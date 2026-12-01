@@ -302,11 +302,27 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
         ],
         ifTrue: [
           {
-            type: 'dialogue',
-            speaker: 'PROF. COZMO',
-            lines: [
-              'TEAM MAGMA took the METEORITE toward MT. CHIMNEY.',
-              'Please keep an eye out for them on your journey!',
+            type: 'check_flag',
+            flag: 'mt_chimney_cleared',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'PROF. COZMO',
+                lines: [
+                  'You recovered the METEORITE from TEAM MAGMA atop MT. CHIMNEY?!',
+                  'Thank you so much! Research in FALLARBOR TOWN is safe thanks to you!',
+                ],
+              },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'PROF. COZMO',
+                lines: [
+                  'TEAM MAGMA took the METEORITE toward MT. CHIMNEY.',
+                  'Please keep an eye out for them on your journey!',
+                ],
+              },
             ],
           },
         ],
@@ -1674,6 +1690,47 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
           {
             type: 'dialogue',
             lines: ['The summit winds blow calmly across SKY PILLAR.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_mt_chimney_magma: {
+    id: 'script_mt_chimney_magma',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'mt_chimney_cleared',
+        ifFalse: [
+          { type: 'emote', target: 'chimney_magma_tabitha', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'dialogue',
+            speaker: 'TABITHA',
+            lines: [
+              'Halt! You’re the meddling kid from FALLARBOR TOWN!',
+              'With PROF. COZMO’s METEORITE powering our machine, MT. CHIMNEY will erupt with land-expanding energy!',
+            ],
+          },
+          { type: 'start_battle', config: { trainerId: 'magma_admin_tabitha' } },
+          { type: 'set_flag', flag: 'mt_chimney_cleared', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'TABITHA',
+            lines: [
+              'Gah! You stopped TEAM MAGMA’s machine right at the crater’s edge!',
+              'Fine—take PROF. COZMO’s METEORITE back! We’ll retreat for now, but TEAM MAGMA isn’t finished!',
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'TABITHA',
+            lines: [
+              'The crater is quiet again... JAGGED PASS to the south leads down to LAVARIDGE TOWN.',
+            ],
           },
         ],
       },

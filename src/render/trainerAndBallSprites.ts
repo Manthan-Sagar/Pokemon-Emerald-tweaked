@@ -134,6 +134,16 @@ const TRAINER_PALETTES: Record<string, TrainerPalette> = {
     pants: '#282028',
     pose: 'aqua',
   },
+  magma_admin: {
+    skin: '#ecc094',
+    hair: '#482020',
+    hat: '#981c20',
+    hatAccent: '#f8d048',
+    coat: '#a82024',
+    coatAccent: '#1c181c',
+    pants: '#241c24',
+    pose: 'confident',
+  },
   youngster: {
     skin: '#f4c498',
     hair: '#483424',

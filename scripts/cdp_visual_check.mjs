@@ -379,9 +379,11 @@ try {
     throw new Error(`Flannery reward verification failed: ${JSON.stringify(afterFlannery)}`);
   }
 
-  // Phase 2 maps: Route 113 + Fallarbor Town
+  // Phase 2 maps: Route 113 + Fallarbor Town + Mt. Chimney + Jagged Pass
   await warpShot('route_113', 12, 10, 'left', '17_route113');
   await warpShot('fallarbor_town', 10, 10, 'left', '18_fallarbor_town');
+  await warpShot('mt_chimney', 10, 8, 'up', '19_mt_chimney');
+  await warpShot('jagged_pass', 9, 12, 'down', '20_jagged_pass');
 
   // Save persistence & version migration check
   await cdp.evalExpr(`(() => {

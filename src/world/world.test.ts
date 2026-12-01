@@ -77,6 +77,8 @@ const EXPECTED_CORE_MAP_IDS = [
   'fallarbor_pokecenter',
   'fallarbor_mart',
   'meteor_falls_entrance',
+  'mt_chimney',
+  'jagged_pass',
 ] as const;
 
 const KNOWN_SPECIES_IDS = new Set([
@@ -607,6 +609,61 @@ describe('src/world map integrity & Emerald story checks', () => {
       MAPS_BY_ID.fallarbor_town.warps.some((w) => w.targetMapId === 'meteor_falls_entrance'),
     ).toBe(true);
 
+    // C11 Mt. Chimney & C12 Jagged Pass story, trainers, warps, and bidirectional traversal
+    expect(MAPS_BY_ID.route_112.warps.some((w) => w.targetMapId === 'mt_chimney')).toBe(true);
+    expect(MAPS_BY_ID.mt_chimney.warps.some((w) => w.targetMapId === 'route_112')).toBe(true);
+    expect(MAPS_BY_ID.mt_chimney.warps.some((w) => w.targetMapId === 'jagged_pass')).toBe(true);
+    expect(MAPS_BY_ID.jagged_pass.warps.some((w) => w.targetMapId === 'mt_chimney')).toBe(true);
+    expect(MAPS_BY_ID.jagged_pass.warps.some((w) => w.targetMapId === 'lavaridge_town')).toBe(true);
+    expect(MAPS_BY_ID.lavaridge_town.warps.some((w) => w.targetMapId === 'jagged_pass')).toBe(true);
+
+    expect(TRAINERS_BY_ID.magma_admin_tabitha.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'mightyena:22',
+      'numel:22',
+      'camerupt:24',
+    ]);
+    const chimneyActions = flattenScriptActions(SCRIPTS_BY_ID.script_mt_chimney_magma.actions);
+    expect(
+      chimneyActions.some(
+        (action) => action.type === 'start_battle' && action.config.trainerId === 'magma_admin_tabitha',
+      ),
+    ).toBe(true);
+    expect(
+      chimneyActions.some((action) => action.type === 'set_flag' && action.flag === 'mt_chimney_cleared'),
+    ).toBe(true);
+
+    // Jagged Pass must be traversable in BOTH directions (southbound from Mt. Chimney AND northbound from Lavaridge)
+    const jp = MAPS_BY_ID.jagged_pass;
+    const jpDirs: Direction[] = ['up', 'down', 'left', 'right'];
+    const jpDeltas: Record<Direction, [number, number]> = {
+      up: [0, -1],
+      down: [0, 1],
+      left: [-1, 0],
+      right: [1, 0],
+    };
+    const canTraverse = (start: [number, number], goal: [number, number]): boolean => {
+      const visited = new Set<string>([`${start[0]},${start[1]}`]);
+      const queue: [number, number][] = [start];
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift()!;
+        if (cx === goal[0] && cy === goal[1]) return true;
+        for (const d of jpDirs) {
+          const [dx, dy] = jpDeltas[d];
+          const nx = cx + dx;
+          const ny = cy + dy;
+          const k = `${nx},${ny}`;
+          if (visited.has(k)) continue;
+          if (isTilePassable(getTileAt(jp, nx, ny), d)) {
+            visited.add(k);
+            queue.push([nx, ny]);
+          }
+        }
+      }
+      return false;
+    };
+    expect(canTraverse([9, 1], [9, 23])).toBe(true); // North -> South
+    expect(canTraverse([9, 22], [9, 0])).toBe(true); // South -> North
+
     // Every outdoor/cave sign on the new Phase 1/2 maps must sit on a visible 'sign' tile
     for (const mapId of [
       'route_111',
@@ -615,6 +672,8 @@ describe('src/world map integrity & Emerald story checks', () => {
       'route_113',
       'fallarbor_town',
       'meteor_falls_entrance',
+      'mt_chimney',
+      'jagged_pass',
     ] as const) {
       const m = MAPS_BY_ID[mapId];
       for (const sign of m.signs ?? []) {

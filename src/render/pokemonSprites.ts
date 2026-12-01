@@ -1395,7 +1395,7 @@ export class PokemonSpriteRenderer {
     if (canDrawEmeraldImage(ctx) && !options.back && !options.tintColor) {
       const k = trainerKey.trim().toLowerCase();
       const mapped =
-        k.includes('flannery')
+        k.includes('flannery') || k.includes('magma')
           ? null
           : k.includes('roxanne')
             ? 'roxanne'

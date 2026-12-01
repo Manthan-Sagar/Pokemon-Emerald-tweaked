@@ -785,4 +785,118 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     expect(save.party[1].currentHp).toBeGreaterThan(0);
     expect(save.party[1].status).toBe('none');
   });
+
+  it('completes Mt. Chimney Tabitha confrontation (mt_chimney_cleared) and traverses Cable Car -> Mt. Chimney -> Jagged Pass -> Lavaridge', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const rng = createSeededRng(1112);
+
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng,
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    // Boot into overworld via Title -> Intro
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    const ace = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 50,
+      rng: createSeededRng(333),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    save.party.push(ace);
+
+    const internals = app as unknown as {
+      overworld: {
+        warpImmediate: (
+          mapId: string,
+          x: number,
+          y: number,
+          facing: 'up' | 'down' | 'left' | 'right',
+          popup?: boolean,
+        ) => void;
+      };
+    };
+
+    // 1. Walk into Route 112 Cable Car door (15, 3) from (15, 4) -> arrives at mt_chimney (4, 16)
+    internals.overworld.warpImmediate('route_112', 15, 4, 'up', false);
+    walkDirection(app, input, 'up', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('mt_chimney');
+    expect(save.x).toBe(4);
+    expect(save.y).toBe(16);
+
+    // 2. Talk to Admin Tabitha at (10, 3) from (10, 4) facing up -> battle -> mt_chimney_cleared = true
+    internals.overworld.warpImmediate('mt_chimney', 10, 4, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 20 && app.getMode() !== 'battle'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('battle');
+    expect(app.getBattleScene().getBattleState()?.config.trainer?.id).toBe('magma_admin_tabitha');
+
+    // Overpower Swampert & win quickly
+    for (let safety = 0; safety < 60 && app.getMode() === 'battle'; safety++) {
+      const snap = app.getDebugSnapshot();
+      if (snap.battleUiMode === 'command') {
+        const bs = app.getBattleScene().getBattleState();
+        if (bs) {
+          const eIdx = bs.enemy.activeIndices[0] ?? 0;
+          if (bs.enemy.party[eIdx]) bs.enemy.party[eIdx].currentHp = 1;
+        }
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'a', 2, 50);
+      } else {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+    for (let i = 0; i < 24; i++) {
+      const snap = app.getDebugSnapshot();
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(save.flags.mt_chimney_cleared).toBe(true);
+    expect(app.getMode()).toBe('overworld');
+
+    // Re-talking to Tabitha is repeat-safe (no second battle)
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 12; i++) {
+      const snap = app.getDebugSnapshot();
+      expect(snap.mode).not.toBe('battle');
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    // 3. Mt. Chimney south exit (9, 19) -> Jagged Pass (9, 1) -> South exit (9, 23) -> Lavaridge Town (10, 1)
+    internals.overworld.warpImmediate('mt_chimney', 9, 18, 'down', false);
+    walkDirection(app, input, 'down', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('jagged_pass');
+    expect(save.y).toBe(1);
+
+    internals.overworld.warpImmediate('jagged_pass', 9, 22, 'down', false);
+    walkDirection(app, input, 'down', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('lavaridge_town');
+    expect(save.y).toBe(1);
+  });
 });

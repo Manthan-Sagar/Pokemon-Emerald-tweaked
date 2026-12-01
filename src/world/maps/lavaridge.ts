@@ -225,9 +225,9 @@ export const route112: MapData = {
   tiles: parseTileGrid([
     'TTTTTTTTT,,TTTTTTTTT',
     'T..gggggg,,gggggg..T',
-    'T..gggggg,,gggggg..T',
-    'T........,,........T',
-    'T..vvvv..,,..vvvv..T',
+    'T..gggggg,,ggBBBB..T',
+    'T........,,..BBDB..T',
+    'T..vvvv..,,.Svv.v..T',
     'T........,,........T',
     'T..ssss..,,..ssss..T',
     'T..ssss..,,..ssss..T',
@@ -280,6 +280,16 @@ export const route112: MapData = {
       targetY: 16,
       targetFacing: 'up',
       transition: 'walk',
+    },
+    // Cable Car station -> Mt. Chimney
+    {
+      x: 15,
+      y: 3,
+      targetMapId: 'mt_chimney',
+      targetX: 4,
+      targetY: 16,
+      targetFacing: 'up',
+      transition: 'door',
     },
   ],
   npcs: [
@@ -336,6 +346,12 @@ export const route112: MapData = {
       kind: 'sign',
       text: ['ROUTE 112 — The road climbs toward LAVARIDGE TOWN and MT. CHIMNEY.'],
     },
+    {
+      x: 12,
+      y: 4,
+      kind: 'sign',
+      text: ['MT. CHIMNEY CABLE CAR — Step inside to ride up to the summit!'],
+    },
   ],
   encounters: {
     encounterRate: 20,
@@ -367,8 +383,8 @@ export const lavaridgeTown: MapData = {
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([
-    'TTTTTTTTTTTTTTTTTTTTTT',
-    'T....................T',
+    'TTTTTTTTTT,,TTTTTTTTTT',
+    'T.........,,.........T',
     'T..BBBBBB....BBBBBB..T',
     'T..BBBBBB....BBBBBB..T',
     'T..BBBDBB....BBBDBB..T',
@@ -416,6 +432,25 @@ export const lavaridgeTown: MapData = {
       targetY: 6,
       targetFacing: 'up',
       transition: 'door',
+    },
+    // North to Jagged Pass
+    {
+      x: 10,
+      y: 0,
+      targetMapId: 'jagged_pass',
+      targetX: 9,
+      targetY: 22,
+      targetFacing: 'up',
+      transition: 'walk',
+    },
+    {
+      x: 11,
+      y: 0,
+      targetMapId: 'jagged_pass',
+      targetX: 10,
+      targetY: 22,
+      targetFacing: 'up',
+      transition: 'walk',
     },
     // South to Route 112
     {
@@ -510,7 +545,10 @@ export const lavaridgeTown: MapData = {
       text: ['LAVARIDGE POKéMON GYM — LEADER: FLANNERY. Recommended: WATER and GROUND!'],
     },
   ],
-  connections: [{ direction: 'down', targetMapId: 'route_112', offset: 1 }],
+  connections: [
+    { direction: 'up', targetMapId: 'jagged_pass', offset: 1 },
+    { direction: 'down', targetMapId: 'route_112', offset: 1 },
+  ],
 };
 
 export const lavaridgePokecenter = createPokecenterMap({

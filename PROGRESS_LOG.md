@@ -14,13 +14,13 @@
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `56bb596` (`feat(data,world): add Overheat/TM50 and update Flannery's reward`) |
-| Working tree | Wave 8 (C02–C10 + Overheat KO, 404 asset, & battle Revival Herb/party sync fixes) |
+| Base commit | `d0cf3e1` (`feat(world,ui,engine): complete Wave 8 (C02-C10) and fix battle Revival Herb party sync`) |
+| Working tree | Wave 9 (C11 Mt. Chimney summit & C12 Jagged Pass) ready & verified |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **90 / 90 passing** across 9 suites |
+| Tests | **91 / 91 passing** across 9 suites |
 | Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 176 kB (31 kB gzip) |
-| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C10 complete; next up: C11 (Mt. Chimney) onward |
+| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Mt. Chimney (Team Magma) → Jagged Pass → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C12 complete; next up: C13 (Route 105/106 sea routes) onward |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
@@ -36,7 +36,7 @@
 | `src/render/render.test.ts` | 10 |
 | `src/ui/ui.test.ts` | 18 |
 | `src/app/touchControls.test.ts` | 6 |
-| `src/App.test.ts` | 5 |
+| `src/App.test.ts` | 6 |
 
 ---
 
@@ -199,14 +199,24 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 90/90 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 19 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** Next chunks are **C11 (Mt. Chimney summit)** and **C12 (Jagged Pass)**, followed by **C13–C15 (Routes 105–109)** and **C16 (Norman)**.
 
+### Wave 9 — Mt. Chimney summit (C11) & Jagged Pass (C12) (2026-12-01)
+- **Commit(s):** `d0cf3e1` (Wave 8) + Wave 9 (C11–C12)
+- **Changed:**
+  - **C11 Mt. Chimney Summit:** Added `mt_chimney` in `src/world/maps/chimney.ts` with volcanic crater rock/ash tiles, Cable Car building/warp from `route_112` (`src/world/maps/lavaridge.ts`), two Team Magma Grunts (`magma_grunt_chimney_1`, `magma_grunt_chimney_2`), Admin Tabitha (`magma_admin_tabitha`), `script_mt_chimney_magma` (repeat-safe, sets `mt_chimney_cleared`), meteorite resolution branch in `script_fallarbor_cozmo`, and two item balls + signs.
+  - **Team Magma Render Polish:** Added `magma_admin` to `CHARACTER_APPEARANCES` (`src/render/overworldRenderer.ts`) and `TRAINER_PALETTES` (`src/render/trainerAndBallSprites.ts`), and blocked `youngster.png` battle asset fallback for `magma_*` keys in `src/render/pokemonSprites.ts` (tested in `src/render/render.test.ts`).
+  - **C12 Jagged Pass:** Added `jagged_pass` in `src/world/maps/chimney.ts` connecting `mt_chimney` south ↔ `jagged_pass` north and `jagged_pass` south ↔ `lavaridge_town` north (`src/world/maps/lavaridge.ts`), with one-way ledges, bidirectional mountain switchback trail, `jagged_pass_hiker_eric`, `jagged_pass_picnicker_diana`, item balls, sign, and wild encounters (`numel`, `machop`, `slugma`, `geodude`).
+  - **Tests & CDP:** Added `mt_chimney` / `jagged_pass` warp, script, and bidirectional traversal assertions in `src/world/world.test.ts`, full Cable Car -> Tabitha -> Jagged Pass -> Lavaridge integration test in `src/App.test.ts`, and CDP screenshots `19_mt_chimney` & `20_jagged_pass` in `scripts/cdp_visual_check.mjs`.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 91/91 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 21 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** Next chunks are **C13–C15 (Routes 105–109 sea routes)** and **C16 (Norman — Petalburg Gym 5)**.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C10 are complete; start with `C11`.
+> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C12 are complete; start with `C13`.
 
-1. **Continue the Hoenn arc** — Mt. Chimney summit (C11), Jagged Pass (C12), Routes 105–109 sea routes (C13–C15), and Gyms 5+ (Norman, Winona, Tate & Liza, Juan).
-2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, and `flannery` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
+1. **Continue the Hoenn arc** — Routes 105–109 sea routes (C13–C15), and Gyms 5+ (Norman, Winona, Tate & Liza, Juan).
+2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `flannery`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
 3. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
 
 ---
