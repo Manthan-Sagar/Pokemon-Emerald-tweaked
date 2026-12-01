@@ -420,6 +420,18 @@ const TEST_ITEMS: Record<string, ItemData> = {
     usableInOverworld: true,
     holdable: true,
   },
+  ether: {
+    id: 'ether',
+    name: 'ETHER',
+    pocket: 'items',
+    price: 1200,
+    sellPrice: 600,
+    description: 'Restores the PP of a selected move by 10.',
+    effect: { kind: 'restore_pp', amount: 10, allMoves: false },
+    usableInBattle: true,
+    usableInOverworld: true,
+    holdable: true,
+  },
   running_shoes: {
     id: 'running_shoes',
     name: 'RUNNING SHOES',
@@ -1888,5 +1900,21 @@ describe('src/ui scenes and menus', () => {
     stepKey(input, battle, 'a'); // submenu -> SHIFT
     stepKey(input, battle, 'a'); // blocked!
     expect(submitted).toHaveLength(1);
+
+    // Verify battle_item_target blocks restore_pp (ether) when all moves have full PP, and allows when PP is missing
+    const etherOnSelect = vi.fn();
+    const partyScene = new PartyScene(context);
+    partyScene.enter({
+      mode: 'battle_item_target',
+      itemId: 'ether',
+      party: [battleLead, battleBench],
+      onSelect: etherOnSelect,
+    });
+    stepKey(input, partyScene, 'a'); // battleLead has full PP -> blocked!
+    expect(etherOnSelect).not.toHaveBeenCalled();
+    stepKey(input, partyScene, 'a'); // dismiss message
+    battleLead.moves[0].pp = Math.max(0, battleLead.moves[0].pp - 1);
+    stepKey(input, partyScene, 'a'); // now missing PP -> allowed!
+    expect(etherOnSelect).toHaveBeenCalledWith(0);
   });
 });

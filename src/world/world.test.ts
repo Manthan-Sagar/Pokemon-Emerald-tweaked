@@ -604,6 +604,12 @@ describe('src/world map integrity & Emerald story checks', () => {
     expect(
       cozmoActions.some((action) => action.type === 'set_flag' && action.flag === 'cozmo_met'),
     ).toBe(true);
+    // Sequence-break check: top-level check_flag must inspect mt_chimney_cleared before cozmo_met
+    expect(SCRIPTS_BY_ID.script_fallarbor_cozmo.actions[0]).toMatchObject({
+      type: 'check_flag',
+      flag: 'mt_chimney_cleared',
+    });
+    expect(MAPS_BY_ID.mt_chimney.mapType).toBe('cave');
     expect(MAPS_BY_ID.route_113.warps.some((w) => w.targetMapId === 'fallarbor_town')).toBe(true);
     expect(
       MAPS_BY_ID.fallarbor_town.warps.some((w) => w.targetMapId === 'meteor_falls_entrance'),

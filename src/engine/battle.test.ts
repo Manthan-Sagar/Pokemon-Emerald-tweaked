@@ -2163,4 +2163,33 @@ describe('Gen 3 Battle Engine', () => {
     expect(turn.state.enemy.party[0].currentHp).toBe(0);
     expect(turn.state.player.statStages[0].spa).toBe(-2);
   });
+
+  it('Ether (restore_pp) restores PP of a depleted move during battle', () => {
+    const mon = makeMon('torchic', 20, ['ember', 'tackle'], {
+      stats: { hp: 100, atk: 60, def: 60, spa: 80, spd: 60, spe: 80 },
+    });
+    mon.moves[0].pp = 2;
+    const foe = makeMon('zigzagoon', 5, ['splash']);
+
+    const { state } = createBattleState(
+      makeWildConfig(foe),
+      [mon],
+      DATA,
+      createSeededRng(17),
+    );
+    const turn = executeTurn(
+      state,
+      { type: 'item', itemId: 'ether', targetPartyIndex: 0 },
+      DATA,
+      createSeededRng(17),
+      { type: 'fight', moveIndex: 0 },
+    );
+
+    expect(turn.state.player.party[0].moves[0].pp).toBe(12);
+    expect(
+      turn.events.some(
+        (ev) => ev.type === 'message' && ev.text.includes('PP was restored!'),
+      ),
+    ).toBe(true);
+  });
 });

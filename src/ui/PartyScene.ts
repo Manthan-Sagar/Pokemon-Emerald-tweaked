@@ -437,7 +437,10 @@ export class PartyScene implements GameScene<'party'> {
           eff?.kind === 'heal_status' ||
           eff?.kind === 'heal_hp_status') &&
         mon.currentHp <= 0;
-      if (mon.isEgg || unusableRevive || unusableHealing) {
+      const unusablePp =
+        eff?.kind === 'restore_pp' &&
+        !mon.moves.some((move) => move.pp < move.maxPp);
+      if (mon.isEgg || unusableRevive || unusableHealing || unusablePp) {
         safePlaySfx(this.context, 'bump');
         this.messageOverlay.open(["It won't have any effect."], {
           textSpeed: 'fast',

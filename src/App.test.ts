@@ -786,6 +786,101 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     expect(save.party[1].status).toBe('none');
   });
 
+  it('forces switch into a bench Pokémon revived with Revival Herb when the lead faints on the same turn', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const rng = createSeededRng(42420);
+
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng,
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    const lead = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('treecko'),
+      level: 2,
+      rng: createSeededRng(123),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    lead.currentHp = 1; // guaranteed KO when Lv.30 foe attacks on the same turn!
+    const bench = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('mudkip'),
+      level: 30,
+      rng: createSeededRng(456),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    bench.currentHp = 0; // fainted prior to battle
+    save.party.push(lead, bench);
+    save.bag = { revival_herb: 1 };
+
+    const internals = app as unknown as {
+      launchWildBattle: (speciesId: string, level: number, map: { name: string; battleBgKey: string }) => void;
+    };
+    internals.launchWildBattle('poochyena', 30, { name: 'ROUTE 101', battleBgKey: 'grass' });
+    expect(app.getMode()).toBe('battle');
+    // Guarantee the Lv.30 wild Poochyena uses a damaging move on turn 1 to KO the 1-HP lead
+    app.getBattleScene().getBattleState()!.enemy.party[0].moves = [
+      { moveId: 'tackle', pp: 35, maxPp: 35, ppUps: 0 },
+    ];
+
+    for (let i = 0; i < 16 && app.getDebugSnapshot().battleUiMode !== 'command'; i++) {
+      tapAndStep(app, input, 'a', 6, 100);
+    }
+    expect(app.getDebugSnapshot().battleUiMode).toBe('command');
+
+    // Use Revival Herb on fainted bench (slot 1) -> foe KO's 1-HP lead -> triggers forced_switch!
+    tapAndStep(app, input, 'right', 1, 20); // BAG
+    tapAndStep(app, input, 'a', 2, 50);
+    expect(app.getDebugSnapshot().battleUiMode).toBe('bag');
+    tapAndStep(app, input, 'a', 2, 50); // action menu on revival_herb
+    tapAndStep(app, input, 'a', 2, 50); // USE -> PartyScene
+    tapAndStep(app, input, 'down', 1, 20); // slot 1 (fainted Mudkip)
+    tapAndStep(app, input, 'a', 2, 50); // confirm!
+    expect(app.getDebugSnapshot().battleUiMode).not.toBe('bag');
+
+    for (let i = 0; i < 25; i++) {
+      const m = app.getDebugSnapshot().battleUiMode;
+      if (m !== 'playing' || app.getMode() !== 'battle') break;
+      tapAndStep(app, input, 'a', 6, 120);
+    }
+
+    expect(app.getDebugSnapshot().battleUiMode).toBe('forced_switch');
+    // Slot 1 (Mudkip) is now alive in battleState even though save.party[1].currentHp is still 0; shift it in!
+    tapAndStep(app, input, 'down', 1, 20); // slot 1
+    tapAndStep(app, input, 'a', 2, 50); // submenu -> SHIFT
+    tapAndStep(app, input, 'a', 2, 50); // confirm SHIFT
+    for (let i = 0; i < 20 && app.getDebugSnapshot().battleUiMode === 'playing'; i++) {
+      tapAndStep(app, input, 'a', 6, 120);
+    }
+
+    expect(app.getDebugSnapshot().battleUiMode).toBe('command');
+    expect(app.getBattleScene().getBattleState()?.player.activeIndices[0]).toBe(1);
+    expect(app.getBattleScene().getBattleState()?.player.party[1].currentHp).toBe(
+      app.getBattleScene().getBattleState()?.player.party[1].stats.hp,
+    );
+  });
+
   it('completes Mt. Chimney Tabitha confrontation (mt_chimney_cleared) and traverses Cable Car -> Mt. Chimney -> Jagged Pass -> Lavaridge', () => {
     const ctx = createMockCanvas2dContext();
     const input = createInputManager();

@@ -287,34 +287,35 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
     actions: [
       {
         type: 'check_flag',
-        flag: 'cozmo_met',
-        ifFalse: [
+        flag: 'mt_chimney_cleared',
+        ifTrue: [
+          { type: 'set_flag', flag: 'cozmo_met', value: true },
           {
             type: 'dialogue',
             speaker: 'PROF. COZMO',
             lines: [
-              'Oh, dreadful news! TEAM MAGMA stole the METEORITE I found at METEOR FALLS!',
-              'They headed back toward MT. CHIMNEY to harness its thermal energy.',
-              'If you are heading south toward LAVARIDGE, please be careful!',
+              'You recovered the METEORITE from TEAM MAGMA atop MT. CHIMNEY?!',
+              'Thank you so much! Research in FALLARBOR TOWN is safe thanks to you!',
             ],
           },
-          { type: 'set_flag', flag: 'cozmo_met', value: true },
         ],
-        ifTrue: [
+        ifFalse: [
           {
             type: 'check_flag',
-            flag: 'mt_chimney_cleared',
-            ifTrue: [
+            flag: 'cozmo_met',
+            ifFalse: [
               {
                 type: 'dialogue',
                 speaker: 'PROF. COZMO',
                 lines: [
-                  'You recovered the METEORITE from TEAM MAGMA atop MT. CHIMNEY?!',
-                  'Thank you so much! Research in FALLARBOR TOWN is safe thanks to you!',
+                  'Oh, dreadful news! TEAM MAGMA stole the METEORITE I found at METEOR FALLS!',
+                  'They headed back toward MT. CHIMNEY to harness its thermal energy.',
+                  'If you are heading south toward LAVARIDGE, please be careful!',
                 ],
               },
+              { type: 'set_flag', flag: 'cozmo_met', value: true },
             ],
-            ifFalse: [
+            ifTrue: [
               {
                 type: 'dialogue',
                 speaker: 'PROF. COZMO',

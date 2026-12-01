@@ -10,7 +10,7 @@ export const mtChimney: MapData = {
   height: 20,
   bgmKey: 'route_112',
   battleBgKey: 'cave',
-  mapType: 'route',
+  mapType: 'cave',
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([

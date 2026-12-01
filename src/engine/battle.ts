@@ -2820,6 +2820,28 @@ function executeItemAction(params: {
       break;
     }
 
+    case 'restore_pp': {
+      let restored = false;
+      for (const move of target.moves) {
+        if (move.pp < move.maxPp) {
+          move.pp =
+            item.effect.amount === 'full'
+              ? move.maxPp
+              : Math.min(move.maxPp, move.pp + item.effect.amount);
+          restored = true;
+          if (!item.effect.allMoves) break;
+        }
+      }
+      pushMessage(
+        state,
+        events,
+        restored
+          ? `${getMonName(target, sideKey, data)}'s PP was restored!`
+          : "It won't have any effect.",
+      );
+      break;
+    }
+
     default:
       break;
   }

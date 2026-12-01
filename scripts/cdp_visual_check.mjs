@@ -379,11 +379,175 @@ try {
     throw new Error(`Flannery reward verification failed: ${JSON.stringify(afterFlannery)}`);
   }
 
-  // Phase 2 maps: Route 113 + Fallarbor Town + Mt. Chimney + Jagged Pass
+  // Phase 2 maps: Route 113 + Fallarbor Town + Cable Car -> Mt. Chimney (Tabitha) -> Jagged Pass -> Lavaridge
   await warpShot('route_113', 12, 10, 'left', '17_route113');
   await warpShot('fallarbor_town', 10, 10, 'left', '18_fallarbor_town');
+
+  // Walk into Route 112 Cable Car door (15, 3) -> mt_chimney
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_112', 15, 4, 'up', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('up', 1);
+  await cdp.waitWarp();
+  const afterCableCar = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (afterCableCar !== 'mt_chimney') {
+    throw new Error(`Expected Cable Car warp to mt_chimney, got ${afterCableCar}`);
+  }
   await warpShot('mt_chimney', 10, 8, 'up', '19_mt_chimney');
+
+  // Interactive Tabitha battle on Mt. Chimney -> verify magma_admin battle & mt_chimney_cleared flag
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('mt_chimney', 10, 4, 'up', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.tap('a', 6, 80);
+  for (let i = 0; i < 24; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.battleUiMode === 'command') break;
+    await cdp.tap('a', 6, 100);
+  }
+  const tabithaId = await cdp.evalExpr(
+    `window.__EMERALD_APP__.getBattleScene().getBattleState()?.config.trainer?.id ?? null`,
+  );
+  if (tabithaId !== 'magma_admin_tabitha') {
+    throw new Error(`Expected magma_admin_tabitha battle, got ${tabithaId}`);
+  }
+  await cdp.evalExpr(`window.__EMERALD_APP__.render()`);
+  await cdp.snap('19b_tabitha_battle');
+
+  for (let s = 0; s < 160; s++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode !== 'battle') break;
+    if (snap.battleUiMode === 'command') {
+      await cdp.evalExpr(`(() => {
+        const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+        if (bs) {
+          const eIdx = bs.enemy.activeIndices[0] ?? 0;
+          if (bs.enemy.party[eIdx]) bs.enemy.party[eIdx].currentHp = 1;
+          const pIdx = bs.player.activeIndices[0] ?? 0;
+          const pMon = bs.player.party[pIdx];
+          if (pMon) {
+            pMon.stats.hp = 999;
+            pMon.stats.atk = 999;
+            pMon.stats.spa = 999;
+            pMon.stats.spe = 999;
+            pMon.currentHp = 999;
+          }
+        }
+      })()`);
+      await cdp.tap('a', 2, 50);
+      await cdp.tap('a', 2, 50);
+    } else {
+      await cdp.tap('a', 6, 120);
+    }
+  }
+  for (let i = 0; i < 30; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (!snap.scriptRunning && snap.mode === 'overworld') break;
+    await cdp.tap('a', 6, 80);
+  }
+  const chimneyCleared = await cdp.evalExpr(
+    `Boolean(window.__EMERALD_APP__.getDebugSnapshot().flags.mt_chimney_cleared)`,
+  );
+  if (!chimneyCleared) {
+    throw new Error('Expected mt_chimney_cleared flag after defeating Tabitha');
+  }
+
+  // Walk Mt. Chimney south exit -> Jagged Pass -> Lavaridge Town
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('mt_chimney', 9, 18, 'down', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('down', 1);
+  await cdp.waitWarp();
+  const afterChimneySouth = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (afterChimneySouth !== 'jagged_pass') {
+    throw new Error(`Expected jagged_pass south of mt_chimney, got ${afterChimneySouth}`);
+  }
   await warpShot('jagged_pass', 9, 12, 'down', '20_jagged_pass');
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('jagged_pass', 9, 22, 'down', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('down', 1);
+  await cdp.waitWarp();
+  const afterJaggedSouth = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (afterJaggedSouth !== 'lavaridge_town') {
+    throw new Error(`Expected lavaridge_town south of jagged_pass, got ${afterJaggedSouth}`);
+  }
+
+  // Interactive Revival Herb in-battle check in headless Chrome
+  await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const save = a.getSaveState();
+    const lead = save.party[0];
+    const faintedClone = JSON.parse(JSON.stringify(lead));
+    faintedClone.currentHp = 0;
+    faintedClone.status = 'burn';
+    save.party = [lead, faintedClone];
+    save.bag = { ...save.bag, revival_herb: 1 };
+    a.launchWildBattle('zigzagoon', 2, { name: 'JAGGED PASS', battleBgKey: 'cave' });
+  })()`);
+  for (let i = 0; i < 16; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.battleUiMode === 'command') break;
+    await cdp.tap('a', 6, 100);
+  }
+  await cdp.tap('right', 1, 20); // BAG
+  await cdp.tap('a', 2, 50);
+  // Move down to revival_herb in ITEMS pocket
+  const herbIdx = await cdp.evalExpr(`(() => {
+    const save = window.__EMERALD_APP__.getSaveState();
+    const keys = Object.entries(save.bag).filter(([, q]) => q > 0).map(([k]) => k);
+    return keys.indexOf('revival_herb');
+  })()`);
+  // Navigate to items pocket (index 0) and find revival_herb row
+  const herbSlotIdx = await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const bs = a.bagScene;
+    return a.uiContext.getSaveState() ? a.bagScene.getItemsInPocket('items').findIndex((e) => e.itemId === 'revival_herb') : -1;
+  })()`);
+  const targetRow = herbSlotIdx >= 0 ? herbSlotIdx : Math.max(0, herbIdx);
+  for (let i = 0; i < targetRow; i++) {
+    await cdp.tap('down', 1, 20);
+  }
+  await cdp.tap('a', 2, 50); // action menu
+  await cdp.tap('a', 2, 50); // USE -> PartyScene
+  await cdp.tap('a', 4, 60); // alive slot 0 -> blocked!
+  const herbQtyAfterBlocked = await cdp.evalExpr(`window.__EMERALD_APP__.getSaveState()?.bag?.revival_herb ?? 0`);
+  if (herbQtyAfterBlocked !== 1) {
+    throw new Error(`Expected revival_herb not consumed on alive target, qty=${herbQtyAfterBlocked}`);
+  }
+  await cdp.tap('a', 4, 60); // dismiss "It won't have any effect."
+  await cdp.tap('down', 1, 20); // fainted slot 1
+  await cdp.tap('a', 4, 60); // revive slot 1!
+  const reviveCheck = await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const bs = a.getBattleScene().getBattleState();
+    return {
+      herbLeft: a.getSaveState()?.bag?.revival_herb ?? 0,
+      benchHp: bs?.player.party[1]?.currentHp ?? 0,
+      benchStatus: bs?.player.party[1]?.status ?? null,
+    };
+  })()`);
+  console.log('CDP Revival Herb battle check:', reviveCheck);
+  if (reviveCheck.herbLeft !== 0 || reviveCheck.benchHp <= 0 || reviveCheck.benchStatus !== 'none') {
+    throw new Error(`CDP Revival Herb battle check failed: ${JSON.stringify(reviveCheck)}`);
+  }
+  // Finish or run from battle so save syncs back to overworld
+  for (let s = 0; s < 30; s++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode !== 'battle') break;
+    if (snap.battleUiMode === 'command') {
+      const rc = await cdp.evalExpr(`window.__EMERALD_APP__.getBattleScene().getRootCursor()`);
+      if ((rc & 2) === 0) await cdp.tap('down', 1, 20);
+      if ((rc & 1) === 0) await cdp.tap('right', 1, 20);
+      await cdp.tap('a', 2, 50);
+    } else {
+      await cdp.tap('a', 6, 120);
+    }
+  }
+  const syncedBenchHp = await cdp.evalExpr(`window.__EMERALD_APP__.getSaveState()?.party[1]?.currentHp ?? 0`);
+  if (syncedBenchHp <= 0) {
+    throw new Error(`Expected post-battle save.party[1] HP > 0, got ${syncedBenchHp}`);
+  }
 
   // Save persistence & version migration check
   await cdp.evalExpr(`(() => {
