@@ -112,6 +112,8 @@ export type ScriptAction =
       level: number;
       nickname?: string;
       heldItemId?: string;
+      isEgg?: boolean;
+      eggSteps?: number;
     }
   | { type: 'heal_party' }
   | {

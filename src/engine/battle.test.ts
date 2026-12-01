@@ -2137,4 +2137,30 @@ describe('Gen 3 Battle Engine', () => {
     expect(turn.state.player.statStages[0].spa).toBe(-2);
     expect(turn.state.enemy.party[0].currentHp).toBeLessThan(500);
   });
+
+  it('Overheat still lowers user Sp. Atk by 2 even when it KOs the target', () => {
+    const attacker = makeMon('torchic', 50, ['overheat'], {
+      stats: { hp: 150, atk: 85, def: 140, spa: 220, spd: 70, spe: 100 },
+    });
+    const defender = makeMon('zigzagoon', 5, ['splash'], {
+      stats: { hp: 15, atk: 10, def: 20, spa: 10, spd: 20, spe: 10 },
+    });
+
+    const { state } = createBattleState(
+      makeWildConfig(defender),
+      [attacker],
+      DATA,
+      createSeededRng(11),
+    );
+    const turn = executeTurn(
+      state,
+      { type: 'fight', moveIndex: 0 },
+      DATA,
+      createSeededRng(11),
+      { type: 'fight', moveIndex: 0 },
+    );
+
+    expect(turn.state.enemy.party[0].currentHp).toBe(0);
+    expect(turn.state.player.statStages[0].spa).toBe(-2);
+  });
 });

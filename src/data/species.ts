@@ -3699,6 +3699,39 @@ const RAW_SPECIES: SpeciesData[] = [
     },
   }),
 
+  // #160 Wynaut (National #360)
+  defineSpecies({
+    id: 'wynaut',
+    dexNumber: 360,
+    hoennDexNumber: 160,
+    name: 'Wynaut',
+    category: 'Bright',
+    types: ['psychic'],
+    stats: [95, 23, 48, 23, 48, 23],
+    catchRate: 125,
+    baseExp: 44,
+    evYield: { hp: 1 },
+    abilities: ['shadow_tag'],
+    growthRate: 'medium_fast',
+    genderRatio: 50,
+    learnset: [
+      [1, 'splash'],
+      [1, 'charm'],
+      [1, 'encore'],
+    ],
+    tmCompatibility: [],
+    evolutions: [],
+    pokedexEntry:
+      'Wynaut can always be seen with a big, happy smile on its face. Look at its tail to determine if it is angry.',
+    palette: {
+      primary: '#64b8f0',
+      secondary: '#2b313a',
+      accent: '#f5e060',
+      bodyShape: 'blob',
+      visualHint: 'cheerful sky-blue psychic blob with ear flaps and black tail',
+    },
+  }),
+
   // #200 Rayquaza (National #384)
   defineSpecies({
     id: 'rayquaza',

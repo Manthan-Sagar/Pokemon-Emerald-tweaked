@@ -2553,11 +2553,12 @@ function applyPostHitEffects(params: {
   }
 
   // Secondary effect chances on damaging moves
-  if (!defender || defender.currentHp <= 0 || move.secondaryChance <= 0) return;
+  if (move.secondaryChance <= 0) return;
 
   const chanceMult = attackerAbility === 'serene_grace' ? 2 : 1;
   const secondaryRate = Math.min(1, (move.secondaryChance / 100) * chanceMult);
 
+  // Self-targeted stat changes (e.g. Overheat Sp. Atk -2) still trigger even if the hit KO'd the foe.
   if (effect.kind === 'stat_change' && effect.target === 'self') {
     if (attacker.currentHp > 0 && rng.chance(secondaryRate)) {
       applyStatChanges({
@@ -2572,6 +2573,8 @@ function applyPostHitEffects(params: {
     }
     return;
   }
+
+  if (!defender || defender.currentHp <= 0) return;
 
   if (defenderAbility === 'shield_dust') return;
   if (!rng.chance(secondaryRate)) return;

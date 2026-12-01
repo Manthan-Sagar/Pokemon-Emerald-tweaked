@@ -311,7 +311,9 @@ export function addPokemonToPartyOrPC(
   pokemon: PokemonInstance,
   maxBoxCapacity: number = DEFAULT_PC_BOX_CAPACITY,
 ): { destination: 'party' | 'pc' | 'full'; boxIndex?: number } {
-  recordPokedexCaught(state, pokemon.speciesId);
+  if (!pokemon.isEgg) {
+    recordPokedexCaught(state, pokemon.speciesId);
+  }
 
   if (state.party.length < MAX_PARTY_SIZE) {
     state.party.push(pokemon);
@@ -500,4 +502,64 @@ export function createPokemonInstance(
     otId: options.otId ?? 12345,
     personalityValue,
   };
+}
+
+export const DEFAULT_EGG_STEPS = 200;
+
+export interface CreateEggOptions extends Omit<CreatePokemonOptions, 'level' | 'nickname'> {
+  eggSteps?: number;
+}
+
+export interface HatchedEggInfo {
+  partyIndex: number;
+  speciesId: string;
+  name: string;
+}
+
+/** Creates an unhatched Pokémon Egg instance at Lv. 5 with a step hatch counter. */
+export function createEggInstance(options: CreateEggOptions): PokemonInstance {
+  const egg = createPokemonInstance({
+    ...options,
+    level: 5,
+    nickname: 'EGG',
+  });
+  egg.isEgg = true;
+  egg.eggStepsRemaining = Math.max(1, Math.floor(options.eggSteps ?? DEFAULT_EGG_STEPS));
+  return egg;
+}
+
+/**
+ * Advances step counters for all Eggs in `state.party`.
+ * Any Egg reaching 0 steps hatches immediately and is registered in the Pokédex.
+ */
+export function advancePartyEggs(
+  state: PlayerSaveState,
+  steps: number = 1,
+): HatchedEggInfo[] {
+  const stepDelta = Math.max(0, Math.floor(steps));
+  if (stepDelta <= 0) return [];
+  const hatched: HatchedEggInfo[] = [];
+
+  for (let i = 0; i < state.party.length; i++) {
+    const mon = state.party[i];
+    if (!mon.isEgg) continue;
+    const remaining = Math.max(0, (mon.eggStepsRemaining ?? 1) - stepDelta);
+    if (remaining <= 0) {
+      mon.isEgg = false;
+      delete mon.eggStepsRemaining;
+      if (mon.nickname === 'EGG') {
+        delete mon.nickname;
+      }
+      recordPokedexCaught(state, mon.speciesId);
+      hatched.push({
+        partyIndex: i,
+        speciesId: mon.speciesId,
+        name: mon.speciesId.toUpperCase(),
+      });
+    } else {
+      mon.eggStepsRemaining = remaining;
+    }
+  }
+
+  return hatched;
 }

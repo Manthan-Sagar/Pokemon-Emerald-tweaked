@@ -285,11 +285,14 @@ describe('OverworldRenderer & 16x16 Hoenn Tiles', () => {
     const boyDown = renderer.getCharacterSprite('boy', 'down', 0);
     const girlDown = renderer.getCharacterSprite('girl', 'down', 0);
     const roxanne = renderer.getCharacterSprite('roxanne', 'down', 0);
+    const flannery = renderer.getCharacterSprite('flannery', 'down', 0);
+    const lass = renderer.getCharacterSprite('lass', 'down', 0);
     const wattson = renderer.getCharacterSprite('wattson', 'left', 1);
     const brawly = renderer.getCharacterSprite('brawly', 'right', 3);
     expect(boyDown.spans).not.toEqual(girlDown.spans);
     expect(roxanne.spans).not.toEqual(wattson.spans);
     expect(wattson.spans).not.toEqual(brawly.spans);
+    expect(flannery.spans).not.toEqual(lass.spans);
 
     // Verify all weather modes and fade transitions execute cleanly
     for (const weather of ['sun', 'sandstorm', 'hail'] as const) {
@@ -467,6 +470,7 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
       'roxanne',
       'brawly',
       'wattson',
+      'flannery',
       'aqua_grunt',
       'rival',
       'youngster',
@@ -479,6 +483,9 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
       expect(tFront.spans.length).toBeGreaterThan(20);
       expect(tBack.spans.length).toBeGreaterThan(15);
     }
+    expect(sprites.getTrainerSprite('flannery', { back: false }).spans).not.toEqual(
+      sprites.getTrainerSprite('lass', { back: false }).spans,
+    );
 
     const ballClosed = sprites.getPokeballSprite('ultra_ball', 'closed');
     const ballOpen = sprites.getPokeballSprite('ultra_ball', 'open');

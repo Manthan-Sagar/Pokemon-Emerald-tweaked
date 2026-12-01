@@ -336,6 +336,7 @@ export class BattleSceneController implements GameScene<'battle'> {
     this.uiMode = mode === 'forced_switch' ? 'forced_switch' : 'party';
     this.partySubScene.enter({
       mode,
+      party: this.battleState.player.party,
       activePartyIndices: this.battleState.player.activeIndices,
       onSelect: (partyIndex) => {
         if (mode === 'forced_switch') {
@@ -357,6 +358,8 @@ export class BattleSceneController implements GameScene<'battle'> {
     this.uiMode = 'bag';
     this.bagSubScene.enter({
       mode: 'battle',
+      party: this.battleState.player.party,
+      activePartyIndices: this.battleState.player.activeIndices,
       onUseInBattle: (itemId, targetPartyIndex) => {
         const item = this.context.data.getItem(itemId);
         const isBall =

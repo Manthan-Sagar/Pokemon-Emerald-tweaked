@@ -285,6 +285,17 @@ const CHARACTER_APPEARANCES: Record<string, CharacterAppearance> = {
     shoes: '#5c3428',
     hatStyle: 'bun',
   },
+  flannery: {
+    skin: '#f8cca8',
+    hair: '#e04828',
+    hat: '#e85830',
+    hatAccent: '#f8d048',
+    shirt: '#302830',
+    shirtAccent: '#e84830',
+    pants: '#304880',
+    shoes: '#d83838',
+    hatStyle: 'bun',
+  },
   brawly: {
     skin: '#d8986c',
     hair: '#2868c8',
@@ -1354,7 +1365,7 @@ function drawModularEmeraldBuilding(
 function resolveOverworldSpriteAsset(
   key: string,
   opts: { running?: boolean; biking?: boolean; surfing?: boolean },
-): string {
+): string | null {
   const k = key.trim().toLowerCase();
   if (k === 'boy' || k === 'brendan') {
     if (opts.surfing) return 'overworld/brendan_surf.png';
@@ -1394,7 +1405,9 @@ function resolveOverworldSpriteAsset(
     briney: 'overworld/sailor.png',
     rayquaza: 'overworld/rayquaza.png',
   };
-  return map[k] ?? 'overworld/youngster.png';
+  if (map[k]) return map[k];
+  if (CHARACTER_APPEARANCES[k]) return null;
+  return 'overworld/youngster.png';
 }
 
 function drawEmeraldActorSprite(
@@ -1408,6 +1421,7 @@ function drawEmeraldActorSprite(
 ): boolean {
   if (!canDrawEmeraldImage(ctx)) return false;
   const assetPath = resolveOverworldSpriteAsset(spriteKey, opts);
+  if (!assetPath) return false;
   const img = getEmeraldAsset(assetPath);
   if (!img) return false;
 

@@ -9,34 +9,34 @@
 
 ---
 
-## 0. Current Status Snapshot (last updated 2026-11-30)
+## 0. Current Status Snapshot (last updated 2026-12-01)
 
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Last code commit | `987dd2d` — `feat(app): add touch controls, save version guard, and chunk splitting` |
-| Working tree | **Clean** after Wave 7 + backlog docs |
+| Base commit | `56bb596` (`feat(data,world): add Overheat/TM50 and update Flannery's reward`) |
+| Working tree | Wave 8 (C02–C10 + Overheat KO, 404 asset, & battle Revival Herb/party sync fixes) |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **81 / 81 passing** across 9 suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 174 kB (31 kB gzip) |
-| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Lavaridge (Gym 4 Flannery) + Sky Pillar summit |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — 24 small chunks (C01–C24) |
+| Tests | **90 / 90 passing** across 9 suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 176 kB (31 kB gzip) |
+| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C10 complete; next up: C11 (Mt. Chimney) onward |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
-### Test breakdown (9 files, 81 tests)
+### Test breakdown (9 files, 90 tests)
 
 | Suite | Tests |
 |---|---|
-| `src/core/core.test.ts` | 4 |
-| `src/data/data.test.ts` | 7 |
-| `src/engine/battle.test.ts` | 15 |
+| `src/core/core.test.ts` | 5 |
+| `src/data/data.test.ts` | 8 |
+| `src/engine/battle.test.ts` | 17 |
 | `src/world/world.test.ts` | 9 |
 | `src/audio/audio.test.ts` | 12 |
 | `src/render/render.test.ts` | 10 |
-| `src/ui/ui.test.ts` | 15 |
+| `src/ui/ui.test.ts` | 18 |
 | `src/app/touchControls.test.ts` | 6 |
-| `src/App.test.ts` | 3 |
+| `src/App.test.ts` | 5 |
 
 ---
 
@@ -183,18 +183,31 @@ Read these before touching anything.
 
 Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworldTiles.ts` (tile painters + building 9-slice), `overworldRenderer.ts` (camera/sprites/buildings), `battleRenderer.ts` (arena/fighters/VFX), `pokemonSprites.ts` (species sprites), `pixelCanvas.ts` + `emeraldFontData.ts` (text/windows).
 
+### Wave 8 — Phase 1 polish (C02–C07), Fallarbor arc (C08–C10), and correctness fixes (2026-12-01)
+- **Commit(s):** `56bb596` (C01 Overheat/TM50) + uncommitted Wave 8 (C02–C10 + fixes)
+- **Changed:**
+  - **Engine & Asset Fixes:** Fixed `src/engine/battle.ts` so self-targeted `stat_change` effects (e.g. `Overheat` Sp. Atk -2) still trigger when the hit KOs the target; added `EXTRACTED_POKEMON_SPECIES` guard + `onerror` cache in `src/render/emeraldAssets.ts` so missing PNGs (`numel`, `camerupt`, `torkoal`, `wynaut`) fall back procedurally without 404 network errors.
+  - **C02 Lavaridge Hot Springs & Herb Shop:** Added `energy_powder`, `energy_root`, `heal_powder`, `revival_herb` in `src/data/items.ts`, plus `script_lavaridge_hot_spring` (`heal_party`) and `script_lavaridge_herb_shop` (`open_shop`) with NPCs in `src/world/maps/lavaridge.ts`.
+  - **C03 Wynaut Egg Event:** Added `wynaut` species, `eggStepsRemaining`, `createEggInstance`, `advancePartyEggs`, Egg UI/battle/item guards in `PartyScene`/`progression.ts`/`overworldController.ts`/`scriptRunner.ts`, and `script_lavaridge_wynaut_egg` (`got_wynaut_egg`).
+  - **C04 Dedicated Flannery Art:** Added `flannery` to `CHARACTER_APPEARANCES` (`overworldRenderer.ts`) and `TRAINER_PALETTES` (`trainerAndBallSprites.ts`), prevented silent `youngster.png` asset hijack in `overworldRenderer.ts` and `pokemonSprites.ts`, and switched `lavaridge_flannery` + `leader_flannery` to `spriteKey: 'flannery'`.
+  - **C05 Unique BGM:** Added `route_111`, `route_112`, and `lavaridge` to `AudioTrackId` (`src/types/ui.ts`), `src/audio/tracks.ts`, `src/world/maps/lavaridge.ts`, and `src/audio/audio.test.ts` (now 32 playable tracks).
+  - **C07 Touch Landscape/Tablet Polish:** Added landscape (`844×390` GBA side-by-side grid) and tablet (`1024×768`) coarse-pointer rules at the bottom of `<style>` in `index.html`.
+  - **C08–C10 Fallarbor Arc:** Added `src/world/maps/fallarbor.ts` (`route_113`, `fallarbor_town`, `fallarbor_pokecenter`, `fallarbor_mart`, `meteor_falls_entrance`), wired Route 111 west exit, 3 Route 113 trainers (`r113_ninja_boy_lao`, `r113_camper_lawrence`, `r113_lass_madeline`), and `script_fallarbor_cozmo` (`cozmo_met`).
+  - **C06 Deeper CDP Checks:** Extended `scripts/cdp_visual_check.mjs` to enforce 0 HTTP >= 400 errors, verify 390×844 / 667×375 / 844×390 / 1024×768 touch layout + 3:2 canvas aspect + press/release, defeat Flannery and assert `heat` badge + `heat_badge` flag + `tm50_overheat`, screenshot Route 113 & Fallarbor Town, and verify save reload + `version: 999` save rejection.
+  - **Review & Hardening Pass:** Fixed unhatched-Egg Pokédex registration leak in `App.handleBattleFinished`, Egg identity/last-battler guards in `PcBoxScene`, `battle_item_target` / `move_teach` / `give_item` / cry Egg guards in `PartyScene` / `BagScene` / `adapters.ts`, warp-step Egg hatch announcement swallowing & zero-battler battle launch guards in `OverworldController` / `ScriptRunner`, visible `'S'` sign tiles on C02–C10 maps, and 3:2 canvas aspect preservation across narrow coarse-pointer landscape viewports (`index.html`).
+  - **Battle Party Sync & Revival Herb Fix:** Wired live `battleState.player.party` and `activePartyIndices` from `BattleSceneController` through `BagScene` into `PartyScene` (`battle_switch`, `forced_switch`, `battle_item_target`), and added `battle_item_target` guards blocking `revive` items on alive Pokémon and healing/status items on fainted Pokémon without consuming the item or turn; added regression tests in `src/ui/ui.test.ts` and `src/App.test.ts`.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 90/90 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 19 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** Next chunks are **C11 (Mt. Chimney summit)** and **C12 (Jagged Pass)**, followed by **C13–C15 (Routes 105–109)** and **C16 (Norman)**.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). Tell the next agent to do one chunk (for example `C01`) and stop.
+> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C10 are complete; start with `C11`.
 
-1. **Continue the Hoenn arc** — Fallarbor Town, Mt. Chimney, Jagged Pass, Routes 105–109 sea routes, and Gyms 5+ (Norman, Winona, Tate & Liza, Wallace/Juan).
-2. **Lavaridge extras** — hot-spring egg event, herb shop, and the canonical **TM50 Overheat** (the move/item are not implemented yet; Flannery currently rewards TM35 Flamethrower).
-3. **Unique BGM** — Route 111/112 reuse `route_110`, and Lavaridge reuses `mauville`. Add dedicated `AudioTrackId`s when composing new tracks.
-4. **Flannery art** — her overworld/battle sprite currently uses the generic `lass` fallback; a dedicated asset would improve fidelity.
-5. **Deeper live checks** — the CDP script reaches the Flannery battle; extend it to finish the battle, verify the Heat Badge flag, and exercise save migration.
-6. **Touch polish** — test landscape/tablet breakpoints and optional haptics; current overlay targets coarse pointers only.
+1. **Continue the Hoenn arc** — Mt. Chimney summit (C11), Jagged Pass (C12), Routes 105–109 sea routes (C13–C15), and Gyms 5+ (Norman, Winona, Tate & Liza, Juan).
+2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, and `flannery` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
+3. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
 
 ---
 

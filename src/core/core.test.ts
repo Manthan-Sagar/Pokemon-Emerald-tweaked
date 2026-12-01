@@ -3,9 +3,11 @@ import type { SpeciesData } from '../types';
 import {
   addItem,
   addPokemonToPartyOrPC,
+  advancePartyEggs,
   calculateAllStats,
   clearSave,
   consumeItem,
+  createEggInstance,
   createInputManager,
   createNewGameState,
   createPokemonInstance,
@@ -191,5 +193,31 @@ describe('src/core smoke tests', () => {
     expect(consumeItem(save, 'potion', 2)).toBe(false);
     expect(consumeItem(save, 'potion', 1)).toBe(true);
     expect(getItemCount(save, 'potion')).toBe(0);
+  });
+
+  it('creates Pokémon Eggs, decrements hatch steps, and hatches into Pokédex-registered species', () => {
+    const save = createNewGameState({ rng: createSeededRng(10) });
+    const egg = createEggInstance({
+      species: SAMPLE_TREECKO,
+      eggSteps: 3,
+      rng: createSeededRng(11),
+      metLocation: 'LAVARIDGE TOWN',
+    });
+    expect(egg.isEgg).toBe(true);
+    expect(egg.eggStepsRemaining).toBe(3);
+
+    addPokemonToPartyOrPC(save, egg);
+    expect(save.pokedexCaught).not.toContain('treecko');
+
+    expect(advancePartyEggs(save, 2)).toEqual([]);
+    expect(save.party[0].isEgg).toBe(true);
+    expect(save.party[0].eggStepsRemaining).toBe(1);
+
+    const hatched = advancePartyEggs(save, 1);
+    expect(hatched).toHaveLength(1);
+    expect(hatched[0]).toMatchObject({ partyIndex: 0, speciesId: 'treecko' });
+    expect(save.party[0].isEgg).toBe(false);
+    expect(save.party[0].eggStepsRemaining).toBeUndefined();
+    expect(save.pokedexCaught).toContain('treecko');
   });
 });

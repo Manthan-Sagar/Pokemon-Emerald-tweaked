@@ -62,6 +62,13 @@ import {
   route111,
   route112,
 } from './lavaridge';
+import {
+  fallarborMart,
+  fallarborPokecenter,
+  fallarborTown,
+  meteorFallsEntrance,
+  route113,
+} from './fallarbor';
 
 export const ALL_MAPS: readonly MapData[] = [
   littlerootPlayerHouse2f,
@@ -115,6 +122,11 @@ export const ALL_MAPS: readonly MapData[] = [
   lavaridgePokecenter,
   lavaridgeMart,
   lavaridgeGym,
+  route113,
+  fallarborTown,
+  fallarborPokecenter,
+  fallarborMart,
+  meteorFallsEntrance,
 ];
 
 export const MAPS_BY_ID: Record<string, MapData> = Object.fromEntries(

@@ -171,7 +171,10 @@ const EXPECTED_TRACKS: readonly AudioTrackId[] = [
   'dewford',
   'slateport',
   'route_110',
+  'route_111',
+  'route_112',
   'mauville',
+  'lavaridge',
   'cave',
   'granite_cave',
   'sky_pillar',
@@ -301,9 +304,9 @@ describe('src/audio', () => {
       expect(ALL_SFX_IDS).toHaveLength(EXPECTED_SFX.length);
     });
 
-    it('enforces valid loopStartStep, non-empty lead patterns, low leading silence, and safe gain bounds on all 29 tracks', () => {
+    it('enforces valid loopStartStep, non-empty lead patterns, low leading silence, and safe gain bounds on all tracks', () => {
       const playableIds = EXPECTED_TRACKS.filter((id): id is PlayableTrackId => id !== 'none');
-      expect(playableIds).toHaveLength(29);
+      expect(playableIds).toHaveLength(32);
 
       for (const id of playableIds) {
         const track = BGM_TRACKS[id];

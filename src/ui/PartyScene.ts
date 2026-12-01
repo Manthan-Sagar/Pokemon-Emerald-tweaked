@@ -54,6 +54,7 @@ export type PartySceneMode =
 
 export interface PartyScenePayload {
   mode?: PartySceneMode;
+  party?: PokemonInstance[];
   activePartyIndices?: number[];
   itemId?: string;
   moveId?: string;
@@ -128,7 +129,7 @@ export class PartyScene implements GameScene<'party'> {
   }
 
   private getParty(): PokemonInstance[] {
-    return this.context.getSaveState()?.party ?? [];
+    return this.payload.party ?? this.context.getSaveState()?.party ?? [];
   }
 
   private closeScene(): void {
@@ -148,7 +149,7 @@ export class PartyScene implements GameScene<'party'> {
     const save = this.context.getSaveState();
     const mon = save?.party[partyIndex];
     const item = this.context.data.getItem(itemId);
-    if (!save || !mon || !item) {
+    if (!save || !mon || !item || mon.isEgg) {
       return { used: false, message: "It won't have any effect." };
     }
     const name = getPokemonDisplayName(mon, this.context.data);
@@ -368,6 +369,14 @@ export class PartyScene implements GameScene<'party'> {
     }
 
     if (this.sceneMode === 'give_item' && this.payload.itemId) {
+      if (mon.isEgg) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(["EGGs can't hold items!"], {
+          textSpeed: 'fast',
+          instant: true,
+        });
+        return;
+      }
       const itemId = this.payload.itemId;
       const monName = getPokemonDisplayName(mon, this.context.data);
       const itemName = getItemDisplayName(itemId, this.context.data);
@@ -403,7 +412,39 @@ export class PartyScene implements GameScene<'party'> {
       return;
     }
 
-    if (this.sceneMode === 'move_teach' || this.sceneMode === 'battle_item_target') {
+    if (this.sceneMode === 'move_teach') {
+      if (mon.isEgg) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(["EGGs can't learn moves!"], {
+          textSpeed: 'fast',
+          instant: true,
+        });
+        return;
+      }
+      safePlaySfx(this.context, 'confirm');
+      this.payload.onSelect?.(partyIndex);
+      return;
+    }
+
+    if (this.sceneMode === 'battle_item_target') {
+      const item = this.payload.itemId
+        ? this.context.data.getItem(this.payload.itemId)
+        : undefined;
+      const eff = item?.effect;
+      const unusableRevive = eff?.kind === 'revive' && mon.currentHp > 0;
+      const unusableHealing =
+        (eff?.kind === 'heal_hp' ||
+          eff?.kind === 'heal_status' ||
+          eff?.kind === 'heal_hp_status') &&
+        mon.currentHp <= 0;
+      if (mon.isEgg || unusableRevive || unusableHealing) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(["It won't have any effect."], {
+          textSpeed: 'fast',
+          instant: true,
+        });
+        return;
+      }
       safePlaySfx(this.context, 'confirm');
       this.payload.onSelect?.(partyIndex);
       return;
@@ -415,6 +456,8 @@ export class PartyScene implements GameScene<'party'> {
     this.subMenuCursor = 0;
     if (this.sceneMode === 'battle_switch' || this.sceneMode === 'forced_switch') {
       this.subMenuOptions = ['SHIFT', 'SUMMARY', 'CANCEL'];
+    } else if (mon.isEgg) {
+      this.subMenuOptions = ['SUMMARY', 'SWITCH', 'CANCEL'];
     } else {
       this.subMenuOptions = ['SUMMARY', 'SWITCH', 'TAKE ITEM', 'CANCEL'];
     }
@@ -438,7 +481,9 @@ export class PartyScene implements GameScene<'party'> {
       safePlaySfx(this.context, 'confirm');
       this.summaryOpen = true;
       this.summaryTab = 0;
-      this.context.playCry?.(mon.speciesId);
+      if (!mon.isEgg) {
+        this.context.playCry?.(mon.speciesId);
+      }
       return;
     }
 
@@ -474,6 +519,13 @@ export class PartyScene implements GameScene<'party'> {
     }
 
     if (choice === 'SHIFT') {
+      if (mon.isEgg) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open(["An EGG can't battle!"], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
       const name = getPokemonDisplayName(mon, this.context.data);
       if (mon.currentHp <= 0) {
         safePlaySfx(this.context, 'bump');
@@ -608,12 +660,75 @@ export class PartyScene implements GameScene<'party'> {
     }
   }
 
+  private drawEggGraphic(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    const s = Math.max(12, Math.round(size));
+    const cx = px + Math.floor(s / 2);
+    const topY = py + Math.floor(s * 0.14);
+    const w = Math.max(8, Math.floor(s * 0.56));
+    const h = Math.max(10, Math.floor(s * 0.72));
+    const leftX = cx - Math.floor(w / 2);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(leftX + 1, topY + h - 1, w - 2, 2);
+
+    ctx.fillStyle = '#283038';
+    ctx.fillRect(leftX + 2, topY - 1, w - 4, h + 2);
+    ctx.fillRect(leftX, topY + 2, w, h - 4);
+
+    ctx.fillStyle = '#f8f4e0';
+    ctx.fillRect(leftX + 2, topY, w - 4, h);
+    ctx.fillRect(leftX + 1, topY + 2, w - 2, h - 4);
+
+    ctx.fillStyle = '#68b868';
+    ctx.fillRect(leftX + 2, topY + Math.floor(h * 0.35), Math.max(2, Math.floor(w * 0.28)), Math.max(2, Math.floor(h * 0.2)));
+    ctx.fillRect(leftX + w - Math.max(4, Math.floor(w * 0.36)), topY + Math.floor(h * 0.55), Math.max(2, Math.floor(w * 0.26)), Math.max(2, Math.floor(h * 0.18)));
+  }
+
   private renderSummary(ctx: CanvasRenderingContext2D, mon: PokemonInstance): void {
     const species = this.context.data.getSpecies(mon.speciesId);
     const name = getPokemonDisplayName(mon, this.context.data);
 
     ctx.fillStyle = '#185060';
     ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+
+    if (mon.isEgg) {
+      drawWindow(ctx, 4, 4, 232, 20, { style: 'emerald' });
+      drawPixelText(ctx, 'TRAINER MEMO', 12, 11, {
+        color: EMERALD_PALETTE.emeraldDeep,
+      });
+
+      drawWindow(ctx, 4, 26, 86, 94, { style: 'standard' });
+      this.drawEggGraphic(ctx, 24, 38, 46);
+      drawPixelText(ctx, 'EGG', 47, 88, {
+        color: EMERALD_PALETTE.textDark,
+        align: 'center',
+      });
+
+      drawWindow(ctx, 92, 26, 144, 128, { style: 'standard' });
+      drawPixelText(ctx, 'THE EGG WATCH', 100, 36, {
+        color: EMERALD_PALETTE.emeraldDeep,
+      });
+      const steps = mon.eggStepsRemaining ?? 200;
+      const hint =
+        steps <= 40
+          ? 'Sounds can be heard coming from inside! It will hatch soon!'
+          : steps <= 120
+            ? 'It moves occasionally. It appears close to hatching.'
+            : 'What will hatch from this? It will take some time.';
+      const lines = wrapPixelText(hint, 21);
+      for (let i = 0; i < lines.length; i++) {
+        drawPixelText(ctx, lines[i], 100, 54 + i * 12, {
+          color: EMERALD_PALETTE.textDark,
+        });
+      }
+
+      drawWindow(ctx, 4, 122, 86, 32, { style: 'hud' });
+      drawPixelText(ctx, 'UP/DN: MON', 10, 128, { color: EMERALD_PALETTE.textDark });
+      drawPixelText(ctx, 'B: BACK', 10, 140, { color: EMERALD_PALETTE.textRed });
+      return;
+    }
 
     // Header tabs
     drawWindow(ctx, 4, 4, 232, 20, { style: 'emerald' });
@@ -743,6 +858,7 @@ export class PartyScene implements GameScene<'party'> {
 
   private getTeachStatusLabel(mon: PokemonInstance): 'LEARNED' | 'ABLE' | 'NO' | null {
     if (this.sceneMode !== 'move_teach' || !this.payload.moveId) return null;
+    if (mon.isEgg) return 'NO';
     if (mon.moves.some((m) => m.moveId === this.payload.moveId)) return 'LEARNED';
     const species = this.context.data.getSpecies(mon.speciesId);
     const item = this.payload.itemId
@@ -854,10 +970,13 @@ export class PartyScene implements GameScene<'party'> {
 
     if (lead) {
       const species = this.context.data.getSpecies(lead.speciesId);
-      const leadIcon = canDrawEmeraldImage(ctx)
-        ? getPokemonEmeraldSprite(lead.speciesId, 'icon')
-        : null;
-      if (hasEmeraldPartyUi && leadIcon) {
+      const leadIcon =
+        !lead.isEgg && canDrawEmeraldImage(ctx)
+          ? getPokemonEmeraldSprite(lead.speciesId, 'icon')
+          : null;
+      if (lead.isEgg) {
+        this.drawEggGraphic(ctx, 8, 18, 26);
+      } else if (hasEmeraldPartyUi && leadIcon) {
         const bounceFrame = leadSelected && Math.floor(Date.now() / 220) % 2 === 1 ? 1 : 0;
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(leadIcon, 0, bounceFrame * 32, 32, 32, 4, 16, 30, 30);
@@ -874,7 +993,12 @@ export class PartyScene implements GameScene<'party'> {
         );
       }
       const leadTeach = this.getTeachStatusLabel(lead);
-      if (hasEmeraldPartyUi) {
+      if (lead.isEgg) {
+        drawPixelText(ctx, 'EGG', 36, 28, {
+          color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.textDark,
+          shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
+        });
+      } else if (hasEmeraldPartyUi) {
         const leadName = getPokemonDisplayName(lead, this.context.data).slice(0, 7);
         const lvLabel = `Lv${lead.level}`;
         drawPixelText(ctx, leadName, 35, 21, {
@@ -921,7 +1045,7 @@ export class PartyScene implements GameScene<'party'> {
         });
         drawStatusBadge(ctx, lead.status, 10, 66);
       }
-      if (lead.heldItemId) {
+      if (lead.heldItemId && !lead.isEgg) {
         if (hasEmeraldPartyUi) {
           // Small held-item badge tucked in bottom-right corner of sprite without overlapping HP
           ctx.fillStyle = '#283038';
@@ -988,10 +1112,13 @@ export class PartyScene implements GameScene<'party'> {
         if (selected && !hasEmeraldPartyUi) {
           drawCursorArrow(ctx, 99, ry + 7);
         }
-        const iconImg = canDrawEmeraldImage(ctx)
-          ? getPokemonEmeraldSprite(mon.speciesId, 'icon')
-          : null;
-        if (iconImg) {
+        const iconImg =
+          !mon.isEgg && canDrawEmeraldImage(ctx)
+            ? getPokemonEmeraldSprite(mon.speciesId, 'icon')
+            : null;
+        if (mon.isEgg) {
+          this.drawEggGraphic(ctx, hasEmeraldPartyUi ? 94 : 103, ry + 2, 18);
+        } else if (iconImg) {
           const bounceFrame = selected && Math.floor(Date.now() / 220) % 2 === 1 ? 1 : 0;
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(
@@ -1006,7 +1133,7 @@ export class PartyScene implements GameScene<'party'> {
             20,
           );
         }
-        const nameX = hasEmeraldPartyUi ? 114 : iconImg ? 122 : 107;
+        const nameX = hasEmeraldPartyUi ? 114 : iconImg || mon.isEgg ? 122 : 107;
         const slotName = getPokemonDisplayName(mon, this.context.data).slice(
           0,
           hasEmeraldPartyUi ? 7 : iconImg ? 7 : 9,
@@ -1017,48 +1144,58 @@ export class PartyScene implements GameScene<'party'> {
           color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.textDark,
           shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
         });
-        drawPixelText(ctx, lvLabel, nameX, ry + 14, {
-          color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.emeraldDeep,
-          shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
-        });
-        drawGenderSymbol(ctx, mon.gender, nameX + measurePixelText(slotName) + 1, ry + 4);
-        if (hasEmeraldPartyUi) {
-          // Track inside party_slot_wide.png (at 90,ry): x=88..135 (48px), y=11..12 (2px)
-          drawSlotHpFill(178, ry + 11, 48, mon.currentHp, mon.stats.hp, 2);
+        if (mon.isEgg) {
           if (teachLabel) {
-            drawPixelText(ctx, teachLabel, 226, ry + 14, {
-              color: teachLabel === 'ABLE' ? '#90ffa8' : '#ff9890',
-              shadowColor: '#303840',
+            drawPixelText(ctx, teachLabel, hasEmeraldPartyUi ? 226 : 230, ry + 14, {
+              color: hasEmeraldPartyUi ? '#ff9890' : EMERALD_PALETTE.textRed,
+              shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
               align: 'right',
             });
-          } else {
-            drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 226, ry + 14, {
-              color: '#ffffff',
-              shadowColor: '#303840',
-              align: 'right',
-            });
-          }
-          if (mon.status !== 'none') {
-            drawStatusBadge(ctx, mon.status, 141, ry + 13);
           }
         } else {
-          drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
-          if (teachLabel) {
-            drawPixelText(ctx, teachLabel, 230, ry + 14, {
-              color:
-                teachLabel === 'ABLE'
-                  ? EMERALD_PALETTE.emeraldDeep
-                  : EMERALD_PALETTE.textRed,
-              align: 'right',
-            });
+          drawPixelText(ctx, lvLabel, nameX, ry + 14, {
+            color: hasEmeraldPartyUi ? '#ffffff' : EMERALD_PALETTE.emeraldDeep,
+            shadowColor: hasEmeraldPartyUi ? '#303840' : EMERALD_PALETTE.textShadowLight,
+          });
+          drawGenderSymbol(ctx, mon.gender, nameX + measurePixelText(slotName) + 1, ry + 4);
+          if (hasEmeraldPartyUi) {
+            // Track inside party_slot_wide.png (at 90,ry): x=88..135 (48px), y=11..12 (2px)
+            drawSlotHpFill(178, ry + 11, 48, mon.currentHp, mon.stats.hp, 2);
+            if (teachLabel) {
+              drawPixelText(ctx, teachLabel, 226, ry + 14, {
+                color: teachLabel === 'ABLE' ? '#90ffa8' : '#ff9890',
+                shadowColor: '#303840',
+                align: 'right',
+              });
+            } else {
+              drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 226, ry + 14, {
+                color: '#ffffff',
+                shadowColor: '#303840',
+                align: 'right',
+              });
+            }
+            if (mon.status !== 'none') {
+              drawStatusBadge(ctx, mon.status, 141, ry + 13);
+            }
           } else {
-            drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
-              color: EMERALD_PALETTE.textDark,
-              align: 'right',
-            });
-          }
-          if (mon.status !== 'none') {
-            drawStatusBadge(ctx, mon.status, 140, ry + 12);
+            drawHpBar(ctx, 162, ry + 6, 52, mon.currentHp, mon.stats.hp, true);
+            if (teachLabel) {
+              drawPixelText(ctx, teachLabel, 230, ry + 14, {
+                color:
+                  teachLabel === 'ABLE'
+                    ? EMERALD_PALETTE.emeraldDeep
+                    : EMERALD_PALETTE.textRed,
+                align: 'right',
+              });
+            } else {
+              drawPixelText(ctx, `${mon.currentHp}/${mon.stats.hp}`, 230, ry + 14, {
+                color: EMERALD_PALETTE.textDark,
+                align: 'right',
+              });
+            }
+            if (mon.status !== 'none') {
+              drawStatusBadge(ctx, mon.status, 140, ry + 12);
+            }
           }
         }
       }

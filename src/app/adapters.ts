@@ -217,7 +217,7 @@ export function useOverworldBagItem(
   }
 
   const mon = state.party[targetPartyIndex];
-  if (!mon) {
+  if (!mon || mon.isEgg) {
     return { used: false, message: "It won't have any effect." };
   }
 
@@ -276,6 +276,9 @@ export function givePartyHeldItem(
   const item = getItem(itemId);
   if (!mon || !item) {
     return { ok: false, message: 'Unable to give item.' };
+  }
+  if (mon.isEgg) {
+    return { ok: false, message: "EGGs can't hold items!" };
   }
   if (!consumeItem(state, itemId, 1)) {
     return { ok: false, message: 'No items remaining.' };

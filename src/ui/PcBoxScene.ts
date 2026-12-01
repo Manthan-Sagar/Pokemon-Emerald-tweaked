@@ -119,7 +119,9 @@ export class PcBoxScene implements GameScene<'pc'> {
   private depositPartyMon(partyIdx: number): void {
     const save = this.context.getSaveState();
     if (!save) return;
-    if (save.party.length <= 1) {
+    const targetMon = save.party[partyIdx];
+    const hasOtherNonEgg = save.party.some((m, idx) => idx !== partyIdx && !m.isEgg);
+    if (save.party.length <= 1 || (targetMon && !targetMon.isEgg && !hasOtherNonEgg)) {
       safePlaySfx(this.context, 'bump');
       this.messageOverlay.open(["You can't deposit your last POKéMON!"], {
         textSpeed: 'fast',
@@ -206,10 +208,15 @@ export class PcBoxScene implements GameScene<'pc'> {
 
     if (action === 'MOVE') {
       if (this.pane === 'party') {
-        if (save.party.length <= 1) {
+        const targetMon = save.party[this.partyCursor];
+        const hasOtherNonEgg = save.party.some(
+          (m, idx) => idx !== this.partyCursor && !m.isEgg,
+        );
+        if (save.party.length <= 1 || (targetMon && !targetMon.isEgg && !hasOtherNonEgg)) {
           safePlaySfx(this.context, 'bump');
           this.messageOverlay.open(["Can't pick up your last POKéMON!"], {
             textSpeed: 'fast',
+            instant: true,
           });
           return;
         }
@@ -386,6 +393,29 @@ export class PcBoxScene implements GameScene<'pc'> {
     }
   }
 
+  private drawEggGraphic(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    const s = Math.max(10, Math.round(size));
+    const cx = px + Math.floor(s / 2);
+    const topY = py + Math.floor(s * 0.14);
+    const w = Math.max(7, Math.floor(s * 0.56));
+    const h = Math.max(9, Math.floor(s * 0.72));
+    const leftX = cx - Math.floor(w / 2);
+
+    ctx.fillStyle = '#283038';
+    ctx.fillRect(leftX + 2, topY - 1, w - 4, h + 2);
+    ctx.fillRect(leftX, topY + 2, w, h - 4);
+
+    ctx.fillStyle = '#f8f4e0';
+    ctx.fillRect(leftX + 2, topY, w - 4, h);
+    ctx.fillRect(leftX + 1, topY + 2, w - 2, h - 4);
+
+    ctx.fillStyle = '#68b868';
+    ctx.fillRect(leftX + 2, topY + Math.floor(h * 0.35), Math.max(2, Math.floor(w * 0.28)), Math.max(2, Math.floor(h * 0.2)));
+    ctx.fillRect(leftX + w - Math.max(4, Math.floor(w * 0.36)), topY + Math.floor(h * 0.55), Math.max(2, Math.floor(w * 0.26)), Math.max(2, Math.floor(h * 0.18)));
+  }
+
   render(ctx: CanvasRenderingContext2D): void {
     const save = this.context.getSaveState();
     const party = save?.party ?? [];
@@ -419,10 +449,12 @@ export class PcBoxScene implements GameScene<'pc'> {
           ry,
           { color: EMERALD_PALETTE.textDark },
         );
-        drawPixelText(ctx, `${mon.level}`, 88, ry, {
-          color: EMERALD_PALETTE.borderMid,
-          align: 'right',
-        });
+        if (!mon.isEgg) {
+          drawPixelText(ctx, `${mon.level}`, 88, ry, {
+            color: EMERALD_PALETTE.borderMid,
+            align: 'right',
+          });
+        }
       } else {
         drawPixelText(ctx, '---', 18, ry, { color: EMERALD_PALETTE.borderMid });
       }
@@ -451,8 +483,12 @@ export class PcBoxScene implements GameScene<'pc'> {
       ctx.fillRect(sx + 1, sy + 1, 16, 13);
 
       if (mon) {
-        const sp = this.context.data.getSpecies(mon.speciesId);
-        renderPokemonSprite(ctx, this.context.sprites, sp, mon.speciesId, sx + 2, sy + 1, 14);
+        if (mon.isEgg) {
+          this.drawEggGraphic(ctx, sx + 3, sy + 1, 12);
+        } else {
+          const sp = this.context.data.getSpecies(mon.speciesId);
+          renderPokemonSprite(ctx, this.context.sprites, sp, mon.speciesId, sx + 2, sy + 1, 14);
+        }
       }
     }
 
@@ -469,32 +505,42 @@ export class PcBoxScene implements GameScene<'pc'> {
     } else {
       const inspected = this.getInspectedPokemon();
       if (inspected) {
-        const sp = this.context.data.getSpecies(inspected.speciesId);
-        const inspectedName = getPokemonDisplayName(inspected, this.context.data);
-        renderPokemonSprite(
-          ctx,
-          this.context.sprites,
-          sp,
-          inspected.speciesId,
-          10,
-          120,
-          32,
-          { shiny: inspected.shiny },
-        );
-        drawPixelText(
-          ctx,
-          inspectedName,
-          48,
-          124,
-          { color: EMERALD_PALETTE.textDark },
-        );
-        drawGenderSymbol(ctx, inspected.gender, 48 + measurePixelText(inspectedName) + 2, 124);
-        drawPixelText(ctx, `Lv${inspected.level}`, 48, 137, {
-          color: EMERALD_PALETTE.emeraldDeep,
-        });
-        drawPixelText(ctx, `HP ${inspected.currentHp}/${inspected.stats.hp}`, 100, 137, {
-          color: EMERALD_PALETTE.textDark,
-        });
+        if (inspected.isEgg) {
+          this.drawEggGraphic(ctx, 14, 122, 26);
+          drawPixelText(ctx, 'EGG', 48, 124, {
+            color: EMERALD_PALETTE.textDark,
+          });
+          drawPixelText(ctx, 'A POKéMON EGG', 48, 137, {
+            color: EMERALD_PALETTE.emeraldDeep,
+          });
+        } else {
+          const sp = this.context.data.getSpecies(inspected.speciesId);
+          const inspectedName = getPokemonDisplayName(inspected, this.context.data);
+          renderPokemonSprite(
+            ctx,
+            this.context.sprites,
+            sp,
+            inspected.speciesId,
+            10,
+            120,
+            32,
+            { shiny: inspected.shiny },
+          );
+          drawPixelText(
+            ctx,
+            inspectedName,
+            48,
+            124,
+            { color: EMERALD_PALETTE.textDark },
+          );
+          drawGenderSymbol(ctx, inspected.gender, 48 + measurePixelText(inspectedName) + 2, 124);
+          drawPixelText(ctx, `Lv${inspected.level}`, 48, 137, {
+            color: EMERALD_PALETTE.emeraldDeep,
+          });
+          drawPixelText(ctx, `HP ${inspected.currentHp}/${inspected.stats.hp}`, 100, 137, {
+            color: EMERALD_PALETTE.textDark,
+          });
+        }
       } else {
         drawPixelText(ctx, 'EMPTY SLOT', 12, 123, {
           color: EMERALD_PALETTE.borderMid,

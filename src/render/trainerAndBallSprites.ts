@@ -104,6 +104,16 @@ const TRAINER_PALETTES: Record<string, TrainerPalette> = {
     pants: '#584838',
     pose: 'confident',
   },
+  flannery: {
+    skin: '#f8cca8',
+    hair: '#e04828',
+    hat: '#e85830',
+    hatAccent: '#f8d048',
+    coat: '#302830',
+    coatAccent: '#e84830',
+    pants: '#304880',
+    pose: 'confident',
+  },
   aqua_grunt: {
     skin: '#ecc094',
     hair: '#283848',

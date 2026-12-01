@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createEggInstance,
   createInputManager,
   createNewGameState,
   createPokemonInstance,
@@ -36,6 +37,7 @@ import {
   StarterSelectScene,
   TitleScene,
   TrainerCardScene,
+  getPokemonDisplayName,
   type BattleRunner,
   type UiContext,
   type UiDataLookup,
@@ -402,6 +404,18 @@ const TEST_ITEMS: Record<string, ItemData> = {
     sellPrice: 10,
     description: 'A hold item that restores 10 HP in battle.',
     effect: { kind: 'heal_hp', amount: 10 },
+    usableInBattle: true,
+    usableInOverworld: true,
+    holdable: true,
+  },
+  revival_herb: {
+    id: 'revival_herb',
+    name: 'REVIVAL HERB',
+    pocket: 'items',
+    price: 2800,
+    sellPrice: 1400,
+    description: 'A very bitter medicinal herb. It revives a fainted POKéMON.',
+    effect: { kind: 'revive', hpFraction: 1 },
     usableInBattle: true,
     usableInOverworld: true,
     holdable: true,
@@ -1643,5 +1657,236 @@ describe('src/ui scenes and menus', () => {
     for (const r of rects) {
       expect(r.x + r.w).toBeLessThanOrEqual(240);
     }
+  });
+
+  it('PartyScene displays Eggs as EGG, hides species identity, and blocks battle switching, TM teaching, held items, and cry leaks on Eggs', () => {
+    const input = createInputManager();
+    const save = createNewGameState({ rng: createSeededRng(88) });
+    const egg = createEggInstance({
+      species: TEST_SPECIES.treecko,
+      eggSteps: 150,
+      rng: createSeededRng(89),
+      metLocation: 'LAVARIDGE TOWN',
+    });
+    save.party.push(egg);
+    save.bag = { potion: 1, tm09: 1 };
+    const { context } = createTestContext(save);
+    const playCry = vi.fn();
+    context.playCry = playCry;
+
+    expect(getPokemonDisplayName(egg, context.data)).toBe('EGG');
+
+    const partyScene = new PartyScene(context);
+    const onSelect = vi.fn();
+    partyScene.enter({ mode: 'battle_switch', onSelect });
+    stepKey(input, partyScene, 'a'); // opens submenu
+    stepKey(input, partyScene, 'a'); // chooses SHIFT
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Summary on Egg must NOT play species cry
+    partyScene.enter({ mode: 'menu' });
+    stepKey(input, partyScene, 'a'); // submenu: SUMMARY, SWITCH, CANCEL
+    stepKey(input, partyScene, 'a'); // SUMMARY
+    expect(partyScene.isSummaryOpen()).toBe(true);
+    expect(playCry).not.toHaveBeenCalled();
+
+    // Overworld & battle item use on Egg must be rejected
+    partyScene.enter({ mode: 'item_target', itemId: 'potion', onSelect });
+    stepKey(input, partyScene, 'a');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(save.bag.potion).toBe(1);
+
+    partyScene.enter({ mode: 'battle_item_target', itemId: 'potion', onSelect });
+    stepKey(input, partyScene, 'a');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(save.bag.potion).toBe(1);
+
+    // Giving held item or teaching TM to an Egg (even when underlying species is TM-compatible) must be blocked
+    partyScene.enter({ mode: 'give_item', itemId: 'potion', onSelect });
+    stepKey(input, partyScene, 'a');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(egg.heldItemId).toBeNull();
+    expect(save.bag.potion).toBe(1);
+
+    partyScene.enter({ mode: 'move_teach', itemId: 'tm09', moveId: 'bullet_seed', onSelect });
+    stepKey(input, partyScene, 'a');
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // BagScene TM/HM teaching must also reject Eggs
+    const bagScene = new BagScene(context);
+    bagScene.enter({ mode: 'overworld' });
+    stepKey(input, bagScene, 'right'); // pokeballs
+    stepKey(input, bagScene, 'right'); // tms_hms
+    stepKey(input, bagScene, 'a'); // open TM09 action menu
+    stepKey(input, bagScene, 'a'); // USE -> opens party selector
+    stepKey(input, bagScene, 'a'); // try teaching TM09 to Egg
+    expect(egg.moves.some((m) => m.moveId === 'bullet_seed')).toBe(false);
+    expect(save.bag.tm09).toBe(1);
+  });
+
+  it('PcBoxScene blocks depositing the last non-Egg Pokémon and hides Egg species identity in Box/Inspector', () => {
+    const input = createInputManager();
+    const save = createNewGameState({ rng: createSeededRng(91) });
+    const starter = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 5,
+      rng: createSeededRng(92),
+    });
+    const egg = createEggInstance({
+      species: TEST_SPECIES.torchic,
+      eggSteps: 100,
+      rng: createSeededRng(93),
+    });
+    save.party.push(starter, egg);
+    const drawPokemonSprite = vi.fn();
+    const { context } = createTestContext(save);
+    context.sprites = { drawPokemonSprite };
+
+    const pc = new PcBoxScene(context);
+    pc.enter();
+
+    // Try to deposit Treecko while only an Egg remains -> must be blocked
+    stepKey(input, pc, 'a'); // action menu on slot 0 (Treecko)
+    stepKey(input, pc, 'a'); // DEPOSIT
+    expect(save.party).toHaveLength(2);
+    expect(save.pcBoxes[0]).toHaveLength(0);
+
+    // Dismiss error and try MOVE pickup on Treecko -> must also be blocked
+    stepKey(input, pc, 'a');
+    stepKey(input, pc, 'a'); // action menu
+    stepKey(input, pc, 'down'); // MOVE
+    stepKey(input, pc, 'a');
+    expect(save.party).toHaveLength(2);
+
+    // Depositing the Egg itself IS allowed while Treecko remains in party
+    stepKey(input, pc, 'a'); // dismiss message
+    stepKey(input, pc, 'down'); // cursor to Egg (slot 1)
+    stepKey(input, pc, 'a'); // action menu on Egg
+    stepKey(input, pc, 'a'); // DEPOSIT
+    expect(save.party).toHaveLength(1);
+    expect(save.party[0].speciesId).toBe('treecko');
+    expect(save.pcBoxes[0]).toHaveLength(1);
+    expect(save.pcBoxes[0][0].isEgg).toBe(true);
+
+    // Inspecting the Egg in the PC Box must not call drawPokemonSprite (no species sprite leak)
+    stepKey(input, pc, 'a'); // dismiss deposited message
+    stepKey(input, pc, 'right'); // switch focus to Box pane slot 0 (Egg)
+    drawPokemonSprite.mockClear();
+    const ctx2d = createMockCanvasContext();
+    pc.render(ctx2d);
+    expect(drawPokemonSprite).not.toHaveBeenCalled();
+  });
+
+  it('BattleSceneController reads live battle party for Bag/Party target guards (revival_herb on fainted mon vs alive mon)', () => {
+    const input = createInputManager();
+    const rng = createSeededRng(105);
+    const save = createNewGameState({ rng });
+    const saveLead = createPokemonInstance({ species: TEST_SPECIES.treecko, level: 5, rng });
+    const saveBench = createPokemonInstance({ species: TEST_SPECIES.torchic, level: 5, rng });
+    // saveBench is alive in save.party, while battleBench fainted mid-battle!
+    save.party.push(saveLead, saveBench);
+    save.bag = { revival_herb: 1, potion: 1 };
+
+    const battleLead = createPokemonInstance({ species: TEST_SPECIES.treecko, level: 5, rng });
+    const battleBench = createPokemonInstance({ species: TEST_SPECIES.torchic, level: 5, rng });
+    battleBench.currentHp = 0; // fainted mid-battle
+    const foe = createPokemonInstance({ species: TEST_SPECIES.zigzagoon, level: 3, rng });
+
+    const { context } = createTestContext(save);
+    const submitted: BattleAction[] = [];
+    const runner: BattleRunner = {
+      executeTurn(state, action) {
+        submitted.push(action);
+        return { state, events: [] };
+      },
+      applyForcedSwitch(state) {
+        return { state, events: [] };
+      },
+    };
+
+    const battle = new BattleSceneController(context);
+    battle.enter({
+      state: {
+        config: {
+          type: 'wild',
+          enemyParty: [foe],
+          canRun: true,
+          canCatch: true,
+          bgKey: 'grass',
+          bgmKey: 'wild_battle',
+        },
+        turn: 1,
+        phase: 'command',
+        player: {
+          activeIndices: [0],
+          party: [battleLead, battleBench],
+          statStages: [emptyStages()],
+          volatiles: [{}],
+          reflectTurns: 0,
+          lightScreenTurns: 0,
+          safeguardTurns: 0,
+          mistTurns: 0,
+          spikesLayers: 0,
+        },
+        enemy: {
+          activeIndices: [0],
+          party: [foe],
+          statStages: [emptyStages()],
+          volatiles: [{}],
+          reflectTurns: 0,
+          lightScreenTurns: 0,
+          safeguardTurns: 0,
+          mistTurns: 0,
+          spikesLayers: 0,
+        },
+        weather: 'none',
+        weatherTurns: 0,
+        escapeAttempts: 0,
+        outcome: 'ongoing',
+        participants: [0],
+        log: [],
+      },
+      runner,
+    });
+
+    // Open BAG -> revival_herb -> USE
+    stepKey(input, battle, 'right'); // BAG
+    stepKey(input, battle, 'a');
+    stepKey(input, battle, 'a'); // action menu
+    stepKey(input, battle, 'a'); // USE -> party target
+
+    // Trying revival_herb on alive slot 0 must be blocked
+    stepKey(input, battle, 'a');
+    expect(submitted).toHaveLength(0);
+    stepKey(input, battle, 'a'); // dismiss "It won't have any effect."
+
+    // Trying revival_herb on fainted battleBench (slot 1) succeeds even though saveBench.currentHp > 0
+    stepKey(input, battle, 'down');
+    stepKey(input, battle, 'a');
+    expect(submitted).toEqual([
+      { type: 'item', itemId: 'revival_herb', targetPartyIndex: 1 },
+    ]);
+
+    // Potion on fainted battleBench must be blocked (rootCursor is still on BAG = 1)
+    stepKey(input, battle, 'a'); // reopen BAG
+    stepKey(input, battle, 'down'); // potion
+    stepKey(input, battle, 'a'); // action menu
+    stepKey(input, battle, 'a'); // USE
+    stepKey(input, battle, 'down'); // fainted battleBench
+    stepKey(input, battle, 'a'); // blocked!
+    expect(submitted).toHaveLength(1);
+    stepKey(input, battle, 'a'); // dismiss "It won't have any effect."
+    stepKey(input, battle, 'b'); // close party selector
+    stepKey(input, battle, 'b'); // close bag
+
+    // Verify battle_switch also reads live battle party (cannot SHIFT into fainted battleBench)
+    stepKey(input, battle, 'left'); // FIGHT (0)
+    stepKey(input, battle, 'down'); // POKéMON (2)
+    stepKey(input, battle, 'a'); // opens PartyScene (battle_switch)
+    expect(battle.getUiMode()).toBe('party');
+    stepKey(input, battle, 'down'); // fainted battleBench
+    stepKey(input, battle, 'a'); // submenu -> SHIFT
+    stepKey(input, battle, 'a'); // blocked!
+    expect(submitted).toHaveLength(1);
   });
 });

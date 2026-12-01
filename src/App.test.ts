@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type PokemonEmeraldApp } from './App';
-import { createInputManager, createNewGameState, createSeededRng, hasSave } from './core';
+import { createEggInstance, createInputManager, createNewGameState, createPokemonInstance, createSeededRng, hasSave } from './core';
+import { EMERALD_DATA } from './data';
 import { drawPixelText as drawRenderPixelText } from './render';
 import type { AudioController, AudioTrackId, ButtonKey, SfxId } from './types';
 import {
@@ -484,5 +485,304 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     banner.show('PROF. BIRCH’S LAB', 'LITTLEROOT TOWN');
     banner.update(300);
     expect(captureRects((c) => banner.render(c)).length).toBeGreaterThan(10);
+  });
+
+  it('exercises Lavaridge Hot Spring heal, Herb Shop purchase/use, and full Wynaut Egg lifecycle without Pokédex or warp-swallow bugs', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const rng = createSeededRng(4242);
+
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng,
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    // Boot into overworld via Title -> Intro
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    const starter = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('mudkip'),
+      level: 16,
+      rng: createSeededRng(101),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    starter.currentHp = 5;
+    starter.status = 'burn';
+    save.party.push(starter);
+    save.pokedexCaught.push('mudkip');
+    save.money = 10000;
+
+    const internals = app as unknown as {
+      overworld: {
+        warpImmediate: (
+          mapId: string,
+          x: number,
+          y: number,
+          facing: 'up' | 'down' | 'left' | 'right',
+          popup?: boolean,
+        ) => void;
+      };
+      launchWildBattle: (speciesId: string, level: number, map: { name: string; battleBgKey: string }) => void;
+    };
+
+    // 1. Hot Spring Elder in Lavaridge Town at (4, 15): warp player to (4, 16) facing up
+    internals.overworld.warpImmediate('lavaridge_town', 4, 16, 'up', false);
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 20; i++) {
+      const snap = app.getDebugSnapshot();
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(save.party[0].currentHp).toBe(save.party[0].stats.hp);
+    expect(save.party[0].status).toBe('none');
+
+    // 2. Herb Shop Keeper at (16, 12): warp player to (16, 13) facing up, buy Energy Root
+    internals.overworld.warpImmediate('lavaridge_town', 16, 13, 'up', false);
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 10 && app.getMode() === 'dialogue'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('shop');
+    tapAndStep(app, input, 'a', 2, 50); // BUY
+    tapAndStep(app, input, 'down', 1, 20); // Energy Root (index 1)
+    tapAndStep(app, input, 'a', 2, 50); // select Energy Root
+    tapAndStep(app, input, 'a', 2, 50); // confirm qty 1 -> purchases
+    tapAndStep(app, input, 'a', 4, 60); // dismiss bought message
+    tapAndStep(app, input, 'b', 2, 50); // buy list -> shop menu
+    tapAndStep(app, input, 'b', 2, 50); // exit shop
+    expect(app.getMode()).toBe('overworld');
+    expect(save.bag.energy_root).toBe(1);
+
+    // Use Energy Root from Bag on injured Mudkip
+    save.party[0].currentHp = 10;
+    tapAndStep(app, input, 'start', 2, 50);
+    tapAndStep(app, input, 'down', 1, 20); // POKéMON
+    tapAndStep(app, input, 'down', 1, 20); // BAG
+    tapAndStep(app, input, 'a', 2, 50);
+    expect(app.getMode()).toBe('bag');
+    tapAndStep(app, input, 'a', 2, 50); // action menu on energy_root
+    tapAndStep(app, input, 'a', 2, 50); // USE -> party target
+    tapAndStep(app, input, 'a', 4, 60); // target Mudkip
+    tapAndStep(app, input, 'a', 4, 60); // dismiss healed message
+    tapAndStep(app, input, 'b', 2, 50); // back to menu
+    tapAndStep(app, input, 'b', 2, 50); // back to overworld
+    expect(save.party[0].currentHp).toBe(save.party[0].stats.hp);
+    expect(save.bag.energy_root ?? 0).toBe(0);
+
+    // 3. Talk to Wynaut Egg Lady at (16, 15) from (16, 16) facing up
+    internals.overworld.warpImmediate('lavaridge_town', 16, 16, 'up', false);
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 20; i++) {
+      const snap = app.getDebugSnapshot();
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80); // advances dialogue & picks YES on choice
+    }
+    expect(save.flags.got_wynaut_egg).toBe(true);
+    expect(save.party).toHaveLength(2);
+    expect(save.party[1].isEgg).toBe(true);
+    expect(save.party[1].speciesId).toBe('wynaut');
+    expect(save.pokedexCaught).not.toContain('wynaut');
+
+    // 4. Finish a wild battle while carrying unhatched Egg -> Pokédex MUST NOT mark Wynaut caught
+    internals.overworld.warpImmediate('route_111', 10, 10, 'down', false);
+    internals.launchWildBattle('zigzagoon', 2, { name: 'ROUTE 111', battleBgKey: 'sand' });
+    expect(app.getMode()).toBe('battle');
+    for (let safety = 0; safety < 30 && app.getMode() === 'battle'; safety++) {
+      const snap = app.getDebugSnapshot();
+      if (snap.battleUiMode === 'command') {
+        tapAndStep(app, input, 'down', 1, 20);
+        tapAndStep(app, input, 'right', 1, 20); // RUN
+        tapAndStep(app, input, 'a', 2, 50);
+      } else {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+    expect(app.getMode()).toBe('overworld');
+    expect(save.pokedexCaught).not.toContain('wynaut');
+
+    // 5. Stepping onto a warp tile with eggStepsRemaining === 1 must NOT swallow hatch dialogue
+    save.party[1].eggStepsRemaining = 1;
+    internals.overworld.warpImmediate('lavaridge_town', 16, 5, 'up', false);
+    walkDirection(app, input, 'up', 1); // steps onto PokéCenter door warp (16, 4)
+    waitForWarp(app);
+    expect(save.mapId).toBe('lavaridge_pokecenter');
+    expect(save.party[1].isEgg).toBe(true); // did not silently hatch during warp
+
+    // Walk 1 normal tile inside PokéCenter -> Egg hatches with announcement!
+    walkDirection(app, input, 'left', 1);
+    expect(app.getMode()).toBe('dialogue');
+    expect(save.party[1].isEgg).toBe(false);
+    expect(save.pokedexCaught).toContain('wynaut');
+    for (let i = 0; i < 10 && app.getMode() === 'dialogue'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('overworld');
+
+    // 6. Talking to a trainer with NO non-Egg alive Pokémon must NOT send an Egg into battle
+    save.party[0].currentHp = 0;
+    const dummyEgg = createEggInstance({
+      species: EMERALD_DATA.getSpecies('wynaut'),
+      eggSteps: 50,
+      rng: createSeededRng(505),
+      metLocation: 'LAVARIDGE TOWN',
+    });
+    save.party[1] = dummyEgg;
+    internals.overworld.warpImmediate('lavaridge_gym', 7, 3, 'up', false);
+    tapAndStep(app, input, 'a', 4, 60); // talk to Flannery
+    for (let i = 0; i < 12; i++) {
+      const snap = app.getDebugSnapshot();
+      expect(snap.mode).not.toBe('battle');
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+  });
+
+  it('uses Revival Herb on a fainted party member during an active battle, blocks alive targets, and allows switching in the revived Pokémon', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const rng = createSeededRng(9090);
+
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng,
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    // Boot into overworld via Title -> Intro
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    const lead = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('treecko'),
+      level: 5,
+      rng: createSeededRng(111),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    const bench = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('torchic'),
+      level: 10,
+      rng: createSeededRng(222),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    bench.currentHp = 0; // fainted before battle; save.party[1].currentHp is 0!
+    bench.status = 'burn';
+    save.party.push(lead, bench);
+    save.bag = { revival_herb: 1 };
+
+    const internals = app as unknown as {
+      launchWildBattle: (speciesId: string, level: number, map: { name: string; battleBgKey: string }) => void;
+    };
+    internals.launchWildBattle('zigzagoon', 12, { name: 'ROUTE 101', battleBgKey: 'grass' });
+    expect(app.getMode()).toBe('battle');
+
+    // Advance intro messages to command prompt
+    for (let i = 0; i < 12 && app.getDebugSnapshot().battleUiMode !== 'command'; i++) {
+      tapAndStep(app, input, 'a', 6, 100);
+    }
+    expect(app.getDebugSnapshot().battleUiMode).toBe('command');
+
+    // Open BAG -> Revival Herb -> USE -> try alive lead (slot 0) -> must be blocked without consuming item or turn
+    tapAndStep(app, input, 'right', 1, 20); // BAG
+    tapAndStep(app, input, 'a', 2, 50);
+    expect(app.getDebugSnapshot().battleUiMode).toBe('bag');
+    tapAndStep(app, input, 'a', 2, 50); // action menu on revival_herb
+    tapAndStep(app, input, 'a', 2, 50); // USE -> party selector
+    tapAndStep(app, input, 'a', 4, 60); // pick alive lead (slot 0) -> blocked!
+    expect(save.bag.revival_herb).toBe(1);
+    tapAndStep(app, input, 'a', 4, 60); // dismiss "It won't have any effect."
+
+    // Now pick fainted bench member (slot 1) -> revives to full HP, clears status, consumes herb, executes turn
+    tapAndStep(app, input, 'down', 1, 20);
+    tapAndStep(app, input, 'a', 2, 50);
+    expect(save.bag.revival_herb ?? 0).toBe(0);
+
+    const battleStateAfterRevive = app.getBattleScene().getBattleState()!;
+    expect(battleStateAfterRevive.player.party[1].currentHp).toBe(
+      battleStateAfterRevive.player.party[1].stats.hp,
+    );
+    expect(battleStateAfterRevive.player.party[1].status).toBe('none');
+
+    // Drain turn animations/messages back to command (or forced_switch if Zigzagoon KO'd Treecko)
+    for (let i = 0; i < 20; i++) {
+      const m = app.getDebugSnapshot().battleUiMode;
+      if (m === 'command' || m === 'forced_switch' || app.getMode() !== 'battle') break;
+      tapAndStep(app, input, 'a', 6, 120);
+    }
+
+    // Force lead to faint if it survived, or switch in the revived Torchic via forced_switch / battle_switch
+    if (app.getDebugSnapshot().battleUiMode === 'command') {
+      // rootCursor stays on BAG (1), so left->FIGHT (0), down->POKéMON (2)
+      tapAndStep(app, input, 'left', 1, 20);
+      tapAndStep(app, input, 'down', 1, 20); // POKéMON
+      tapAndStep(app, input, 'a', 2, 50); // opens PartyScene (battle_switch)
+      expect(app.getDebugSnapshot().battleUiMode).toBe('party');
+      tapAndStep(app, input, 'down', 1, 20); // slot 1 (revived Torchic; save.party[1].currentHp is still 0!)
+      tapAndStep(app, input, 'a', 2, 50); // submenu -> SHIFT
+      tapAndStep(app, input, 'a', 2, 50); // confirm SHIFT!
+      for (let i = 0; i < 20 && app.getDebugSnapshot().battleUiMode === 'playing'; i++) {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    } else if (app.getDebugSnapshot().battleUiMode === 'forced_switch') {
+      tapAndStep(app, input, 'down', 1, 20);
+      tapAndStep(app, input, 'a', 2, 50);
+      tapAndStep(app, input, 'a', 2, 50);
+      for (let i = 0; i < 20 && app.getDebugSnapshot().battleUiMode === 'playing'; i++) {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+
+    // Torchic is now the active battler in battleState!
+    expect(app.getBattleScene().getBattleState()?.player.activeIndices[0]).toBe(1);
+
+    // Run away from battle and confirm save.party[1] synced as revived
+    for (let i = 0; i < 20 && app.getMode() === 'battle'; i++) {
+      const m = app.getDebugSnapshot().battleUiMode;
+      if (m === 'command') {
+        const rc = app.getBattleScene().getRootCursor();
+        if ((rc & 2) === 0) tapAndStep(app, input, 'down', 1, 20);
+        if ((rc & 1) === 0) tapAndStep(app, input, 'right', 1, 20);
+        tapAndStep(app, input, 'a', 2, 50); // RUN
+      } else {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+    expect(app.getMode()).toBe('overworld');
+    expect(save.party[1].currentHp).toBeGreaterThan(0);
+    expect(save.party[1].status).toBe('none');
   });
 });

@@ -404,5 +404,6 @@ export interface PokemonInstance {
   otName: string;
   otId: number;
   isEgg?: boolean;
+  eggStepsRemaining?: number;
   personalityValue?: number;
 }

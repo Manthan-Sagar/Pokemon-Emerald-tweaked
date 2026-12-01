@@ -845,7 +845,9 @@ export class PokemonEmeraldApp {
     if (save && !meta?.isTutorial) {
       // Sync battle party updates (HP, PP, status, EXP, levels, moves, evolutions) back to save
       save.party = finalState.player.party.map((mon) => {
-        recordPokedexCaught(save, mon.speciesId);
+        if (!mon.isEgg) {
+          recordPokedexCaught(save, mon.speciesId);
+        }
         return mon;
       });
 

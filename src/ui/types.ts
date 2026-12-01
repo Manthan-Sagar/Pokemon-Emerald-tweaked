@@ -247,6 +247,9 @@ export function getPokemonDisplayName(
   pokemon: PokemonInstance,
   data: UiDataLookup,
 ): string {
+  if (pokemon.isEgg) {
+    return 'EGG';
+  }
   if (pokemon.nickname && pokemon.nickname.trim().length > 0) {
     return pokemon.nickname.toUpperCase();
   }

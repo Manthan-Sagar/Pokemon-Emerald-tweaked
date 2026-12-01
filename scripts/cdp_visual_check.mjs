@@ -66,6 +66,7 @@ class CdpClient {
     this.id = 1;
     this.pending = new Map();
     this.consoleErrors = [];
+    this.httpErrors = [];
   }
   async connect() {
     await new Promise((resolve, reject) => {
@@ -83,11 +84,14 @@ class CdpClient {
         this.consoleErrors.push(JSON.stringify(msg.params.exceptionDetails));
       } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
         this.consoleErrors.push(msg.params.entry.text);
+      } else if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
+        this.httpErrors.push(`${msg.params.response.status} ${msg.params.response.url}`);
       }
     };
     await this.send('Page.enable');
     await this.send('Runtime.enable');
     await this.send('Log.enable');
+    await this.send('Network.enable');
   }
   send(method, params = {}) {
     const id = this.id++;
@@ -223,49 +227,96 @@ try {
   await warpShot('lavaridge_town', 10, 14, 'up', '14_lavaridge_town');
   await warpShot('lavaridge_gym', 7, 4, 'up', '15_lavaridge_gym');
 
-  // Mobile / touch-control layout + wiring check
-  await cdp.send('Emulation.setDeviceMetricsOverride', {
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 2,
-    mobile: true,
-  });
+  // Mobile / touch-control layout + wiring check across portrait, landscape, and tablet
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  await sleep(350);
-  const mobile = await cdp.evalExpr(`(() => {
-    const controls = document.querySelector('.touch-controls');
-    const style = controls ? getComputedStyle(controls) : null;
-    const a = document.querySelector('[data-gba-button="a"]');
-    const rect = a ? a.getBoundingClientRect() : null;
-    return {
-      display: style ? style.display : null,
-      hasA: !!a,
-      rect: rect ? { x: rect.x, y: rect.y, w: rect.width, h: rect.height } : null,
-    };
-  })()`);
-  console.log('Mobile controls:', mobile);
-  await cdp.snap('11_mobile_touch');
-  if (mobile && mobile.rect) {
-    const x = mobile.rect.x + mobile.rect.w / 2;
-    const y = mobile.rect.y + mobile.rect.h / 2;
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x, y, id: 1 }],
+  const checkTouchViewport = async (width, height, shotName) => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 2,
+      mobile: width < 900,
     });
-    const pressed = await cdp.evalExpr(
-      `document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
-    );
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await sleep(120);
-    const released = await cdp.evalExpr(
-      `!document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
-    );
-    console.log('Touch A pressed/released:', pressed, released);
-  }
+    await sleep(250);
+    const layout = await cdp.evalExpr(`(() => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const canvas = document.getElementById('game-canvas');
+      const cr = canvas ? canvas.getBoundingClientRect() : null;
+      const btns = [...document.querySelectorAll('[data-gba-button]')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          id: el.getAttribute('data-gba-button'),
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          w: r.width,
+          h: r.height,
+        };
+      });
+      const overlaps = (a, b) =>
+        a.left < b.right - 0.5 &&
+        a.right > b.left + 0.5 &&
+        a.top < b.bottom - 0.5 &&
+        a.bottom > b.top + 0.5;
+      const outOfBounds = btns.filter(
+        (b) => b.w <= 0 || b.h <= 0 || b.left < 0 || b.top < 0 || b.right > vw || b.bottom > vh,
+      );
+      const canvasOverlaps = cr ? btns.filter((b) => overlaps(b, cr)).map((b) => b.id) : [];
+      const pairOverlaps = [];
+      for (let i = 0; i < btns.length; i++) {
+        for (let j = i + 1; j < btns.length; j++) {
+          if (overlaps(btns[i], btns[j])) {
+            pairOverlaps.push(btns[i].id + ':' + btns[j].id);
+          }
+        }
+      }
+      const aBtn = btns.find((b) => b.id === 'a');
+      const canvasAspect = cr && cr.height > 0 ? cr.width / cr.height : 0;
+      return { vw, vh, count: btns.length, outOfBounds, canvasOverlaps, pairOverlaps, canvasAspect, aBtn };
+    })()`);
+    console.log(`Touch layout ${width}x${height}:`, layout);
+    if (
+      layout.count !== 8 ||
+      layout.outOfBounds.length > 0 ||
+      layout.canvasOverlaps.length > 0 ||
+      layout.pairOverlaps.length > 0 ||
+      Math.abs(layout.canvasAspect - 1.5) > 0.03
+    ) {
+      throw new Error(`Touch layout failed at ${width}x${height}: ${JSON.stringify(layout)}`);
+    }
+    if (shotName) await cdp.snap(shotName);
+    if (layout.aBtn) {
+      const x = layout.aBtn.left + layout.aBtn.w / 2;
+      const y = layout.aBtn.top + layout.aBtn.h / 2;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y, id: 1 }],
+      });
+      const pressed = await cdp.evalExpr(
+        `document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
+      );
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(120);
+      const released = await cdp.evalExpr(
+        `!document.querySelector('[data-gba-button="a"]').classList.contains('is-pressed')`,
+      );
+      console.log(`Touch A (${width}x${height}) pressed/released:`, pressed, released);
+      if (!pressed || !released) {
+        throw new Error(`Touch A press/release failed at ${width}x${height}`);
+      }
+    }
+    return layout;
+  };
+
+  await checkTouchViewport(390, 844, '11_mobile_touch');
+  await checkTouchViewport(667, 375, null);
+  await checkTouchViewport(844, 390, '11b_mobile_landscape');
+  await checkTouchViewport(1024, 768, '11c_tablet_touch');
   await cdp.send('Emulation.clearDeviceMetricsOverride');
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 
-  // Flannery encounter / battle intro
+  // Flannery encounter -> defeat Flannery -> verify Heat Badge + TM50 Overheat
   await cdp.evalExpr(
     `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('lavaridge_gym', 7, 3, 'up', false); a.step(200); a.render(); })()`,
   );
@@ -277,7 +328,107 @@ try {
   }
   await cdp.snap('16_flannery_battle');
 
+  for (let s = 0; s < 160; s++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode !== 'battle') break;
+    if (snap.battleUiMode === 'command') {
+      await cdp.evalExpr(`(() => {
+        const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+        if (bs) {
+          const eIdx = bs.enemy.activeIndices[0] ?? 0;
+          if (bs.enemy.party[eIdx]) bs.enemy.party[eIdx].currentHp = 1;
+          const pIdx = bs.player.activeIndices[0] ?? 0;
+          const pMon = bs.player.party[pIdx];
+          if (pMon) {
+            pMon.stats.hp = 999;
+            pMon.stats.atk = 999;
+            pMon.stats.spa = 999;
+            pMon.stats.spe = 999;
+            pMon.currentHp = 999;
+          }
+        }
+      })()`);
+      await cdp.tap('a', 2, 50);
+      await cdp.tap('a', 2, 50);
+    } else {
+      await cdp.tap('a', 6, 120);
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (!snap.scriptRunning && snap.mode === 'overworld') break;
+    await cdp.tap('a', 6, 80);
+  }
+  const afterFlannery = await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const snap = a.getDebugSnapshot();
+    const save = a.getSaveState();
+    return {
+      mode: snap.mode,
+      badges: snap.badges,
+      heatBadgeFlag: Boolean(snap.flags.heat_badge),
+      tm50Qty: save?.bag?.tm50_overheat ?? 0,
+    };
+  })()`);
+  console.log('After Flannery:', afterFlannery);
+  if (
+    !afterFlannery.badges.includes('heat') ||
+    !afterFlannery.heatBadgeFlag ||
+    afterFlannery.tm50Qty < 1
+  ) {
+    throw new Error(`Flannery reward verification failed: ${JSON.stringify(afterFlannery)}`);
+  }
+
+  // Phase 2 maps: Route 113 + Fallarbor Town
+  await warpShot('route_113', 12, 10, 'left', '17_route113');
+  await warpShot('fallarbor_town', 10, 10, 'left', '18_fallarbor_town');
+
+  // Save persistence & version migration check
+  await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    localStorage.setItem('pokemon_emerald_save_v1', JSON.stringify(a.getSaveState()));
+  })()`);
+  await cdp.send('Page.reload');
+  await sleep(1600);
+  await cdp.tap('a', 4, 80); // Continue on Title
+  await cdp.tap('a', 4, 80);
+  const reloadedState = await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    return {
+      mode: a.getMode(),
+      badges: a.getDebugSnapshot().badges,
+      mapId: a.getDebugSnapshot().mapId,
+      tm50Qty: a.getSaveState()?.bag?.tm50_overheat ?? 0,
+    };
+  })()`);
+  console.log('Reloaded save:', reloadedState);
+  if (!reloadedState.badges.includes('heat') || reloadedState.tm50Qty < 1) {
+    throw new Error(`Save reload failed: ${JSON.stringify(reloadedState)}`);
+  }
+
+  // Future save version 999 must be rejected cleanly (Title goes New Game -> Intro, not Continue -> Overworld)
+  await cdp.evalExpr(
+    `localStorage.setItem('pokemon_emerald_save_v1', JSON.stringify({ version: 999, name: 'FUTURE' }))`,
+  );
+  await cdp.send('Page.reload');
+  await sleep(1600);
+  await cdp.tap('a', 4, 80);
+  await cdp.tap('a', 4, 80);
+  const futureSaveCheck = await cdp.evalExpr(`(() => {
+    const raw = localStorage.getItem('pokemon_emerald_save_v1');
+    const a = window.__EMERALD_APP__;
+    return { mode: a.getMode(), rawPresent: raw !== null };
+  })()`);
+  console.log('Future save v999 check:', futureSaveCheck);
+  if (futureSaveCheck.mode !== 'intro') {
+    throw new Error(`Expected v999 save to be ignored and start intro, got: ${JSON.stringify(futureSaveCheck)}`);
+  }
+
   console.log('Console errors:', cdp.consoleErrors.length, cdp.consoleErrors);
+  console.log('HTTP errors:', cdp.httpErrors.length, cdp.httpErrors);
+  if (cdp.consoleErrors.length > 0 || cdp.httpErrors.length > 0) {
+    throw new Error('Runtime console or HTTP errors detected');
+  }
   cdp.close();
 } finally {
   chromeProc.kill();

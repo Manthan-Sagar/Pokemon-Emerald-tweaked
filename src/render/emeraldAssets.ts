@@ -6,7 +6,24 @@
  */
 
 const imageCache = new Map<string, HTMLImageElement>();
+const failedAssets = new Set<string>();
 let corePreloaded = false;
+
+/** Species with extracted pret/pokeemerald PNGs under public/assets/emerald/pokemon/. */
+const EXTRACTED_POKEMON_SPECIES = new Set<string>([
+  'abra', 'aggron', 'alakazam', 'aron', 'azumarill', 'beautifly', 'bellossom', 'blaziken',
+  'breloom', 'carvanha', 'cascoon', 'combusken', 'crobat', 'delcatty', 'dustox', 'electrike',
+  'electrode', 'exploud', 'gardevoir', 'geodude', 'gloom', 'golbat', 'golem', 'graveler',
+  'grovyle', 'gulpin', 'gyarados', 'hariyama', 'kadabra', 'kirlia', 'lairon', 'linoone',
+  'lombre', 'lotad', 'loudred', 'ludicolo', 'machamp', 'machoke', 'machop', 'magcargo',
+  'magikarp', 'magnemite', 'magneton', 'makuhita', 'manectric', 'marill', 'marshtomp',
+  'masquerain', 'mawile', 'medicham', 'meditite', 'mightyena', 'minun', 'mudkip', 'nincada',
+  'ninjask', 'nosepass', 'nuzleaf', 'oddish', 'pelipper', 'plusle', 'poochyena', 'ralts',
+  'rayquaza', 'sableye', 'sceptile', 'seedot', 'sharpedo', 'shedinja', 'shiftry', 'shroomish',
+  'silcoon', 'skitty', 'slaking', 'slakoth', 'slugma', 'surskit', 'swalot', 'swampert',
+  'swellow', 'taillow', 'tentacool', 'tentacruel', 'torchic', 'treecko', 'vigoroth',
+  'vileplume', 'voltorb', 'whismur', 'wingull', 'wurmple', 'zigzagoon', 'zubat',
+]);
 
 function resolveBaseUrl(): string {
   try {
@@ -33,13 +50,16 @@ export function canDrawEmeraldImage(
  * Returns the HTMLImageElement once loaded and decoded, or null while loading / in Node.
  */
 export function getEmeraldAsset(relPath: string): HTMLImageElement | null {
-  if (typeof Image === 'undefined') {
+  if (typeof Image === 'undefined' || failedAssets.has(relPath)) {
     return null;
   }
 
   let img = imageCache.get(relPath);
   if (!img) {
     img = new Image();
+    img.onerror = () => {
+      failedAssets.add(relPath);
+    };
     img.src = `${resolveBaseUrl()}assets/emerald/${relPath}`;
     imageCache.set(relPath, img);
   }
@@ -50,10 +70,17 @@ export function getEmeraldAsset(relPath: string): HTMLImageElement | null {
   return img;
 }
 
+export function hasExtractedPokemonEmeraldSprite(speciesId: string): boolean {
+  return EXTRACTED_POKEMON_SPECIES.has(speciesId);
+}
+
 export function getPokemonEmeraldSprite(
   speciesId: string,
   variant: 'front' | 'front_shiny' | 'back' | 'back_shiny' | 'icon',
 ): HTMLImageElement | null {
+  if (!EXTRACTED_POKEMON_SPECIES.has(speciesId)) {
+    return null;
+  }
   return getEmeraldAsset(`pokemon/${variant}/${speciesId}.png`);
 }
 

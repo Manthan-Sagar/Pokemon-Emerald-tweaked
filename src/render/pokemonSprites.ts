@@ -1395,40 +1395,42 @@ export class PokemonSpriteRenderer {
     if (canDrawEmeraldImage(ctx) && !options.back && !options.tintColor) {
       const k = trainerKey.trim().toLowerCase();
       const mapped =
-        k.includes('roxanne')
-          ? 'roxanne'
-          : k.includes('brawly')
-            ? 'brawly'
-            : k.includes('wattson')
-              ? 'wattson'
-              : k.includes('aqua')
-                ? 'aqua_grunt'
-                : k.includes('wally')
-                  ? 'wally'
-                  : k.includes('birch')
-                    ? 'birch'
-                    : k.includes('may') || k === 'rival' || k === 'rival_girl'
-                      ? 'may'
-                      : k.includes('brendan') || k === 'rival_boy'
-                        ? 'brendan'
-                        : k.includes('bug')
-                          ? 'bug_catcher'
-                          : k.includes('lass')
-                            ? 'lass'
-                            : k.includes('hiker')
-                              ? 'hiker'
-                              : k.includes('gentleman')
-                                ? 'gentleman'
-                                : k.includes('sailor')
-                                  ? 'sailor'
-                                  : k.includes('steven')
-                                    ? 'steven'
-                                    : k.includes('fisherman')
-                                      ? 'fisherman'
-                                      : k.includes('twin')
-                                        ? 'twin'
-                                        : 'youngster';
-      const img = getEmeraldAsset(`trainers/${mapped}.png`);
+        k.includes('flannery')
+          ? null
+          : k.includes('roxanne')
+            ? 'roxanne'
+            : k.includes('brawly')
+              ? 'brawly'
+              : k.includes('wattson')
+                ? 'wattson'
+                : k.includes('aqua')
+                  ? 'aqua_grunt'
+                  : k.includes('wally')
+                    ? 'wally'
+                    : k.includes('birch')
+                      ? 'birch'
+                      : k.includes('may') || k === 'rival' || k === 'rival_girl'
+                        ? 'may'
+                        : k.includes('brendan') || k === 'rival_boy'
+                          ? 'brendan'
+                          : k.includes('bug')
+                            ? 'bug_catcher'
+                            : k.includes('lass')
+                              ? 'lass'
+                              : k.includes('hiker')
+                                ? 'hiker'
+                                : k.includes('gentleman')
+                                  ? 'gentleman'
+                                  : k.includes('sailor')
+                                    ? 'sailor'
+                                    : k.includes('steven')
+                                      ? 'steven'
+                                      : k.includes('fisherman')
+                                        ? 'fisherman'
+                                        : k.includes('twin')
+                                          ? 'twin'
+                                          : 'youngster';
+      const img = mapped ? getEmeraldAsset(`trainers/${mapped}.png`) : null;
       if (img) {
         const scale = Math.max(1, Math.round(options.scale ?? 1));
         const destSize = 32 * scale;

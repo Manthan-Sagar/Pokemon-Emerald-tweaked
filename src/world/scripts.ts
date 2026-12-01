@@ -260,6 +260,60 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
     ],
   },
 
+  script_mart_fallarbor: {
+    id: 'script_mart_fallarbor',
+    actions: [
+      { type: 'dialogue', speaker: 'CLERK', lines: ['Welcome to FALLARBOR MART!'] },
+      {
+        type: 'open_shop',
+        items: [
+          'poke_ball',
+          'great_ball',
+          'super_potion',
+          'hyper_potion',
+          'full_heal',
+          'revive',
+          'antidote',
+          'paralyz_heal',
+          'escape_rope',
+          'super_repel',
+        ],
+      },
+    ],
+  },
+
+  script_fallarbor_cozmo: {
+    id: 'script_fallarbor_cozmo',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'cozmo_met',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'PROF. COZMO',
+            lines: [
+              'Oh, dreadful news! TEAM MAGMA stole the METEORITE I found at METEOR FALLS!',
+              'They headed back toward MT. CHIMNEY to harness its thermal energy.',
+              'If you are heading south toward LAVARIDGE, please be careful!',
+            ],
+          },
+          { type: 'set_flag', flag: 'cozmo_met', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'PROF. COZMO',
+            lines: [
+              'TEAM MAGMA took the METEORITE toward MT. CHIMNEY.',
+              'Please keep an eye out for them on your journey!',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
   script_mom_house: {
     id: 'script_mom_house',
     actions: [
@@ -1457,6 +1511,100 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
           'Welcome to LAVARIDGE TOWN!',
           'The hot springs bubble up from the volcano and heal tired POKéMON.',
           'FLANNERY, our GYM LEADER, trains FIRE POKéMON right next door!',
+        ],
+      },
+    ],
+  },
+
+  script_lavaridge_hot_spring: {
+    id: 'script_lavaridge_hot_spring',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'HOT SPRING ELDER',
+        lines: [
+          'Hohoho! Nothing beats a soak in the steaming LAVARIDGE hot springs.',
+          'Let your POKéMON rest in the warm mineral water!',
+        ],
+      },
+      { type: 'play_sfx', sfx: 'heal' },
+      { type: 'heal_party' },
+      {
+        type: 'dialogue',
+        speaker: 'HOT SPRING ELDER',
+        lines: ['There you go! Your POKéMON look refreshed and full of energy!'],
+      },
+    ],
+  },
+
+  script_lavaridge_herb_shop: {
+    id: 'script_lavaridge_herb_shop',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'HERBALIST',
+        lines: [
+          'Welcome to the LAVARIDGE HERB SHOP!',
+          'Our bitter herbal remedies work wonders in tough battles!',
+        ],
+      },
+      {
+        type: 'open_shop',
+        items: ['energy_powder', 'energy_root', 'heal_powder', 'revival_herb'],
+      },
+    ],
+  },
+
+  script_lavaridge_wynaut_egg: {
+    id: 'script_lavaridge_wynaut_egg',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_wynaut_egg',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'OLD WOMAN',
+            lines: [
+              'I found this curious POKéMON EGG warming near the hot springs.',
+              'Would you like to look after it and walk with it until it hatches?',
+            ],
+          },
+          {
+            type: 'choice',
+            prompt: 'Accept the POKéMON EGG?',
+            options: [
+              {
+                label: 'YES',
+                actions: [
+                  { type: 'give_pokemon', speciesId: 'wynaut', level: 5, isEgg: true, eggSteps: 200 },
+                  { type: 'set_flag', flag: 'got_wynaut_egg', value: true },
+                  {
+                    type: 'dialogue',
+                    speaker: 'OLD WOMAN',
+                    lines: ['Keep it in your party and walk around. Take good care of it!'],
+                  },
+                ],
+              },
+              {
+                label: 'NO',
+                actions: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'OLD WOMAN',
+                    lines: ['Come back anytime if you change your mind.'],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'OLD WOMAN',
+            lines: ['How is that little EGG doing? Walking keeps it warm and ready to hatch!'],
+          },
         ],
       },
     ],

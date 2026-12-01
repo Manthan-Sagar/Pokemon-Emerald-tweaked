@@ -252,6 +252,9 @@ export function applyBagItemToPokemon(
   options: { moveIndex?: number; replaceIndex?: number } = {},
 ): ApplyBagItemResult {
   let next = clonePokemonInstance(pokemon);
+  if (next.isEgg) {
+    return { applied: false, pokemon: next, message: "It won't have any effect." };
+  }
   const species = data.getSpecies(next.speciesId);
   const name = next.nickname || species.name;
   const effect = item.effect;

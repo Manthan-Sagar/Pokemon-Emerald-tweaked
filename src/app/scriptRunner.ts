@@ -2,6 +2,7 @@ import {
   addItem,
   addPokemonToPartyOrPC,
   consumeItem,
+  createEggInstance,
   createPokemonInstance,
   healParty,
   recordPokedexCaught,
@@ -308,24 +309,36 @@ export class ScriptRunner {
       case 'give_pokemon': {
         if (!save) return false;
         const species = EMERALD_DATA.getSpecies(action.speciesId);
-        const mon = createPokemonInstance({
-          species,
-          level: action.level,
-          nickname: action.nickname,
-          heldItemId: action.heldItemId ?? null,
-          rng,
-          moveDataById: EMERALD_DATA.movesById,
-          metLocation: this.host.getCurrentRegionName(),
-          otName: save.name,
-          otId: save.trainerId,
-        });
+        const mon = action.isEgg
+          ? createEggInstance({
+              species,
+              eggSteps: action.eggSteps,
+              heldItemId: action.heldItemId ?? null,
+              rng,
+              moveDataById: EMERALD_DATA.movesById,
+              metLocation: this.host.getCurrentRegionName(),
+              otName: save.name,
+              otId: save.trainerId,
+            })
+          : createPokemonInstance({
+              species,
+              level: action.level,
+              nickname: action.nickname,
+              heldItemId: action.heldItemId ?? null,
+              rng,
+              moveDataById: EMERALD_DATA.movesById,
+              metLocation: this.host.getCurrentRegionName(),
+              otName: save.name,
+              otId: save.trainerId,
+            });
         const placement = addPokemonToPartyOrPC(save, mon);
         this.pending = { kind: 'dialogue' };
         this.host.playSfx('item_get');
+        const label = action.isEgg ? 'POKéMON EGG' : species.name;
         const msg =
           placement.destination === 'pc'
-            ? `${species.name} was sent to SOMEONE'S PC!`
-            : `${save.name.toUpperCase()} received ${species.name}!`;
+            ? `${label} was sent to SOMEONE'S PC!`
+            : `${save.name.toUpperCase()} received ${action.isEgg ? 'the POKéMON EGG' : species.name}!`;
         this.host.openDialogue([msg], {
           textSpeed: save.options.textSpeed,
           onComplete: () => {
@@ -394,6 +407,19 @@ export class ScriptRunner {
           : undefined;
 
         const launchBattle = (): void => {
+          if (!isTutorial && save && !save.party.some((m) => m.currentHp > 0 && !m.isEgg)) {
+            this.stack = [];
+            this.pending = { kind: 'dialogue' };
+            this.host.openDialogue(['You have no POKéMON that can battle!'], {
+              textSpeed: save.options.textSpeed ?? 'medium',
+              onComplete: () => {
+                if (!this.active) return;
+                this.pending = null;
+                this.pump();
+              },
+            });
+            return;
+          }
           let battleConfig: BattleConfig;
           if (trainer) {
             battleConfig = {

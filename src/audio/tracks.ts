@@ -429,6 +429,78 @@ const TRACK_DEFINITIONS: Record<PlayableTrackId, TrackDefinition> = {
     },
   },
 
+  // Route 111: Sun-baked desert frontier in E Phrygian / minor
+  route_111: {
+    id: 'route_111',
+    bpm: 122,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'pulse25',
+      volume: 0.15,
+      pan: -0.1,
+      pattern:
+        'E4:2 F4:2 G4:2 A4:2 | G4:3 F4 E4:4 | F4:2 A4:2 C5:2 B4:2 | A4:4 G4:4 | ' +
+        'E5:2 D5:2 C5:2 B4:2 | A4:2 G4:2 F4:4 | G4:2 F4:2 E4:2 D4:2 | E4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse12',
+      volume: 0.09,
+      pan: 0.2,
+      pattern:
+        'B3 . E4 . B3 . E4 . | C4 . E4 . B3 . E4 . | C4 . F4 . D4 . F4 . | C4 . E4 . B3 . D4 . | ' +
+        'G4 . F4 . E4 . G4 . | C4 . E4 . A3 . D4 . | B3 . D4 . G3 . B3 . | B3:4 G3:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.21,
+      pattern:
+        'E3 . B2 . E3 . B2 . | C3 . G2 . E3 . B2 . | F2 . C3 . D3 . A2 . | E3 . B2 . G2 . D3 . | ' +
+        'C3 . G2 . A2 . E2 . | F2 . C3 . D2 . A2 . | G2 . D3 . E2 . B2 . | E3:4 E2:2 R:2',
+    },
+    perc: {
+      volume: 0.11,
+      pattern:
+        'K . H . S . H . | K . H . S . T . | K . H . S . H . | K . H . S T S . | ' +
+        'K . H . S . H . | K . H . S . T . | K . H . S . S . | K . H . S . . .',
+    },
+  },
+
+  // Route 112: Brisk mountain trail climb in A Dorian
+  route_112: {
+    id: 'route_112',
+    bpm: 130,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'pulse25',
+      volume: 0.15,
+      pan: -0.1,
+      pattern:
+        'A4:2 C5:2 E5:2 D5:2 | C5:2 B4:2 A4:4 | D5:2 F#5:2 A5:2 G5:2 | E5:4 D5:4 | ' +
+        'A5:2 G5:2 E5:2 C5:2 | D5:2 E5:2 G5:2 E5:2 | D5:2 C5:2 B4:2 G4:2 | A4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse12',
+      volume: 0.09,
+      pan: 0.2,
+      pattern:
+        'E4 . A4 . C5 . A4 . | G4 . D4 . E4 . C4 . | F#4 . A4 . D5 . B4 . | G4 . C5 . F#4 . A4 . | ' +
+        'C5 . E5 . G4 . C5 . | F#4 . A4 . B4 . G4 . | F#4 . A4 . G4 . D4 . | E4:4 C4:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.21,
+      pattern:
+        'A2 . E3 . A2 . E3 . | G2 . D3 . A2 . E2 . | D3 . A2 . G2 . D3 . | C3 . G2 . D3 . A2 . | ' +
+        'A2 . E3 . C3 . G2 . | D3 . A2 . G2 . D3 . | D3 . A2 . G2 . D2 . | A2:4 E2:2 R:2',
+    },
+    perc: {
+      volume: 0.12,
+      pattern:
+        'K . H . S . H . | K . H K S . H . | K . H . S . H . | K . H . S T S . | ' +
+        'K+C . H . S . H . | K . H K S . H . | K . H . S . S . | K . H . S . . .',
+    },
+  },
+
   // Mauville City: Electric, upbeat E major city shuffle
   mauville: {
     id: 'mauville',
@@ -464,6 +536,42 @@ const TRACK_DEFINITIONS: Record<PlayableTrackId, TrackDefinition> = {
       pattern:
         'K . H . S . H . | K . H K S . H . | K . H . S . H . | K . H . S T S . | ' +
         'K+C . H . S . H . | K . H K S . H O | K . H . S . S . | K . H . S . . .',
+    },
+  },
+
+  // Lavaridge Town: Warm, soothing hot-springs town theme in G major
+  lavaridge: {
+    id: 'lavaridge',
+    bpm: 108,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'pulse50',
+      volume: 0.14,
+      pan: -0.08,
+      pattern:
+        'D5:2 B4:2 G4:2 A4:2 | B4:3 C5 D5:4 | E5:2 D5:2 C5:2 B4:2 | A4:4 R:4 | ' +
+        'D5:2 B4:2 G4:2 B4:2 | A4:3 B4 C5:2 A4:2 | B4:2 G4:2 A4:2 F#4:2 | G4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse12',
+      volume: 0.08,
+      pan: 0.2,
+      pattern:
+        'B4 . G4 . D4 . F#4 . | G4 . A4 . B4 . G4 . | C5 . G4 . A4 . G4 . | F#4 . D4 . A4 . F#4 . | ' +
+        'B4 . G4 . D4 . G4 . | F#4 . G4 . A4 . F#4 . | G4 . E4 . F#4 . D4 . | D4:4 B3:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.2,
+      pattern:
+        'G3:2 D3:2 G3:2 D3:2 | G3:2 D3:2 G3:2 D3:2 | C3:2 G3:2 A2:2 E3:2 | D3:2 A2:2 D3:2 A2:2 | ' +
+        'G3:2 D3:2 B2:2 E3:2 | A2:2 E3:2 D3:2 A2:2 | G3:2 C3:2 D3:2 D2:2 | G2:4 G3:2 R:2',
+    },
+    perc: {
+      volume: 0.07,
+      pattern:
+        'H . . . H . . . | H . . . H . T . | H . . . H . . . | H . . . T . H . | ' +
+        'H . . . H . . . | H . . . H . T . | H . . . H . . . | H . . . . . . .',
     },
   },
 

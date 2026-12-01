@@ -72,6 +72,11 @@ const EXPECTED_CORE_MAP_IDS = [
   'lavaridge_pokecenter',
   'lavaridge_mart',
   'lavaridge_gym',
+  'route_113',
+  'fallarbor_town',
+  'fallarbor_pokecenter',
+  'fallarbor_mart',
+  'meteor_falls_entrance',
 ] as const;
 
 const KNOWN_SPECIES_IDS = new Set([
@@ -87,7 +92,7 @@ const KNOWN_SPECIES_IDS = new Set([
   'wingull', 'pelipper',
   'ralts', 'kirlia', 'gardevoir',
   'surskit', 'shroomish', 'breloom',
-  'slakoth', 'vigoroth', 'nincada',
+  'slakoth', 'vigoroth', 'nincada', 'ninjask',
   'whismur', 'skitty',
   'makuhita', 'hariyama', 'meditite', 'machop',
   'abra', 'kadabra',
@@ -95,7 +100,7 @@ const KNOWN_SPECIES_IDS = new Set([
   'zubat', 'golbat', 'aron', 'lairon', 'sableye',
   'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'carvanha',
   'slugma', 'electrike', 'manectric', 'voltorb', 'magnemite', 'magneton',
-  'numel', 'camerupt', 'torkoal',
+  'numel', 'camerupt', 'torkoal', 'wynaut',
   'gulpin', 'oddish', 'plusle', 'minun', 'rayquaza',
 ]);
 
@@ -103,6 +108,7 @@ const KNOWN_ITEM_IDS = new Set([
   'poke_ball', 'great_ball', 'ultra_ball', 'premier_ball', 'repeat_ball', 'net_ball', 'timer_ball',
   'potion', 'super_potion', 'hyper_potion', 'max_potion', 'full_restore',
   'antidote', 'paralyz_heal', 'awakening', 'burn_heal', 'ice_heal', 'full_heal', 'revive',
+  'energy_powder', 'energy_root', 'heal_powder', 'revival_herb',
   'oran_berry', 'sitrus_berry', 'pecha_berry', 'cheri_berry', 'chesto_berry',
   'repel', 'super_repel', 'escape_rope',
   'miracle_seed', 'silk_scarf', 'quick_claw', 'exp_share',
@@ -551,6 +557,14 @@ describe('src/world map integrity & Emerald story checks', () => {
     ]);
     expect(TRAINERS_BY_ID.leader_flannery.rewardBadge).toBe('heat');
     expect(TRAINERS_BY_ID.leader_flannery.rewardItemId).toBe('tm50_overheat');
+    expect(TRAINERS_BY_ID.leader_flannery.spriteKey).toBe('flannery');
+    expect(
+      MAPS_BY_ID.lavaridge_gym.npcs.find((n) => n.id === 'lavaridge_flannery')?.spriteKey,
+    ).toBe('flannery');
+    expect(MAPS_BY_ID.route_111.bgmKey).toBe('route_111');
+    expect(MAPS_BY_ID.route_112.bgmKey).toBe('route_112');
+    expect(MAPS_BY_ID.lavaridge_town.bgmKey).toBe('lavaridge');
+
     const flanneryActions = flattenScriptActions(SCRIPTS_BY_ID.script_flannery_gym.actions);
     expect(
       flanneryActions.some((action) => action.type === 'award_badge' && action.badge === 'heat'),
@@ -560,6 +574,55 @@ describe('src/world map integrity & Emerald story checks', () => {
         (action) => action.type === 'give_item' && action.itemId === 'tm50_overheat',
       ),
     ).toBe(true);
+
+    const hotSpringActions = flattenScriptActions(SCRIPTS_BY_ID.script_lavaridge_hot_spring.actions);
+    expect(hotSpringActions.some((action) => action.type === 'heal_party')).toBe(true);
+
+    const herbShopActions = flattenScriptActions(SCRIPTS_BY_ID.script_lavaridge_herb_shop.actions);
+    expect(
+      herbShopActions.some(
+        (action) =>
+          action.type === 'open_shop' &&
+          action.items.includes('energy_root') &&
+          action.items.includes('revival_herb'),
+      ),
+    ).toBe(true);
+
+    const eggActions = flattenScriptActions(SCRIPTS_BY_ID.script_lavaridge_wynaut_egg.actions);
+    expect(
+      eggActions.some(
+        (action) => action.type === 'give_pokemon' && action.speciesId === 'wynaut' && action.isEgg === true,
+      ),
+    ).toBe(true);
+    expect(
+      eggActions.some((action) => action.type === 'set_flag' && action.flag === 'got_wynaut_egg'),
+    ).toBe(true);
+
+    const cozmoActions = flattenScriptActions(SCRIPTS_BY_ID.script_fallarbor_cozmo.actions);
+    expect(
+      cozmoActions.some((action) => action.type === 'set_flag' && action.flag === 'cozmo_met'),
+    ).toBe(true);
+    expect(MAPS_BY_ID.route_113.warps.some((w) => w.targetMapId === 'fallarbor_town')).toBe(true);
+    expect(
+      MAPS_BY_ID.fallarbor_town.warps.some((w) => w.targetMapId === 'meteor_falls_entrance'),
+    ).toBe(true);
+
+    // Every outdoor/cave sign on the new Phase 1/2 maps must sit on a visible 'sign' tile
+    for (const mapId of [
+      'route_111',
+      'route_112',
+      'lavaridge_town',
+      'route_113',
+      'fallarbor_town',
+      'meteor_falls_entrance',
+    ] as const) {
+      const m = MAPS_BY_ID[mapId];
+      for (const sign of m.signs ?? []) {
+        if (sign.kind === 'sign') {
+          expect(getTileAt(m, sign.x, sign.y)).toBe('sign');
+        }
+      }
+    }
   });
 
   it('verifies collision, ledge, HM tile, flag visibility, sight, and encounter helpers', () => {

@@ -316,6 +316,10 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       'ice_heal',
       'full_heal',
       'revive',
+      'energy_powder',
+      'energy_root',
+      'heal_powder',
+      'revival_herb',
       'oran_berry',
       'sitrus_berry',
       'pecha_berry',
@@ -383,6 +387,14 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       tmId: 'tm39',
       moveId: 'rock_tomb',
       isHm: false,
+    });
+    expect(getItem('energy_root')?.effect).toEqual({ kind: 'heal_hp', amount: 200 });
+    expect(getItem('heal_powder')?.effect).toEqual({ kind: 'heal_status', status: 'all' });
+    expect(getItem('revival_herb')?.effect).toEqual({ kind: 'revive', hpFraction: 1 });
+    expect(getSpecies('wynaut')).toMatchObject({
+      dexNumber: 360,
+      hoennDexNumber: 160,
+      types: ['psychic'],
     });
   });
 

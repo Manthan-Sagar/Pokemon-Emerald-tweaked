@@ -7,6 +7,7 @@ import {
   type InputState,
   type ItemData,
   type ItemPocket,
+  type PokemonInstance,
   type SpeciesData,
 } from '../types';
 import { DialogueOverlay } from './DialogueOverlay';
@@ -48,6 +49,8 @@ const POCKET_TITLES: Record<ItemPocket, string> = {
 export interface BagScenePayload {
   mode?: 'overworld' | 'battle';
   initialPocket?: ItemPocket;
+  party?: PokemonInstance[];
+  activePartyIndices?: number[];
   onUseInBattle?: (itemId: string, targetPartyIndex?: number) => void;
   onClose?: () => void;
 }
@@ -278,6 +281,15 @@ export class BagScene implements GameScene<'bag'> {
       this.partyOpen = false;
       return;
     }
+    if (mon.isEgg) {
+      this.partyOpen = false;
+      safePlaySfx(this.context, 'bump');
+      this.messageOverlay.open(["EGGs can't learn moves!"], {
+        textSpeed: 'fast',
+        instant: true,
+      });
+      return;
+    }
 
     const species = this.context.data.getSpecies(mon.speciesId);
     const monName = getPokemonDisplayName(mon, this.context.data);
@@ -414,6 +426,8 @@ export class BagScene implements GameScene<'bag'> {
         this.partySubScene.enter({
           mode: 'battle_item_target',
           itemId: slot.itemId,
+          party: this.payload.party,
+          activePartyIndices: this.payload.activePartyIndices,
           onSelect: (partyIndex) => {
             this.partyOpen = false;
             this.payload.onUseInBattle?.(slot.itemId, partyIndex);

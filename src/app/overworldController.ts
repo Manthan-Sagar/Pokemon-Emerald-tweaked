@@ -1,4 +1,4 @@
-import { addItem, getItemCount, type Rng } from '../core';
+import { addItem, advancePartyEggs, getItemCount, type Rng } from '../core';
 import { EMERALD_DATA, getItem } from '../data';
 import {
   OverworldRenderer,
@@ -502,14 +502,29 @@ export class OverworldController {
       }
     }
 
+    // 2b. Egg hatching announcement (run after early-return checks so hatch dialogue is never swallowed)
+    const hatchedEggs = advancePartyEggs(save, 1);
+    if (hatchedEggs.length > 0) {
+      this.host.getAudio().playSfx('level_up');
+      this.host.openDialogue([
+        'Huh?',
+        `...${hatchedEggs.map((h) => h.name).join(' and ')} hatched from the EGG!`,
+      ]);
+      return;
+    }
+
+    const hasUsableBattler = save.party.some((m) => m.currentHp > 0 && !m.isEgg);
+
     // 3. Trainer line-of-sight
-    const sightHit = getTrainerSightHit(
-      map,
-      save.x,
-      save.y,
-      save.flags,
-      save.defeatedTrainers,
-    );
+    const sightHit = hasUsableBattler
+      ? getTrainerSightHit(
+          map,
+          save.x,
+          save.y,
+          save.flags,
+          save.defeatedTrainers,
+        )
+      : null;
     if (sightHit) {
       this.setEmote({ target: sightHit.npc.id, emote: 'exclamation', progress: 0.5 });
       this.host.getAudio().playSfx('exclamation');
@@ -527,7 +542,7 @@ export class OverworldController {
     }
 
     // 4. Wild tall grass / cave / surf encounters
-    if (save.party.length > 0 && map.encounters) {
+    if (hasUsableBattler && map.encounters) {
       const method = isTallGrassTile(tile)
         ? 'land'
         : isWaterTile(tile)
@@ -543,7 +558,7 @@ export class OverworldController {
         if (rng.chance(prob)) {
           const rolled = rollWildEncounter(map.encounters, method, rng);
           if (rolled) {
-            const leadLevel = save.party.find((m) => m.currentHp > 0)?.level ?? 1;
+            const leadLevel = save.party.find((m) => m.currentHp > 0 && !m.isEgg)?.level ?? 1;
             if (save.repelSteps > 0 && rolled.level < leadLevel) {
               return;
             }
@@ -753,6 +768,9 @@ export class OverworldController {
             : npc.dialogue,
           trainer.name,
         );
+      } else if (!save.party.some((m) => m.currentHp > 0 && !m.isEgg)) {
+        this.host.getAudio().playSfx('bump');
+        this.host.openDialogue(['You have no POKéMON that can battle!']);
       } else {
         this.host.openDialogue(
           trainer.introDialogue.length > 0
