@@ -1490,12 +1490,22 @@ export class PokemonSpriteRenderer {
                                 ? 'wallace'
                                 : k.includes('maxie')
                                   ? 'maxie'
-                                  : k.includes('magma_admin') || k.includes('tabitha')
-                                    ? 'magma_admin'
-                                    : k.includes('magma')
-                                      ? 'magma_grunt'
-                                      : k.includes('aqua')
-                                        ? 'aqua_grunt'
+                                  : k.includes('archie')
+                                    ? 'archie'
+                                    : k.includes('aqua_admin') || k.includes('matt') || k.includes('shelly')
+                                      ? 'aqua_admin'
+                                      : k.includes('anabel')
+                                        ? 'anabel'
+                                        : k.includes('dragon_tamer')
+                                          ? 'dragon_tamer'
+                                          : k.includes('ruin_maniac')
+                                            ? 'ruin_maniac'
+                                            : k.includes('magma_admin') || k.includes('tabitha')
+                                              ? 'magma_admin'
+                                              : k.includes('magma')
+                                                ? 'magma_grunt'
+                                                : k.includes('aqua')
+                                                  ? 'aqua_grunt'
                                         : k.includes('wally')
                                           ? 'wally'
                                           : k.includes('birch')

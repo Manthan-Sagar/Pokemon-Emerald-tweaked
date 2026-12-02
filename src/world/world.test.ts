@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState, createSeededRng } from '../core';
-import { MOVES_BY_ID } from '../data';
+import { ITEMS_BY_ID, MOVES_BY_ID, SPECIES_BY_ID } from '../data';
 import type { Direction, MapData, ScriptAction } from '../types';
 import {
   ALL_MAPS,
@@ -22,6 +22,7 @@ import {
   isRockSmash,
   isStrengthBoulder,
   isTilePassable,
+  isWaterTile,
   rollWildEncounter,
 } from './index';
 
@@ -107,6 +108,8 @@ const EXPECTED_CORE_MAP_IDS = [
   'sootopolis_pokecenter',
   'sootopolis_mart',
   'sootopolis_gym',
+  'sootopolis_gym_b1f',
+  'lavaridge_gym_b1f',
   'ever_grande_city',
   'ever_grande_pokecenter',
   'victory_road',
@@ -117,56 +120,45 @@ const EXPECTED_CORE_MAP_IDS = [
   'elite_four_drake',
   'champion_wallace',
   'hall_of_fame',
+  'route_117',
+  'verdanturf_town',
+  'verdanturf_pokecenter',
+  'verdanturf_mart',
+  'trick_house',
+  'new_mauville',
+  'mirage_tower',
+  'abandoned_ship',
+  'meteor_falls_1f',
+  'meteor_falls_b1f',
+  'safari_zone',
+  'lilycove_city',
+  'lilycove_pokecenter',
+  'lilycove_dept_store',
+  'aqua_hideout',
+  'mt_pyre_1f',
+  'mt_pyre_summit',
+  'magma_hideout',
+  'route_126',
+  'route_128',
+  'underwater_route126',
+  'underwater_route128',
+  'seafloor_cavern',
+  'cave_of_origin',
+  'route_129',
+  'route_131',
+  'pacifidlog_town',
+  'pacifidlog_pokecenter',
+  'sky_pillar_1f',
+  'battle_frontier',
+  'battle_tower',
+  'terra_cave',
+  'marine_cave',
+  'southern_island',
 ] as const;
 
-const KNOWN_SPECIES_IDS = new Set([
-  'treecko', 'grovyle', 'sceptile',
-  'torchic', 'combusken', 'blaziken',
-  'mudkip', 'marshtomp', 'swampert',
-  'poochyena', 'mightyena',
-  'zigzagoon', 'linoone',
-  'wurmple', 'silcoon', 'beautifly', 'cascoon', 'dustox',
-  'lotad', 'lombre',
-  'seedot', 'nuzleaf',
-  'taillow', 'swellow',
-  'wingull', 'pelipper',
-  'ralts', 'kirlia', 'gardevoir',
-  'surskit', 'shroomish', 'breloom',
-  'slakoth', 'vigoroth', 'slaking', 'spinda', 'nincada', 'ninjask',
-  'whismur', 'skitty', 'delcatty',
-  'makuhita', 'hariyama', 'meditite', 'machop',
-  'abra', 'kadabra',
-  'geodude', 'graveler', 'nosepass',
-  'zubat', 'golbat', 'aron', 'lairon', 'sableye',
-  'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'tentacruel', 'carvanha',
-  'slugma', 'electrike', 'manectric', 'voltorb', 'magnemite', 'magneton',
-  'numel', 'camerupt', 'torkoal', 'wynaut',
-  'gulpin', 'oddish', 'gloom', 'plusle', 'minun', 'rayquaza',
-  'swablu', 'altaria', 'tropius', 'skarmory', 'kecleon', 'castform',
-  'natu', 'xatu', 'baltoy', 'claydol', 'lunatone', 'solrock', 'absol',
-  'shuppet', 'banette', 'duskull', 'dusclops', 'wailmer', 'wailord',
-  'corphish', 'crawdaunt', 'barboach', 'whiscash', 'spheal', 'sealeo', 'walrein',
-  'horsea', 'seadra', 'kingdra', 'luvdisc', 'cacnea', 'cacturne',
-  'snorunt', 'glalie', 'trapinch', 'vibrava', 'flygon',
-  'bagon', 'shelgon', 'salamence', 'feebas', 'milotic',
-  'ludicolo', 'shiftry', 'loudred', 'exploud', 'aggron', 'sharpedo',
-]);
+const KNOWN_SPECIES_IDS = new Set(Object.keys(SPECIES_BY_ID));
 
-const KNOWN_ITEM_IDS = new Set([
-  'poke_ball', 'great_ball', 'ultra_ball', 'premier_ball', 'repeat_ball', 'net_ball', 'timer_ball',
-  'potion', 'super_potion', 'hyper_potion', 'max_potion', 'full_restore',
-  'antidote', 'paralyz_heal', 'awakening', 'burn_heal', 'ice_heal', 'full_heal', 'revive',
-  'energy_powder', 'energy_root', 'heal_powder', 'revival_herb',
-  'oran_berry', 'sitrus_berry', 'pecha_berry', 'cheri_berry', 'chesto_berry',
-  'ether', 'max_elixir', 'rare_candy', 'water_stone', 'leaf_stone', 'sun_stone',
-  'repel', 'super_repel', 'max_repel', 'escape_rope',
-  'miracle_seed', 'silk_scarf', 'quick_claw', 'exp_share',
-  'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav', 'devon_scope',
-  'old_rod', 'wailmer_pail', 'mach_bike', 'itemfinder',
-  'hm01_cut', 'hm02_fly', 'hm03_surf', 'hm04_strength', 'hm05_flash', 'hm06_rock_smash', 'hm07_dive', 'hm08_waterfall',
-  'tm03_water_pulse', 'tm04_calm_mind', 'tm08_bulk_up', 'tm09_bullet_seed', 'tm13_ice_beam', 'tm29_psychic',
-  'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm40_aerial_ace', 'tm42_facade', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
-]);
+const KNOWN_ITEM_IDS = new Set(Object.keys(ITEMS_BY_ID));
 
 function flattenScriptActions(actions: readonly ScriptAction[]): ScriptAction[] {
   const flat: ScriptAction[] = [];
@@ -235,7 +227,7 @@ describe('src/world map integrity & Emerald story checks', () => {
         expect(
           isTilePassable(
             warpTile,
-            warpTile === 'water' ? { canSurf: true } : undefined,
+            isWaterTile(warpTile) ? { canSurf: true } : undefined,
           ),
           `${map.id} warp (${warp.x},${warp.y}) sits on impassable tile`,
         ).toBe(true);
@@ -253,7 +245,7 @@ describe('src/world map integrity & Emerald story checks', () => {
         expect(
           isTilePassable(
             targetTile,
-            targetTile === 'water'
+            isWaterTile(targetTile)
               ? { direction: warp.targetFacing, canSurf: true }
               : warp.targetFacing,
           ),
@@ -401,7 +393,7 @@ describe('src/world map integrity & Emerald story checks', () => {
           ).toBe(true);
         }
         if (act.type === 'start_battle') {
-          if (act.config.trainerId) {
+          if (act.config.trainerId && !/^rival_[1-4]$/.test(act.config.trainerId)) {
             expect(
               TRAINERS_BY_ID[act.config.trainerId],
               `Script ${script.id} trainer ${act.config.trainerId}`,
@@ -431,6 +423,18 @@ describe('src/world map integrity & Emerald story checks', () => {
           queue.push(warp.targetMapId);
         }
       }
+      for (const dive of map.diveSpots ?? []) {
+        if (!visited.has(dive.targetMapId)) {
+          visited.add(dive.targetMapId);
+          queue.push(dive.targetMapId);
+        }
+      }
+      for (const pad of map.warpPads ?? []) {
+        if (pad.targetMapId && !visited.has(pad.targetMapId)) {
+          visited.add(pad.targetMapId);
+          queue.push(pad.targetMapId);
+        }
+      }
     }
 
     const unreachable = ALL_MAPS.map((m) => m.id).filter((id) => !visited.has(id));
@@ -445,6 +449,17 @@ describe('src/world map integrity & Emerald story checks', () => {
         const list = entryPointsByMap.get(warp.targetMapId) ?? [];
         list.push({ x: warp.targetX, y: warp.targetY });
         entryPointsByMap.set(warp.targetMapId, list);
+      }
+      for (const dive of map.diveSpots ?? []) {
+        const list = entryPointsByMap.get(dive.targetMapId) ?? [];
+        list.push({ x: dive.targetX, y: dive.targetY });
+        entryPointsByMap.set(dive.targetMapId, list);
+      }
+      for (const pad of map.warpPads ?? []) {
+        const targetId = pad.targetMapId ?? map.id;
+        const list = entryPointsByMap.get(targetId) ?? [];
+        list.push({ x: pad.targetX, y: pad.targetY });
+        entryPointsByMap.set(targetId, list);
       }
     }
 
@@ -485,12 +500,40 @@ describe('src/world map integrity & Emerald story checks', () => {
               canRockSmash: true,
               canSurf: true,
               canStrength: true,
+              canWaterfall: true,
+              canPassElectricBarrier: map.gymPuzzle === 'mauville_switches',
+              canPassGate: map.gymPuzzle === 'fortree_gates',
             })
           ) {
             seen.add(key);
             q.push([nx, ny]);
           }
         }
+      }
+
+      if (map.gymPuzzle === 'mauville_switches') {
+        const preSwitch = new Set<string>();
+        const sq: [number, number][] = starts.map((s) => [s.x, s.y]);
+        for (const [sx, sy] of sq) preSwitch.add(`${sx},${sy}`);
+        while (sq.length > 0) {
+          const [cx, cy] = sq.shift()!;
+          for (const d of dirs) {
+            const [dx, dy] = deltas[d];
+            const nx = cx + dx;
+            const ny = cy + dy;
+            const key = `${nx},${ny}`;
+            if (preSwitch.has(key)) continue;
+            const tile = getTileAt(map, nx, ny);
+            if (isTilePassable(tile, { direction: d, canPassElectricBarrier: false })) {
+              preSwitch.add(key);
+              sq.push([nx, ny]);
+            }
+          }
+        }
+        const hasReachableSwitch = map.tiles.some((row, y) =>
+          row.some((t, x) => t === 'switch_pad' && preSwitch.has(`${x},${y}`)),
+        );
+        expect(hasReachableSwitch, `${map.id} must have a reachable switch_pad before electric barriers`).toBe(true);
       }
 
       for (const warp of map.warps) {

@@ -175,10 +175,22 @@ const EXPECTED_TRACKS: readonly AudioTrackId[] = [
   'route_112',
   'mauville',
   'lavaridge',
+  'verdanturf',
   'route_119',
   'fortree',
+  'lilycove',
   'mossdeep',
   'sootopolis',
+  'mt_pyre',
+  'hideout',
+  'cave_of_origin',
+  'underwater',
+  'safari_zone',
+  'trick_house',
+  'abandoned_ship',
+  'abnormal_weather',
+  'battle_frontier',
+  'battle_tower',
   'victory_road',
   'elite_four',
   'champion',
@@ -195,6 +207,9 @@ const EXPECTED_TRACKS: readonly AudioTrackId[] = [
   'gym_leader_battle',
   'rival_battle',
   'aqua_battle',
+  'aqua_magma_leader',
+  'kyogre_groudon',
+  'frontier_brain',
   'legendary_battle',
   'victory_wild',
   'victory_trainer',
@@ -314,7 +329,7 @@ describe('src/audio', () => {
 
     it('enforces valid loopStartStep, non-empty lead patterns, low leading silence, and safe gain bounds on all tracks', () => {
       const playableIds = EXPECTED_TRACKS.filter((id): id is PlayableTrackId => id !== 'none');
-      expect(playableIds).toHaveLength(40);
+      expect(playableIds).toHaveLength(55);
 
       for (const id of playableIds) {
         const track = BGM_TRACKS[id];

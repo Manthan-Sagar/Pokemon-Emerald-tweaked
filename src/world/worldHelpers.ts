@@ -19,6 +19,9 @@ export interface PassabilityOptions {
   canCut?: boolean;
   canRockSmash?: boolean;
   canStrength?: boolean;
+  canWaterfall?: boolean;
+  canPassElectricBarrier?: boolean;
+  canPassGate?: boolean;
 }
 
 export type EncounterMethod =
@@ -55,6 +58,12 @@ const PASSABLE_GROUND_TILES = new Set<TileType>([
   'stairs',
   'puddle',
   'bike_slope',
+  'thin_ice',
+  'cracked_ice',
+  'warp_pad',
+  'switch_pad',
+  'underwater_floor',
+  'underwater_kelp',
 ]);
 
 const DIRECTION_DELTAS: Readonly<Record<Direction, { dx: number; dy: number }>> = {
@@ -120,7 +129,7 @@ export function isStrengthBoulder(tile: TileType | null): boolean {
 
 /** Returns true when stepping onto the tile can trigger wild land encounters. */
 export function isTallGrassTile(tile: TileType | null): boolean {
-  return tile === 'tall_grass' || tile === 'long_grass';
+  return tile === 'tall_grass' || tile === 'long_grass' || tile === 'underwater_kelp';
 }
 
 /** Returns true when the tile is surfable water. */
@@ -152,6 +161,18 @@ export function isTilePassable(
 
   if (isWaterTile(tile)) {
     return Boolean(opts.canSurf);
+  }
+
+  if (tile === 'waterfall') {
+    return Boolean(opts.canSurf && opts.canWaterfall);
+  }
+
+  if (tile === 'electric_barrier') {
+    return Boolean(opts.canPassElectricBarrier);
+  }
+
+  if (tile === 'gate_tile') {
+    return Boolean(opts.canPassGate);
   }
 
   if (isCutTree(tile)) {

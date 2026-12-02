@@ -222,7 +222,7 @@ describe('PixelCanvasRenderer & GBA UI primitives', () => {
 
 describe('OverworldRenderer & 16x16 Hoenn Tiles', () => {
   it('draws every TileType in src/types/world.ts within 16x16 bounds', () => {
-    expect(ALL_TILE_TYPES).toHaveLength(38);
+    expect(ALL_TILE_TYPES).toHaveLength(47);
     const { ctx, ops, reset } = createMockCanvas2DContext();
 
     for (const tileType of ALL_TILE_TYPES) {

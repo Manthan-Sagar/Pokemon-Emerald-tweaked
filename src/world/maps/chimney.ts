@@ -231,7 +231,7 @@ export const jaggedPass: MapData = {
     'X..gggg..,,.ggggg..X',
     'X....vvvvvv........X',
     'X........,,..XXXX..X',
-    'X..XXXX..,,........X',
+    'X..XXXX..,,...D....X',
     'X..gggg..,,..vvvv..X',
     'X..gggg..,,........X',
     'X..vvvv..ss..gggg..X',
@@ -278,6 +278,17 @@ export const jaggedPass: MapData = {
       targetY: 1,
       targetFacing: 'down',
       transition: 'walk',
+    },
+    // Team Magma Hideout cave entrance
+    {
+      x: 14,
+      y: 16,
+      targetMapId: 'magma_hideout',
+      targetX: 7,
+      targetY: 13,
+      targetFacing: 'up',
+      transition: 'cave',
+      requiredFlag: 'mt_pyre_cleared',
     },
   ],
   npcs: [

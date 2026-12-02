@@ -54,6 +54,11 @@ export interface ScriptRunnerHost {
   playBgm(track: AudioTrackId): void;
   onHealParty(): void;
   onBlackout(): void;
+  onCustomAction?(
+    action: string,
+    data: Record<string, string | number | boolean> | undefined,
+    done: () => void,
+  ): void;
 }
 
 interface ScriptFrame {
@@ -68,6 +73,7 @@ type PendingStep =
   | { kind: 'shop' }
   | { kind: 'pc' }
   | { kind: 'hall_of_fame' }
+  | { kind: 'custom' }
   | { kind: 'wait'; remainingMs: number }
   | { kind: 'fade'; fadeKind: 'in' | 'out'; color: 'black' | 'white'; elapsedMs: number; durationMs: number }
   | { kind: 'move_player'; path: readonly Direction[]; stepIndex: number; elapsedMs: number }
@@ -400,10 +406,17 @@ export class ScriptRunner {
         if (
           resolvedTrainerId === 'rival_1' ||
           resolvedTrainerId === 'rival_2' ||
-          resolvedTrainerId === 'rival_3'
+          resolvedTrainerId === 'rival_3' ||
+          resolvedTrainerId === 'rival_4'
         ) {
           const enc =
-            resolvedTrainerId === 'rival_1' ? 1 : resolvedTrainerId === 'rival_2' ? 2 : 3;
+            resolvedTrainerId === 'rival_1'
+              ? 1
+              : resolvedTrainerId === 'rival_2'
+                ? 2
+                : resolvedTrainerId === 'rival_3'
+                  ? 3
+                  : 4;
           resolvedTrainerId = getRivalTrainerForStarter(
             enc,
             save?.starterId ?? null,
@@ -622,6 +635,18 @@ export class ScriptRunner {
         if (this.host.openHallOfFame) {
           this.pending = { kind: 'hall_of_fame' };
           this.host.openHallOfFame(() => {
+            if (!this.active) return;
+            this.pending = null;
+            this.pump();
+          });
+          return true;
+        }
+        return false;
+
+      case 'custom':
+        if (this.host.onCustomAction) {
+          this.pending = { kind: 'custom' };
+          this.host.onCustomAction(action.action, action.data, () => {
             if (!this.active) return;
             this.pending = null;
             this.pump();

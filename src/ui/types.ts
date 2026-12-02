@@ -158,6 +158,7 @@ export interface UiContext {
     targetSpeciesId: string,
   ): { evolved: boolean; message: string };
   healParty?(state: PlayerSaveState): void;
+  useFieldMove?(moveId: string, partyIndex: number): void;
 }
 
 /** Output returned by a battle engine step callback. */

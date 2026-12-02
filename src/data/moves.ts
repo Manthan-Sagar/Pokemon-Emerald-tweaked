@@ -1,4 +1,5 @@
 import type { MoveData, MoveEffect, MoveFlag, MoveTarget, PokemonType } from '../types';
+import { REMAINING_GEN3_MOVES } from './remainingGen3Moves';
 import { getMoveCategoryForType } from './typeChart';
 
 interface MoveInput {
@@ -2854,6 +2855,7 @@ const RAW_MOVES: MoveData[] = [
     target: 'all_enemies',
     description: 'Inflicts more damage if the user’s HP is high.',
   }),
+  ...REMAINING_GEN3_MOVES,
 ];
 
 /** All Gen 3 moves keyed by lowercase snake_case ID. */

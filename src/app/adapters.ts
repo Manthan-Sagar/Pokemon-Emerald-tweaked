@@ -173,6 +173,11 @@ export function useOverworldBagItem(
     isCave?: boolean;
     onEscapeRope?: () => void;
     onMachBike?: () => void;
+    onAcroBike?: () => void;
+    onFish?: (rodId: 'old_rod' | 'good_rod' | 'super_rod') => BagUseResult;
+    onItemfinder?: () => BagUseResult;
+    onWailmerPail?: () => BagUseResult;
+    onFrontierPass?: () => BagUseResult;
   },
 ): BagUseResult {
   const item = getItem(itemId);
@@ -207,6 +212,42 @@ export function useOverworldBagItem(
       return {
         used: true,
         message: 'Switched the MACH BIKE mode!',
+      };
+    }
+    if (item.id === 'acro_bike') {
+      options?.onAcroBike?.();
+      return {
+        used: true,
+        message: 'Switched the ACRO BIKE mode!',
+      };
+    }
+    if (item.id === 'old_rod' || item.id === 'good_rod' || item.id === 'super_rod') {
+      if (options?.onFish) {
+        return options.onFish(item.id);
+      }
+      return { used: false, message: "Can't use the rod here! Face water first." };
+    }
+    if (item.id === 'itemfinder') {
+      if (options?.onItemfinder) {
+        return options.onItemfinder();
+      }
+      return { used: true, message: 'The ITEMFINDER is silent.' };
+    }
+    if (item.id === 'wailmer_pail') {
+      if (options?.onWailmerPail) {
+        return options.onWailmerPail();
+      }
+      return { used: true, message: 'Watered nearby soil with the WAILMER PAIL.' };
+    }
+    if (item.id === 'frontier_pass') {
+      if (options?.onFrontierPass) {
+        return options.onFrontierPass();
+      }
+      const bp = state.battlePoints ?? 0;
+      const streak = state.frontierStreak ?? 0;
+      return {
+        used: true,
+        message: `FRONTIER PASS — BP: ${bp}, Best Streak: ${streak} wins.`,
       };
     }
     return { used: true, message: `${item.name}: ${item.description}` };

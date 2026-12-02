@@ -245,6 +245,8 @@ export const dewfordGym: MapData = {
   bgmKey: 'gym',
   battleBgKey: 'gym',
   mapType: 'gym',
+  isDark: true,
+  gymPuzzle: 'dewford_dark',
   allowRunning: true,
   allowBike: false,
   tiles: parseTileGrid([
@@ -472,6 +474,7 @@ export const graniteCaveB1f: MapData = {
   bgmKey: 'granite_cave',
   battleBgKey: 'cave',
   mapType: 'cave',
+  isDark: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([
@@ -646,6 +649,17 @@ export const slateportCity: MapData = {
       targetFacing: 'up',
       transition: 'fade',
       requiredFlag: 'dynamo_badge',
+    },
+    // S.S. Tidal ferry to Battle Frontier
+    {
+      x: 12,
+      y: 22,
+      targetMapId: 'battle_frontier',
+      targetX: 12,
+      targetY: 17,
+      targetFacing: 'up',
+      transition: 'fade',
+      requiredFlag: 'hall_of_fame_cleared',
     },
     // South boardwalk exit -> Route 109 beach
     {

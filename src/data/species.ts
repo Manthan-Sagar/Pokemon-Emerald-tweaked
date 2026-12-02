@@ -9,6 +9,7 @@ import type {
   StatBlock,
 } from '../types';
 import { LATE_HOENN_SPECIES } from './lateHoennSpecies';
+import { REMAINING_HOENN_SPECIES } from './remainingHoennSpecies';
 
 interface SpeciesSpec {
   id: string;
@@ -3813,6 +3814,7 @@ const RAW_SPECIES: SpeciesData[] = [
     },
   }),
   ...LATE_HOENN_SPECIES,
+  ...REMAINING_HOENN_SPECIES,
 ];
 
 /** All Hoenn species keyed by lowercase snake_case ID. */

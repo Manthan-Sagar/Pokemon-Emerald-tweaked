@@ -344,7 +344,7 @@ def extract_intro_and_menus() -> None:
 
 def extract_pokemon_sprites() -> None:
     species_ids: list[str] = []
-    for rel in ["species.ts", "lateHoennSpecies.ts"]:
+    for rel in ["species.ts", "lateHoennSpecies.ts", "remainingHoennSpecies.ts"]:
         path = REPO_ROOT / "src" / "data" / rel
         if path.exists():
             for sid in re.findall(r"id:\s*'([a-z0-9_]+)'", path.read_text(encoding="utf-8")):
@@ -401,9 +401,14 @@ def extract_trainers() -> None:
         "drake": fp / "elite_four_drake.png",
         "wallace": fp / "champion_wallace.png",
         "aqua_grunt": fp / "aqua_grunt_m.png",
+        "aqua_admin": fp / "aqua_admin_m.png",
+        "archie": fp / "aqua_leader_archie.png",
         "magma_grunt": fp / "magma_grunt_m.png",
         "magma_admin": fp / "magma_admin.png",
         "maxie": fp / "magma_leader_maxie.png",
+        "anabel": fp / "salon_maiden_anabel.png",
+        "dragon_tamer": fp / "dragon_tamer.png",
+        "ruin_maniac": fp / "ruin_maniac.png",
         "youngster": fp / "youngster.png",
         "bug_catcher": fp / "bug_catcher.png",
         "lass": fp / "lass.png",
@@ -477,9 +482,13 @@ def extract_overworld_sprites() -> None:
         "drake": ppl / "elite_four" / "drake.png",
         "wallace": ppl / "wallace.png",
         "aqua_grunt": ppl / "team_aqua" / "aqua_member_m.png",
+        "aqua_admin": ppl / "team_aqua" / "aqua_member_m.png",
+        "archie": ppl / "team_aqua" / "archie.png",
         "magma_grunt": ppl / "team_magma" / "magma_member_m.png",
         "magma_admin": ppl / "team_magma" / "magma_member_m.png",
         "maxie": ppl / "team_magma" / "maxie.png",
+        "scott": ppl / "scott.png",
+        "anabel": ppl / "frontier_brains" / "anabel.png",
         "youngster": ppl / "youngster.png",
         "bug_catcher": ppl / "bug_catcher.png",
         "lass": ppl / "lass.png",
@@ -505,6 +514,11 @@ def extract_overworld_sprites() -> None:
         "lady": ppl / "woman_1.png",
         "hot_springs_old_woman": ppl / "hot_springs_old_woman.png",
         "rayquaza": poke_ow / "rayquaza.png",
+        "groudon": poke_ow / "groudon.png",
+        "kyogre": poke_ow / "kyogre.png",
+        "regi": poke_ow / "regi.png",
+        "latias_latios": poke_ow / "latias_latios.png",
+        "deoxys": poke_ow / "deoxys.png",
         "kecleon": poke_ow / "kecleon.png",
         "item_ball": misc / "item_ball.png",
         "cut_tree": misc / "cuttable_tree.png",

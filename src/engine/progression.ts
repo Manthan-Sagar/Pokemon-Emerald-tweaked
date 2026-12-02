@@ -121,6 +121,13 @@ export function checkReadyEvolution(
           if (!rule.itemId || rule.itemId === pokemon.heldItemId) {
             return rule;
           }
+        } else if (trigger === 'stone' && context.itemId) {
+          if (!rule.itemId && context.itemId === 'linking_cord') {
+            return rule;
+          }
+          if (rule.itemId && rule.itemId === context.itemId) {
+            return rule;
+          }
         }
         break;
       case 'friendship':

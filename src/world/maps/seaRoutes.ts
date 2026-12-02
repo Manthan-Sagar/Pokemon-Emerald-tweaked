@@ -574,7 +574,7 @@ export const route108: MapData = {
   tiles: parseTileGrid([
     'TTTTTTTTTTTTTTTTTTTTTTTTTT',
     'T~~~~~~~~~~~~~~~~~~~~~~~~T',
-    'T~~~XX~~########~~XX~~~~~T',
+    'T~~~XX~~###D####~~XX~~~~~T',
     'T~~~XX~~#======#~~~~~~~~~T',
     'T~~~~~~~========~~~~~~~~~T',
     'T~~~~~~~===S====~~~~~~~~~T',
@@ -631,6 +631,15 @@ export const route108: MapData = {
       targetY: 10,
       targetFacing: 'right',
       transition: 'walk',
+    },
+    {
+      x: 11,
+      y: 2,
+      targetMapId: 'abandoned_ship',
+      targetX: 7,
+      targetY: 9,
+      targetFacing: 'up',
+      transition: 'door',
     },
   ],
   npcs: [

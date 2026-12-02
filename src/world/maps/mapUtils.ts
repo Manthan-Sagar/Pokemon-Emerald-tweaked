@@ -40,6 +40,15 @@ export const DEFAULT_TILE_LEGEND: Readonly<Record<string, TileType>> = {
   'K': 'bookshelf',
   'p': 'puddle',
   '/': 'bike_slope',
+  'I': 'thin_ice',
+  'J': 'cracked_ice',
+  'O': 'warp_pad',
+  '+': 'switch_pad',
+  '%': 'electric_barrier',
+  'L': 'gate_tile',
+  'U': 'underwater_floor',
+  'k': 'underwater_kelp',
+  'u': 'underwater_wall',
 };
 
 /** Parses an array of equal-length ASCII strings into a TileType[y][x] grid. */

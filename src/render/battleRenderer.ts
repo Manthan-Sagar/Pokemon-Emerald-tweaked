@@ -35,12 +35,20 @@ export type AttackEffectKind =
   | 'slash'
   | 'fire'
   | 'water'
+  | 'ice'
   | 'grass'
+  | 'bug'
   | 'electric'
   | 'rock'
+  | 'ground'
   | 'fighting'
+  | 'flying'
+  | 'steel'
   | 'dark'
+  | 'ghost'
   | 'psychic'
+  | 'poison'
+  | 'dragon'
   | 'status';
 
 export interface BattleFighterRenderState {
@@ -380,28 +388,36 @@ export function resolveAttackEffectKind(moveType: PokemonType): AttackEffectKind
     case 'fire':
       return 'fire';
     case 'water':
-    case 'ice':
       return 'water';
+    case 'ice':
+      return 'ice';
     case 'grass':
-    case 'bug':
       return 'grass';
+    case 'bug':
+      return 'bug';
     case 'electric':
       return 'electric';
     case 'rock':
-    case 'ground':
       return 'rock';
+    case 'ground':
+      return 'ground';
     case 'fighting':
       return 'fighting';
-    case 'dark':
-    case 'ghost':
-      return 'dark';
-    case 'psychic':
-    case 'poison':
-    case 'dragon':
-      return 'psychic';
-    case 'normal':
     case 'flying':
+      return 'flying';
     case 'steel':
+      return 'steel';
+    case 'dark':
+      return 'dark';
+    case 'ghost':
+      return 'ghost';
+    case 'psychic':
+      return 'psychic';
+    case 'poison':
+      return 'poison';
+    case 'dragon':
+      return 'dragon';
+    case 'normal':
     default:
       return 'slash';
   }
@@ -584,6 +600,95 @@ export function drawAttackParticles(
       ctx.fillStyle = '#98ecff';
       ctx.fillRect(tx - r2, ty - r2, r2 * 2, 2);
       ctx.fillRect(tx - r2, ty + r2 - 2, r2 * 2, 2);
+      break;
+    }
+
+    case 'ice': {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + p * 2;
+        const r = Math.round(14 * (1 - p * 0.4));
+        const ix = Math.round(tx + Math.cos(a) * r);
+        const iy = Math.round(ty + Math.sin(a) * r);
+        ctx.fillStyle = i % 2 === 0 ? '#d8f8ff' : '#70d8f8';
+        ctx.fillRect(ix - 2, iy - 4, 4, 8);
+        ctx.fillRect(ix - 4, iy - 1, 8, 2);
+      }
+      break;
+    }
+
+    case 'dragon': {
+      for (let i = 0; i < 10; i++) {
+        const a = p * 8 + i * 0.5;
+        const r = 4 + (1 - p) * 16;
+        const dx = Math.round(tx + Math.cos(a) * r);
+        const dy = Math.round(ty + Math.sin(a) * (r * 0.7));
+        ctx.fillStyle = i % 2 === 0 ? '#7058f8' : '#e84848';
+        ctx.fillRect(dx - 2, dy - 2, 5, 5);
+      }
+      break;
+    }
+
+    case 'ghost': {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + p * 6;
+        const r = Math.round(6 + Math.sin(p * Math.PI) * 12);
+        const gx = Math.round(tx + Math.cos(a) * r);
+        const gy = Math.round(ty + Math.sin(a) * (r * 0.65) - p * 6);
+        ctx.fillStyle = i % 2 === 0 ? '#704898' : '#c090f0';
+        ctx.fillRect(gx - 2, gy - 2, 4, 4);
+      }
+      break;
+    }
+
+    case 'poison': {
+      for (let i = 0; i < 7; i++) {
+        const bx = Math.round(tx - 14 + i * 4.5);
+        const by = Math.round(ty + 10 - p * 22 - (i % 3) * 4);
+        ctx.fillStyle = i % 2 === 0 ? '#a848c0' : '#d078e8';
+        ctx.fillRect(bx - 2, by - 2, 4, 4);
+      }
+      break;
+    }
+
+    case 'ground': {
+      const quake = Math.round(Math.sin(p * Math.PI * 6) * 5);
+      ctx.fillStyle = '#a87838';
+      ctx.fillRect(tx - 20 + quake, ty + 8, 40, 5);
+      ctx.fillStyle = '#e0b868';
+      for (let i = 0; i < 5; i++) {
+        const rx = tx - 14 + i * 7 + quake;
+        const ry = Math.round(ty + 6 - Math.sin(p * Math.PI) * (10 + (i % 2) * 6));
+        ctx.fillRect(rx, ry, 4, 5);
+      }
+      break;
+    }
+
+    case 'flying': {
+      for (let i = 0; i < 5; i++) {
+        const wy = ty - 12 + i * 6;
+        const wx = Math.round(tx - 22 + p * 44);
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#90d8f8';
+        ctx.fillRect(wx - 6, wy, 12, 2);
+      }
+      break;
+    }
+
+    case 'bug': {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + p * 7;
+        const r = Math.round(16 * (1 - p * 0.5));
+        ctx.fillStyle = i % 2 === 0 ? '#98c828' : '#d8f070';
+        ctx.fillRect(Math.round(tx + Math.cos(a) * r), Math.round(ty + Math.sin(a) * r), 3, 3);
+      }
+      break;
+    }
+
+    case 'steel': {
+      const flash = Math.floor(p * 8) % 2 === 0;
+      ctx.fillStyle = flash ? '#ffffff' : '#b8c8d8';
+      const len = Math.round(28 * p);
+      ctx.fillRect(tx - len / 2, ty - 2, len, 4);
+      ctx.fillRect(tx - 2, ty - len / 2, 4, len);
       break;
     }
 

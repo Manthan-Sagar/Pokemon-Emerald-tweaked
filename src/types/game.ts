@@ -87,6 +87,11 @@ export interface PlayerSaveState {
   lastHeal: HealPoint;
   registeredKeyItemId?: string | null;
   stepCount?: number;
+  daycarePokemon?: PokemonInstance[];
+  daycareStepsSinceEgg?: number;
+  battlePoints?: number;
+  frontierStreak?: number;
+  gameCornerCoins?: number;
 }
 
 /** Declarative cutscene / NPC script action executed by the overworld script runner. */
@@ -141,7 +146,8 @@ export type ScriptAction =
   | { type: 'open_pc' }
   | { type: 'hall_of_fame' }
   | { type: 'wait'; ms: number }
-  | { type: 'fade'; kind: 'out' | 'in'; color?: 'black' | 'white'; ms?: number };
+  | { type: 'fade'; kind: 'out' | 'in'; color?: 'black' | 'white'; ms?: number }
+  | { type: 'custom'; action: string; data?: Record<string, string | number | boolean> };
 
 /** Named script sequence referenced by map triggers or NPCs. */
 export interface DialogueScript {

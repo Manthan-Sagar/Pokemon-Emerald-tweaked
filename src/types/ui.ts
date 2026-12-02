@@ -45,10 +45,22 @@ export type AudioTrackId =
   | 'route_112'
   | 'mauville'
   | 'lavaridge'
+  | 'verdanturf'
   | 'route_119'
   | 'fortree'
+  | 'lilycove'
   | 'mossdeep'
   | 'sootopolis'
+  | 'mt_pyre'
+  | 'hideout'
+  | 'cave_of_origin'
+  | 'underwater'
+  | 'safari_zone'
+  | 'trick_house'
+  | 'abandoned_ship'
+  | 'abnormal_weather'
+  | 'battle_frontier'
+  | 'battle_tower'
   | 'victory_road'
   | 'elite_four'
   | 'champion'
@@ -65,6 +77,9 @@ export type AudioTrackId =
   | 'gym_leader_battle'
   | 'rival_battle'
   | 'aqua_battle'
+  | 'aqua_magma_leader'
+  | 'kyogre_groudon'
+  | 'frontier_brain'
   | 'legendary_battle'
   | 'victory_wild'
   | 'victory_trainer'
@@ -106,6 +121,7 @@ export interface AudioController {
   playBgm(track: AudioTrackId, fadeMs?: number): void;
   stopBgm(fadeMs?: number): void;
   playSfx(sfx: SfxId): void;
+  playCry?(dexNumber?: number): void;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
   setVolume(volume: number): void;

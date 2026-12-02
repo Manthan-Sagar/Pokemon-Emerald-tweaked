@@ -97,10 +97,15 @@ export class OverworldController {
 
   private currentBgm: AudioTrackId = 'none';
   private lastRegionShown = '';
+  private lastMapId = '';
   private npcOverrides: Record<string, OverworldNpcOverride> = {};
   private emotes: OverworldEmote[] = [];
   private transition: OverworldTransition | null = null;
   private clearedObstacleKeys = new Set<string>();
+  private crackedIceKeys = new Set<string>();
+  private mauvilleSwitchOn = false;
+  private fortreeGateOpen = false;
+  private acroBiking = false;
   private warpFadeTimer: {
     phase: 'out' | 'in';
     elapsedMs: number;
@@ -129,6 +134,10 @@ export class OverworldController {
     return this.biking;
   }
 
+  isAcroBiking(): boolean {
+    return this.acroBiking;
+  }
+
   isMoving(): boolean {
     return this.moving;
   }
@@ -141,19 +150,183 @@ export class OverworldController {
     this.transition = transition;
   }
 
-  toggleBike(): boolean {
+  toggleBike(kind: 'mach' | 'acro' = 'mach'): boolean {
     const save = this.host.getSaveState();
     const map = save ? getMapById(save.mapId) : undefined;
     if (!save || !map) return false;
-    const hasBike =
+    const hasMach =
       Boolean(save.flags.has_mach_bike || save.flags.mauville_mach_bike) ||
       getItemCount(save, 'mach_bike') > 0;
-    if (!hasBike || map.allowBike === false) {
+    const hasAcro =
+      Boolean(save.flags.has_acro_bike) || getItemCount(save, 'acro_bike') > 0;
+    if ((!hasMach && !hasAcro) || map.allowBike === false) {
       return false;
     }
+    this.acroBiking = kind === 'acro' ? hasAcro : !hasMach && hasAcro;
     this.biking = !this.biking;
     this.host.getAudio().playSfx('confirm');
     return true;
+  }
+
+  tryFish(
+    rodId: 'old_rod' | 'good_rod' | 'super_rod',
+    save: PlayerSaveState,
+  ): { used: boolean; message: string } {
+    const rawMap = getMapById(save.mapId);
+    if (!rawMap) return { used: false, message: "Can't fish here!" };
+    const map = this.getEffectiveMap(rawMap);
+    const delta = DIR_DELTAS[save.facing];
+    const tx = save.x + delta.dx;
+    const ty = save.y + delta.dy;
+    const targetTile = getTileAt(map, tx, ty);
+    if (!isWaterTile(targetTile) && !isWaterTile(getTileAt(map, save.x, save.y))) {
+      return { used: false, message: "Can't use that here! Face water first." };
+    }
+    if (!save.party.some((m) => m.currentHp > 0 && !m.isEgg)) {
+      return { used: false, message: 'You have no POKéMON that can battle!' };
+    }
+
+    const method =
+      rodId === 'old_rod' ? 'oldRod' : rodId === 'good_rod' ? 'goodRod' : 'superRod';
+    const rng = this.host.getRng();
+    let rolled = map.encounters ? rollWildEncounter(map.encounters, method, rng) : null;
+    if (!rolled && map.encounters) {
+      rolled = rollWildEncounter(map.encounters, 'surf', rng);
+    }
+    if (!rolled) {
+      const level = rodId === 'old_rod' ? 8 : rodId === 'good_rod' ? 18 : 30;
+      const speciesId =
+        rodId === 'old_rod'
+          ? 'magikarp'
+          : rodId === 'good_rod'
+            ? 'tentacool'
+            : 'wailmer';
+      rolled = { speciesId, level };
+    }
+
+    const monData = rolled;
+    this.host.getAudio().playSfx('exclamation');
+    this.host.openDialogue(['Oh! A bite!'], undefined, () => {
+      this.encounterFlashTimer = {
+        elapsedMs: 0,
+        durationMs: 220,
+        onDone: () => {
+          this.host.startWildBattle(monData.speciesId, monData.level, map);
+        },
+      };
+    });
+    return { used: true, message: 'Oh! A bite!' };
+  }
+
+  useItemfinder(save: PlayerSaveState): { used: boolean; message: string } {
+    const rawMap = getMapById(save.mapId);
+    if (!rawMap) return { used: true, message: 'The ITEMFINDER is silent.' };
+    const hidden = rawMap.itemBalls.filter((b) => b.hidden && !save.flags[b.flag]);
+    if (hidden.length === 0) {
+      this.host.getAudio().playSfx('confirm');
+      return { used: true, message: "The ITEMFINDER didn't respond." };
+    }
+    hidden.sort(
+      (a, b) =>
+        Math.abs(a.x - save.x) +
+        Math.abs(a.y - save.y) -
+        (Math.abs(b.x - save.x) + Math.abs(b.y - save.y)),
+    );
+    const nearest = hidden[0];
+    const dx = nearest.x - save.x;
+    const dy = nearest.y - save.y;
+    const dir =
+      Math.abs(dx) >= Math.abs(dy)
+        ? dx >= 0
+          ? 'to the east'
+          : 'to the west'
+        : dy >= 0
+          ? 'to the south'
+          : 'to the north';
+    this.host.getAudio().playSfx('exclamation');
+    return {
+      used: true,
+      message: `The ITEMFINDER's responding! There's a hidden item ${dir}!`,
+    };
+  }
+
+  useDiveFromField(save: PlayerSaveState, partyIndex?: number): boolean {
+    const rawMap = getMapById(save.mapId);
+    if (!rawMap || !rawMap.diveSpots || rawMap.diveSpots.length === 0) {
+      this.host.openDialogue(["Can't use DIVE here!"]);
+      return false;
+    }
+    if (!save.badges.includes('mind')) {
+      this.host.openDialogue(['You need the MIND BADGE to use HM07 DIVE!']);
+      return false;
+    }
+    const diver =
+      (partyIndex !== undefined ? save.party[partyIndex] : undefined) ??
+      save.party.find((m) => !m.isEgg && m.moves.some((s) => s.moveId === 'dive'));
+    if (!diver) {
+      this.host.openDialogue(['A POKéMON must know HM07 DIVE!']);
+      return false;
+    }
+    const delta = DIR_DELTAS[save.facing];
+    const spot =
+      rawMap.diveSpots.find(
+        (d) =>
+          (Math.abs(d.x - save.x) <= 1 && Math.abs(d.y - save.y) <= 1) ||
+          (d.x === save.x + delta.dx && d.y === save.y + delta.dy),
+      ) ?? rawMap.diveSpots[0];
+
+    const monName = (diver.nickname || EMERALD_DATA.getSpecies(diver.speciesId).name).toUpperCase();
+    this.host.getAudio().playSfx('confirm');
+    this.host.openDialogue(
+      [
+        rawMap.isUnderwater
+          ? `${monName} surfaced from the ocean floor!`
+          : `${monName} used DIVE!`,
+      ],
+      undefined,
+      () => {
+        this.warpFadeTimer = {
+          phase: 'out',
+          elapsedMs: 0,
+          durationMs: 180,
+          targetMapId: spot.targetMapId,
+          targetX: spot.targetX,
+          targetY: spot.targetY,
+          targetFacing: spot.targetFacing ?? save.facing,
+        };
+      },
+    );
+    return true;
+  }
+
+  private useRegisteredKeyItem(save: PlayerSaveState): void {
+    const reg = save.registeredKeyItemId;
+    if (!reg) {
+      this.toggleBike();
+      return;
+    }
+    if (reg === 'mach_bike') {
+      this.toggleBike('mach');
+      return;
+    }
+    if (reg === 'acro_bike') {
+      this.toggleBike('acro');
+      return;
+    }
+    if (reg === 'old_rod' || reg === 'good_rod' || reg === 'super_rod') {
+      const res = this.tryFish(reg, save);
+      if (!res.used) {
+        this.host.getAudio().playSfx('bump');
+        this.host.openDialogue([res.message]);
+      }
+      return;
+    }
+    if (reg === 'itemfinder') {
+      const res = this.useItemfinder(save);
+      this.host.openDialogue([res.message]);
+      return;
+    }
+    this.toggleBike();
   }
 
   syncToSave(showBanner = true): void {
@@ -172,6 +345,16 @@ export class OverworldController {
 
     const map = getMapById(save.mapId);
     if (!map) return;
+
+    if (map.id !== this.lastMapId) {
+      this.crackedIceKeys.clear();
+      this.mauvilleSwitchOn = false;
+      this.fortreeGateOpen = false;
+      if (this.lastMapId && save.flags.flash_lit) {
+        save.flags.flash_lit = false;
+      }
+      this.lastMapId = map.id;
+    }
 
     this.surfing = isWaterTile(getTileAt(map, save.x, save.y));
     if (map.allowBike === false) {
@@ -261,19 +444,45 @@ export class OverworldController {
   }
 
   private getEffectiveMap(map: MapData): MapData {
-    if (this.clearedObstacleKeys.size === 0) return map;
-    const replacement: TileType = map.mapType === 'cave' ? 'cave_floor' : 'ground';
+    const hasCleared = this.clearedObstacleKeys.size > 0;
+    const hasIce = this.crackedIceKeys.size > 0;
+    const hasSwitch = map.gymPuzzle === 'mauville_switches' && this.mauvilleSwitchOn;
+    const hasGate = map.gymPuzzle === 'fortree_gates' && this.fortreeGateOpen;
+    if (!hasCleared && !hasIce && !hasSwitch && !hasGate) return map;
+
+    const replacement: TileType =
+      map.mapType === 'cave'
+        ? 'cave_floor'
+        : map.mapType === 'indoor' || map.mapType === 'gym'
+          ? 'gym_floor'
+          : 'ground';
     const tiles = map.tiles.map((row, y) =>
-      row.map((tile, x) =>
-        this.clearedObstacleKeys.has(`${x},${y}`) ? replacement : tile,
-      ),
+      row.map((tile, x) => {
+        if (this.clearedObstacleKeys.has(`${x},${y}`)) {
+          return tile === 'gate_tile' ? 'gym_floor' : replacement;
+        }
+        if (tile === 'thin_ice' && this.crackedIceKeys.has(`${x},${y}`)) {
+          return 'cracked_ice';
+        }
+        if (hasSwitch && tile === 'electric_barrier') {
+          return 'gym_floor';
+        }
+        if (hasGate && tile === 'gate_tile') {
+          return 'gym_floor';
+        }
+        return tile;
+      }),
     );
     return { ...map, tiles };
   }
 
   private getPassabilityOptions(save: PlayerSaveState): PassabilityOptions {
+    const hasWaterfallMon =
+      save.badges.includes('rain') &&
+      save.party.some((m) => !m.isEgg && m.moves.some((s) => s.moveId === 'waterfall'));
     return {
       canSurf: this.surfing || save.badges.includes('balance'),
+      canWaterfall: hasWaterfallMon,
     };
   }
 
@@ -363,7 +572,7 @@ export class OverworldController {
     }
 
     if (input.justPressed.select) {
-      this.toggleBike();
+      this.useRegisteredKeyItem(save);
       return;
     }
 
@@ -454,6 +663,35 @@ export class OverworldController {
     this.visualY = this.toY;
     save.stepCount = (save.stepCount ?? 0) + 1;
 
+    if (save.daycarePokemon && save.daycarePokemon.length > 0) {
+      for (const dMon of save.daycarePokemon) {
+        if (dMon.level < 100) {
+          dMon.exp += 1;
+          const sp = EMERALD_DATA.getSpecies(dMon.speciesId);
+          // Simple linear/medium-fast threshold approximation for passive daycare steps
+          const nextExp = Math.pow(dMon.level + 1, 3);
+          if (dMon.exp >= nextExp && dMon.level < 100) {
+            dMon.level += 1;
+            dMon.stats.hp += 2;
+            dMon.currentHp = dMon.stats.hp;
+            dMon.stats.atk += 1;
+            dMon.stats.def += 1;
+            dMon.stats.spa += 1;
+            dMon.stats.spd += 1;
+            dMon.stats.spe += 1;
+            void sp;
+          }
+        }
+      }
+      if (save.daycarePokemon.length >= 2 && !save.flags.daycare_egg_ready) {
+        save.daycareStepsSinceEgg = (save.daycareStepsSinceEgg ?? 0) + 1;
+        if (save.daycareStepsSinceEgg >= 256) {
+          save.flags.daycare_egg_ready = true;
+          save.daycareStepsSinceEgg = 0;
+        }
+      }
+    }
+
     if (save.repelSteps > 0) {
       save.repelSteps -= 1;
       if (save.repelSteps === 0) {
@@ -491,6 +729,49 @@ export class OverworldController {
         targetFacing: warp.targetFacing,
       };
       return;
+    }
+
+    // 1b. Gym & Dungeon Puzzles (Warp Pads, Electric Switches, Cracked Ice)
+    if (tile === 'warp_pad' && map.warpPads) {
+      const pad = map.warpPads.find((p) => p.x === save.x && p.y === save.y);
+      if (pad) {
+        this.host.getAudio().playSfx('stairs');
+        this.warpFadeTimer = {
+          phase: 'out',
+          elapsedMs: 0,
+          durationMs: 120,
+          targetMapId: pad.targetMapId ?? map.id,
+          targetX: pad.targetX,
+          targetY: pad.targetY,
+          targetFacing: pad.targetFacing ?? save.facing,
+        };
+        return;
+      }
+    }
+
+    if (tile === 'switch_pad') {
+      this.mauvilleSwitchOn = !this.mauvilleSwitchOn;
+      this.host.getAudio().playSfx('confirm');
+      return;
+    }
+
+    if (tile === 'cracked_ice') {
+      this.host.getAudio().playSfx('ledge');
+      this.warpFadeTimer = {
+        phase: 'out',
+        elapsedMs: 0,
+        durationMs: 160,
+        targetMapId: 'sootopolis_gym_b1f',
+        targetX: 6,
+        targetY: 7,
+        targetFacing: 'down',
+      };
+      return;
+    }
+
+    if (tile === 'thin_ice') {
+      this.crackedIceKeys.add(`${save.x},${save.y}`);
+      this.host.getAudio().playSfx('cursor');
     }
 
     // 2. Step triggers (story events like Birch rescue)
@@ -698,6 +979,26 @@ export class OverworldController {
         ]);
       }
       return;
+    }
+
+    // 7c. Fortree Gym rotating gate tile
+    if (targetTile === 'gate_tile') {
+      this.host.getAudio().playSfx('stairs');
+      this.clearedObstacleKeys.add(`${tx},${ty}`);
+      this.host.openDialogue(['The rotating gate turned open!']);
+      return;
+    }
+
+    // 7d. Underwater / Deep Water HM07 Dive interaction
+    const curTile = getTileAt(map, save.x, save.y);
+    if (
+      map.diveSpots &&
+      map.diveSpots.length > 0 &&
+      (map.isUnderwater || targetTile === 'deep_water' || curTile === 'deep_water')
+    ) {
+      if (this.useDiveFromField(save)) {
+        return;
+      }
     }
 
     // 8. Hidden item ball right under or ahead

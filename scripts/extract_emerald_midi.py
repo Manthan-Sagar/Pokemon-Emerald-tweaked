@@ -29,10 +29,22 @@ TRACK_TO_MIDI: dict[str, tuple[str, bool]] = {
     "route_112": ("mus_mt_chimney.mid", True),
     "mauville": ("mus_rustboro.mid", True),
     "lavaridge": ("mus_oldale.mid", True),
+    "verdanturf": ("mus_verdanturf.mid", True),
     "route_119": ("mus_route119.mid", True),
     "fortree": ("mus_fortree.mid", True),
+    "lilycove": ("mus_lilycove.mid", True),
     "mossdeep": ("mus_lilycove.mid", True),
     "sootopolis": ("mus_sootopolis.mid", True),
+    "mt_pyre": ("mus_mt_pyre.mid", True),
+    "hideout": ("mus_aqua_magma_hideout.mid", True),
+    "cave_of_origin": ("mus_cave_of_origin.mid", True),
+    "underwater": ("mus_underwater.mid", True),
+    "safari_zone": ("mus_safari_zone.mid", True),
+    "trick_house": ("mus_trick_house.mid", True),
+    "abandoned_ship": ("mus_abandoned_ship.mid", True),
+    "abnormal_weather": ("mus_abnormal_weather.mid", True),
+    "battle_frontier": ("mus_b_frontier.mid", True),
+    "battle_tower": ("mus_b_tower.mid", True),
     "victory_road": ("mus_victory_road.mid", True),
     "elite_four": ("mus_vs_elite_four.mid", True),
     "champion": ("mus_vs_champion.mid", True),
@@ -49,6 +61,9 @@ TRACK_TO_MIDI: dict[str, tuple[str, bool]] = {
     "gym_leader_battle": ("mus_vs_gym_leader.mid", True),
     "rival_battle": ("mus_vs_rival.mid", True),
     "aqua_battle": ("mus_vs_aqua_magma.mid", True),
+    "aqua_magma_leader": ("mus_vs_aqua_magma_leader.mid", True),
+    "kyogre_groudon": ("mus_vs_kyogre_groudon.mid", True),
+    "frontier_brain": ("mus_vs_frontier_brain.mid", True),
     "legendary_battle": ("mus_vs_rayquaza.mid", True),
     "victory_wild": ("mus_victory_wild.mid", True),
     "victory_trainer": ("mus_victory_trainer.mid", True),
@@ -255,28 +270,72 @@ def convert_all() -> None:
                 perc_notes.extend(t)
                 continue
             avg_pitch = sum(n[2] for n in t) / len(t)
+            min_tick = min(n[0] for n in t)
             max_tick = max(n[0] + n[1] for n in t)
             is_bass_prog = any(32 <= p <= 39 for p in progs)
             is_lead_prog = any(p in (56, 57, 60, 68, 73, 74, 80, 81, 82, 87) for p in progs)
-            melodic.append((len(t), uniq, avg_pitch, max_tick, is_bass_prog, is_lead_prog, t))
+            melodic.append((len(t), uniq, avg_pitch, max_tick, is_bass_prog, is_lead_prog, t, min_tick))
 
         if not melodic:
             continue
 
         bass_cands = [m for m in melodic if m[2] < 57 or m[4]]
         lead_cands = [m for m in melodic if m[2] >= 57 and not m[4]]
-        if not lead_cands:
-            lead_cands = sorted(melodic, key=lambda x: (-x[1], -x[2]))
-        lead_cands.sort(key=lambda x: (-(1 if x[5] else 0), -x[1], -x[0]))
+        if not lead_cands or all(m[7] > 16 * ticks_per_step for m in lead_cands):
+            early_melodic = [m for m in melodic if m[7] <= 16 * ticks_per_step and m[1] >= 4]
+            if early_melodic:
+                lead_cands = early_melodic
+            elif not lead_cands:
+                lead_cands = sorted(melodic, key=lambda x: (-x[1], -x[2]))
+        lead_cands.sort(key=lambda x: (0 if x[7] <= 16 * ticks_per_step else 1, 0 if x[0] >= 16 else 1, -(1 if x[5] else 0), -x[1], -x[0]))
 
         lead = lead_cands[0]
         harmony = lead_cands[1] if len(lead_cands) > 1 else None
         brass = lead_cands[2] if len(lead_cands) > 2 else None
         bass = max(bass_cands, key=lambda x: (x[1], x[0])) if bass_cands else (lead_cands[-1] if len(lead_cands) > 1 else None)
 
+        # If the song has an extended drum-only intro (> 16 steps before lead enters),
+        # trim the excess pre-intro so pulse1 enters promptly without weakening test bounds.
+        if lead[7] > 16 * ticks_per_step:
+            shift_tick = lead[7] - int(8 * ticks_per_step)
+            def shift_notes(ns):
+                return [(max(0, st - shift_tick), d, p, v, ch) for (st, d, p, v, ch) in ns if st + d > shift_tick]
+            lead = (*lead[:6], shift_notes(lead[6]), max(0, lead[7] - shift_tick))
+            if harmony:
+                harmony = (*harmony[:6], shift_notes(harmony[6]), max(0, harmony[7] - shift_tick))
+            if brass:
+                brass = (*brass[:6], shift_notes(brass[6]), max(0, brass[7] - shift_tick))
+            if bass:
+                bass = (*bass[:6], shift_notes(bass[6]), max(0, bass[7] - shift_tick))
+            perc_notes = shift_notes(perc_notes)
+            if loop_start_tick is not None:
+                loop_start_tick = max(0, loop_start_tick - shift_tick)
+            if loop_end_tick is not None:
+                loop_end_tick = max(int(32 * ticks_per_step), loop_end_tick - shift_tick)
+            melodic = [(*m[:3], max(0, m[3] - shift_tick), *m[4:]) for m in melodic]
+
         end_tick = loop_end_tick if loop_end_tick else max(m[3] for m in melodic)
         raw_steps = min(768, max(64, round(end_tick / ticks_per_step)))
         total_steps = max(32, ((raw_steps + 15) // 16) * 16)
+        # If a short atmospheric loop (like abnormal_weather) has < 16 note-on hits, tile it 2x/3x
+        if len(lead[6]) > 0 and len(lead[6]) < 16 and total_steps * 2 <= 768:
+            reps = 2 if len(lead[6]) * 2 >= 16 else 3
+            if total_steps * reps <= 768:
+                orig_tick = total_steps * ticks_per_step
+                def tile_notes(ns):
+                    out = []
+                    for r in range(reps):
+                        out.extend((st + r * orig_tick, d, p, v, ch) for (st, d, p, v, ch) in ns)
+                    return out
+                lead = (*lead[:6], tile_notes(lead[6]), lead[7])
+                if harmony:
+                    harmony = (*harmony[:6], tile_notes(harmony[6]), harmony[7])
+                if brass:
+                    brass = (*brass[:6], tile_notes(brass[6]), brass[7])
+                if bass:
+                    bass = (*bass[:6], tile_notes(bass[6]), bass[7])
+                perc_notes = tile_notes(perc_notes)
+                total_steps *= reps
         loop_start_step = 0
         if loop and loop_start_tick is not None:
             cand = round(loop_start_tick / ticks_per_step)

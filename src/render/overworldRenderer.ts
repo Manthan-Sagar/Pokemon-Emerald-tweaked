@@ -218,6 +218,95 @@ const CHARACTER_APPEARANCES: Record<string, CharacterAppearance> = {
     shoes: '#283040',
     hatStyle: 'bandana',
   },
+  aqua_admin: {
+    skin: '#e8b88c',
+    hair: '#203868',
+    hat: '#184090',
+    hatAccent: '#80d8ff',
+    shirt: '#1e4898',
+    shirtAccent: '#d8f0ff',
+    pants: '#182440',
+    shoes: '#202838',
+    hatStyle: 'bandana',
+  },
+  archie: {
+    skin: '#d8986c',
+    hair: '#1c2430',
+    hat: '#184898',
+    hatAccent: '#f8f8ff',
+    shirt: '#1c3c80',
+    shirtAccent: '#e0ecff',
+    pants: '#182038',
+    shoes: '#1c202c',
+    hatStyle: 'bandana',
+    beard: '#1c2430',
+  },
+  maxie: {
+    skin: '#ecc094',
+    hair: '#782020',
+    shirt: '#b82028',
+    shirtAccent: '#282020',
+    pants: '#282024',
+    shoes: '#201818',
+    glasses: true,
+  },
+  scott: {
+    skin: '#ecc090',
+    hair: '#483424',
+    shirt: '#e87830',
+    shirtAccent: '#f8d048',
+    pants: '#304868',
+    shoes: '#302418',
+    glasses: true,
+  },
+  anabel: {
+    skin: '#f8d0b0',
+    hair: '#7850a8',
+    shirt: '#504888',
+    shirtAccent: '#f0e8ff',
+    pants: '#302c58',
+    shoes: '#282440',
+  },
+  groudon: {
+    skin: '#d83830',
+    hair: '#a82020',
+    shirt: '#d83830',
+    shirtAccent: '#f0e8d0',
+    pants: '#802020',
+    shoes: '#282828',
+  },
+  kyogre: {
+    skin: '#2868c8',
+    hair: '#1c4890',
+    shirt: '#2868c8',
+    shirtAccent: '#e84048',
+    pants: '#1c4890',
+    shoes: '#183068',
+  },
+  regi: {
+    skin: '#a88868',
+    hair: '#806848',
+    shirt: '#a88868',
+    shirtAccent: '#e87830',
+    pants: '#705840',
+    shoes: '#504030',
+  },
+  latias_latios: {
+    skin: '#e84848',
+    hair: '#f4f4f8',
+    shirt: '#4888d8',
+    shirtAccent: '#f4f4f8',
+    pants: '#3068b8',
+    shoes: '#284898',
+  },
+  deoxys: {
+    skin: '#e86840',
+    hair: '#489098',
+    shirt: '#e86840',
+    shirtAccent: '#8050b8',
+    pants: '#387880',
+    shoes: '#285860',
+  },
   magma_grunt: {
     skin: '#ecc094',
     hair: '#382020',
@@ -1603,9 +1692,18 @@ function resolveOverworldSpriteAsset(
     drake: 'overworld/drake.png',
     wallace: 'overworld/wallace.png',
     aqua_grunt: 'overworld/aqua_grunt.png',
+    aqua_admin: 'overworld/aqua_admin.png',
+    archie: 'overworld/archie.png',
     magma_grunt: 'overworld/magma_grunt.png',
     magma_admin: 'overworld/magma_admin.png',
     maxie: 'overworld/maxie.png',
+    scott: 'overworld/scott.png',
+    anabel: 'overworld/anabel.png',
+    groudon: 'overworld/groudon.png',
+    kyogre: 'overworld/kyogre.png',
+    regi: 'overworld/regi.png',
+    latias_latios: 'overworld/latias_latios.png',
+    deoxys: 'overworld/deoxys.png',
     youngster: 'overworld/youngster.png',
     bug_catcher: 'overworld/bug_catcher.png',
     lass: 'overworld/lass.png',
@@ -1644,6 +1742,11 @@ function resolveOverworldSpriteAsset(
   if (k.includes('phoebe')) return 'overworld/phoebe.png';
   if (k.includes('glacia')) return 'overworld/glacia.png';
   if (k.includes('drake')) return 'overworld/drake.png';
+  if (k.includes('maxie')) return 'overworld/maxie.png';
+  if (k.includes('archie')) return 'overworld/archie.png';
+  if (k.includes('aqua_admin') || k.includes('matt') || k.includes('shelly')) return 'overworld/aqua_admin.png';
+  if (k.includes('scott')) return 'overworld/scott.png';
+  if (k.includes('anabel')) return 'overworld/anabel.png';
   if (k.includes('magma_admin') || k.includes('tabitha')) return 'overworld/magma_admin.png';
   if (k.includes('magma')) return 'overworld/magma_grunt.png';
   if (k.includes('aqua')) return 'overworld/aqua_grunt.png';
@@ -1674,6 +1777,14 @@ function drawEmeraldActorSprite(
   // Rayquaza 64x64 overworld sprite
   if (spriteKey === 'rayquaza' && img.height >= 64) {
     ctx.drawImage(img, 0, 0, 64, 64, tileScreenX - 24, tileScreenY - 40, 64, 64);
+    return true;
+  }
+
+  // Groudon / Kyogre 32x32 overworld sprite
+  if ((spriteKey === 'groudon' || spriteKey === 'kyogre') && img.height >= 32 && img.width >= 32) {
+    const sq = Math.min(32, img.height);
+    const frameX = facing === 'up' ? sq : facing === 'left' || facing === 'right' ? Math.min(sq * 2, img.width - sq) : 0;
+    ctx.drawImage(img, frameX, 0, sq, sq, tileScreenX - 8, tileScreenY - 12, sq, sq);
     return true;
   }
 
@@ -2183,6 +2294,50 @@ export class OverworldRenderer {
     const activeWeather = state.weather ?? map.weather ?? 'none';
     if (activeWeather !== 'none') {
       drawWeatherOverlay(ctx, activeWeather, timeMs, GBA_WIDTH, GBA_HEIGHT);
+    }
+
+    // 5b. Underwater ocean tint + rising bubbles
+    if (map.isUnderwater || map.id.startsWith('underwater_')) {
+      ctx.fillStyle = 'rgba(12, 64, 128, 0.28)';
+      ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+      for (let i = 0; i < 10; i++) {
+        const bx = (i * 29 + Math.floor(timeMs / 180)) % GBA_WIDTH;
+        const by = (GBA_HEIGHT - ((Math.floor(timeMs / 35) + i * 23) % GBA_HEIGHT));
+        ctx.fillStyle = 'rgba(180, 236, 255, 0.72)';
+        ctx.fillRect(bx, by, 2, 2);
+      }
+    }
+
+    // 5c. Darkness spotlight (Dewford Gym progressive light / Granite Cave B1F Flash)
+    const isDarkCave = (map.isDark || map.id === 'granite_cave_b1f') && !flags.flash_lit;
+    const isDarkGym = (map.gymPuzzle === 'dewford_dark' || map.id === 'dewford_gym') && !flags.flash_lit;
+    if (isDarkCave || isDarkGym) {
+      let radiusPx = 30;
+      if (isDarkGym) {
+        const defeatedCount =
+          (flags.defeated_dewford_laura ? 1 : 0) +
+          (flags.defeated_dewford_hideki ? 1 : 0) +
+          (flags.defeated_dewford_takao ? 1 : 0);
+        radiusPx = 30 + defeatedCount * 28;
+      }
+      if (radiusPx < 130) {
+        const cx = Math.round(playerVisualX * TILE_SIZE - camX + 8);
+        const cy = Math.round(playerVisualY * TILE_SIZE - camY + 8);
+        ctx.fillStyle = 'rgba(4, 6, 16, 0.88)';
+        const band = 4;
+        for (let sy = 0; sy < GBA_HEIGHT; sy += band) {
+          const dy = sy + band / 2 - cy;
+          if (Math.abs(dy) >= radiusPx) {
+            ctx.fillRect(0, sy, GBA_WIDTH, band);
+          } else {
+            const halfSpan = Math.round(Math.sqrt(Math.max(0, radiusPx * radiusPx - dy * dy)));
+            const leftW = Math.max(0, cx - halfSpan);
+            const rightX = Math.min(GBA_WIDTH, cx + halfSpan);
+            if (leftW > 0) ctx.fillRect(0, sy, leftW, band);
+            if (rightX < GBA_WIDTH) ctx.fillRect(rightX, sy, GBA_WIDTH - rightX, band);
+          }
+        }
+      }
     }
 
     // 6. Screen fade / encounter flash transition

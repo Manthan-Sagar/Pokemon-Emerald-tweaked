@@ -794,6 +794,9 @@ try {
   await runBossShot('fortree_gym', 6, 3, 'up', 'leader_winona', '28_winona_battle', false);
   await runBossShot('mossdeep_gym', 6, 3, 'up', 'leader_tate_liza', '29_tate_liza_double', true);
   await runBossShot('sootopolis_gym', 6, 3, 'up', 'leader_juan', '30_juan_battle', false);
+  await warpShot('dewford_gym', 6, 12, 'up', '30b_dewford_dark');
+  await warpShot('underwater_route128', 8, 8, 'up', '30c_underwater_dive');
+  await warpShot('battle_frontier', 12, 11, 'up', '30d_battle_frontier');
   await warpShot('victory_road', 11, 16, 'up', '31_victory_road');
   await runBossShot('champion_wallace', 6, 5, 'up', 'champion_wallace', '32_champion_wallace', false);
 

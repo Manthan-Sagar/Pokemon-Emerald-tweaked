@@ -45,6 +45,15 @@ export const ALL_TILE_TYPES: readonly TileType[] = [
   'bookshelf',
   'puddle',
   'bike_slope',
+  'thin_ice',
+  'cracked_ice',
+  'warp_pad',
+  'switch_pad',
+  'electric_barrier',
+  'gate_tile',
+  'underwater_floor',
+  'underwater_kelp',
+  'underwater_wall',
 ] as const;
 
 /** Context supplied when drawing a 16x16 tile so animations and map themes align seamlessly. */
@@ -773,6 +782,88 @@ const TILE_PAINTERS: Record<TileType, TilePainter> = {
     }
     pxFill(ctx, px + 1, py, 1, 16, '#cca064');
     pxFill(ctx, px + 14, py, 1, 16, '#6c441c');
+  },
+
+  thin_ice: (ctx, px, py) => {
+    pxFill(ctx, px, py, 16, 16, '#a4e4fc');
+    pxFill(ctx, px + 1, py + 1, 14, 14, '#c4f2ff');
+    pxFill(ctx, px + 2, py + 2, 5, 2, '#eefcff');
+    pxFill(ctx, px + 9, py + 10, 4, 2, '#eefcff');
+    pxFill(ctx, px, py + 15, 16, 1, '#78c4e8');
+    pxFill(ctx, px + 15, py, 1, 16, '#78c4e8');
+  },
+
+  cracked_ice: (ctx, px, py) => {
+    pxFill(ctx, px, py, 16, 16, '#70b8dc');
+    pxFill(ctx, px + 1, py + 1, 14, 14, '#88d0f0');
+    // Distinct fracture lines
+    pxFill(ctx, px + 3, py + 3, 2, 1, '#1c4c78');
+    pxFill(ctx, px + 5, py + 4, 2, 2, '#1c4c78');
+    pxFill(ctx, px + 7, py + 6, 3, 2, '#1c4c78');
+    pxFill(ctx, px + 10, py + 8, 3, 1, '#1c4c78');
+    pxFill(ctx, px + 6, py + 8, 1, 4, '#1c4c78');
+    pxFill(ctx, px + 9, py + 3, 2, 3, '#286498');
+  },
+
+  warp_pad: (ctx, px, py, info) => {
+    drawGroundBaseIfNeeded(ctx, px, py, info);
+    const pulse = Math.floor(info.timeMs / 260) % 2 === 0;
+    pxFill(ctx, px + 2, py + 2, 12, 12, '#344868');
+    pxFill(ctx, px + 3, py + 3, 10, 10, pulse ? '#58c0f8' : '#3888d0');
+    pxFill(ctx, px + 5, py + 5, 6, 6, pulse ? '#d8f8ff' : '#88e0ff');
+    pxFill(ctx, px + 7, py + 7, 2, 2, '#ffffff');
+  },
+
+  switch_pad: (ctx, px, py, info) => {
+    drawGroundBaseIfNeeded(ctx, px, py, info);
+    pxFill(ctx, px + 2, py + 2, 12, 12, '#2c3440');
+    pxFill(ctx, px + 3, py + 3, 10, 10, '#e84848');
+    pxFill(ctx, px + 4, py + 4, 8, 8, '#f88858');
+    pxFill(ctx, px + 6, py + 6, 4, 4, '#fff0a8');
+  },
+
+  electric_barrier: (ctx, px, py, info) => {
+    drawGroundBaseIfNeeded(ctx, px, py, info);
+    const spark = Math.floor(info.timeMs / 150) % 2 === 0;
+    pxFill(ctx, px + 1, py + 6, 14, 4, '#183868');
+    pxFill(ctx, px + 2, py + 7, 12, 2, spark ? '#f8e848' : '#78d8ff');
+    pxFill(ctx, px + 0, py + 4, 3, 8, '#485868');
+    pxFill(ctx, px + 13, py + 4, 3, 8, '#485868');
+  },
+
+  gate_tile: (ctx, px, py, info) => {
+    drawGroundBaseIfNeeded(ctx, px, py, info);
+    pxFill(ctx, px + 6, py + 5, 4, 6, '#384858');
+    pxFill(ctx, px + 1, py + 7, 14, 2, '#48a8e8');
+    pxFill(ctx, px + 7, py + 1, 2, 14, '#f0c840');
+    pxFill(ctx, px + 7, py + 7, 2, 2, '#ffffff');
+  },
+
+  underwater_floor: (ctx, px, py, info) => {
+    pxFill(ctx, px, py, 16, 16, '#144c80');
+    pxFill(ctx, px + 2, py + 3, 4, 1, '#1c64a0');
+    pxFill(ctx, px + 9, py + 10, 5, 1, '#1c64a0');
+    if ((info.tileX + info.tileY) % 3 === 0) {
+      pxFill(ctx, px + 5, py + 7, 2, 2, '#0e3864');
+    }
+  },
+
+  underwater_kelp: (ctx, px, py, info) => {
+    pxFill(ctx, px, py, 16, 16, '#104474');
+    const sway = Math.floor(info.timeMs / 400) % 2;
+    for (let i = 0; i < 3; i++) {
+      const kx = px + 2 + i * 5 + sway;
+      pxFill(ctx, Math.min(px + 13, kx), py + 2, 2, 12, '#147858');
+      pxFill(ctx, Math.min(px + 13, kx + 1), py + 4, 1, 8, '#28a878');
+    }
+  },
+
+  underwater_wall: (ctx, px, py) => {
+    pxFill(ctx, px, py, 16, 16, '#0a2444');
+    pxFill(ctx, px + 1, py + 1, 14, 6, '#184470');
+    pxFill(ctx, px + 2, py + 2, 10, 3, '#286094');
+    pxFill(ctx, px + 1, py + 9, 6, 5, '#12385c');
+    pxFill(ctx, px + 9, py + 9, 6, 5, '#12385c');
   },
 };
 

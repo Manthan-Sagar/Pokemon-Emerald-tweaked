@@ -463,7 +463,14 @@ export class PartyScene implements GameScene<'party'> {
     } else if (mon.isEgg) {
       this.subMenuOptions = ['SUMMARY', 'SWITCH', 'CANCEL'];
     } else {
-      this.subMenuOptions = ['SUMMARY', 'SWITCH', 'TAKE ITEM', 'CANCEL'];
+      const opts: string[] = ['SUMMARY', 'SWITCH', 'TAKE ITEM'];
+      if (this.sceneMode === 'menu') {
+        if (mon.moves.some((m) => m.moveId === 'fly')) opts.push('FLY');
+        if (mon.moves.some((m) => m.moveId === 'flash')) opts.push('FLASH');
+        if (mon.moves.some((m) => m.moveId === 'dive')) opts.push('DIVE');
+      }
+      opts.push('CANCEL');
+      this.subMenuOptions = opts;
     }
   }
 
@@ -519,6 +526,20 @@ export class PartyScene implements GameScene<'party'> {
       this.messageOverlay.open([`Took ${itemName} and placed it in the BAG.`], {
         textSpeed: 'fast',
       });
+      return;
+    }
+
+    if (choice === 'FLY' || choice === 'FLASH' || choice === 'DIVE') {
+      const moveId = choice.toLowerCase();
+      if (this.context.useFieldMove) {
+        safePlaySfx(this.context, 'confirm');
+        this.context.useFieldMove(moveId, idx);
+      } else {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open([`Can't use ${choice} right now!`], {
+          textSpeed: 'fast',
+        });
+      }
       return;
     }
 

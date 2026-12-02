@@ -467,4 +467,35 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
     expect(() => getSpecies('missingno')).toThrow();
     expect(() => getMove('splash_missing')).toThrow();
   });
+
+  it('covers complete 202 Hoenn Dex species, 354 Gen 3 moves, and all 50 TMs + 8 HMs', () => {
+    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(202);
+    const hoennNums = new Set(SPECIES_LIST.map((s) => s.hoennDexNumber));
+    for (let h = 1; h <= 202; h++) {
+      expect(hoennNums.has(h), `Missing Hoenn Dex #${h}`).toBe(true);
+    }
+
+    expect(MOVES_LIST.length).toBeGreaterThanOrEqual(354);
+
+    const tms = new Set(
+      ITEMS_LIST.filter((it) => it.effect.kind === 'tm_hm').map((it) =>
+        it.effect.kind === 'tm_hm' ? it.effect.tmId : '',
+      ),
+    );
+    for (let i = 1; i <= 50; i++) {
+      const id = `tm${String(i).padStart(2, '0')}`;
+      expect(tms.has(id), `Missing ${id}`).toBe(true);
+    }
+    for (let i = 1; i <= 8; i++) {
+      const id = `hm0${i}`;
+      expect(tms.has(id), `Missing ${id}`).toBe(true);
+    }
+
+    expect(getItem('linking_cord')?.effect).toEqual({
+      kind: 'evolution_stone',
+      stoneId: 'linking_cord',
+    });
+    expect(getSpecies('deoxys').hoennDexNumber).toBe(202);
+    expect(getSpecies('jirachi').hoennDexNumber).toBe(201);
+  });
 });

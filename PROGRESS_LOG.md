@@ -14,13 +14,13 @@
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `53c08d9` + Wave 13 `pret/pokeemerald` Authenticity Overhaul |
-| Working tree | Clean after Wave 13 commit |
+| Base commit | `110cd4d` + Wave 14 Full Emerald Parity Boost |
+| Working tree | Clean after Wave 14 commit |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **104 / 104 passing** across 9 Vitest suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 264 kB / `audio` 238 kB / `data` 179 kB / `ui` 151 kB) |
-| Gameplay coverage | Complete Hoenn Emerald arc (C01–C24): Littleroot → Routes 101–124 → Gyms 1–8 (Roxanne, Brawly, Wattson, Flannery, Norman, Winona, Tate & Liza 2v2 Doubles, Juan) → Sky Pillar → Victory Road → Elite Four (Sidney, Phoebe, Glacia, Drake) → Champion Wallace → Hall of Fame + post-game return |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 complete** |
+| Tests | **106 / 106 passing** across 9 Vitest suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 334 kB / `audio` 302 kB / `data` 258 kB / `ui` 152 kB) |
+| Gameplay coverage | Complete 202/202 Hoenn Pokédex, 354+ Gen 3 moves, 50 TMs + 8 HMs, 126 connected maps, all 8 real Gym puzzles, Fishing Rods / Itemfinder / Acro Bike / Fly / Flash / Dive / Waterfall / SELECT key-item shortcut, Daycare & Egg ticking, Game Corner, Move Deleter, Fossil Revival, Mt. Pyre -> Hideouts -> Seafloor Cavern -> Sootopolis Climax -> Sky Pillar -> League, and Battle Frontier / Battle Tower (Anabel + BP), Terra/Marine Caves, Southern Island |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 + Full Emerald Parity complete** |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
@@ -244,6 +244,13 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Why:** Replaced remaining mid/late-game procedural fallbacks (Spinda, Numel, Claydol, Xatu, Wailord, Luvdisc, Gym Leaders, Elite Four, Champion Wallace, Fortree treehouses, Route 108 S.S. Cactus, Lavaridge hot springs, Route 113 ash, Sootopolis crater/ice, League/Champion stadiums, double battle enemy healthboxes, and all 11 mid/late-Hoenn BGM tracks) with authentic assets extracted straight from `pret/pokeemerald`.
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 104/104 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 39 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** Full Hoenn Emerald experience (`C01`–`C24`) now renders with authentic `pret/pokeemerald` assets and MIDI music end-to-end.
+
+### Wave 14 — Complete Emerald Parity Boost: 202 Hoenn Dex, 354 Moves, Real Gym Puzzles, Story Climax, Underwater Dive & Post-Game (2026-12-02)
+- **Commit(s):** Wave 14 `/boost` parity commit on `deepseek-approach`
+- **Changed:** `scripts/generate_hoenn_dex.py`, `scripts/extract_emerald_assets.py`, `scripts/extract_emerald_midi.py`, `src/data/{species,remainingHoennSpecies,moves,remainingGen3Moves,items}.ts`, `src/audio/{tracks,emeraldMidiTracks}.ts`, `src/render/{emeraldAssets,overworldTiles,overworldRenderer,battleRenderer,pokemonSprites,trainerAndBallSprites}.ts`, `src/engine/progression.ts`, `src/ui/{types,PartyScene,BattleSceneController}.ts`, `src/app/{adapters,overworldController,scriptRunner}.ts`, `src/App.ts`, `src/world/{trainers,scripts,worldHelpers}.ts`, `src/world/maps/{index,mapUtils,dewfordSlateport,mauvilleSkyPillar,lavaridge,oldalePetalburg,fortree,mossdeep,sootopolis,pokemonLeague,woodsRustboro,chimney,fallarbor,seaRoutes,hoennSides,emeraldClimax,postGame}.ts`, `public/assets/emerald/**`, plus tests in `data.test.ts`, `audio.test.ts`, `render.test.ts`, `world.test.ts`, `App.test.ts`, and `scripts/cdp_visual_check.mjs`.
+- **Why:** Closed every gameplay/data omission against GBA Pokémon Emerald: completed all 202 Hoenn Pokédex species (sprites, icons, cries) & 354 Gen 3 moves + all 50 TMs, added 15 additional Emerald MIDI tracks (55 total) and all-17-type battle VFX, implemented all real Gym puzzles (Dewford darkness + HM05 Flash, Mauville electric barriers/switches, Lavaridge steam holes + B1F, Petalburg 8-room Stat Doors, Fortree rotating gates, Mossdeep psychic warp pads, Sootopolis 3-tier cracked ice + B1F), wired Old/Good/Super Rods fishing + Acro Bike + Itemfinder + SELECT shortcut + HM02 Fly + HM07 Dive (`underwater_*`) + HM08 Waterfall + trade evolutions (`linking_cord`/`deep_sea_tooth`/`deep_sea_scale`), added 32 new maps (Route 117 Day Care, Verdanturf, Trick House, New Mauville, Mirage Tower, Abandoned Ship, Meteor Falls 1F/B1F, Safari Zone, Lilycove Dept Store/Move Deleter/Rival #4, Mt. Pyre 1F/Summit, Team Magma & Aqua Hideouts, Routes 126/128/129/131 + Underwater Dive trenches, Seafloor Cavern, Cave of Origin, Pacifidlog Town, Sky Pillar 1F, Battle Frontier, Battle Tower 3-round streak w/ Salon Maiden Anabel & BP, Terra Cave Groudon, Marine Cave Kyogre, Southern Island Latios).
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **106 / 106 passing** (9 suites, all 126 maps verified walkable & connected via BFS) / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 42 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** `main` branch still points to `1e3e15b`; active work is on `deepseek-approach`.
 
 ---
 

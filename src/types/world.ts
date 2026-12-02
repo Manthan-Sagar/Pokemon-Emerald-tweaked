@@ -44,7 +44,16 @@ export type TileType =
   | 'table'
   | 'bookshelf'
   | 'puddle'
-  | 'bike_slope';
+  | 'bike_slope'
+  | 'thin_ice'
+  | 'cracked_ice'
+  | 'warp_pad'
+  | 'switch_pad'
+  | 'electric_barrier'
+  | 'gate_tile'
+  | 'underwater_floor'
+  | 'underwater_kelp'
+  | 'underwater_wall';
 
 /** Teleport / door / stair transition on a map tile. */
 export interface MapWarp {
@@ -175,6 +184,24 @@ export interface MapConnection {
   offset: number;
 }
 
+export interface MapDiveSpot {
+  x: number;
+  y: number;
+  targetMapId: string;
+  targetX: number;
+  targetY: number;
+  targetFacing?: Direction;
+}
+
+export interface MapWarpPad {
+  x: number;
+  y: number;
+  targetMapId?: string;
+  targetX: number;
+  targetY: number;
+  targetFacing?: Direction;
+}
+
 /** Complete map definition for towns, routes, interiors, caves, and gyms. */
 export interface MapData {
   id: string;
@@ -186,11 +213,22 @@ export interface MapData {
   battleBgKey: string;
   mapType: 'town' | 'route' | 'indoor' | 'cave' | 'gym';
   weather?: WeatherType;
+  isDark?: boolean;
+  isUnderwater?: boolean;
+  gymPuzzle?:
+    | 'dewford_dark'
+    | 'mauville_switches'
+    | 'lavaridge_steam'
+    | 'fortree_gates'
+    | 'mossdeep_warps'
+    | 'sootopolis_ice';
   /** 2D tile grid indexed as tiles[y][x]. */
   tiles: TileType[][];
   /** Optional upper visual overlay layer indexed as overlayTiles[y][x]. */
   overlayTiles?: (TileType | null)[][];
   warps: MapWarp[];
+  diveSpots?: MapDiveSpot[];
+  warpPads?: MapWarpPad[];
   npcs: MapNpc[];
   itemBalls: MapItemBall[];
   signs?: MapSign[];

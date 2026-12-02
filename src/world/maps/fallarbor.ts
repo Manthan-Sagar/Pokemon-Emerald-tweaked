@@ -424,7 +424,7 @@ export const meteorFallsEntrance: MapData = {
   allowBike: true,
   tiles: parseTileGrid([
     'XXXXXXXXXXXXXX',
-    'XX____XX____XX',
+    'XXD___XX____XX',
     'X_____XX_____X',
     'X__o_________X',
     'X____________X',
@@ -456,6 +456,15 @@ export const meteorFallsEntrance: MapData = {
       targetY: 11,
       targetFacing: 'right',
       transition: 'walk',
+    },
+    {
+      x: 2,
+      y: 1,
+      targetMapId: 'meteor_falls_1f',
+      targetX: 7,
+      targetY: 11,
+      targetFacing: 'up',
+      transition: 'cave',
     },
   ],
   npcs: [

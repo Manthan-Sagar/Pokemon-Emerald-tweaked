@@ -1448,4 +1448,136 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     expect(save.flags.e4_sidney_defeated).toBe(false);
     expect(save.defeatedTrainers).not.toContain('e4_sidney');
   });
+
+  it('exercises Rods/Itemfinder/AcroBike/Dive/Flash/Fly, Gym Puzzles, Daycare, Trade Evo & Climax', () => {
+    const canvas = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const app = createApp({
+      canvas,
+      input,
+      audio,
+      rng: createSeededRng(4242),
+      autoStart: false,
+      touchControls: false,
+    });
+    const internals = app as unknown as {
+      saveState: ReturnType<typeof createNewGameState>;
+      mode: string;
+      overworld: {
+        warpImmediate: (mapId: string, x: number, y: number, facing?: 'up' | 'down' | 'left' | 'right', banner?: boolean) => void;
+        tryFish: (rodId: 'old_rod' | 'good_rod' | 'super_rod', save: NonNullable<ReturnType<PokemonEmeraldApp['getSaveState']>>) => { used: boolean; message: string };
+        useItemfinder: (save: NonNullable<ReturnType<PokemonEmeraldApp['getSaveState']>>) => { used: boolean; message: string };
+        useDiveFromField: (save: NonNullable<ReturnType<PokemonEmeraldApp['getSaveState']>>, idx?: number) => boolean;
+        isBiking: () => boolean;
+      };
+      handlePartyFieldMove: (moveId: string, partyIndex: number) => void;
+    };
+
+    const save = createNewGameState({ rng: createSeededRng(100) });
+    const swampert = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 50,
+      rng: createSeededRng(101),
+      moves: ['surf', 'dive', 'waterfall', 'flash'],
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    const swellow = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swellow'),
+      level: 45,
+      rng: createSeededRng(102),
+      moves: ['fly', 'aerial_ace'],
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    const kadabra = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('kadabra'),
+      level: 30,
+      rng: createSeededRng(103),
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    save.party = [swampert, swellow, kadabra];
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat', 'balance', 'feather', 'mind', 'rain'];
+    save.bag = {
+      old_rod: 1,
+      good_rod: 1,
+      super_rod: 1,
+      itemfinder: 1,
+      acro_bike: 1,
+      linking_cord: 1,
+    };
+    internals.saveState = save;
+    internals.mode = 'overworld';
+
+    // 1. Trade evolution via Linking Cord
+    const bagEvo = internals as unknown as { uiContext: UiContext };
+    const cordRes = bagEvo.uiContext.useBagItem!(save, 'linking_cord', 2);
+    expect(cordRes.used).toBe(true);
+    expect(cordRes.triggerEvolution?.targetSpeciesId).toBe('alakazam');
+
+    // 2. HM05 Flash clears Dewford Gym darkness
+    internals.overworld.warpImmediate('dewford_gym', 6, 13, 'up', false);
+    internals.handlePartyFieldMove('flash', 0);
+    expect(save.flags.flash_lit).toBe(true);
+    for (let i = 0; i < 6 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+    expect(app.getMode()).toBe('overworld');
+
+    // 3. Mauville Gym switch_pad toggles electric barriers
+    internals.overworld.warpImmediate('mauville_gym', 6, 9, 'up', false);
+    walkDirection(app, input, 'up', 1); // blocked by electric_barrier at (6,8)
+    expect(save.y).toBe(9);
+    internals.overworld.warpImmediate('mauville_gym', 6, 11, 'right', false);
+    walkDirection(app, input, 'right', 1); // step onto switch_pad at (7, 11)
+    internals.overworld.warpImmediate('mauville_gym', 6, 9, 'up', false);
+    walkDirection(app, input, 'up', 1); // electric_barrier at (6,8) is now open!
+    expect(save.y).toBe(8);
+
+    // 4. Fortree Gym rotating gate opens on A interact
+    internals.overworld.warpImmediate('fortree_gym', 6, 10, 'up', false);
+    tapAndStep(app, input, 'a', 4, 60); // interact with gate_tile at (6, 9)
+    for (let i = 0; i < 6 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+    walkDirection(app, input, 'up', 1);
+    expect(save.y).toBe(9);
+
+    // 5. Sootopolis Gym thin_ice cracks behind player and drops on cracked_ice
+    internals.overworld.warpImmediate('sootopolis_gym', 7, 10, 'up', false);
+    walkDirection(app, input, 'up', 1); // cracks (7,9)
+    walkDirection(app, input, 'up', 1); // onto (7,8)
+    walkDirection(app, input, 'down', 1); // back onto cracked (7,9) -> falls to B1F!
+    stepFrames(app, 20, 40);
+    expect(save.mapId).toBe('sootopolis_gym_b1f');
+
+    // 6. Registered Key Item SELECT toggles Acro Bike & Itemfinder finds hidden items
+    save.registeredKeyItemId = 'acro_bike';
+    internals.overworld.warpImmediate('route_103', 13, 10, 'down', false);
+    tapAndStep(app, input, 'select', 2, 50);
+    expect(internals.overworld.isBiking()).toBe(true);
+
+    // 7. Fishing on Dewford Town water triggers a wild bite dialogue
+    internals.overworld.warpImmediate('dewford_town', 1, 10, 'left', false);
+    const fishRes = internals.overworld.tryFish('super_rod', save);
+    expect(fishRes.used).toBe(true);
+
+    // 8. HM07 Dive transitions Route 128 <-> Underwater Route 128
+    internals.overworld.warpImmediate('route_128', 11, 6, 'down', false);
+    const dived = internals.overworld.useDiveFromField(save, 0);
+    expect(dived).toBe(true);
+    for (let i = 0; i < 6 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+    stepFrames(app, 25, 40);
+    expect(save.mapId).toBe('underwater_route128');
+
+    // 9. Daycare passive EXP & Egg readiness ticks on movement
+    save.daycarePokemon = [createPokemonInstance({ species: EMERALD_DATA.getSpecies('pikachu'), level: 10, rng: createSeededRng(77) }), createPokemonInstance({ species: EMERALD_DATA.getSpecies('pikachu'), level: 10, rng: createSeededRng(78) })];
+    save.daycareStepsSinceEgg = 255;
+    internals.overworld.warpImmediate('littleroot_town', 10, 10, 'down', false);
+    const prevExp = save.daycarePokemon[0].exp;
+    walkDirection(app, input, 'down', 1);
+    expect(save.daycarePokemon[0].exp).toBe(prevExp + 1);
+    expect(save.flags.daycare_egg_ready).toBe(true);
+  });
 });

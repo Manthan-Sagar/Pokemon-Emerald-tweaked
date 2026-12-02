@@ -1557,6 +1557,21 @@ const TRACK_DEFINITIONS: Record<PlayableTrackId, TrackDefinition> = {
         'H . . . H . . . H . . . H . . . | H . H . H . H . S . S . S T S T',
     },
   },
+  verdanturf: EMERALD_MIDI_TRACKS.verdanturf!,
+  lilycove: EMERALD_MIDI_TRACKS.lilycove!,
+  mt_pyre: EMERALD_MIDI_TRACKS.mt_pyre!,
+  hideout: EMERALD_MIDI_TRACKS.hideout!,
+  cave_of_origin: EMERALD_MIDI_TRACKS.cave_of_origin!,
+  underwater: EMERALD_MIDI_TRACKS.underwater!,
+  safari_zone: EMERALD_MIDI_TRACKS.safari_zone!,
+  trick_house: EMERALD_MIDI_TRACKS.trick_house!,
+  abandoned_ship: EMERALD_MIDI_TRACKS.abandoned_ship!,
+  abnormal_weather: EMERALD_MIDI_TRACKS.abnormal_weather!,
+  battle_frontier: EMERALD_MIDI_TRACKS.battle_frontier!,
+  battle_tower: EMERALD_MIDI_TRACKS.battle_tower!,
+  aqua_magma_leader: EMERALD_MIDI_TRACKS.aqua_magma_leader!,
+  kyogre_groudon: EMERALD_MIDI_TRACKS.kyogre_groudon!,
+  frontier_brain: EMERALD_MIDI_TRACKS.frontier_brain!,
 };
 
 export const ALL_AUDIO_TRACK_IDS: readonly AudioTrackId[] = [

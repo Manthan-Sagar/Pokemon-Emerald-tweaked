@@ -1754,32 +1754,89 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
     actions: [
       {
         type: 'check_flag',
-        flag: 'rayquaza_encountered',
-        ifFalse: [
-          { type: 'play_sfx', sfx: 'cry' },
-          {
-            type: 'dialogue',
-            speaker: 'RAYQUAZA',
-            lines: ['Gyaaaaooooh!! The Sky High POKéMON descends from the ozone layer!'],
-          },
-          {
-            type: 'start_battle',
-            config: {
-              type: 'wild',
-              wildSpeciesId: 'rayquaza',
-              wildLevel: 70,
-              canRun: true,
-              canCatch: true,
-              bgKey: 'cave',
-              bgmKey: 'legendary_battle',
-            },
-          },
-          { type: 'set_flag', flag: 'rayquaza_encountered', value: true },
-        ],
+        flag: 'sootopolis_crisis_awakened',
         ifTrue: [
           {
-            type: 'dialogue',
-            lines: ['The summit winds blow calmly across SKY PILLAR.'],
+            type: 'check_flag',
+            flag: 'sootopolis_crisis_resolved',
+            ifFalse: [
+              { type: 'play_sfx', sfx: 'cry' },
+              {
+                type: 'dialogue',
+                speaker: 'RAYQUAZA',
+                lines: [
+                  'Gyaaaaooooh!! RAYQUAZA awakens and soars down toward SOOTOPOLIS CITY to quell GROUDON and KYOGRE!',
+                ],
+              },
+              { type: 'set_flag', flag: 'sootopolis_crisis_resolved', value: true },
+              { type: 'warp', mapId: 'sootopolis_city', x: 10, y: 9, facing: 'up' },
+            ],
+            ifTrue: [
+              {
+                type: 'check_flag',
+                flag: 'rayquaza_encountered',
+                ifFalse: [
+                  { type: 'play_sfx', sfx: 'cry' },
+                  {
+                    type: 'dialogue',
+                    speaker: 'RAYQUAZA',
+                    lines: ['Gyaaaaooooh!! The Sky High POKéMON descends from the ozone layer!'],
+                  },
+                  {
+                    type: 'start_battle',
+                    config: {
+                      type: 'wild',
+                      wildSpeciesId: 'rayquaza',
+                      wildLevel: 70,
+                      canRun: true,
+                      canCatch: true,
+                      bgKey: 'cave',
+                      bgmKey: 'legendary_battle',
+                    },
+                  },
+                  { type: 'set_flag', flag: 'rayquaza_encountered', value: true },
+                ],
+                ifTrue: [
+                  {
+                    type: 'dialogue',
+                    lines: ['The summit winds blow calmly across SKY PILLAR.'],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'rayquaza_encountered',
+            ifFalse: [
+              { type: 'play_sfx', sfx: 'cry' },
+              {
+                type: 'dialogue',
+                speaker: 'RAYQUAZA',
+                lines: ['Gyaaaaooooh!! The Sky High POKéMON descends from the ozone layer!'],
+              },
+              {
+                type: 'start_battle',
+                config: {
+                  type: 'wild',
+                  wildSpeciesId: 'rayquaza',
+                  wildLevel: 70,
+                  canRun: true,
+                  canCatch: true,
+                  bgKey: 'cave',
+                  bgmKey: 'legendary_battle',
+                },
+              },
+              { type: 'set_flag', flag: 'rayquaza_encountered', value: true },
+            ],
+            ifTrue: [
+              {
+                type: 'dialogue',
+                lines: ['The summit winds blow calmly across SKY PILLAR.'],
+              },
+            ],
           },
         ],
       },
@@ -2506,6 +2563,491 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
           'revive',
           'max_repel',
           'escape_rope',
+        ],
+      },
+    ],
+  },
+
+  script_mart_verdanturf: {
+    id: 'script_mart_verdanturf',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'CLERK',
+        lines: ['Welcome to the VERDANTURF POKé MART!'],
+      },
+      {
+        type: 'open_shop',
+        items: ['great_ball', 'repeat_ball', 'super_potion', 'antidote', 'paralyz_heal', 'repel'],
+      },
+    ],
+  },
+
+  script_mart_lilycove_dept: {
+    id: 'script_mart_lilycove_dept',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'CLERK',
+        lines: ['Welcome to the LILYCOVE DEPARTMENT STORE! Find TMs, Balls, and rare supplies!'],
+      },
+      {
+        type: 'open_shop',
+        items: [
+          'ultra_ball',
+          'timer_ball',
+          'hyper_potion',
+          'max_potion',
+          'full_restore',
+          'revive',
+          'max_repel',
+          'fire_stone',
+          'water_stone',
+          'thunder_stone',
+          'leaf_stone',
+          'linking_cord',
+          'tm14_blizzard',
+          'tm25_thunder',
+          'tm38_fire_blast',
+        ],
+      },
+    ],
+  },
+
+  script_daycare_lady: {
+    id: 'script_daycare_lady',
+    actions: [{ type: 'custom', action: 'daycare_talk' }],
+  },
+
+  script_game_corner: {
+    id: 'script_game_corner',
+    actions: [{ type: 'custom', action: 'game_corner' }],
+  },
+
+  script_move_deleter: {
+    id: 'script_move_deleter',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'MOVE DELETER',
+        lines: ['Uh, oh? I am the MOVE DELETER. I can make your lead POKéMON forget its last move!'],
+      },
+      {
+        type: 'choice',
+        prompt: 'Erase your lead POKéMON’s last move?',
+        options: [
+          { label: 'YES', actions: [{ type: 'custom', action: 'move_deleter' }] },
+          { label: 'NO', actions: [] },
+        ],
+      },
+    ],
+  },
+
+  script_fossil_revival: {
+    id: 'script_fossil_revival',
+    actions: [{ type: 'custom', action: 'fossil_revival' }],
+  },
+
+  script_rival_4: {
+    id: 'script_rival_4',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'defeated_rival_4',
+        ifFalse: [
+          { type: 'emote', target: 'lilycove_rival', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          { type: 'start_battle', config: { trainerId: 'rival_4' } },
+          { type: 'set_flag', flag: 'defeated_rival_4', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: ['Good luck exploring MT. PYRE and LILYCOVE COVE!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_trick_master: {
+    id: 'script_trick_master',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'trick_house_cleared',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'TRICK MASTER',
+            lines: [
+              'AHAHA! You cracked my puzzle room! Here is your Rare Candy & TM12 TAUNT reward!',
+            ],
+          },
+          { type: 'give_item', itemId: 'rare_candy', quantity: 1 },
+          { type: 'give_item', itemId: 'tm12_taunt', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'trick_house_cleared', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'TRICK MASTER',
+            lines: ['Wait till I build an even trickier contraption next time!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_new_mauville_generator: {
+    id: 'script_new_mauville_generator',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'new_mauville_cleared',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'GENERATOR',
+            lines: ['You powered down NEW MAUVILLE’s overloaded generator!'],
+          },
+          { type: 'give_item', itemId: 'tm24_thunderbolt', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'new_mauville_cleared', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'GENERATOR',
+            lines: ['NEW MAUVILLE’s power readings are completely stable.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_abandoned_ship_captain: {
+    id: 'script_abandoned_ship_captain',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_deep_sea_gear',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'CAPT. STERN AIDE',
+            lines: [
+              'You found the SCANNER aboard S.S. CACTUS! Take these rare evolutionary items from SLATEPORT HARBOR!',
+            ],
+          },
+          { type: 'give_item', itemId: 'deep_sea_tooth', quantity: 1 },
+          { type: 'give_item', itemId: 'deep_sea_scale', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'got_deep_sea_gear', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'CAPT. STERN AIDE',
+            lines: ['Clamperl evolves with DEEP SEA TOOTH or DEEP SEA SCALE!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_mt_pyre_summit: {
+    id: 'script_mt_pyre_summit',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'mt_pyre_cleared',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'ELDER',
+            lines: [
+              'Oh no! TEAM AQUA’s leader ARCHIE stole the RED ORB, and TEAM MAGMA’s MAXIE took the BLUE ORB!',
+              'Take this MAGMA EMBLEM—use it on JAGGED PASS to stop TEAM MAGMA before they awaken GROUDON!',
+            ],
+          },
+          { type: 'give_item', itemId: 'magma_emblem', quantity: 1 },
+          { type: 'give_item', itemId: 'red_orb', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'mt_pyre_cleared', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'ELDER',
+            lines: [
+              'Head to JAGGED PASS’s Magma Hideout and then LILYCOVE’s Aqua Hideout!',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_magma_hideout_maxie: {
+    id: 'script_magma_hideout_maxie',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'magma_hideout_cleared',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'magma_hideout_maxie' } },
+          { type: 'play_sfx', sfx: 'cry' },
+          {
+            type: 'dialogue',
+            speaker: 'MAXIE',
+            lines: [
+              'GROUDON broke free into the magma! I have to stop ARCHIE at SLATEPORT HARBOR!',
+            ],
+          },
+          { type: 'set_flag', flag: 'magma_hideout_cleared', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            lines: ['Only hardened magma remains where GROUDON once slept.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_aqua_hideout_matt: {
+    id: 'script_aqua_hideout_matt',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'aqua_hideout_cleared',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'aqua_hideout_matt' } },
+          {
+            type: 'dialogue',
+            speaker: 'MATT',
+            lines: [
+              'BOSS ARCHIE already dove in the sub! Use HM07 DIVE near ROUTE 128 to reach SEAFLOOR CAVERN!',
+            ],
+          },
+          { type: 'set_flag', flag: 'aqua_hideout_cleared', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MATT',
+            lines: ['The submarine dock is empty... BOSS ARCHIE went down to ROUTE 128!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_seafloor_cavern_archie: {
+    id: 'script_seafloor_cavern_archie',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'seafloor_cavern_cleared',
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'seafloor_cavern_archie' } },
+          { type: 'play_sfx', sfx: 'cry' },
+          {
+            type: 'dialogue',
+            speaker: 'ARCHIE',
+            lines: [
+              'Gwah! KYOGRE went berserk and headed to SOOTOPOLIS CITY! Let’s surface immediately!',
+            ],
+          },
+          { type: 'set_flag', flag: 'seafloor_cavern_cleared', value: true },
+          { type: 'set_flag', flag: 'sootopolis_crisis_awakened', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            lines: ['The ancient seabed chamber trembles with residual ocean energy.'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_cave_of_origin_wallace: {
+    id: 'script_cave_of_origin_wallace',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'sootopolis_crisis_resolved',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLACE',
+            lines: [
+              'GROUDON and KYOGRE are tearing HOENN’s weather apart outside SOOTOPOLIS!',
+              'Only RAYQUAZA atop SKY PILLAR (east via ROUTE 131 / PACIFIDLOG TOWN) can calm them!',
+            ],
+          },
+          { type: 'set_flag', flag: 'talked_wallace_origin', value: true },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLACE',
+            lines: ['SOOTOPOLIS is peaceful again thanks to you and RAYQUAZA!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_sootopolis_clash_groudon: {
+    id: 'script_sootopolis_clash_groudon',
+    actions: [
+      { type: 'play_sfx', sfx: 'cry' },
+      {
+        type: 'dialogue',
+        speaker: 'GROUDON',
+        lines: ['Grrroooaaah!! (Speak to WALLACE inside CAVE OF ORIGIN to summon RAYQUAZA!)'],
+      },
+    ],
+  },
+
+  script_sootopolis_clash_kyogre: {
+    id: 'script_sootopolis_clash_kyogre',
+    actions: [
+      { type: 'play_sfx', sfx: 'cry' },
+      {
+        type: 'dialogue',
+        speaker: 'KYOGRE',
+        lines: ['Kyyyoooaah!! (Speak to WALLACE inside CAVE OF ORIGIN to summon RAYQUAZA!)'],
+      },
+    ],
+  },
+
+  script_battle_tower_challenge: {
+    id: 'script_battle_tower_challenge',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'ATTENDANT',
+        lines: [
+          'Welcome to the BATTLE TOWER! Defeat 3 Frontier Challengers—ending with SALON MAIDEN ANABEL—to earn 10 BP!',
+        ],
+      },
+      {
+        type: 'choice',
+        prompt: 'Begin a 3-Round Battle Tower Challenge?',
+        options: [
+          {
+            label: 'YES',
+            actions: [
+              { type: 'heal_party' },
+              { type: 'start_battle', config: { trainerId: 'frontier_tower_ace_1' } },
+              { type: 'heal_party' },
+              { type: 'start_battle', config: { trainerId: 'frontier_tower_ace_2' } },
+              { type: 'heal_party' },
+              { type: 'start_battle', config: { trainerId: 'frontier_anabel' } },
+              { type: 'heal_party' },
+              { type: 'custom', action: 'battle_tower_reward' },
+            ],
+          },
+          { label: 'NO', actions: [] },
+        ],
+      },
+    ],
+  },
+
+  script_terra_cave_groudon: {
+    id: 'script_terra_cave_groudon',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'groudon_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'GROUDON', lines: ['Grrroooaaah!! The Continent POKéMON!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'groudon',
+              wildLevel: 70,
+              canRun: true,
+              canCatch: true,
+              weather: 'sun',
+              bgKey: 'cave',
+              bgmKey: 'kyogre_groudon',
+            },
+          },
+          { type: 'set_flag', flag: 'groudon_caught', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['The scorching magma basin is quiet.'] },
+        ],
+      },
+    ],
+  },
+
+  script_marine_cave_kyogre: {
+    id: 'script_marine_cave_kyogre',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'kyogre_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'KYOGRE', lines: ['Kyyyoooaah!! The Sea Basin POKéMON!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'kyogre',
+              wildLevel: 70,
+              canRun: true,
+              canCatch: true,
+              weather: 'rain',
+              bgKey: 'water',
+              bgmKey: 'kyogre_groudon',
+            },
+          },
+          { type: 'set_flag', flag: 'kyogre_caught', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['The underwater cavern ripples gently.'] },
+        ],
+      },
+    ],
+  },
+
+  script_southern_island_latios: {
+    id: 'script_southern_island_latios',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'southern_island_latios_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'LATIOS', lines: ['Shyaaah!! The Eon POKéMON appears!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'latios',
+              wildLevel: 50,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'grass',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'southern_island_latios_caught', value: true },
+        ],
+        ifTrue: [
+          { type: 'dialogue', lines: ['The Southern Island pedestal gleams softly.'] },
         ],
       },
     ],

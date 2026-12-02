@@ -256,6 +256,9 @@ export class BattleSceneController implements GameScene<'battle'> {
 
     this.syncVisualsFromState(this.battleState);
     safePlayBgm(this.context, this.battleState.config.bgmKey);
+    if (this.battleState.config.type === 'wild' && this.enemyVisual.speciesId) {
+      this.context.playCry?.(this.enemyVisual.speciesId);
+    }
 
     if (initialEvents.length > 0) {
       this.enqueueEvents(initialEvents);
