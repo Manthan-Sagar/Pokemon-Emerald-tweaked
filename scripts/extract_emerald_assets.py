@@ -157,11 +157,22 @@ def extract_battle_bgs() -> None:
     mapping = {
         "grass": (be / "tall_grass" / "tiles.png", be / "tall_grass" / "map.bin", be / "plain" / "palette.pal"),
         "tall_grass": (be / "tall_grass" / "tiles.png", be / "tall_grass" / "map.bin", be / "tall_grass" / "palette.pal"),
+        "long_grass": (be / "long_grass" / "tiles.png", be / "long_grass" / "map.bin", be / "long_grass" / "palette.pal"),
         "sand": (be / "sand" / "tiles.png", be / "sand" / "map.bin", be / "sand" / "palette.pal"),
         "water": (be / "water" / "tiles.png", be / "water" / "map.bin", be / "water" / "palette.pal"),
+        "underwater": (be / "underwater" / "tiles.png", be / "underwater" / "map.bin", be / "underwater" / "palette.pal"),
         "cave": (be / "cave" / "tiles.png", be / "cave" / "map.bin", be / "cave" / "palette.pal"),
+        "rock": (be / "rock" / "tiles.png", be / "rock" / "map.bin", be / "rock" / "palette.pal"),
         "indoor": (be / "building" / "tiles.png", be / "building" / "map.bin", be / "building" / "palette.pal"),
         "gym": (be / "building" / "tiles.png", be / "building" / "map.bin", be / "building" / "gym.pal"),
+        "gym_leader": (be / "building" / "tiles.png", be / "building" / "map.bin", be / "building" / "leader.pal"),
+        "stadium_sidney": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "sidney.pal"),
+        "stadium_phoebe": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "phoebe.pal"),
+        "stadium_glacia": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "glacia.pal"),
+        "stadium_drake": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "drake.pal"),
+        "stadium_wallace": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "wallace.pal"),
+        "stadium_magma": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "magma.pal"),
+        "stadium_aqua": (be / "stadium" / "tiles.png", be / "stadium" / "map.bin", be / "stadium" / "aqua.pal"),
         "sky_pillar": (be / "sky" / "tiles.png", be / "sky" / "map.bin", be / "sky" / "palette.pal"),
     }
     for key, (tiles_p, map_p, pal_p) in mapping.items():
@@ -191,6 +202,8 @@ def extract_battle_and_ui() -> None:
     for dst_name, src_path in [
         ("healthbox_player.png", bi / "healthbox_singles_player.png"),
         ("healthbox_enemy.png", bi / "healthbox_singles_opponent.png"),
+        ("healthbox_doubles_player.png", bi / "healthbox_doubles_player.png"),
+        ("healthbox_doubles_opponent.png", bi / "healthbox_doubles_opponent.png"),
         ("hpbar.png", bi / "hpbar.png"),
         ("expbar.png", bi / "expbar.png"),
         ("status.png", bi / "status.png"),
@@ -330,24 +343,30 @@ def extract_intro_and_menus() -> None:
 
 
 def extract_pokemon_sprites() -> None:
-    with open(REPO_ROOT / "src" / "data" / "species.ts", encoding="utf-8") as f:
-        species_ids = re.findall(r"id:\s*'([a-z0-9_]+)'", f.read())
+    species_ids: list[str] = []
+    for rel in ["species.ts", "lateHoennSpecies.ts"]:
+        path = REPO_ROOT / "src" / "data" / rel
+        if path.exists():
+            for sid in re.findall(r"id:\s*'([a-z0-9_]+)'", path.read_text(encoding="utf-8")):
+                if sid not in species_ids:
+                    species_ids.append(sid)
 
     for sub in ["front", "front_shiny", "back", "back_shiny", "icon"]:
         (OUT_DIR / "pokemon" / sub).mkdir(parents=True, exist_ok=True)
 
     for sid in species_ids:
         sdir = POKEEMERALD / "graphics" / "pokemon" / sid
-        normal_pal = read_jasc_pal(sdir / "normal.pal")
-        shiny_pal = read_jasc_pal(sdir / "shiny.pal")
+        art_dir = (sdir / "normal") if (sdir / "normal").is_dir() else sdir
+        normal_pal = read_jasc_pal(art_dir / "normal.pal")
+        shiny_pal = read_jasc_pal(art_dir / "shiny.pal")
 
-        front_src = sdir / "anim_front.png"
+        front_src = art_dir / "anim_front.png"
         if not front_src.exists():
-            front_src = sdir / "front.png"
+            front_src = art_dir / "front.png"
         img_to_rgba(front_src, normal_pal, transparent_index=0).save(OUT_DIR / "pokemon" / "front" / f"{sid}.png")
         img_to_rgba(front_src, shiny_pal, transparent_index=0).save(OUT_DIR / "pokemon" / "front_shiny" / f"{sid}.png")
 
-        back_src = sdir / "back.png"
+        back_src = art_dir / "back.png"
         img_to_rgba(back_src, normal_pal, transparent_index=0).save(OUT_DIR / "pokemon" / "back" / f"{sid}.png")
         img_to_rgba(back_src, shiny_pal, transparent_index=0).save(OUT_DIR / "pokemon" / "back_shiny" / f"{sid}.png")
 
@@ -371,7 +390,20 @@ def extract_trainers() -> None:
         "roxanne": fp / "leader_roxanne.png",
         "brawly": fp / "leader_brawly.png",
         "wattson": fp / "leader_wattson.png",
+        "flannery": fp / "leader_flannery.png",
+        "norman": fp / "leader_norman.png",
+        "winona": fp / "leader_winona.png",
+        "tate_liza": fp / "leader_tate_and_liza.png",
+        "juan": fp / "leader_juan.png",
+        "sidney": fp / "elite_four_sidney.png",
+        "phoebe": fp / "elite_four_phoebe.png",
+        "glacia": fp / "elite_four_glacia.png",
+        "drake": fp / "elite_four_drake.png",
+        "wallace": fp / "champion_wallace.png",
         "aqua_grunt": fp / "aqua_grunt_m.png",
+        "magma_grunt": fp / "magma_grunt_m.png",
+        "magma_admin": fp / "magma_admin.png",
+        "maxie": fp / "magma_leader_maxie.png",
         "youngster": fp / "youngster.png",
         "bug_catcher": fp / "bug_catcher.png",
         "lass": fp / "lass.png",
@@ -381,6 +413,23 @@ def extract_trainers() -> None:
         "steven": fp / "steven.png",
         "fisherman": fp / "fisherman.png",
         "twin": fp / "twins.png",
+        "swimmer": fp / "swimmer_m.png",
+        "swimmer_f": fp / "swimmer_f.png",
+        "tuber": fp / "tuber_m.png",
+        "cooltrainer": fp / "cooltrainer_m.png",
+        "cooltrainer_f": fp / "cooltrainer_f.png",
+        "camper": fp / "camper.png",
+        "picnicker": fp / "picnicker.png",
+        "ninja_boy": fp / "ninja_boy.png",
+        "psychic": fp / "psychic_m.png",
+        "hex_maniac": fp / "hex_maniac.png",
+        "black_belt": fp / "black_belt.png",
+        "beauty": fp / "beauty.png",
+        "aroma_lady": fp / "aroma_lady.png",
+        "bird_keeper": fp / "bird_keeper.png",
+        "collector": fp / "collector.png",
+        "lady": fp / "lady.png",
+        "scientist": fp / "pokemaniac.png",
     }
     for key, src in mapping.items():
         img_to_rgba(src, transparent_index=0).save(out_dir / f"{key}.png")
@@ -407,15 +456,30 @@ def extract_overworld_sprites() -> None:
         "nurse": ppl / "nurse.png",
         "mart": ppl / "mart_employee.png",
         "aide": ppl / "scientist_1.png",
+        "scientist": ppl / "scientist_2.png",
         "rival": ppl / "may" / "walking.png",
         "rival_girl": ppl / "may" / "walking.png",
         "rival_boy": ppl / "brendan" / "walking.png",
         "wally": ppl / "wally.png",
         "steven": ppl / "steven.png",
+        "briney": ppl / "old_man.png",
         "roxanne": ppl / "gym_leaders" / "roxanne.png",
         "brawly": ppl / "gym_leaders" / "brawly.png",
         "wattson": ppl / "gym_leaders" / "wattson.png",
+        "flannery": ppl / "gym_leaders" / "flannery.png",
+        "norman": ppl / "gym_leaders" / "norman.png",
+        "winona": ppl / "gym_leaders" / "winona.png",
+        "tate_liza": ppl / "gym_leaders" / "tate.png",
+        "juan": ppl / "gym_leaders" / "juan.png",
+        "sidney": ppl / "elite_four" / "sidney.png",
+        "phoebe": ppl / "elite_four" / "phoebe.png",
+        "glacia": ppl / "elite_four" / "glacia.png",
+        "drake": ppl / "elite_four" / "drake.png",
+        "wallace": ppl / "wallace.png",
         "aqua_grunt": ppl / "team_aqua" / "aqua_member_m.png",
+        "magma_grunt": ppl / "team_magma" / "magma_member_m.png",
+        "magma_admin": ppl / "team_magma" / "magma_member_m.png",
+        "maxie": ppl / "team_magma" / "maxie.png",
         "youngster": ppl / "youngster.png",
         "bug_catcher": ppl / "bug_catcher.png",
         "lass": ppl / "lass.png",
@@ -424,7 +488,24 @@ def extract_overworld_sprites() -> None:
         "gentleman": ppl / "gentleman.png",
         "sailor": ppl / "sailor.png",
         "twin": ppl / "twin.png",
+        "swimmer": ppl / "swimmer_m.png",
+        "swimmer_f": ppl / "swimmer_f.png",
+        "tuber": ppl / "tuber_m.png",
+        "cooltrainer": ppl / "man_3.png",
+        "camper": ppl / "camper.png",
+        "picnicker": ppl / "picnicker.png",
+        "ninja_boy": ppl / "ninja_boy.png",
+        "psychic": ppl / "psychic_m.png",
+        "hex_maniac": ppl / "hex_maniac.png",
+        "black_belt": ppl / "black_belt.png",
+        "beauty": ppl / "beauty.png",
+        "aroma_lady": ppl / "woman_2.png",
+        "bird_keeper": ppl / "boy_2.png",
+        "collector": ppl / "maniac.png",
+        "lady": ppl / "woman_1.png",
+        "hot_springs_old_woman": ppl / "hot_springs_old_woman.png",
         "rayquaza": poke_ow / "rayquaza.png",
+        "kecleon": poke_ow / "kecleon.png",
         "item_ball": misc / "item_ball.png",
         "cut_tree": misc / "cuttable_tree.png",
         "rock_smash": misc / "breakable_rock.png",
@@ -676,6 +757,53 @@ def extract_tilesets_and_buildings() -> None:
     cave_bank.render_metatile(553).save(out_dir / "cave_wall.png")
     gym_bank.render_metatile(513).save(out_dir / "gym_floor.png")
     gym_bank.render_metatile(545).save(out_dir / "gym_wall.png")
+
+    # Authentic late-Hoenn secondary tilesets & multi-tile buildings
+    lav_bank = MetatileBank(gen, ts_root / "secondary" / "lavaridge")
+    fal_bank = MetatileBank(gen, ts_root / "secondary" / "fallarbor")
+    for_bank = MetatileBank(gen, ts_root / "secondary" / "fortree")
+    mos_bank = MetatileBank(gen, ts_root / "secondary" / "mossdeep")
+    soo_bank = MetatileBank(gen, ts_root / "secondary" / "sootopolis")
+    ship_bank = MetatileBank(gen, ts_root / "secondary" / "facility")
+    evg_bank = MetatileBank(gen, ts_root / "secondary" / "ever_grande")
+    e4_bank = MetatileBank(bld, ts_root / "secondary" / "elite_four")
+    s_gym_bank = MetatileBank(bld, ts_root / "secondary" / "sootopolis_gym")
+
+    lav_bank.render_region("LavaridgeTown", 20, 20, 2, 11, 5, 4).save(out_dir / "gym_facade.png")
+    lav_bank.render_region("LavaridgeTown", 20, 20, 11, 12, 4, 4).save(out_dir / "house_lavaridge.png")
+    lav_bank.render_region("LavaridgeTown", 20, 20, 3, 7, 1, 1).save(out_dir / "lavaridge_sand.png")
+    lav_bank.render_region("LavaridgeTown", 20, 20, 3, 3, 1, 1).save(out_dir / "hot_spring_water.png")
+
+    fal_bank.render_region("Route113", 80, 20, 16, 7, 1, 1).save(out_dir / "ash_grass.png")
+    fal_bank.render_region("Route113", 80, 20, 4, 8, 1, 1).save(out_dir / "ash_tall_grass.png")
+    fal_bank.render_region("Route113", 80, 20, 16, 10, 1, 1).save(out_dir / "ash_path.png")
+
+    for_bank.render_region("FortreeCity", 40, 20, 8, 1, 5, 4).save(out_dir / "treehouse.png")
+    for_bank.render_region("FortreeCity", 40, 20, 14, 4, 1, 1).save(out_dir / "fortree_bridge.png")
+    for_bank.render_region("FortreeCity", 40, 20, 2, 10, 1, 1).save(out_dir / "fortree_grass.png")
+    for_bank.render_region("FortreeCity", 40, 20, 10, 10, 1, 1).save(out_dir / "fortree_path.png")
+
+    mos_bank.render_region("MossdeepCity", 80, 40, 35, 20, 5, 5).save(out_dir / "house_mossdeep.png")
+    mos_bank.render_region("MossdeepCity", 80, 40, 32, 27, 1, 1).save(out_dir / "mossdeep_stair.png")
+
+    soo_bank.render_region("SootopolisCity", 60, 60, 22, 15, 1, 1).save(out_dir / "sootopolis_ground.png")
+    soo_bank.render_region("SootopolisCity", 60, 60, 27, 20, 1, 1).save(out_dir / "sootopolis_path.png")
+    soo_bank.render_region("SootopolisCity", 60, 60, 18, 13, 1, 1).save(out_dir / "sootopolis_wall.png")
+    soo_bank.render_region("SootopolisCity", 60, 60, 27, 26, 1, 1).save(out_dir / "sootopolis_water.png")
+
+    s_gym_bank.render_region("SootopolisCity_Gym_1F", 17, 26, 8, 15, 1, 1).save(out_dir / "sootopolis_gym_ice.png")
+    s_gym_bank.render_region("SootopolisCity_Gym_1F", 17, 26, 7, 22, 1, 1).save(out_dir / "sootopolis_gym_floor.png")
+    s_gym_bank.render_region("SootopolisCity_Gym_1F", 17, 26, 1, 16, 1, 1).save(out_dir / "sootopolis_gym_wall.png")
+
+    ship_bank.render_region("AbandonedShip_Deck", 23, 21, 1, 1, 1, 1).save(out_dir / "ship_deck.png")
+    ship_bank.render_region("AbandonedShip_Deck", 23, 21, 5, 13, 1, 1).save(out_dir / "ship_wall.png")
+    ship_bank.render_region("AbandonedShip_Deck", 23, 21, 10, 8, 1, 1).save(out_dir / "ship_stairs.png")
+
+    e4_bank.render_region("EverGrandeCity_SidneysRoom", 13, 14, 2, 6, 1, 1).save(out_dir / "e4_floor.png")
+    e4_bank.render_region("EverGrandeCity_SidneysRoom", 13, 14, 6, 12, 1, 1).save(out_dir / "e4_carpet.png")
+    e4_bank.render_region("EverGrandeCity_SidneysRoom", 13, 14, 0, 1, 1, 1).save(out_dir / "e4_wall.png")
+
+    evg_bank.render_region("EverGrandeCity", 40, 80, 18, 60, 1, 1).save(out_dir / "waterfall.png")
 
 
 def extract_font_ts() -> None:

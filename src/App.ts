@@ -23,6 +23,7 @@ import {
   PixelCanvasRenderer,
   PokemonSpriteRenderer,
 } from './render';
+import { resolveTrainerBattleBgKey } from './render/battleRenderer';
 import { preloadEmeraldAssets } from './render/emeraldAssets';
 import {
   type AudioController,
@@ -799,6 +800,12 @@ export class PokemonEmeraldApp {
       },
     };
 
+    const battleBgKey = resolveTrainerBattleBgKey(
+      trainer.trainerId,
+      trainer.isBoss,
+      map.battleBgKey,
+    );
+
     this.launchBattleConfig(
       {
         type: trainer.isDoubleBattle ? 'double' : 'trainer',
@@ -815,7 +822,7 @@ export class PokemonEmeraldApp {
         },
         canRun: false,
         canCatch: false,
-        bgKey: map.battleBgKey,
+        bgKey: battleBgKey,
         bgmKey:
           trainer.bgmKey ??
           (trainer.isBoss ? 'gym_leader_battle' : 'trainer_battle'),

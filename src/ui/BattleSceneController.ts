@@ -1456,6 +1456,9 @@ export class BattleSceneController implements GameScene<'battle'> {
     if (!this.battleState) return;
     if (this.battleState.config.type === 'double') {
       const controlSlot = this.getActiveControlSlot();
+      const dblEnemyBoxImg = canDrawEmeraldImage(ctx)
+        ? getEmeraldAsset('battle_ui/healthbox_doubles_opponent.png')
+        : null;
       for (let slot = 0; slot < 2; slot++) {
         const vis = this.enemyVisuals[slot];
         const mon =
@@ -1464,19 +1467,37 @@ export class BattleSceneController implements GameScene<'battle'> {
             : undefined;
         if (!mon) continue;
         const hy = 3 + slot * 26;
-        drawWindow(ctx, 6, hy, 104, 24, { style: 'hud' });
-        const lvText = `Lv${vis.level}`;
-        const rawName = getPokemonDisplayName(mon, this.context.data);
-        const name = fitHudPokemonName(rawName, lvText, mon.gender, 12, 104);
-        drawPixelText(ctx, name, 12, hy + 4, { color: EMERALD_PALETTE.textDark });
-        drawPixelText(ctx, lvText, 104, hy + 4, {
-          color: EMERALD_PALETTE.textDark,
-          align: 'right',
-        });
-        if (vis.status !== 'none') {
-          drawStatusBadge(ctx, vis.status, 12, hy + 13);
+        if (dblEnemyBoxImg) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(dblEnemyBoxImg, 6, hy - 1);
+          const lvText = `Lv${vis.level}`;
+          const rawName = getPokemonDisplayName(mon, this.context.data);
+          const name = fitHudPokemonName(rawName, lvText, mon.gender, 11, 97);
+          drawPixelText(ctx, name, 11, hy + 4, { color: EMERALD_PALETTE.textDark });
+          drawGenderSymbol(ctx, mon.gender, 11 + measurePixelText(name) + 1, hy + 4);
+          drawPixelText(ctx, lvText, 97, hy + 4, {
+            color: EMERALD_PALETTE.textDark,
+            align: 'right',
+          });
+          if (vis.status !== 'none') {
+            drawStatusBadge(ctx, vis.status, 11, hy + 13);
+          }
+          drawHpBar(ctx, 35, hy + 14, 48, vis.displayedHp, vis.maxHp, true);
+        } else {
+          drawWindow(ctx, 6, hy, 104, 24, { style: 'hud' });
+          const lvText = `Lv${vis.level}`;
+          const rawName = getPokemonDisplayName(mon, this.context.data);
+          const name = fitHudPokemonName(rawName, lvText, mon.gender, 12, 104);
+          drawPixelText(ctx, name, 12, hy + 4, { color: EMERALD_PALETTE.textDark });
+          drawPixelText(ctx, lvText, 104, hy + 4, {
+            color: EMERALD_PALETTE.textDark,
+            align: 'right',
+          });
+          if (vis.status !== 'none') {
+            drawStatusBadge(ctx, vis.status, 12, hy + 13);
+          }
+          drawHpBar(ctx, 36, hy + 14, 54, vis.displayedHp, vis.maxHp, true);
         }
-        drawHpBar(ctx, 36, hy + 14, 54, vis.displayedHp, vis.maxHp, true);
         if (this.uiMode === 'target' && this.targetCursor === slot) {
           drawCursorArrow(ctx, 2, hy + 7);
         }

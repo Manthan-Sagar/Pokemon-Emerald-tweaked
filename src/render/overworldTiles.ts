@@ -796,9 +796,24 @@ function drawEmeraldTileImage(
     } else if (info.mapType === 'cave') {
       baseKey = 'tilesets/cave_floor.png';
     } else if (info.mapType === 'gym') {
-      baseKey = 'tilesets/gym_floor.png';
+      baseKey = info.mapId.includes('sootopolis')
+        ? 'tilesets/sootopolis_gym_floor.png'
+        : 'tilesets/gym_floor.png';
+    } else if (info.mapId === 'fortree_city') {
+      baseKey = 'tilesets/fortree_grass.png';
+    } else if (info.mapId === 'route_113' || info.mapId.startsWith('fallarbor')) {
+      baseKey = 'tilesets/ash_grass.png';
+    } else if (info.mapId === 'sootopolis_city') {
+      baseKey = 'tilesets/sootopolis_ground.png';
+    } else if (
+      info.mapId.startsWith('elite_four') ||
+      info.mapId.startsWith('champion_') ||
+      info.mapId === 'pokemon_league_lobby' ||
+      info.mapId === 'hall_of_fame'
+    ) {
+      baseKey = 'tilesets/e4_floor.png';
     }
-    const baseImg = getEmeraldAsset(baseKey);
+    const baseImg = getEmeraldAsset(baseKey) ?? getEmeraldAsset('tilesets/grass.png');
     if (!baseImg) return false;
     ctx.drawImage(baseImg, px, py);
     return true;
@@ -809,15 +824,29 @@ function drawEmeraldTileImage(
       return info.isOverlay ? true : drawBaseGround();
     case 'path': {
       const pKey =
-        info.mapType === 'indoor' ? 'tilesets/indoor_wood.png' : 'tilesets/path.png';
-      const img = getEmeraldAsset(pKey);
+        info.mapType === 'indoor'
+          ? 'tilesets/indoor_wood.png'
+          : info.mapId === 'fortree_city'
+            ? 'tilesets/fortree_path.png'
+            : info.mapId === 'route_113' || info.mapId.startsWith('fallarbor')
+              ? 'tilesets/ash_path.png'
+              : info.mapId === 'sootopolis_city'
+                ? 'tilesets/sootopolis_path.png'
+                : info.mapId.startsWith('elite_four') ||
+                    info.mapId.startsWith('champion_') ||
+                    info.mapId === 'pokemon_league_lobby'
+                  ? 'tilesets/e4_carpet.png'
+                  : 'tilesets/path.png';
+      const img = getEmeraldAsset(pKey) ?? getEmeraldAsset('tilesets/path.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
     }
     case 'tall_grass': {
       if (!info.isOverlay) drawBaseGround();
-      const img = getEmeraldAsset('tilesets/tall_grass.png');
+      const gKey =
+        info.mapId === 'route_113' ? 'tilesets/ash_tall_grass.png' : 'tilesets/tall_grass.png';
+      const img = getEmeraldAsset(gKey) ?? getEmeraldAsset('tilesets/tall_grass.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
@@ -837,10 +866,29 @@ function drawEmeraldTileImage(
       return true;
     }
     case 'water': {
+      if (info.mapId === 'lavaridge_town') {
+        const hs = getEmeraldAsset('tilesets/hot_spring_water.png');
+        if (hs) {
+          ctx.drawImage(hs, px, py);
+          return true;
+        }
+      } else if (info.mapId === 'sootopolis_city') {
+        const sw = getEmeraldAsset('tilesets/sootopolis_water.png');
+        if (sw) {
+          ctx.drawImage(sw, px, py);
+          return true;
+        }
+      }
       const strip = getEmeraldAsset('tilesets/water_frames.png');
       if (!strip) return false;
       const frame = Math.floor(info.timeMs / 240) % 8;
       ctx.drawImage(strip, frame * 16, 0, 16, 16, px, py, 16, 16);
+      return true;
+    }
+    case 'waterfall': {
+      const img = getEmeraldAsset('tilesets/waterfall.png');
+      if (!img) return false;
+      ctx.drawImage(img, px, py);
       return true;
     }
     case 'deep_water': {
@@ -853,13 +901,21 @@ function drawEmeraldTileImage(
       return true;
     }
     case 'sand': {
-      const img = getEmeraldAsset('tilesets/sand.png');
+      const sKey =
+        info.mapId === 'lavaridge_town' ? 'tilesets/lavaridge_sand.png' : 'tilesets/sand.png';
+      const img = getEmeraldAsset(sKey) ?? getEmeraldAsset('tilesets/sand.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
     }
     case 'bridge': {
-      const img = getEmeraldAsset('tilesets/bridge.png');
+      const bKey =
+        info.mapId === 'fortree_city'
+          ? 'tilesets/fortree_bridge.png'
+          : info.mapId === 'route_108'
+            ? 'tilesets/ship_deck.png'
+            : 'tilesets/bridge.png';
+      const img = getEmeraldAsset(bKey) ?? getEmeraldAsset('tilesets/bridge.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
@@ -945,6 +1001,35 @@ function drawEmeraldTileImage(
       return true;
     }
     case 'wall': {
+      if (info.mapId === 'route_108') {
+        const img = getEmeraldAsset('tilesets/ship_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      } else if (info.mapId === 'sootopolis_city') {
+        const img = getEmeraldAsset('tilesets/sootopolis_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      } else if (info.mapId === 'sootopolis_gym') {
+        const img = getEmeraldAsset('tilesets/sootopolis_gym_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      } else if (
+        info.mapId.startsWith('elite_four') ||
+        info.mapId.startsWith('champion_') ||
+        info.mapId === 'pokemon_league_lobby'
+      ) {
+        const img = getEmeraldAsset('tilesets/e4_wall.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      }
       if (info.mapType === 'cave') {
         const img = getEmeraldAsset('tilesets/cave_wall.png');
         if (img) {
@@ -994,27 +1079,52 @@ function drawEmeraldTileImage(
       return true;
     }
     case 'cave_wall': {
-      const img = getEmeraldAsset('tilesets/cave_wall.png');
+      const wKey =
+        info.mapId === 'sootopolis_city' ? 'tilesets/sootopolis_wall.png' : 'tilesets/cave_wall.png';
+      const img = getEmeraldAsset(wKey) ?? getEmeraldAsset('tilesets/cave_wall.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
     }
     case 'gym_floor': {
-      const key = info.mapId.includes('center')
-        ? 'tilesets/indoor_clinic.png'
-        : info.mapId.includes('mart') || info.mapId.includes('shop')
-          ? 'tilesets/indoor_clinic.png'
-          : 'tilesets/gym_floor.png';
-      const img = getEmeraldAsset(key);
+      const key =
+        info.mapId === 'route_108'
+          ? 'tilesets/ship_deck.png'
+          : info.mapId === 'sootopolis_gym'
+            ? 'tilesets/sootopolis_gym_floor.png'
+            : info.mapId.startsWith('elite_four') || info.mapId.startsWith('champion_')
+              ? 'tilesets/e4_floor.png'
+              : info.mapId.includes('center') || info.mapId.includes('mart') || info.mapId.includes('shop')
+                ? 'tilesets/indoor_clinic.png'
+                : 'tilesets/gym_floor.png';
+      const img = getEmeraldAsset(key) ?? getEmeraldAsset('tilesets/gym_floor.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
     }
     case 'gym_wall': {
-      const img = getEmeraldAsset('tilesets/gym_wall.png');
+      const key =
+        info.mapId === 'route_108'
+          ? 'tilesets/ship_wall.png'
+          : info.mapId === 'sootopolis_gym'
+            ? 'tilesets/sootopolis_gym_wall.png'
+            : info.mapId.startsWith('elite_four') || info.mapId.startsWith('champion_')
+              ? 'tilesets/e4_wall.png'
+              : 'tilesets/gym_wall.png';
+      const img = getEmeraldAsset(key) ?? getEmeraldAsset('tilesets/gym_wall.png');
       if (!img) return false;
       ctx.drawImage(img, px, py);
       return true;
+    }
+    case 'puddle': {
+      if (info.mapId === 'sootopolis_gym') {
+        const img = getEmeraldAsset('tilesets/sootopolis_gym_ice.png');
+        if (img) {
+          ctx.drawImage(img, px, py);
+          return true;
+        }
+      }
+      return false;
     }
     case 'rug_exit': {
       drawBaseGround();

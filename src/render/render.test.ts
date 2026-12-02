@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MapData, PokemonType, SpeciesData, SpeciesVisualHint, TileType } from '../types';
 import { LATE_HOENN_SPECIES } from '../data/lateHoennSpecies';
+import { resolveTrainerBattleBgKey } from './battleRenderer';
+import { hasExtractedPokemonEmeraldSprite } from './emeraldAssets';
 import { ALL_MAPS } from '../world';
 import {
   ALL_TILE_TYPES,
@@ -659,5 +661,16 @@ describe('BattleSceneRenderer', () => {
     });
     expect(ops.some((o) => o.x === 156 && o.y === 63 && o.w === 28)).toBe(true);
     expect(ops.some((o) => o.x === 48 && o.y === 107 && o.w === 40)).toBe(true);
+  });
+
+  it('registers extracted Emerald sprites for all late-Hoenn species and maps League/leader stadium arenas', () => {
+    for (const sid of ['spinda', 'numel', 'camerupt', 'torkoal', 'wynaut', 'castform', 'claydol', 'xatu', 'luvdisc', 'wailord', 'milotic', 'salamence']) {
+      expect(hasExtractedPokemonEmeraldSprite(sid), `missing extracted PNG registration for ${sid}`).toBe(true);
+    }
+    expect(resolveTrainerBattleBgKey('champion_wallace', true, 'indoor')).toBe('stadium_wallace');
+    expect(resolveTrainerBattleBgKey('elite_four_sidney', true, 'indoor')).toBe('stadium_sidney');
+    expect(resolveTrainerBattleBgKey('magma_admin_tabitha', false, 'cave')).toBe('stadium_magma');
+    expect(resolveTrainerBattleBgKey('leader_winona', true, 'gym')).toBe('gym_leader');
+    expect(resolveTrainerBattleBgKey('r102_youngster_calvin', false, 'grass')).toBe('grass');
   });
 });

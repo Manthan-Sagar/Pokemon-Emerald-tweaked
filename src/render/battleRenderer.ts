@@ -13,11 +13,22 @@ import { PokemonSpriteRenderer, type PokeballFrame } from './pokemonSprites';
 export type BattleBackgroundKind =
   | 'grass'
   | 'tall_grass'
+  | 'long_grass'
   | 'sand'
   | 'water'
+  | 'underwater'
   | 'cave'
+  | 'rock'
   | 'gym'
+  | 'gym_leader'
   | 'indoor'
+  | 'stadium_sidney'
+  | 'stadium_phoebe'
+  | 'stadium_glacia'
+  | 'stadium_drake'
+  | 'stadium_wallace'
+  | 'stadium_magma'
+  | 'stadium_aqua'
   | 'sky_pillar';
 
 export type AttackEffectKind =
@@ -178,6 +189,127 @@ const BATTLE_BG_PALETTES: Record<BattleBackgroundKind, BgPalette> = {
     baseInner: '#5c786c',
     baseHighlight: '#98c4b0',
   },
+  long_grass: {
+    skyTop: '#286048',
+    skyMid: '#4c9058',
+    skyHorizon: '#88c070',
+    ridge: '#1c5028',
+    ground: '#489838',
+    groundStripe: '#38802c',
+    baseOuter: '#205824',
+    baseInner: '#3c8834',
+    baseHighlight: '#68b44c',
+  },
+  underwater: {
+    skyTop: '#103060',
+    skyMid: '#184c88',
+    skyHorizon: '#286cb0',
+    ridge: '#143c70',
+    ground: '#1c5898',
+    groundStripe: '#14447c',
+    baseOuter: '#103464',
+    baseInner: '#2464a4',
+    baseHighlight: '#4c98d8',
+  },
+  rock: {
+    skyTop: '#382c24',
+    skyMid: '#584434',
+    skyHorizon: '#78604c',
+    ridge: '#443428',
+    ground: '#988060',
+    groundStripe: '#846c4c',
+    baseOuter: '#504030',
+    baseInner: '#806848',
+    baseHighlight: '#b49870',
+  },
+  gym_leader: {
+    skyTop: '#1c3040',
+    skyMid: '#2c485c',
+    skyHorizon: '#446878',
+    ridge: '#284450',
+    ground: '#c0d0dc',
+    groundStripe: '#aebec8',
+    baseOuter: '#486070',
+    baseInner: '#8098a8',
+    baseHighlight: '#dce8f0',
+  },
+  stadium_sidney: {
+    skyTop: '#183838',
+    skyMid: '#285858',
+    skyHorizon: '#70b8b0',
+    ridge: '#1c4444',
+    ground: '#b8e0d8',
+    groundStripe: '#a0d0c8',
+    baseOuter: '#988058',
+    baseInner: '#d8c088',
+    baseHighlight: '#f4e0b0',
+  },
+  stadium_phoebe: {
+    skyTop: '#301c40',
+    skyMid: '#502c64',
+    skyHorizon: '#9868b0',
+    ridge: '#3c2050',
+    ground: '#d8c0e8',
+    groundStripe: '#c4a8d8',
+    baseOuter: '#684080',
+    baseInner: '#9870b8',
+    baseHighlight: '#d0b0e8',
+  },
+  stadium_glacia: {
+    skyTop: '#204870',
+    skyMid: '#3874a8',
+    skyHorizon: '#90c8f0',
+    ridge: '#2c5c8c',
+    ground: '#d8f0fc',
+    groundStripe: '#bce0f8',
+    baseOuter: '#4888b8',
+    baseInner: '#88c8f0',
+    baseHighlight: '#d8f4ff',
+  },
+  stadium_drake: {
+    skyTop: '#482818',
+    skyMid: '#704024',
+    skyHorizon: '#c88048',
+    ridge: '#58301c',
+    ground: '#e8c498',
+    groundStripe: '#d4ac7c',
+    baseOuter: '#844820',
+    baseInner: '#c07840',
+    baseHighlight: '#f0b878',
+  },
+  stadium_wallace: {
+    skyTop: '#185080',
+    skyMid: '#2c7cb8',
+    skyHorizon: '#98d8f8',
+    ridge: '#20689c',
+    ground: '#d8f0f8',
+    groundStripe: '#c0e4f4',
+    baseOuter: '#288078',
+    baseInner: '#58b4ac',
+    baseHighlight: '#a8f0e4',
+  },
+  stadium_magma: {
+    skyTop: '#481818',
+    skyMid: '#782820',
+    skyHorizon: '#d06038',
+    ridge: '#582018',
+    ground: '#e0b090',
+    groundStripe: '#cc9878',
+    baseOuter: '#882820',
+    baseInner: '#c04838',
+    baseHighlight: '#f08868',
+  },
+  stadium_aqua: {
+    skyTop: '#182858',
+    skyMid: '#284888',
+    skyHorizon: '#6898d8',
+    ridge: '#20386c',
+    ground: '#c0d8f0',
+    groundStripe: '#a8c4e4',
+    baseOuter: '#284c88',
+    baseInner: '#4878c0',
+    baseHighlight: '#90b8f0',
+  },
 };
 
 /** Maps arbitrary map battleBgKey strings to canonical Emerald battle backgrounds. */
@@ -186,6 +318,14 @@ export function resolveBattleBackgroundKind(bgKey: string): BattleBackgroundKind
   if (key in BATTLE_BG_PALETTES) {
     return key as BattleBackgroundKind;
   }
+  if (key.includes('sidney')) return 'stadium_sidney';
+  if (key.includes('phoebe')) return 'stadium_phoebe';
+  if (key.includes('glacia')) return 'stadium_glacia';
+  if (key.includes('drake')) return 'stadium_drake';
+  if (key.includes('wallace')) return 'stadium_wallace';
+  if (key.includes('magma')) return 'stadium_magma';
+  if (key.includes('aqua')) return 'stadium_aqua';
+  if (key.includes('leader')) return 'gym_leader';
   if (key.includes('tall') || key.includes('woods') || key.includes('forest')) {
     return 'tall_grass';
   }
@@ -208,6 +348,30 @@ export function resolveBattleBackgroundKind(bgKey: string): BattleBackgroundKind
     return 'sky_pillar';
   }
   return 'grass';
+}
+
+/** Chooses the authentic Emerald stadium/leader battle arena for a trainer battle. */
+export function resolveTrainerBattleBgKey(
+  trainerId: string,
+  isBoss: boolean | undefined,
+  fallbackBgKey: string,
+): string {
+  const tid = trainerId.trim().toLowerCase();
+  if (tid.includes('sidney')) return 'stadium_sidney';
+  if (tid.includes('phoebe')) return 'stadium_phoebe';
+  if (tid.includes('glacia')) return 'stadium_glacia';
+  if (tid.includes('drake')) return 'stadium_drake';
+  if (tid.includes('wallace')) return 'stadium_wallace';
+  if (tid.includes('magma') || tid.includes('tabitha') || tid.includes('maxie')) {
+    return 'stadium_magma';
+  }
+  if (tid.includes('aqua') || tid.includes('archie') || tid.includes('shelly')) {
+    return 'stadium_aqua';
+  }
+  if (isBoss && fallbackBgKey === 'gym') {
+    return 'gym_leader';
+  }
+  return fallbackBgKey;
 }
 
 /** Maps a Gen 3 Pokémon move type into a crisp battle particle animation category. */

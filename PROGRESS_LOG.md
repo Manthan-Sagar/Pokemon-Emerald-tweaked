@@ -14,11 +14,11 @@
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `0c04f17` + Wave 12 hardening (`C17–C24`) |
-| Working tree | Clean after Wave 12 hardening commit |
+| Base commit | `53c08d9` + Wave 13 `pret/pokeemerald` Authenticity Overhaul |
+| Working tree | Clean after Wave 13 commit |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **103 / 103 passing** across 9 Vitest suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 264 kB / `audio` 184 kB / `data` 179 kB / `ui` 151 kB) |
+| Tests | **104 / 104 passing** across 9 Vitest suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 264 kB / `audio` 238 kB / `data` 179 kB / `ui` 151 kB) |
 | Gameplay coverage | Complete Hoenn Emerald arc (C01–C24): Littleroot → Routes 101–124 → Gyms 1–8 (Roxanne, Brawly, Wattson, Flannery, Norman, Winona, Tate & Liza 2v2 Doubles, Juan) → Sky Pillar → Victory Road → Elite Four (Sidney, Phoebe, Glacia, Drake) → Champion Wallace → Hall of Fame + post-game return |
 | Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 complete** |
 
@@ -239,14 +239,20 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 103/103 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** C01–C24 full campaign + hardening verified end-to-end.
 
+### Wave 13 — Full `pret/pokeemerald` GBA Sprite, Tileset, Stadium & MIDI Overhaul (2026-12-02)
+- **Changed:** `scripts/extract_emerald_assets.py`, `scripts/extract_emerald_midi.py`, `public/assets/emerald/` (all 140 Pokémon sprites × 5 variants, 50 trainers, 67 overworld sheets, 19 battle backgrounds, double opponent healthbox, 28 regional tileset/building PNGs), `src/render/emeraldAssets.ts`, `src/render/pokemonSprites.ts`, `src/render/overworldRenderer.ts`, `src/render/overworldTiles.ts`, `src/render/battleRenderer.ts`, `src/ui/BattleSceneController.ts`, `src/App.ts`, `src/app/scriptRunner.ts`, `src/audio/emeraldMidiTracks.ts`, `src/render/render.test.ts`.
+- **Why:** Replaced remaining mid/late-game procedural fallbacks (Spinda, Numel, Claydol, Xatu, Wailord, Luvdisc, Gym Leaders, Elite Four, Champion Wallace, Fortree treehouses, Route 108 S.S. Cactus, Lavaridge hot springs, Route 113 ash, Sootopolis crater/ice, League/Champion stadiums, double battle enemy healthboxes, and all 11 mid/late-Hoenn BGM tracks) with authentic assets extracted straight from `pret/pokeemerald`.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 104/104 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 39 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** Full Hoenn Emerald experience (`C01`–`C24`) now renders with authentic `pret/pokeemerald` assets and MIDI music end-to-end.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
 > **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C24 are all complete!
 
-1. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `spinda`, `flannery`, `norman`, `swimmer`, `tuber`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
-2. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
+1. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
+2. **Optional branch merge** — merge `deepseek-approach` into `main` when ready to ship from `main`.
 
 ---
 

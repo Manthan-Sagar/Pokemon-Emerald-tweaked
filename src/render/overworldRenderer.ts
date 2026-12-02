@@ -1329,6 +1329,52 @@ function drawModularEmeraldBuilding(
     return true;
   }
 
+  if (cl.kind === 'gym' && cl.isRect && cl.bw >= 4 && cl.bh >= 3) {
+    const gymImg = getEmeraldAsset('tilesets/gym_facade.png');
+    if (gymImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        gymImg,
+        0,
+        0,
+        gymImg.width,
+        gymImg.height,
+        cl.bx * TILE_SIZE - camX,
+        cl.by * TILE_SIZE - camY,
+        cl.bw * TILE_SIZE,
+        cl.bh * TILE_SIZE,
+      );
+      return true;
+    }
+  }
+
+  if ((cl.kind === 'house_red' || cl.kind === 'house_blue') && cl.isRect && cl.bw >= 3 && cl.bh >= 3) {
+    const regionalAsset =
+      map.id === 'fortree_city'
+        ? 'tilesets/treehouse.png'
+        : map.id === 'lavaridge_town'
+          ? 'tilesets/house_lavaridge.png'
+          : map.id === 'mossdeep_city'
+            ? 'tilesets/house_mossdeep.png'
+            : null;
+    const regImg = regionalAsset ? getEmeraldAsset(regionalAsset) : null;
+    if (regImg) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        regImg,
+        0,
+        0,
+        regImg.width,
+        regImg.height,
+        cl.bx * TILE_SIZE - camX,
+        cl.by * TILE_SIZE - camY,
+        cl.bw * TILE_SIZE,
+        cl.bh * TILE_SIZE,
+      );
+      return true;
+    }
+  }
+
   const roofKey =
     cl.kind === 'house_blue' || cl.kind === 'mart'
       ? 'tilesets/roof_blue.png'
@@ -1536,15 +1582,30 @@ function resolveOverworldSpriteAsset(
     nurse: 'overworld/nurse.png',
     mart: 'overworld/mart.png',
     aide: 'overworld/aide.png',
+    scientist: 'overworld/scientist.png',
     rival: 'overworld/rival.png',
     rival_girl: 'overworld/rival_girl.png',
     rival_boy: 'overworld/rival_boy.png',
     wally: 'overworld/wally.png',
     steven: 'overworld/steven.png',
+    briney: 'overworld/briney.png',
     roxanne: 'overworld/roxanne.png',
     brawly: 'overworld/brawly.png',
     wattson: 'overworld/wattson.png',
+    flannery: 'overworld/flannery.png',
+    norman: 'overworld/norman.png',
+    winona: 'overworld/winona.png',
+    tate_liza: 'overworld/tate_liza.png',
+    juan: 'overworld/juan.png',
+    sidney: 'overworld/sidney.png',
+    phoebe: 'overworld/phoebe.png',
+    glacia: 'overworld/glacia.png',
+    drake: 'overworld/drake.png',
+    wallace: 'overworld/wallace.png',
     aqua_grunt: 'overworld/aqua_grunt.png',
+    magma_grunt: 'overworld/magma_grunt.png',
+    magma_admin: 'overworld/magma_admin.png',
+    maxie: 'overworld/maxie.png',
     youngster: 'overworld/youngster.png',
     bug_catcher: 'overworld/bug_catcher.png',
     lass: 'overworld/lass.png',
@@ -1553,10 +1614,42 @@ function resolveOverworldSpriteAsset(
     gentleman: 'overworld/gentleman.png',
     sailor: 'overworld/sailor.png',
     twin: 'overworld/twin.png',
-    briney: 'overworld/sailor.png',
+    swimmer: 'overworld/swimmer.png',
+    swimmer_f: 'overworld/swimmer_f.png',
+    tuber: 'overworld/tuber.png',
+    cooltrainer: 'overworld/cooltrainer.png',
+    camper: 'overworld/camper.png',
+    picnicker: 'overworld/picnicker.png',
+    ninja_boy: 'overworld/ninja_boy.png',
+    psychic: 'overworld/psychic.png',
+    hex_maniac: 'overworld/hex_maniac.png',
+    black_belt: 'overworld/black_belt.png',
+    beauty: 'overworld/beauty.png',
+    aroma_lady: 'overworld/aroma_lady.png',
+    bird_keeper: 'overworld/bird_keeper.png',
+    collector: 'overworld/collector.png',
+    lady: 'overworld/lady.png',
+    hot_springs_old_woman: 'overworld/hot_springs_old_woman.png',
+    kecleon: 'overworld/kecleon.png',
     rayquaza: 'overworld/rayquaza.png',
   };
   if (map[k]) return map[k];
+  if (k.includes('flannery')) return 'overworld/flannery.png';
+  if (k.includes('norman')) return 'overworld/norman.png';
+  if (k.includes('winona')) return 'overworld/winona.png';
+  if (k.includes('tate') || k.includes('liza')) return 'overworld/tate_liza.png';
+  if (k.includes('juan')) return 'overworld/juan.png';
+  if (k.includes('wallace')) return 'overworld/wallace.png';
+  if (k.includes('sidney')) return 'overworld/sidney.png';
+  if (k.includes('phoebe')) return 'overworld/phoebe.png';
+  if (k.includes('glacia')) return 'overworld/glacia.png';
+  if (k.includes('drake')) return 'overworld/drake.png';
+  if (k.includes('magma_admin') || k.includes('tabitha')) return 'overworld/magma_admin.png';
+  if (k.includes('magma')) return 'overworld/magma_grunt.png';
+  if (k.includes('aqua')) return 'overworld/aqua_grunt.png';
+  if (k.includes('swimmer')) return 'overworld/swimmer.png';
+  if (k.includes('tuber')) return 'overworld/tuber.png';
+  if (k.includes('cooltrainer')) return 'overworld/cooltrainer.png';
   if (CHARACTER_APPEARANCES[k]) return null;
   return 'overworld/youngster.png';
 }

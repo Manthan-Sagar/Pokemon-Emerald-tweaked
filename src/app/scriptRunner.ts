@@ -10,6 +10,7 @@ import {
 } from '../core';
 import { EMERALD_DATA, getItem } from '../data';
 import type { OverworldEmote, OverworldTransition } from '../render';
+import { resolveTrainerBattleBgKey } from '../render/battleRenderer';
 import type {
   AudioTrackId,
   BadgeId,
@@ -429,6 +430,13 @@ export class ScriptRunner {
           }
           let battleConfig: BattleConfig;
           if (trainer) {
+            const trainerBg =
+              cfg.bgKey ??
+              resolveTrainerBattleBgKey(
+                trainer.trainerId,
+                trainer.isBoss,
+                this.host.getCurrentBattleBgKey(),
+              );
             battleConfig = {
               type: trainer.isDoubleBattle ? 'double' : 'trainer',
               enemyParty: buildTrainerParty(trainer, rng),
@@ -445,7 +453,7 @@ export class ScriptRunner {
               weather: cfg.weather,
               canRun: false,
               canCatch: false,
-              bgKey: cfg.bgKey ?? this.host.getCurrentBattleBgKey(),
+              bgKey: trainerBg,
               bgmKey:
                 cfg.bgmKey ??
                 trainer.bgmKey ??
