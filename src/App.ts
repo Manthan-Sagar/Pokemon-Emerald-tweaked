@@ -1015,10 +1015,21 @@ export class PokemonEmeraldApp {
       }
       const flyHubs: Array<{ label: string; mapId: string; x: number; y: number }> = [
         { label: 'LITTLEROOT', mapId: 'littleroot_town', x: 10, y: 10 },
-        { label: 'RUSTBORO', mapId: 'rustboro_city', x: 5, y: 18 },
+        { label: 'OLDALE', mapId: 'oldale_town', x: 5, y: 7 },
+        { label: 'PETALBURG', mapId: 'petalburg_city', x: 17, y: 7 },
+        { label: 'RUSTBORO', mapId: 'rustboro_city', x: 5, y: 17 },
+        { label: 'DEWFORD', mapId: 'dewford_town', x: 7, y: 12 },
+        { label: 'SLATEPORT', mapId: 'slateport_city', x: 6, y: 5 },
         { label: 'MAUVILLE', mapId: 'mauville_city', x: 6, y: 10 },
+        { label: 'VERDANTURF', mapId: 'verdanturf_town', x: 10, y: 5 },
+        { label: 'FALLARBOR', mapId: 'fallarbor_town', x: 6, y: 5 },
+        { label: 'LAVARIDGE', mapId: 'lavaridge_town', x: 16, y: 5 },
+        { label: 'FORTREE', mapId: 'fortree_city', x: 5, y: 7 },
         { label: 'LILYCOVE', mapId: 'lilycove_city', x: 6, y: 5 },
+        { label: 'MOSSDEEP', mapId: 'mossdeep_city', x: 6, y: 7 },
         { label: 'SOOTOPOLIS', mapId: 'sootopolis_city', x: 6, y: 8 },
+        { label: 'PACIFIDLOG', mapId: 'pacifidlog_town', x: 6, y: 5 },
+        { label: 'EVER GRANDE', mapId: 'ever_grande_city', x: 6, y: 12 },
         { label: 'BATTLE FRONTIER', mapId: 'battle_frontier', x: 12, y: 11 },
       ];
       const available = flyHubs.filter((h) => Boolean(getMapById(h.mapId)));
@@ -1042,9 +1053,26 @@ export class PokemonEmeraldApp {
     }
   }
 
+  private openChoiceDialogue(
+    lines: string[],
+    speaker: string,
+    choices: string[],
+    onChoice: (index: number, label: string) => void,
+    onCancel: () => void,
+  ): void {
+    this.mode = 'dialogue';
+    this.dialogueOverlay.open(lines, {
+      speaker,
+      textSpeed: this.saveState?.options.textSpeed ?? 'medium',
+      choices,
+      onChoice,
+      onChoiceCancel: onCancel,
+    });
+  }
+
   private handleCustomScriptAction(
     action: string,
-    _data: Record<string, string | number | boolean> | undefined,
+    data: Record<string, string | number | boolean> | undefined,
     done: () => void,
   ): void {
     const save = this.saveState;
@@ -1083,38 +1111,119 @@ export class PokemonEmeraldApp {
         return;
       }
 
-      if (save.daycarePokemon.length < 2 && save.party.length > 1) {
-        const mon = save.party.pop()!;
-        save.daycarePokemon.push(mon);
-        const name = (mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name).toUpperCase();
-        this.audio.playSfx('confirm');
+      const usablePartyCount = save.party.filter((m) => !m.isEgg).length;
+      const canDeposit = save.daycarePokemon.length < 2 && usablePartyCount > 1;
+      const canWithdraw = save.daycarePokemon.length > 0;
+      if (!canDeposit && !canWithdraw) {
         this.openOverworldDialogue(
-          [
-            `Fine, we'll raise your ${name} for a while! Walk around to help it grow.`,
-            `(Talk to the DAY-CARE MAN outside or speak to me again once ready to take it back.)`,
-          ],
+          ['Bring at least 2 POKéMON in your party if you want me to raise one!'],
           'DAY-CARE LADY',
           done,
         );
         return;
       }
 
-      if (save.daycarePokemon.length > 0) {
-        const mon = save.daycarePokemon.shift()!;
-        addPokemonToPartyOrPC(save, mon);
-        const name = (mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name).toUpperCase();
-        this.audio.playSfx('item_get');
-        this.openOverworldDialogue(
-          [`Here is your ${name}! It grew to Lv.${mon.level}!`],
-          'DAY-CARE LADY',
-          done,
-        );
-        return;
-      }
+      const topOpts: string[] = [];
+      if (canDeposit) topOpts.push('DEPOSIT');
+      if (canWithdraw) topOpts.push('WITHDRAW');
+      topOpts.push('CANCEL');
 
-      this.openOverworldDialogue(
-        ['Bring at least 2 POKéMON in your party if you want me to raise one!'],
+      const summaryLine =
+        save.daycarePokemon.length > 0
+          ? `Currently raising ${save.daycarePokemon
+              .map((m) => `${(m.nickname || EMERALD_DATA.getSpecies(m.speciesId).name).toUpperCase()} Lv.${m.level}`)
+              .join(' & ')}.`
+          : "I'm the DAY-CARE LADY. Want me to raise one of your POKéMON?";
+
+      this.openChoiceDialogue(
+        [summaryLine],
         'DAY-CARE LADY',
+        topOpts,
+        (_idx, label) => {
+          if (label === 'DEPOSIT') {
+            const eligible = save.party
+              .map((mon, pIdx) => ({ mon, pIdx }))
+              .filter((e) => !e.mon.isEgg);
+            const monChoices = [
+              ...eligible.map(
+                (e) =>
+                  `${(e.mon.nickname || EMERALD_DATA.getSpecies(e.mon.speciesId).name).toUpperCase()} Lv.${e.mon.level}`,
+              ),
+              'CANCEL',
+            ];
+            this.openChoiceDialogue(
+              ['Which POKéMON should we raise?'],
+              'DAY-CARE LADY',
+              monChoices,
+              (mIdx, mLabel) => {
+                if (mLabel === 'CANCEL' || mIdx >= eligible.length) {
+                  done();
+                  return;
+                }
+                const picked = save.party.splice(eligible[mIdx].pIdx, 1)[0];
+                save.daycarePokemon!.push(picked);
+                const pName = (
+                  picked.nickname || EMERALD_DATA.getSpecies(picked.speciesId).name
+                ).toUpperCase();
+                this.audio.playSfx('confirm');
+                this.openOverworldDialogue(
+                  [`Fine, we'll raise your ${pName} for a while! Walk around to help it grow.`],
+                  'DAY-CARE LADY',
+                  done,
+                );
+              },
+              done,
+            );
+            return;
+          }
+
+          if (label === 'WITHDRAW') {
+            const doWithdraw = (dcIdx: number): void => {
+              const mon = save.daycarePokemon!.splice(dcIdx, 1)[0];
+              if (!mon) {
+                done();
+                return;
+              }
+              addPokemonToPartyOrPC(save, mon);
+              const name = (
+                mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name
+              ).toUpperCase();
+              this.audio.playSfx('item_get');
+              this.openOverworldDialogue(
+                [`Here is your ${name}! It grew to Lv.${mon.level}!`],
+                'DAY-CARE LADY',
+                done,
+              );
+            };
+            if (save.daycarePokemon!.length === 1) {
+              doWithdraw(0);
+              return;
+            }
+            const dcChoices = [
+              ...save.daycarePokemon!.map(
+                (m) =>
+                  `${(m.nickname || EMERALD_DATA.getSpecies(m.speciesId).name).toUpperCase()} Lv.${m.level}`,
+              ),
+              'CANCEL',
+            ];
+            this.openChoiceDialogue(
+              ['Which POKéMON would you like to take back?'],
+              'DAY-CARE LADY',
+              dcChoices,
+              (dIdx, dLabel) => {
+                if (dLabel === 'CANCEL' || dIdx >= save.daycarePokemon!.length) {
+                  done();
+                  return;
+                }
+                doWithdraw(dIdx);
+              },
+              done,
+            );
+            return;
+          }
+
+          done();
+        },
         done,
       );
       return;
@@ -1122,8 +1231,14 @@ export class PokemonEmeraldApp {
 
     if (action === 'daycare_deposit') {
       save.daycarePokemon ??= [];
-      if (save.party.length > 1 && save.daycarePokemon.length < 2) {
-        const mon = save.party.pop()!;
+      const reqIdx = typeof data?.partyIndex === 'number' ? data.partyIndex : save.party.length - 1;
+      if (
+        save.party.filter((m) => !m.isEgg).length > 1 &&
+        save.daycarePokemon.length < 2 &&
+        save.party[reqIdx] &&
+        !save.party[reqIdx].isEgg
+      ) {
+        const mon = save.party.splice(reqIdx, 1)[0];
         save.daycarePokemon.push(mon);
         const name = (mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name).toUpperCase();
         this.audio.playSfx('confirm');
@@ -1140,8 +1255,9 @@ export class PokemonEmeraldApp {
 
     if (action === 'daycare_withdraw') {
       save.daycarePokemon ??= [];
-      if (save.daycarePokemon.length > 0) {
-        const mon = save.daycarePokemon.shift()!;
+      const dcIdx = typeof data?.daycareIndex === 'number' ? data.daycareIndex : 0;
+      if (save.daycarePokemon[dcIdx]) {
+        const mon = save.daycarePokemon.splice(dcIdx, 1)[0];
         addPokemonToPartyOrPC(save, mon);
         const name = (mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name).toUpperCase();
         this.audio.playSfx('item_get');
@@ -1157,23 +1273,68 @@ export class PokemonEmeraldApp {
     }
 
     if (action === 'move_deleter') {
-      const lead = save.party.find((m) => !m.isEgg);
-      if (!lead || lead.moves.length <= 1) {
+      const eligible = save.party.filter((m) => !m.isEgg && m.moves.length > 1);
+      if (eligible.length === 0) {
         this.openOverworldDialogue(
-          ['Uh, oh? Your lead POKéMON only knows one move! I cannot erase its sole move.'],
+          ['Uh, oh? Every POKéMON in your party only knows one move!'],
           'MOVE DELETER',
           done,
         );
         return;
       }
-      const monName = (lead.nickname || EMERALD_DATA.getSpecies(lead.speciesId).name).toUpperCase();
-      const forgetSlot = lead.moves[lead.moves.length - 1];
-      const moveName = (EMERALD_DATA.getMove(forgetSlot.moveId)?.name ?? forgetSlot.moveId).toUpperCase();
-      lead.moves.pop();
-      this.audio.playSfx('confirm');
-      this.openOverworldDialogue(
-        [`Done! Your ${monName} has completely forgotten ${moveName}!`],
+
+      const pickMoveForMon = (mon: PokemonInstance): void => {
+        const monName = (mon.nickname || EMERALD_DATA.getSpecies(mon.speciesId).name).toUpperCase();
+        const moveChoices = [
+          ...mon.moves.map((s) => (EMERALD_DATA.getMove(s.moveId)?.name ?? s.moveId).toUpperCase()),
+          'CANCEL',
+        ];
+        this.openChoiceDialogue(
+          [`Which move should ${monName} forget?`],
+          'MOVE DELETER',
+          moveChoices,
+          (mIdx, mLabel) => {
+            if (mLabel === 'CANCEL' || mIdx >= mon.moves.length) {
+              done();
+              return;
+            }
+            const forgotten = mon.moves.splice(mIdx, 1)[0];
+            const moveName = (
+              EMERALD_DATA.getMove(forgotten.moveId)?.name ?? forgotten.moveId
+            ).toUpperCase();
+            this.audio.playSfx('confirm');
+            this.openOverworldDialogue(
+              [`Done! Your ${monName} has completely forgotten ${moveName}!`],
+              'MOVE DELETER',
+              done,
+            );
+          },
+          done,
+        );
+      };
+
+      if (eligible.length === 1) {
+        pickMoveForMon(eligible[0]);
+        return;
+      }
+
+      const monOpts = [
+        ...eligible.map(
+          (m) => `${(m.nickname || EMERALD_DATA.getSpecies(m.speciesId).name).toUpperCase()}`,
+        ),
+        'CANCEL',
+      ];
+      this.openChoiceDialogue(
+        ['Uh, oh? I am the MOVE DELETER! Which POKéMON should forget a move?'],
         'MOVE DELETER',
+        monOpts,
+        (idx, label) => {
+          if (label === 'CANCEL' || idx >= eligible.length) {
+            done();
+            return;
+          }
+          pickMoveForMon(eligible[idx]);
+        },
         done,
       );
       return;
@@ -1219,35 +1380,123 @@ export class PokemonEmeraldApp {
 
     if (action === 'game_corner') {
       save.gameCornerCoins = save.gameCornerCoins ?? 100;
-      if (save.gameCornerCoins >= 500 && getItemCount(save, 'tm24_thunderbolt') === 0) {
-        save.gameCornerCoins -= 500;
-        addItem(save, 'tm24_thunderbolt', 1);
-        this.audio.playSfx('item_get');
-        this.openOverworldDialogue(
-          [`Exchanged 500 COINS for TM24 THUNDERBOLT! (Remaining COINS: ${save.gameCornerCoins})`],
-          'GAME CORNER',
-          done,
-        );
-        return;
-      }
-      const jackpot = this.rng.chance(0.4);
-      if (jackpot) {
-        save.gameCornerCoins += 100;
-        this.audio.playSfx('level_up');
-        this.openOverworldDialogue(
-          [`7-7-7! Jackpot! Won 100 COINS! (Total COINS: ${save.gameCornerCoins})`],
-          'SLOT MACHINE',
-          done,
-        );
-      } else {
-        save.gameCornerCoins = Math.max(0, save.gameCornerCoins - 10);
-        this.audio.playSfx('cursor');
-        this.openOverworldDialogue(
-          [`Close spin! Save up 500 COINS for TM24 THUNDERBOLT! (COINS: ${save.gameCornerCoins})`],
-          'SLOT MACHINE',
-          done,
-        );
-      }
+      this.openChoiceDialogue(
+        [`Welcome to MAUVILLE GAME CORNER! COINS: ${save.gameCornerCoins}`],
+        'GAME CORNER',
+        [
+          'PLAY SLOTS (10C)',
+          'TM24 THUNDERBOLT (500C)',
+          'TM13 ICE BEAM (500C)',
+          'TM35 FLAMETHROWER (500C)',
+          'EXIT',
+        ],
+        (idx, label) => {
+          if (label === 'EXIT' || idx === 4) {
+            done();
+            return;
+          }
+          if (idx === 0) {
+            if ((save.gameCornerCoins ?? 0) < 10) {
+              save.gameCornerCoins = 100;
+              this.audio.playSfx('item_get');
+              this.openOverworldDialogue(
+                ['Out of COINS! A kind regular spotted you 100 starter COINS!'],
+                'GAME CORNER',
+                done,
+              );
+              return;
+            }
+            const jackpot = this.rng.chance(0.42);
+            if (jackpot) {
+              save.gameCornerCoins = (save.gameCornerCoins ?? 0) + 100;
+              this.audio.playSfx('level_up');
+              this.openOverworldDialogue(
+                [`7-7-7! Jackpot! Won 100 COINS! (Total COINS: ${save.gameCornerCoins})`],
+                'SLOT MACHINE',
+                done,
+              );
+            } else {
+              save.gameCornerCoins = Math.max(0, (save.gameCornerCoins ?? 0) - 10);
+              this.audio.playSfx('cursor');
+              this.openOverworldDialogue(
+                [`Close spin! Keep playing for 500 COINS! (COINS: ${save.gameCornerCoins})`],
+                'SLOT MACHINE',
+                done,
+              );
+            }
+            return;
+          }
+          const prizes = [
+            { id: 'tm24_thunderbolt', name: 'TM24 THUNDERBOLT' },
+            { id: 'tm13_ice_beam', name: 'TM13 ICE BEAM' },
+            { id: 'tm35_flamethrower', name: 'TM35 FLAMETHROWER' },
+          ];
+          const prize = prizes[idx - 1];
+          if (!prize) {
+            done();
+            return;
+          }
+          if ((save.gameCornerCoins ?? 0) < 500) {
+            this.audio.playSfx('bump');
+            this.openOverworldDialogue(
+              [`Need 500 COINS for ${prize.name}! (COINS: ${save.gameCornerCoins})`],
+              'GAME CORNER',
+              done,
+            );
+            return;
+          }
+          save.gameCornerCoins = (save.gameCornerCoins ?? 0) - 500;
+          addItem(save, prize.id, 1);
+          this.audio.playSfx('item_get');
+          this.openOverworldDialogue(
+            [`Exchanged 500 COINS for ${prize.name}! (Remaining COINS: ${save.gameCornerCoins})`],
+            'GAME CORNER',
+            done,
+          );
+        },
+        done,
+      );
+      return;
+    }
+
+    if (action === 'frontier_bp_exchange') {
+      const bp = save.battlePoints ?? 0;
+      const catalog = [
+        { label: 'RARE CANDY (5 BP)', itemId: 'rare_candy', name: 'RARE CANDY', cost: 5 },
+        { label: 'LINKING CORD (10 BP)', itemId: 'linking_cord', name: 'LINKING CORD', cost: 10 },
+        { label: 'TM26 EARTHQUAKE (15 BP)', itemId: 'tm26_earthquake', name: 'TM26 EARTHQUAKE', cost: 15 },
+        { label: 'LEFTOVERS (20 BP)', itemId: 'leftovers', name: 'LEFTOVERS', cost: 20 },
+      ];
+      this.openChoiceDialogue(
+        [`Welcome to the FRONTIER BP EXCHANGE! Your BP: ${bp}`],
+        'BP CLERK',
+        [...catalog.map((c) => c.label), 'CANCEL'],
+        (idx, label) => {
+          if (label === 'CANCEL' || idx >= catalog.length) {
+            done();
+            return;
+          }
+          const entry = catalog[idx];
+          if ((save.battlePoints ?? 0) < entry.cost) {
+            this.audio.playSfx('bump');
+            this.openOverworldDialogue(
+              [`You need ${entry.cost} BP for ${entry.name}! Win in the BATTLE TOWER to earn BP.`],
+              'BP CLERK',
+              done,
+            );
+            return;
+          }
+          save.battlePoints = (save.battlePoints ?? 0) - entry.cost;
+          addItem(save, entry.itemId, 1);
+          this.audio.playSfx('item_get');
+          this.openOverworldDialogue(
+            [`Exchanged ${entry.cost} BP for ${entry.name}! (Remaining BP: ${save.battlePoints})`],
+            'BP CLERK',
+            done,
+          );
+        },
+        done,
+      );
       return;
     }
 

@@ -380,6 +380,15 @@ export const jaggedPass: MapData = {
       quantity: 1,
       flag: 'item_jagged_pass_great_ball',
     },
+    {
+      id: 'jagged_hidden_full_heal',
+      x: 17,
+      y: 13,
+      itemId: 'full_heal',
+      quantity: 1,
+      flag: 'hidden_jagged_full_heal',
+      hidden: true,
+    },
   ],
   signs: [
     {

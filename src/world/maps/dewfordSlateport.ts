@@ -528,6 +528,15 @@ export const graniteCaveB1f: MapData = {
       quantity: 1,
       flag: 'item_granite_b1f_great_ball',
     },
+    {
+      id: 'granite_b1f_hidden_rare_candy',
+      x: 18,
+      y: 12,
+      itemId: 'rare_candy',
+      quantity: 1,
+      flag: 'hidden_granite_b1f_rare_candy',
+      hidden: true,
+    },
   ],
   encounters: {
     encounterRate: 18,

@@ -780,6 +780,17 @@ const CHARACTER_APPEARANCES: Record<string, CharacterAppearance> = {
     pants: '#489838',
     shoes: '#387830',
   },
+  dragon_tamer: {
+    skin: '#f0c094',
+    hair: '#283868',
+    hat: '#483898',
+    hatAccent: '#f8d048',
+    shirt: '#5840a8',
+    shirtAccent: '#e85040',
+    pants: '#282848',
+    shoes: '#302040',
+    hatStyle: 'hood',
+  },
 };
 
 function resolveAppearance(spriteKey: string): CharacterAppearance {
@@ -1753,6 +1764,7 @@ function resolveOverworldSpriteAsset(
   if (k.includes('swimmer')) return 'overworld/swimmer.png';
   if (k.includes('tuber')) return 'overworld/tuber.png';
   if (k.includes('cooltrainer')) return 'overworld/cooltrainer.png';
+  if (k === 'dragon_tamer') return null;
   if (CHARACTER_APPEARANCES[k]) return null;
   return 'overworld/youngster.png';
 }

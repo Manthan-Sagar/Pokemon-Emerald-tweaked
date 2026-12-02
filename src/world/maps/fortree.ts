@@ -417,6 +417,7 @@ export const fortreeCity: MapData = {
   bgmKey: 'fortree',
   battleBgKey: 'grass',
   mapType: 'town',
+  canFly: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([

@@ -35,7 +35,7 @@ export const route120: MapData = {
     'T...GGGG..,,..~~~.,....T',
     'T...GGGG..,,..~~~.,....T',
     'T.............~~~......T',
-    'T..pppp....gggg........T',
+    'T..pppp....gggg....XD..T',
     'T..pppp....gggg........T',
     'T......................T',
     'TTTTTTTTTTTTTTTTTTTTTTTT',
@@ -76,6 +76,15 @@ export const route120: MapData = {
       targetY: 11,
       targetFacing: 'right',
       transition: 'walk',
+    },
+    {
+      x: 20,
+      y: 16,
+      targetMapId: 'ancient_tomb',
+      targetX: 6,
+      targetY: 9,
+      targetFacing: 'up',
+      transition: 'cave',
     },
   ],
   npcs: [
@@ -126,6 +135,15 @@ export const route120: MapData = {
       itemId: 'hyper_potion',
       quantity: 1,
       flag: 'item_route120_hyper_potion',
+    },
+    {
+      id: 'route120_hidden_max_revive',
+      x: 19,
+      y: 17,
+      itemId: 'max_revive',
+      quantity: 1,
+      flag: 'hidden_route120_max_revive',
+      hidden: true,
     },
   ],
   signs: [
@@ -310,6 +328,7 @@ export const mossdeepCity: MapData = {
   bgmKey: 'mossdeep',
   battleBgKey: 'grass',
   mapType: 'town',
+  canFly: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([

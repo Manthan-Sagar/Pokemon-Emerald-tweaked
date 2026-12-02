@@ -1579,5 +1579,125 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     walkDirection(app, input, 'down', 1);
     expect(save.daycarePokemon[0].exp).toBe(prevExp + 1);
     expect(save.flags.daycare_egg_ready).toBe(true);
+
+    // 10. Itemfinder finds hidden item on route_103, and Dive rejects dry land / shallow surf
+    internals.overworld.warpImmediate('route_103', 13, 10, 'down', false);
+    const findRes = internals.overworld.useItemfinder(save);
+    expect(findRes.used).toBe(true);
+    expect(findRes.message).toContain('responding');
+
+    internals.overworld.warpImmediate('littleroot_town', 10, 10, 'down', false);
+    expect(internals.overworld.useDiveFromField(save, 0)).toBe(false);
+    for (let i = 0; i < 4 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+
+    // 11. Switching Mach <-> Acro Bike stays mounted and toggles acro mode
+    save.bag.mach_bike = 1;
+    save.bag.acro_bike = 1;
+    const owCtrl = internals.overworld as unknown as {
+      toggleBike: (k?: 'mach' | 'acro') => boolean;
+      isBiking: () => boolean;
+      isAcroBiking: () => boolean;
+    };
+    if (owCtrl.isBiking()) owCtrl.toggleBike('acro'); // dismount if mounted
+    expect(owCtrl.toggleBike('mach')).toBe(true);
+    expect(owCtrl.isBiking()).toBe(true);
+    expect(owCtrl.isAcroBiking()).toBe(false);
+    expect(owCtrl.toggleBike('acro')).toBe(true);
+    expect(owCtrl.isBiking()).toBe(true);
+    expect(owCtrl.isAcroBiking()).toBe(true);
+  });
+
+  it('exercises scrollable Fly hubs, interactive Day Care/Move Deleter/BP Exchange, and Regi/flee safety', () => {
+    const canvas = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const app = createApp({
+      canvas,
+      input,
+      audio,
+      rng: createSeededRng(5150),
+      autoStart: false,
+      touchControls: false,
+    });
+    const internals = app as unknown as {
+      saveState: ReturnType<typeof createNewGameState>;
+      mode: string;
+      overworld: {
+        warpImmediate: (mapId: string, x: number, y: number, facing?: 'up' | 'down' | 'left' | 'right', banner?: boolean) => void;
+      };
+      handlePartyFieldMove: (moveId: string, partyIndex: number) => void;
+      scriptRunner: {
+        start: (actions: unknown[], onDone?: () => void) => void;
+      };
+    };
+
+    const save = createNewGameState({ rng: createSeededRng(200) });
+    const swellow = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swellow'),
+      level: 45,
+      rng: createSeededRng(201),
+      moves: ['fly', 'aerial_ace', 'quick_attack', 'wing_attack'],
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    const swampert = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 50,
+      rng: createSeededRng(202),
+      moves: ['surf', 'muddy_water', 'earthquake'],
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    save.party = [swellow, swampert];
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat', 'balance', 'feather', 'mind', 'rain'];
+    save.battlePoints = 25;
+    internals.saveState = save;
+    internals.mode = 'overworld';
+
+    // 1. Fly opens scrollable dialogue choices cleanly inside 240x160 viewport
+    internals.overworld.warpImmediate('littleroot_town', 10, 10, 'down', false);
+    internals.handlePartyFieldMove('fly', 0);
+    stepFrames(app, 6, 80);
+    app.render();
+    tapAndStep(app, input, 'down', 2, 50); // scroll down to OLDALE -> confirm!
+    tapAndStep(app, input, 'a', 4, 60);
+    stepFrames(app, 6, 80);
+    expect(save.mapId).toBe('oldale_town');
+
+    // 2. Move Deleter asks instead of blindly deleting, and removes selected move
+    internals.overworld.warpImmediate('lilycove_city', 10, 14, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60); // talk to Move Deleter
+    tapAndStep(app, input, 'a', 6, 60); // pick Swellow (slot 0)
+    tapAndStep(app, input, 'a', 6, 60); // pick move 0 ('fly')
+    for (let i = 0; i < 6 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+    expect(swellow.moves.some((m) => m.moveId === 'fly')).toBe(false);
+
+    // 3. Battle Frontier BP Exchange spends 5 BP for Rare Candy
+    internals.overworld.warpImmediate('battle_frontier', 16, 11, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60); // talk to BP clerk
+    tapAndStep(app, input, 'a', 6, 60); // select RARE CANDY (5 BP)
+    for (let i = 0; i < 6 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 4, 60);
+    }
+    expect(save.battlePoints).toBe(20);
+    expect(save.bag.rare_candy).toBe(1);
+
+    // 4. Running from stationary legendary battle must NOT mark it caught
+    internals.overworld.warpImmediate('desert_ruins', 6, 4, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60); // interact with Regirock
+    for (let i = 0; i < 8 && app.getMode() === 'dialogue'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('battle');
+    // Force battle end as 'run' via BattleScene internals or fight escape
+    tapAndStep(app, input, 'down', 2, 40);
+    tapAndStep(app, input, 'right', 2, 40);
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 20 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(save.flags.regirock_caught).not.toBe(true);
   });
 });

@@ -140,8 +140,12 @@ import {
   underwaterRoute128,
 } from './emeraldClimax';
 import {
+  ancientTomb,
   battleFrontier,
   battleTower,
+  birthIsland,
+  desertRuins,
+  islandCave,
   marineCave,
   southernIsland,
   terraCave,
@@ -290,6 +294,10 @@ export const ALL_MAPS: readonly MapData[] = [
   terraCave,
   marineCave,
   southernIsland,
+  desertRuins,
+  islandCave,
+  ancientTomb,
+  birthIsland,
 ];
 
 export const MAPS_BY_ID: Record<string, MapData> = Object.fromEntries(

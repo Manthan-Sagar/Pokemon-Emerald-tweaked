@@ -1,4 +1,4 @@
-import { addItem, advancePartyEggs, getItemCount, type Rng } from '../core';
+import { addItem, advancePartyEggs, expForLevel, getItemCount, recomputePokemonStats, type Rng } from '../core';
 import { EMERALD_DATA, getItem } from '../data';
 import {
   OverworldRenderer,
@@ -162,8 +162,13 @@ export class OverworldController {
     if ((!hasMach && !hasAcro) || map.allowBike === false) {
       return false;
     }
-    this.acroBiking = kind === 'acro' ? hasAcro : !hasMach && hasAcro;
-    this.biking = !this.biking;
+    const nextAcro = kind === 'acro' ? hasAcro : !hasMach && hasAcro;
+    if (this.biking && this.acroBiking !== nextAcro) {
+      this.acroBiking = nextAcro;
+    } else {
+      this.acroBiking = nextAcro;
+      this.biking = !this.biking;
+    }
     this.host.getAudio().playSfx('confirm');
     return true;
   }
@@ -267,13 +272,25 @@ export class OverworldController {
       this.host.openDialogue(['A POKéMON must know HM07 DIVE!']);
       return false;
     }
+    const map = this.getEffectiveMap(rawMap);
     const delta = DIR_DELTAS[save.facing];
-    const spot =
-      rawMap.diveSpots.find(
-        (d) =>
-          (Math.abs(d.x - save.x) <= 1 && Math.abs(d.y - save.y) <= 1) ||
-          (d.x === save.x + delta.dx && d.y === save.y + delta.dy),
-      ) ?? rawMap.diveSpots[0];
+    const curTile = getTileAt(map, save.x, save.y);
+    const targetTile = getTileAt(map, save.x + delta.dx, save.y + delta.dy);
+    const onDeepWater = curTile === 'deep_water' || targetTile === 'deep_water';
+    const nearbySpot = rawMap.diveSpots.find(
+      (d) =>
+        (Math.abs(d.x - save.x) <= 2 && Math.abs(d.y - save.y) <= 2) ||
+        (d.x === save.x + delta.dx && d.y === save.y + delta.dy),
+    );
+    const spot = rawMap.isUnderwater
+      ? (nearbySpot ?? rawMap.diveSpots[0])
+      : onDeepWater
+        ? (nearbySpot ?? rawMap.diveSpots[0])
+        : undefined;
+    if (!spot) {
+      this.host.openDialogue(["Can't use DIVE here! Look for dark deep ocean water."]);
+      return false;
+    }
 
     const monName = (diver.nickname || EMERALD_DATA.getSpecies(diver.speciesId).name).toUpperCase();
     this.host.getAudio().playSfx('confirm');
@@ -631,6 +648,13 @@ export class OverworldController {
       direction: dir,
       ...this.getPassabilityOptions(save),
     };
+    if (targetTile === 'bike_slope' && dir === 'up' && (!this.biking || this.acroBiking)) {
+      this.host.getAudio().playSfx('bump');
+      this.host.openDialogue([
+        'This sandy slope is too steep! You need a fast MACH BIKE to climb it.',
+      ]);
+      return;
+    }
     if (!canStepTo(map, nx, ny, save.flags, passOpts)) {
       this.host.getAudio().playSfx('bump');
       return;
@@ -668,18 +692,12 @@ export class OverworldController {
         if (dMon.level < 100) {
           dMon.exp += 1;
           const sp = EMERALD_DATA.getSpecies(dMon.speciesId);
-          // Simple linear/medium-fast threshold approximation for passive daycare steps
-          const nextExp = Math.pow(dMon.level + 1, 3);
-          if (dMon.exp >= nextExp && dMon.level < 100) {
+          while (
+            dMon.level < 100 &&
+            dMon.exp >= expForLevel(sp.growthRate, dMon.level + 1)
+          ) {
             dMon.level += 1;
-            dMon.stats.hp += 2;
-            dMon.currentHp = dMon.stats.hp;
-            dMon.stats.atk += 1;
-            dMon.stats.def += 1;
-            dMon.stats.spa += 1;
-            dMon.stats.spd += 1;
-            dMon.stats.spe += 1;
-            void sp;
+            recomputePokemonStats(dMon, sp);
           }
         }
       }
@@ -1001,9 +1019,12 @@ export class OverworldController {
       }
     }
 
-    // 8. Hidden item ball right under or ahead
+    // 8. Hidden item ball right ahead or directly underfoot
     const hiddenBall = map.itemBalls.find(
-      (b) => b.hidden && !save.flags[b.flag] && b.x === tx && b.y === ty,
+      (b) =>
+        b.hidden &&
+        !save.flags[b.flag] &&
+        ((b.x === tx && b.y === ty) || (b.x === save.x && b.y === save.y)),
     );
     if (hiddenBall) {
       save.flags[hiddenBall.flag] = true;

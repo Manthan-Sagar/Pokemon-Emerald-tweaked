@@ -231,6 +231,15 @@ export const route103: MapData = {
       quantity: 1,
       flag: 'item_r103_potion',
     },
+    {
+      id: 'r103_hidden_super_potion',
+      x: 20,
+      y: 14,
+      itemId: 'super_potion',
+      quantity: 1,
+      flag: 'hidden_r103_super_potion',
+      hidden: true,
+    },
   ],
   signs: [
     {

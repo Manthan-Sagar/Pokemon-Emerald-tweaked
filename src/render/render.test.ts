@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapData, PokemonType, SpeciesData, SpeciesVisualHint, TileType } from '../types';
 import { LATE_HOENN_SPECIES } from '../data/lateHoennSpecies';
+import { SPECIES_LIST } from '../data';
 import { resolveTrainerBattleBgKey } from './battleRenderer';
 import { hasExtractedPokemonEmeraldSprite } from './emeraldAssets';
 import { ALL_MAPS } from '../world';
@@ -663,10 +664,11 @@ describe('BattleSceneRenderer', () => {
     expect(ops.some((o) => o.x === 48 && o.y === 107 && o.w === 40)).toBe(true);
   });
 
-  it('registers extracted Emerald sprites for all late-Hoenn species and maps League/leader stadium arenas', () => {
-    for (const sid of ['spinda', 'numel', 'camerupt', 'torkoal', 'wynaut', 'castform', 'claydol', 'xatu', 'luvdisc', 'wailord', 'milotic', 'salamence']) {
-      expect(hasExtractedPokemonEmeraldSprite(sid), `missing extracted PNG registration for ${sid}`).toBe(true);
+  it('registers extracted Emerald sprites for all 202 Hoenn species and maps League/leader stadium arenas', () => {
+    for (const sp of SPECIES_LIST) {
+      expect(hasExtractedPokemonEmeraldSprite(sp.id), `missing extracted PNG registration for ${sp.id}`).toBe(true);
     }
+    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(202);
     expect(resolveTrainerBattleBgKey('champion_wallace', true, 'indoor')).toBe('stadium_wallace');
     expect(resolveTrainerBattleBgKey('elite_four_sidney', true, 'indoor')).toBe('stadium_sidney');
     expect(resolveTrainerBattleBgKey('magma_admin_tabitha', false, 'cave')).toBe('stadium_magma');

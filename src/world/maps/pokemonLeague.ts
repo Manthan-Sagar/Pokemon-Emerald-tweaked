@@ -11,6 +11,7 @@ export const everGrandeCity: MapData = {
   bgmKey: 'victory_road',
   battleBgKey: 'grass',
   mapType: 'town',
+  canFly: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([

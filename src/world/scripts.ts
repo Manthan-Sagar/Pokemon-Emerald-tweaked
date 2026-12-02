@@ -2626,21 +2626,7 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
 
   script_move_deleter: {
     id: 'script_move_deleter',
-    actions: [
-      {
-        type: 'dialogue',
-        speaker: 'MOVE DELETER',
-        lines: ['Uh, oh? I am the MOVE DELETER. I can make your lead POKéMON forget its last move!'],
-      },
-      {
-        type: 'choice',
-        prompt: 'Erase your lead POKéMON’s last move?',
-        options: [
-          { label: 'YES', actions: [{ type: 'custom', action: 'move_deleter' }] },
-          { label: 'NO', actions: [] },
-        ],
-      },
-    ],
+    actions: [{ type: 'custom', action: 'move_deleter' }],
   },
 
   script_fossil_revival: {
@@ -3049,6 +3035,123 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
         ifTrue: [
           { type: 'dialogue', lines: ['The Southern Island pedestal gleams softly.'] },
         ],
+      },
+    ],
+  },
+
+  script_frontier_bp_exchange: {
+    id: 'script_frontier_bp_exchange',
+    actions: [{ type: 'custom', action: 'frontier_bp_exchange' }],
+  },
+
+  script_desert_ruins_regirock: {
+    id: 'script_desert_ruins_regirock',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'regirock_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'REGIROCK', lines: ['...Bzzt-zzt!!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'regirock',
+              wildLevel: 40,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'cave',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'regirock_caught', value: true },
+        ],
+        ifTrue: [{ type: 'dialogue', lines: ['The stone chamber is silent.'] }],
+      },
+    ],
+  },
+
+  script_island_cave_regice: {
+    id: 'script_island_cave_regice',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'regice_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'REGICE', lines: ['...Krr-krr!!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'regice',
+              wildLevel: 40,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'cave',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'regice_caught', value: true },
+        ],
+        ifTrue: [{ type: 'dialogue', lines: ['Cold air lingers inside the silent chamber.'] }],
+      },
+    ],
+  },
+
+  script_ancient_tomb_registeel: {
+    id: 'script_ancient_tomb_registeel',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'registeel_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'REGISTEEL', lines: ['...Bzzzzt!!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'registeel',
+              wildLevel: 40,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'cave',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'registeel_caught', value: true },
+        ],
+        ifTrue: [{ type: 'dialogue', lines: ['Only faint metallic echoes remain.'] }],
+      },
+    ],
+  },
+
+  script_birth_island_deoxys: {
+    id: 'script_birth_island_deoxys',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'deoxys_caught',
+        ifFalse: [
+          { type: 'play_sfx', sfx: 'cry' },
+          { type: 'dialogue', speaker: 'DEOXYS', lines: ['...Ggyyooohhh!! The DNA POKéMON!'] },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'deoxys',
+              wildLevel: 30,
+              canRun: true,
+              canCatch: true,
+              bgKey: 'sand',
+              bgmKey: 'legendary_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'deoxys_caught', value: true },
+        ],
+        ifTrue: [{ type: 'dialogue', lines: ['The eerie obsidian triangle sits motionless.'] }],
       },
     ],
   },

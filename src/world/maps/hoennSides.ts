@@ -125,6 +125,7 @@ export const verdanturfTown: MapData = {
   bgmKey: 'verdanturf',
   battleBgKey: 'grass',
   mapType: 'town',
+  canFly: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([
@@ -465,6 +466,15 @@ export const mirageTower: MapData = {
       quantity: 1,
       flag: 'item_mirage_claw_fossil',
     },
+    {
+      id: 'mirage_hidden_ultra_ball',
+      x: 2,
+      y: 11,
+      itemId: 'ultra_ball',
+      quantity: 1,
+      flag: 'hidden_mirage_ultra_ball',
+      hidden: true,
+    },
   ],
   signs: [
     {
@@ -557,6 +567,15 @@ export const abandonedShip: MapData = {
       itemId: 'tm13_ice_beam',
       quantity: 1,
       flag: 'item_abandoned_ship_ice_beam',
+    },
+    {
+      id: 'abandoned_ship_hidden_max_elixir',
+      x: 2,
+      y: 9,
+      itemId: 'max_elixir',
+      quantity: 1,
+      flag: 'hidden_abandoned_ship_max_elixir',
+      hidden: true,
     },
   ],
   encounters: {

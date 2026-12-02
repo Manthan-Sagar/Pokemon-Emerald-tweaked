@@ -249,12 +249,13 @@ export function getActiveNpcs(
   });
 }
 
-/** Filters overworld item balls to those not yet picked up. */
+/** Filters overworld visible item balls to those not hidden and not yet picked up. */
 export function getActiveItemBalls(
   map: MapData,
   flags: Readonly<Record<string, boolean>> = {},
+  includeHidden = false,
 ): MapItemBall[] {
-  return map.itemBalls.filter((ball) => !flags[ball.flag]);
+  return map.itemBalls.filter((ball) => (includeHidden || !ball.hidden) && !flags[ball.flag]);
 }
 
 /** Finds an active NPC standing at (x, y). */
@@ -267,14 +268,14 @@ export function getNpcAt(
   return getActiveNpcs(map, flags).find((npc) => npc.x === x && npc.y === y);
 }
 
-/** Finds an uncollected item ball at (x, y). */
+/** Finds an uncollected visible item ball at (x, y). */
 export function getItemBallAt(
   map: MapData,
   x: number,
   y: number,
   flags: Readonly<Record<string, boolean>> = {},
 ): MapItemBall | undefined {
-  return getActiveItemBalls(map, flags).find(
+  return getActiveItemBalls(map, flags, false).find(
     (ball) => ball.x === x && ball.y === y,
   );
 }

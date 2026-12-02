@@ -21,10 +21,13 @@ export interface ChoiceMenuConfig {
 
 /** Floating GBA Emerald multi-option selection box (YES/NO or arbitrary choices). */
 export class ChoiceMenu {
+  private static readonly MAX_VISIBLE_ROWS = 7;
+
   private context?: UiContext;
   private active = false;
   private options: string[] = [];
   private cursorIndex = 0;
+  private scrollOffset = 0;
   private config: ChoiceMenuConfig = {};
 
   constructor(context?: UiContext) {
@@ -35,12 +38,25 @@ export class ChoiceMenu {
     this.context = context;
   }
 
+  private clampScroll(): void {
+    const maxVis = ChoiceMenu.MAX_VISIBLE_ROWS;
+    if (this.cursorIndex < this.scrollOffset) {
+      this.scrollOffset = this.cursorIndex;
+    } else if (this.cursorIndex >= this.scrollOffset + maxVis) {
+      this.scrollOffset = this.cursorIndex - maxVis + 1;
+    }
+    const maxOffset = Math.max(0, this.options.length - maxVis);
+    this.scrollOffset = Math.max(0, Math.min(maxOffset, this.scrollOffset));
+  }
+
   open(options: string[], config: ChoiceMenuConfig = {}): void {
     this.options = options.length > 0 ? [...options] : ['OK'];
     this.cursorIndex = Math.max(
       0,
       Math.min(this.options.length - 1, config.initialIndex ?? 0),
     );
+    this.scrollOffset = 0;
+    this.clampScroll();
     this.config = config;
     this.active = true;
   }
@@ -48,6 +64,7 @@ export class ChoiceMenu {
   close(): void {
     this.active = false;
     this.options = [];
+    this.scrollOffset = 0;
   }
 
   isActive(): boolean {
@@ -68,12 +85,14 @@ export class ChoiceMenu {
     if (input.justPressed.up) {
       this.cursorIndex =
         (this.cursorIndex - 1 + this.options.length) % this.options.length;
+      this.clampScroll();
       safePlaySfx(this.context, 'cursor');
       return;
     }
 
     if (input.justPressed.down) {
       this.cursorIndex = (this.cursorIndex + 1) % this.options.length;
+      this.clampScroll();
       safePlaySfx(this.context, 'cursor');
       return;
     }
@@ -111,22 +130,32 @@ export class ChoiceMenu {
       (max, opt) => Math.max(max, measurePixelText(opt)),
       0,
     );
-    const w = this.config.width ?? Math.max(54, maxLabelWidth + 24);
+    const w = this.config.width ?? Math.max(54, maxLabelWidth + 28);
     const rowH = 13;
-    const h = this.options.length * rowH + 12;
+    const visibleCount = Math.min(ChoiceMenu.MAX_VISIBLE_ROWS, this.options.length);
+    const h = visibleCount * rowH + 12;
     const x = this.config.x ?? GBA_WIDTH - w - 6;
-    const y = this.config.y ?? 112 - h - 2;
+    const y = Math.max(4, this.config.y ?? 112 - h - 2);
 
     drawWindow(ctx, x, y, w, h, { style: 'standard' });
 
-    for (let i = 0; i < this.options.length; i++) {
+    for (let i = 0; i < visibleCount; i++) {
+      const optIdx = this.scrollOffset + i;
+      if (optIdx >= this.options.length) break;
       const rowY = y + 8 + i * rowH;
-      if (i === this.cursorIndex) {
+      if (optIdx === this.cursorIndex) {
         drawCursorArrow(ctx, x + 7, rowY);
       }
-      drawPixelText(ctx, this.options[i], x + 15, rowY, {
+      drawPixelText(ctx, this.options[optIdx], x + 15, rowY, {
         color: EMERALD_PALETTE.textDark,
       });
+    }
+
+    if (this.scrollOffset > 0) {
+      drawPixelText(ctx, '^', x + w - 12, y + 4, { color: EMERALD_PALETTE.borderMid });
+    }
+    if (this.scrollOffset + visibleCount < this.options.length) {
+      drawPixelText(ctx, 'v', x + w - 12, y + h - 11, { color: EMERALD_PALETTE.borderMid });
     }
   }
 }
@@ -348,8 +377,9 @@ export class DialogueOverlay implements GameScene<'dialogue'> {
 
     if (complete && isLastPage && this.options.choices && this.options.choices.length > 0) {
       const boxY = this.options.boxY ?? 112;
+      const visibleCount = Math.min(7, this.options.choices.length);
       this.choiceMenu.open(this.options.choices, {
-        y: boxY - (this.options.choices.length * 13 + 12) - 2,
+        y: Math.max(4, boxY - (visibleCount * 13 + 12) - 2),
         onSelect: (idx, label) => {
           const cb = this.options.onChoice;
           const doneCb = this.options.onComplete;

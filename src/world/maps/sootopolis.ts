@@ -392,6 +392,7 @@ export const sootopolisCity: MapData = {
   bgmKey: 'sootopolis',
   battleBgKey: 'water',
   mapType: 'town',
+  canFly: true,
   allowRunning: true,
   allowBike: true,
   tiles: parseTileGrid([

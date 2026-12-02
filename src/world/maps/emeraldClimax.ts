@@ -77,6 +77,15 @@ export const safariZone: MapData = {
       quantity: 1,
       flag: 'item_safari_sun_stone',
     },
+    {
+      id: 'safari_zone_hidden_max_potion',
+      x: 4,
+      y: 3,
+      itemId: 'max_potion',
+      quantity: 1,
+      flag: 'hidden_safari_max_potion',
+      hidden: true,
+    },
   ],
   signs: [
     {
@@ -457,6 +466,15 @@ export const mtPyreSummit: MapData = {
       itemId: 'tm30_shadow_ball',
       quantity: 1,
       flag: 'item_mt_pyre_shadow_ball',
+    },
+    {
+      id: 'mt_pyre_hidden_rare_candy',
+      x: 11,
+      y: 9,
+      itemId: 'rare_candy',
+      quantity: 1,
+      flag: 'hidden_mt_pyre_rare_candy',
+      hidden: true,
     },
   ],
   encounters: {
@@ -1095,6 +1113,15 @@ export const seafloorCavern: MapData = {
       itemId: 'tm26_earthquake',
       quantity: 1,
       flag: 'item_seafloor_earthquake',
+    },
+    {
+      id: 'seafloor_hidden_full_restore',
+      x: 13,
+      y: 4,
+      itemId: 'full_restore',
+      quantity: 1,
+      flag: 'hidden_seafloor_full_restore',
+      hidden: true,
     },
   ],
   encounters: {

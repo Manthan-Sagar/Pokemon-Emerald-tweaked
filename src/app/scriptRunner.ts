@@ -511,6 +511,16 @@ export class ScriptRunner {
                 return;
               }
 
+              if (!trainer && !isTutorial && (outcome === 'fled' || outcome === 'enemy_fled')) {
+                this.stack = [];
+                this.pending = null;
+                this.active = false;
+                const done = this.onCompleteCallback;
+                this.onCompleteCallback = null;
+                done?.();
+                return;
+              }
+
               if (trainer && outcome === 'player_win' && trainer.defeatDialogue.length > 0) {
                 this.pending = { kind: 'dialogue' };
                 this.host.openDialogue(trainer.defeatDialogue, {

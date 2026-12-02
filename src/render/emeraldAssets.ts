@@ -25,7 +25,7 @@ const EXTRACTED_POKEMON_SPECIES = new Set<string>([
   'minun', 'mudkip', 'muk', 'natu', 'nincada', 'ninetales', 'ninjask', 'nosepass', 'numel', 'nuzleaf',
   'oddish', 'pelipper', 'phanpy', 'pichu', 'pikachu', 'pinsir', 'plusle', 'poochyena', 'psyduck', 'raichu',
   'ralts', 'rayquaza', 'regice', 'regirock', 'registeel', 'relicanth', 'rhydon', 'rhyhorn', 'roselia', 'sableye',
-  'salamence', 'sceptile', 'seadra', 'seaking', 'sealeo', 'seedot', 'seviper', 'sharpedo', 'shedinja', 'shelgon',
+  'salamence', 'sandshrew', 'sandslash', 'sceptile', 'seadra', 'seaking', 'sealeo', 'seedot', 'seviper', 'sharpedo', 'shedinja', 'shelgon',
   'shiftry', 'shroomish', 'shuppet', 'silcoon', 'skarmory', 'skitty', 'slaking', 'slakoth', 'slugma', 'snorunt',
   'solrock', 'spheal', 'spinda', 'spoink', 'starmie', 'staryu', 'surskit', 'swablu', 'swalot', 'swampert',
   'swellow', 'taillow', 'tentacool', 'tentacruel', 'torchic', 'torkoal', 'trapinch', 'treecko', 'tropius', 'vibrava',

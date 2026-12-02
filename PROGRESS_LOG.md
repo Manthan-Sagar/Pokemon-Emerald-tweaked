@@ -14,12 +14,12 @@
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `110cd4d` + Wave 14 Full Emerald Parity Boost |
-| Working tree | Clean after Wave 14 commit |
+| Base commit | `44984de` + Wave 15 Emerald Detail Audit & Bug Fixes |
+| Working tree | Clean after Wave 15 commit |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **106 / 106 passing** across 9 Vitest suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 334 kB / `audio` 302 kB / `data` 258 kB / `ui` 152 kB) |
-| Gameplay coverage | Complete 202/202 Hoenn Pokédex, 354+ Gen 3 moves, 50 TMs + 8 HMs, 126 connected maps, all 8 real Gym puzzles, Fishing Rods / Itemfinder / Acro Bike / Fly / Flash / Dive / Waterfall / SELECT key-item shortcut, Daycare & Egg ticking, Game Corner, Move Deleter, Fossil Revival, Mt. Pyre -> Hideouts -> Seafloor Cavern -> Sootopolis Climax -> Sky Pillar -> League, and Battle Frontier / Battle Tower (Anabel + BP), Terra/Marine Caves, Southern Island |
+| Tests | **107 / 107 passing** across 9 Vitest suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 342 kB / `audio` 302 kB / `data` 258 kB / `ui` 152 kB) |
+| Gameplay coverage | Complete 202/202 Hoenn Pokédex (all 202 Emerald PNGs registered), 354+ Gen 3 moves, 50 TMs + 8 HMs, 130 connected maps (incl. Desert Ruins Regirock, Island Cave Regice, Ancient Tomb Registeel, Birth Island Deoxys, Battle Frontier + BP Exchange), hidden items + Itemfinder, scrollable HM02 Fly across all 17 hubs, Mach/Acro bike switching & `bike_slope`, strict HM07 Dive, interactive Day Care / Move Deleter / Game Corner, and legendary flee safety |
 | Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 + Full Emerald Parity complete** |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
@@ -246,11 +246,18 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Notes for next agent:** Full Hoenn Emerald experience (`C01`–`C24`) now renders with authentic `pret/pokeemerald` assets and MIDI music end-to-end.
 
 ### Wave 14 — Complete Emerald Parity Boost: 202 Hoenn Dex, 354 Moves, Real Gym Puzzles, Story Climax, Underwater Dive & Post-Game (2026-12-02)
-- **Commit(s):** Wave 14 `/boost` parity commit on `deepseek-approach`
+- **Commit(s):** `44984de` on `deepseek-approach`
 - **Changed:** `scripts/generate_hoenn_dex.py`, `scripts/extract_emerald_assets.py`, `scripts/extract_emerald_midi.py`, `src/data/{species,remainingHoennSpecies,moves,remainingGen3Moves,items}.ts`, `src/audio/{tracks,emeraldMidiTracks}.ts`, `src/render/{emeraldAssets,overworldTiles,overworldRenderer,battleRenderer,pokemonSprites,trainerAndBallSprites}.ts`, `src/engine/progression.ts`, `src/ui/{types,PartyScene,BattleSceneController}.ts`, `src/app/{adapters,overworldController,scriptRunner}.ts`, `src/App.ts`, `src/world/{trainers,scripts,worldHelpers}.ts`, `src/world/maps/{index,mapUtils,dewfordSlateport,mauvilleSkyPillar,lavaridge,oldalePetalburg,fortree,mossdeep,sootopolis,pokemonLeague,woodsRustboro,chimney,fallarbor,seaRoutes,hoennSides,emeraldClimax,postGame}.ts`, `public/assets/emerald/**`, plus tests in `data.test.ts`, `audio.test.ts`, `render.test.ts`, `world.test.ts`, `App.test.ts`, and `scripts/cdp_visual_check.mjs`.
 - **Why:** Closed every gameplay/data omission against GBA Pokémon Emerald: completed all 202 Hoenn Pokédex species (sprites, icons, cries) & 354 Gen 3 moves + all 50 TMs, added 15 additional Emerald MIDI tracks (55 total) and all-17-type battle VFX, implemented all real Gym puzzles (Dewford darkness + HM05 Flash, Mauville electric barriers/switches, Lavaridge steam holes + B1F, Petalburg 8-room Stat Doors, Fortree rotating gates, Mossdeep psychic warp pads, Sootopolis 3-tier cracked ice + B1F), wired Old/Good/Super Rods fishing + Acro Bike + Itemfinder + SELECT shortcut + HM02 Fly + HM07 Dive (`underwater_*`) + HM08 Waterfall + trade evolutions (`linking_cord`/`deep_sea_tooth`/`deep_sea_scale`), added 32 new maps (Route 117 Day Care, Verdanturf, Trick House, New Mauville, Mirage Tower, Abandoned Ship, Meteor Falls 1F/B1F, Safari Zone, Lilycove Dept Store/Move Deleter/Rival #4, Mt. Pyre 1F/Summit, Team Magma & Aqua Hideouts, Routes 126/128/129/131 + Underwater Dive trenches, Seafloor Cavern, Cave of Origin, Pacifidlog Town, Sky Pillar 1F, Battle Frontier, Battle Tower 3-round streak w/ Salon Maiden Anabel & BP, Terra Cave Groudon, Marine Cave Kyogre, Southern Island Latios).
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **106 / 106 passing** (9 suites, all 126 maps verified walkable & connected via BFS) / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 42 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** `main` branch still points to `1e3e15b`; active work is on `deepseek-approach`.
+
+### Wave 15 — Wave 14 Deep Audit & Remaining Emerald Detail Fixes (2026-12-02)
+- **Commit(s):** Wave 15 commit on `deepseek-approach`
+- **Changed:** `src/render/{emeraldAssets,overworldRenderer,render.test}.ts`, `src/world/{worldHelpers,scripts,world.test}.ts`, `src/world/maps/{index,oldalePetalburg,dewfordSlateport,seaRoutes,lavaridge,chimney,fortree,mossdeep,sootopolis,pokemonLeague,hoennSides,emeraldClimax,postGame}.ts`, `src/app/{overworldController,scriptRunner}.ts`, `src/ui/DialogueOverlay.ts`, `src/App.ts`, `src/App.test.ts`, `PROGRESS_LOG.md`.
+- **Why:** Fixed subtle omissions/bugs from Wave 14 audit: added `sandshrew`/`sandslash` to `EXTRACTED_POKEMON_SPECIES` (202/202), added `dragon_tamer` overworld appearance, excluded hidden item balls from collision checks and populated hidden items across 12 Hoenn routes/dungeons for Itemfinder, fixed Mach/Acro bike switching and added `bike_slope` climb check, removed unconditional `diveSpots[0]` fallback from dry land in `useDiveFromField`, switched Day Care leveling to real `expForLevel` + `recomputePokemonStats`, preserved stationary legendaries when fleeing (`'fled'`/`'enemy_fled'`), added vertical scrolling to `ChoiceMenu` and expanded `HM02 Fly` to all 17 `canFly` towns/Frontier, replaced auto-pop Day Care / Move Deleter / Game Corner flows with interactive choice pickers, added Battle Frontier BP Exchange clerk, and added Desert Ruins (Regirock), Island Cave (Regice), Ancient Tomb (Registeel), and Birth Island (Deoxys) bringing maps to 130 total.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **107 / 107 passing** (9 suites) / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 42 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** `main` branch remains at `1e3e15b`; active completed work is on `deepseek-approach`.
 
 ---
 

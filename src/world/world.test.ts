@@ -967,5 +967,34 @@ describe('src/world map integrity & Emerald story checks', () => {
         }
       }
     }
+
+    // 5. Wave 15: Regi chambers, Birth Island, hidden items, and full Hoenn Fly coverage
+    expect(MAPS_BY_ID.desert_ruins).toBeDefined();
+    expect(MAPS_BY_ID.island_cave).toBeDefined();
+    expect(MAPS_BY_ID.ancient_tomb).toBeDefined();
+    expect(MAPS_BY_ID.birth_island).toBeDefined();
+    const hiddenItems = ALL_MAPS.flatMap((m) => m.itemBalls.filter((b) => b.hidden));
+    expect(hiddenItems.length).toBeGreaterThanOrEqual(10);
+    for (const flyMapId of [
+      'littleroot_town',
+      'oldale_town',
+      'petalburg_city',
+      'rustboro_city',
+      'dewford_town',
+      'slateport_city',
+      'mauville_city',
+      'verdanturf_town',
+      'fallarbor_town',
+      'lavaridge_town',
+      'fortree_city',
+      'lilycove_city',
+      'mossdeep_city',
+      'sootopolis_city',
+      'pacifidlog_town',
+      'ever_grande_city',
+      'battle_frontier',
+    ]) {
+      expect(MAPS_BY_ID[flyMapId]?.canFly, `${flyMapId}.canFly`).toBe(true);
+    }
   });
 });
