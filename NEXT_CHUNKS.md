@@ -506,12 +506,14 @@ These are intentionally coarse. Split each into “maps”, “trainers/scripts�
 
 ---
 
+> Status: **COMPLETE (`C01`–`C24` all implemented and verified on `deepseek-approach`)**.
+
 ## Definition of done for every chunk
 
-- [ ] Only the assigned chunk’s files changed.
-- [ ] New behavior has a regression test.
-- [ ] `npx tsc --noEmit` → 0 errors.
-- [ ] `npm test` → all tests pass (update the count in `PROGRESS_LOG.md`).
-- [ ] `npm run build` → clean.
-- [ ] `PROGRESS_LOG.md` has a short entry with the chunk ID, commit, and verification.
-- [ ] Changes are committed and pushed to `deepseek-approach`.
+- [x] Only the assigned chunk’s files changed.
+- [x] New behavior has a regression test.
+- [x] `npx tsc --noEmit` → 0 errors.
+- [x] `npm test` → all tests pass (99/99 passing).
+- [x] `npm run build` → clean.
+- [x] `PROGRESS_LOG.md` has a short entry with the chunk ID, commit, and verification.
+- [x] Changes are committed and pushed to `deepseek-approach`.

@@ -172,7 +172,11 @@ export interface BattleRunner {
     config: BattleConfig,
     playerParty: PokemonInstance[],
   ): BattleStepResult;
-  executeTurn(state: BattleState, action: BattleAction): BattleStepResult;
+  executeTurn(
+    state: BattleState,
+    action: BattleAction,
+    playerPartnerAction?: BattleAction,
+  ): BattleStepResult;
   applyForcedSwitch(state: BattleState, partyIndex: number): BattleStepResult;
   onMoveLearnChoice?(
     state: BattleState,

@@ -1846,4 +1846,584 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
       },
     ],
   },
+
+  script_rival_3: {
+    id: 'script_rival_3',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rival_3_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: ['Use HM02 FLY to visit any town in HOENN you’ve already explored!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'emote', target: 'route119_rival_3', emote: 'exclamation' },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'check_flag',
+            flag: 'chose_torchic',
+            ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_3_torchic' } }],
+            ifFalse: [
+              {
+                type: 'check_flag',
+                flag: 'chose_mudkip',
+                ifTrue: [{ type: 'start_battle', config: { trainerId: 'rival_3_mudkip' } }],
+                ifFalse: [{ type: 'start_battle', config: { trainerId: 'rival_3_treecko' } }],
+              },
+            ],
+          },
+          { type: 'set_flag', flag: 'rival_3_defeated', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'MAY',
+            lines: [
+              'I didn’t expect you to get THIS strong! Here—take HM02 FLY!',
+              'Once you earn WINONA’s FEATHER BADGE in FORTREE CITY, you can FLY across HOENN!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm02_fly', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+      },
+    ],
+  },
+
+  script_weather_castform: {
+    id: 'script_weather_castform',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_castform',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'PROFESSOR',
+            lines: ['CASTFORM changes its form with Sun, Rain, or Hail!'],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'weather_institute_cleared',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'PROFESSOR',
+                lines: [
+                  'Thank you for driving TEAM AQUA out of the WEATHER INSTITUTE!',
+                  'Please accept our weather POKéMON CASTFORM as thanks!',
+                ],
+              },
+              { type: 'give_pokemon', speciesId: 'castform', level: 25 },
+              { type: 'set_flag', flag: 'got_castform', value: true },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'PROFESSOR',
+                lines: ['Please defeat that TEAM AQUA GRUNT before they steal our data!'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_route120_steven: {
+    id: 'script_route120_steven',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_devon_scope',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: [
+              'Use the DEVON SCOPE at FORTREE GYM’s entrance to reveal that invisible KECLEON!',
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: [
+              'An invisible KECLEON was blocking the road—so I built this DEVON SCOPE!',
+              'Here, take the DEVON SCOPE! It will uncover the KECLEON blocking FORTREE GYM.',
+            ],
+          },
+          { type: 'give_item', itemId: 'devon_scope', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'got_devon_scope', value: true },
+        ],
+      },
+    ],
+  },
+
+  script_fortree_kecleon: {
+    id: 'script_fortree_kecleon',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_devon_scope',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            lines: [
+              'Something invisible is blocking the entrance to FORTREE GYM!',
+              'STEVEN on ROUTE 120 east of town might have a device to reveal it.',
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            lines: [
+              'The DEVON SCOPE reacted! The invisible KECLEON became visible and fled!',
+            ],
+          },
+          { type: 'play_sfx', sfx: 'exclamation' },
+          {
+            type: 'start_battle',
+            config: {
+              type: 'wild',
+              wildSpeciesId: 'kecleon',
+              wildLevel: 30,
+              canRun: true,
+              canCatch: true,
+              bgmKey: 'wild_battle',
+            },
+          },
+          { type: 'set_flag', flag: 'fortree_kecleon_cleared', value: true },
+        ],
+      },
+    ],
+  },
+
+  script_winona_gym: {
+    id: 'script_winona_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'feather_badge',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WINONA',
+            lines: ['Soar eastward on ROUTE 120 toward MOSSDEEP CITY!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_winona' } },
+          { type: 'award_badge', badge: 'feather' },
+          { type: 'set_flag', flag: 'feather_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            lines: ['Received the FEATHER BADGE from WINONA!'],
+          },
+          { type: 'give_item', itemId: 'tm40_aerial_ace', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          {
+            type: 'dialogue',
+            speaker: 'WINONA',
+            lines: ['TM40 AERIAL ACE never misses its target. Use it well!'],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_mossdeep_space_center: {
+    id: 'script_mossdeep_space_center',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'space_center_cleared',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: ['The SPACE CENTER is safe thanks to your courage!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'space_center_tabitha' } },
+          { type: 'set_flag', flag: 'space_center_cleared', value: true },
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: [
+              'Bravo! You drove TEAM MAGMA out of MOSSDEEP SPACE CENTER!',
+              'Speak with me nearby to receive HM07 DIVE!',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_steven_dive_gift: {
+    id: 'script_steven_dive_gift',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_hm07_dive',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'STEVEN',
+            lines: ['Defeat TATE & LIZA here in MOSSDEEP, then sail south to SOOTOPOLIS!'],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'check_flag',
+            flag: 'space_center_cleared',
+            ifTrue: [
+              {
+                type: 'dialogue',
+                speaker: 'STEVEN',
+                lines: ['Please accept HM07 DIVE for helping defend the SPACE CENTER!'],
+              },
+              { type: 'give_item', itemId: 'hm07_dive', quantity: 1 },
+              { type: 'play_sfx', sfx: 'item_get' },
+              { type: 'set_flag', flag: 'got_hm07_dive', value: true },
+            ],
+            ifFalse: [
+              {
+                type: 'dialogue',
+                speaker: 'STEVEN',
+                lines: ['Help me stop TEAM MAGMA’s TABITHA here in the SPACE CENTER!'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_tate_liza_gym: {
+    id: 'script_tate_liza_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'mind_badge',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'TATE & LIZA',
+            lines: ['Head south across ROUTE 124 to reach SOOTOPOLIS CITY!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_tate_liza' } },
+          { type: 'award_badge', badge: 'mind' },
+          { type: 'set_flag', flag: 'mind_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            lines: ['Received the MIND BADGE from TATE & LIZA!'],
+          },
+          { type: 'give_item', itemId: 'tm04_calm_mind', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+      },
+    ],
+  },
+
+  script_sootopolis_story: {
+    id: 'script_sootopolis_story',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_hm08_waterfall',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLACE',
+            lines: [
+              'Once you claim JUAN’s RAIN BADGE, climb the sea east to EVER GRANDE CITY and the POKéMON LEAGUE!',
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLACE',
+            lines: [
+              'RAYQUAZA calmed the clash above SOOTOPOLIS. Now, only my mentor JUAN stands between you and all eight BADGEs!',
+              'Take HM08 WATERFALL as well—you’ll need every bit of strength at EVER GRANDE!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm08_waterfall', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'got_hm08_waterfall', value: true },
+        ],
+      },
+    ],
+  },
+
+  script_juan_gym: {
+    id: 'script_juan_gym',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rain_badge',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'JUAN',
+            lines: ['EVER GRANDE CITY lies east across the sea from ROUTE 124! Become CHAMPION!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'leader_juan' } },
+          { type: 'award_badge', badge: 'rain' },
+          { type: 'set_flag', flag: 'rain_badge', value: true },
+          { type: 'play_sfx', sfx: 'badge_get' },
+          {
+            type: 'dialogue',
+            lines: ['Received the RAIN BADGE from JUAN!'],
+          },
+          { type: 'give_item', itemId: 'tm03_water_pulse', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+        ],
+      },
+    ],
+  },
+
+  script_league_badge_gate: {
+    id: 'script_league_badge_gate',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'rain_badge',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'LEAGUE GUARD',
+            lines: [
+              'You hold the RAIN BADGE and all 8 HOENN GYM BADGEs! Step through to challenge the ELITE FOUR!',
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'LEAGUE GUARD',
+            lines: [
+              'Halt! You must collect all 8 HOENN BADGEs—including SOOTOPOLIS’s RAIN BADGE—before entering!',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_e4_sidney: {
+    id: 'script_e4_sidney',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'e4_sidney_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'SIDNEY',
+            lines: ['The northern door is open—PHOEBE awaits!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'e4_sidney' } },
+          { type: 'set_flag', flag: 'e4_sidney_defeated', value: true },
+          { type: 'play_sfx', sfx: 'confirm' },
+        ],
+      },
+    ],
+  },
+
+  script_e4_phoebe: {
+    id: 'script_e4_phoebe',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'e4_phoebe_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'PHOEBE',
+            lines: ['Step northward into GLACIA’s Ice chamber!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'e4_phoebe' } },
+          { type: 'set_flag', flag: 'e4_phoebe_defeated', value: true },
+          { type: 'play_sfx', sfx: 'confirm' },
+        ],
+      },
+    ],
+  },
+
+  script_e4_glacia: {
+    id: 'script_e4_glacia',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'e4_glacia_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'GLACIA',
+            lines: ['DRAKE stands ahead beyond the door!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'e4_glacia' } },
+          { type: 'set_flag', flag: 'e4_glacia_defeated', value: true },
+          { type: 'play_sfx', sfx: 'confirm' },
+        ],
+      },
+    ],
+  },
+
+  script_e4_drake: {
+    id: 'script_e4_drake',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'e4_drake_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'DRAKE',
+            lines: ['Face CHAMPION WALLACE through the northern doorway!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'e4_drake' } },
+          { type: 'set_flag', flag: 'e4_drake_defeated', value: true },
+          { type: 'play_sfx', sfx: 'confirm' },
+        ],
+      },
+    ],
+  },
+
+  script_champion_wallace: {
+    id: 'script_champion_wallace',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'champion_wallace_defeated',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLACE',
+            lines: ['Step north into the HALL OF FAME!'],
+          },
+        ],
+        ifFalse: [
+          { type: 'start_battle', config: { trainerId: 'champion_wallace' } },
+          { type: 'set_flag', flag: 'champion_wallace_defeated', value: true },
+          { type: 'play_sfx', sfx: 'level_up' },
+        ],
+      },
+    ],
+  },
+
+  script_hall_of_fame: {
+    id: 'script_hall_of_fame',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'WALLACE',
+        lines: [
+          'Congratulations, new HOENN LEAGUE CHAMPION!',
+          'Your name and your loyal POKéMON are hereby entered into the HALL OF FAME!',
+        ],
+      },
+      { type: 'hall_of_fame' },
+      { type: 'warp', mapId: 'littleroot_player_house_2f', x: 3, y: 4, facing: 'down' },
+    ],
+  },
+
+  script_mart_fortree: {
+    id: 'script_mart_fortree',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'CLERK',
+        lines: ['Welcome to the FORTREE POKé MART! How may I help you?'],
+      },
+      {
+        type: 'open_shop',
+        items: [
+          'great_ball',
+          'ultra_ball',
+          'super_potion',
+          'hyper_potion',
+          'antidote',
+          'paralyz_heal',
+          'awakening',
+          'revive',
+          'super_repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
+
+  script_mart_mossdeep: {
+    id: 'script_mart_mossdeep',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'CLERK',
+        lines: ['Welcome to the MOSSDEEP POKé MART!'],
+      },
+      {
+        type: 'open_shop',
+        items: [
+          'ultra_ball',
+          'net_ball',
+          'hyper_potion',
+          'max_potion',
+          'full_heal',
+          'revive',
+          'max_repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
+
+  script_mart_sootopolis: {
+    id: 'script_mart_sootopolis',
+    actions: [
+      {
+        type: 'dialogue',
+        speaker: 'CLERK',
+        lines: ['Welcome to the SOOTOPOLIS POKé MART!'],
+      },
+      {
+        type: 'open_shop',
+        items: [
+          'ultra_ball',
+          'hyper_potion',
+          'max_potion',
+          'full_restore',
+          'full_heal',
+          'revive',
+          'max_repel',
+          'escape_rope',
+        ],
+      },
+    ],
+  },
 };

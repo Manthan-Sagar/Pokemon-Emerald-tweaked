@@ -8,6 +8,7 @@ import type {
   SpeciesVisualHint,
   StatBlock,
 } from '../types';
+import { LATE_HOENN_SPECIES } from './lateHoennSpecies';
 
 interface SpeciesSpec {
   id: string;
@@ -3811,6 +3812,7 @@ const RAW_SPECIES: SpeciesData[] = [
       visualHint: 'emerald sky serpent with yellow ring markings and red-edged fins',
     },
   }),
+  ...LATE_HOENN_SPECIES,
 ];
 
 /** All Hoenn species keyed by lowercase snake_case ID. */

@@ -18,6 +18,7 @@ export interface PassabilityOptions {
   canSurf?: boolean;
   canCut?: boolean;
   canRockSmash?: boolean;
+  canStrength?: boolean;
 }
 
 export type EncounterMethod =
@@ -112,6 +113,11 @@ export function isRockSmash(tile: TileType | null): boolean {
   return tile === 'rock_smash';
 }
 
+/** Returns true when the tile is an HM04 Strength boulder obstacle. */
+export function isStrengthBoulder(tile: TileType | null): boolean {
+  return tile === 'boulder';
+}
+
 /** Returns true when stepping onto the tile can trigger wild land encounters. */
 export function isTallGrassTile(tile: TileType | null): boolean {
   return tile === 'tall_grass' || tile === 'long_grass';
@@ -154,6 +160,10 @@ export function isTilePassable(
 
   if (isRockSmash(tile)) {
     return Boolean(opts.canRockSmash);
+  }
+
+  if (isStrengthBoulder(tile)) {
+    return Boolean(opts.canStrength);
   }
 
   return false;

@@ -3353,6 +3353,15 @@ function resolveActionPriority(
   };
 }
 
+function hasAvailableBenchPlayer(state: BattleState): boolean {
+  return state.player.party.some(
+    (mon, idx) =>
+      mon.currentHp > 0 &&
+      !mon.isEgg &&
+      !state.player.activeIndices.includes(idx),
+  );
+}
+
 /**
  * Executes a single full battle turn purely and deterministically.
  */
@@ -3362,6 +3371,7 @@ export function executeTurn(
   data: BattleDataProvider,
   rng: Rng = defaultRng,
   trainerActionOverride?: BattleAction,
+  playerPartnerAction?: BattleAction,
 ): BattleStepResult {
   const state = cloneBattleState(prevState);
   const events: BattleEvent[] = [];
@@ -3390,30 +3400,38 @@ export function executeTurn(
   // Build actions for active player slots and enemy slots
   const queued: QueuedTurnAction[] = [];
 
-  const primaryPlayerSlot =
+  const alivePlayerSlots = getAliveActiveSlots(state.player);
+  const rawPrimarySlot =
     playerAction.type === 'fight' || playerAction.type === 'switch'
       ? Math.max(
           0,
           Math.min(
             state.player.activeIndices.length - 1,
-            playerAction.actorIndex ?? 0,
+            playerAction.actorIndex ?? (alivePlayerSlots[0] ?? 0),
           ),
         )
-      : 0;
+      : (alivePlayerSlots[0] ?? 0);
+  const primaryPlayerSlot = alivePlayerSlots.includes(rawPrimarySlot)
+    ? rawPrimarySlot
+    : (alivePlayerSlots[0] ?? rawPrimarySlot);
 
   queued.push(
     resolveActionPriority(state, 'player', primaryPlayerSlot, playerAction, data, rng),
   );
 
-  // If double battle has a second alive player slot, auto-select its move if primary didn't run/item
+  // If double battle has a second alive player slot, use playerPartnerAction or auto-select its move
   if (
     state.player.activeIndices.length > 1 &&
     playerAction.type !== 'run' &&
     playerAction.type !== 'item'
   ) {
-    for (const slot of getAliveActiveSlots(state.player)) {
+    for (const slot of alivePlayerSlots) {
       if (slot === primaryPlayerSlot) continue;
-      const partnerAction = chooseTrainerAction(state, data, rng, slot, 'player');
+      const partnerAction = playerPartnerAction
+        ? playerPartnerAction.type === 'fight' || playerPartnerAction.type === 'switch'
+          ? { ...playerPartnerAction, actorIndex: slot }
+          : playerPartnerAction
+        : chooseTrainerAction(state, data, rng, slot, 'player');
       queued.push(
         resolveActionPriority(state, 'player', slot, partnerAction, data, rng),
       );
@@ -3572,7 +3590,7 @@ export function executeTurn(
     return !mon || mon.currentHp <= 0;
   });
 
-  if (hasFaintedActivePlayer && isSideAlive(state.player)) {
+  if (hasFaintedActivePlayer && isSideAlive(state.player) && hasAvailableBenchPlayer(state)) {
     state.phase = 'forced_switch';
     pushMessage(state, events, 'Choose next Pokémon.');
   } else {
@@ -3638,7 +3656,9 @@ export function applyForcedSwitch(
     return !mon || mon.currentHp <= 0;
   });
   state.phase =
-    stillNeedsSwitch && isSideAlive(state.player) ? 'forced_switch' : 'command';
+    stillNeedsSwitch && isSideAlive(state.player) && hasAvailableBenchPlayer(state)
+      ? 'forced_switch'
+      : 'command';
 
   return { state, events };
 }

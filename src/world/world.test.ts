@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState, createSeededRng } from '../core';
+import { MOVES_BY_ID } from '../data';
 import type { Direction, MapData, ScriptAction } from '../types';
 import {
   ALL_MAPS,
@@ -19,6 +20,7 @@ import {
   isCutTree,
   isInBounds,
   isRockSmash,
+  isStrengthBoulder,
   isTilePassable,
   rollWildEncounter,
 } from './index';
@@ -84,6 +86,37 @@ const EXPECTED_CORE_MAP_IDS = [
   'route_107',
   'route_108',
   'route_109',
+  'route_118',
+  'route_119',
+  'weather_institute',
+  'fortree_city',
+  'fortree_pokecenter',
+  'fortree_mart',
+  'fortree_gym',
+  'route_120',
+  'route_121',
+  'mossdeep_city',
+  'mossdeep_pokecenter',
+  'mossdeep_mart',
+  'mossdeep_space_center',
+  'mossdeep_gym',
+  'route_122',
+  'route_123',
+  'route_124',
+  'sootopolis_city',
+  'sootopolis_pokecenter',
+  'sootopolis_mart',
+  'sootopolis_gym',
+  'ever_grande_city',
+  'ever_grande_pokecenter',
+  'victory_road',
+  'pokemon_league_lobby',
+  'elite_four_sidney',
+  'elite_four_phoebe',
+  'elite_four_glacia',
+  'elite_four_drake',
+  'champion_wallace',
+  'hall_of_fame',
 ] as const;
 
 const KNOWN_SPECIES_IDS = new Set([
@@ -108,7 +141,15 @@ const KNOWN_SPECIES_IDS = new Set([
   'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'tentacruel', 'carvanha',
   'slugma', 'electrike', 'manectric', 'voltorb', 'magnemite', 'magneton',
   'numel', 'camerupt', 'torkoal', 'wynaut',
-  'gulpin', 'oddish', 'plusle', 'minun', 'rayquaza',
+  'gulpin', 'oddish', 'gloom', 'plusle', 'minun', 'rayquaza',
+  'swablu', 'altaria', 'tropius', 'skarmory', 'kecleon', 'castform',
+  'natu', 'xatu', 'baltoy', 'claydol', 'lunatone', 'solrock', 'absol',
+  'shuppet', 'banette', 'duskull', 'dusclops', 'wailmer', 'wailord',
+  'corphish', 'crawdaunt', 'barboach', 'whiscash', 'spheal', 'sealeo', 'walrein',
+  'horsea', 'seadra', 'kingdra', 'luvdisc', 'cacnea', 'cacturne',
+  'snorunt', 'glalie', 'trapinch', 'vibrava', 'flygon',
+  'bagon', 'shelgon', 'salamence', 'feebas', 'milotic',
+  'ludicolo', 'shiftry', 'loudred', 'exploud', 'aggron', 'sharpedo',
 ]);
 
 const KNOWN_ITEM_IDS = new Set([
@@ -117,13 +158,14 @@ const KNOWN_ITEM_IDS = new Set([
   'antidote', 'paralyz_heal', 'awakening', 'burn_heal', 'ice_heal', 'full_heal', 'revive',
   'energy_powder', 'energy_root', 'heal_powder', 'revival_herb',
   'oran_berry', 'sitrus_berry', 'pecha_berry', 'cheri_berry', 'chesto_berry',
-  'ether', 'rare_candy', 'water_stone',
-  'repel', 'super_repel', 'escape_rope',
+  'ether', 'max_elixir', 'rare_candy', 'water_stone', 'leaf_stone', 'sun_stone',
+  'repel', 'super_repel', 'max_repel', 'escape_rope',
   'miracle_seed', 'silk_scarf', 'quick_claw', 'exp_share',
-  'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav',
+  'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav', 'devon_scope',
   'old_rod', 'wailmer_pail', 'mach_bike', 'itemfinder',
-  'hm01_cut', 'hm03_surf', 'hm05_flash', 'hm06_rock_smash',
-  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm42_facade', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
+  'hm01_cut', 'hm02_fly', 'hm03_surf', 'hm04_strength', 'hm05_flash', 'hm06_rock_smash', 'hm07_dive', 'hm08_waterfall',
+  'tm03_water_pulse', 'tm04_calm_mind', 'tm08_bulk_up', 'tm09_bullet_seed', 'tm13_ice_beam', 'tm29_psychic',
+  'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm40_aerial_ace', 'tm42_facade', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
 ]);
 
 function flattenScriptActions(actions: readonly ScriptAction[]): ScriptAction[] {
@@ -317,6 +359,12 @@ describe('src/world map integrity & Emerald story checks', () => {
           KNOWN_SPECIES_IDS.has(mon.speciesId),
           `Trainer ${trainer.trainerId} unknown species ${mon.speciesId}`,
         ).toBe(true);
+        for (const moveId of mon.moves ?? []) {
+          expect(
+            MOVES_BY_ID[moveId],
+            `Trainer ${trainer.trainerId} (${mon.speciesId}) unknown move ${moveId}`,
+          ).toBeDefined();
+        }
         if (mon.heldItemId) {
           expect(KNOWN_ITEM_IDS.has(mon.heldItemId)).toBe(true);
         }
@@ -436,6 +484,7 @@ describe('src/world map integrity & Emerald story checks', () => {
               canCut: true,
               canRockSmash: true,
               canSurf: true,
+              canStrength: true,
             })
           ) {
             seen.add(key);
@@ -739,6 +788,32 @@ describe('src/world map integrity & Emerald story checks', () => {
     expect(normanActs.some((a) => a.type === 'give_item' && a.itemId === 'tm42_facade')).toBe(true);
     const surfActs = flattenScriptActions(SCRIPTS_BY_ID.script_petalburg_surf.actions);
     expect(surfActs.some((a) => a.type === 'give_item' && a.itemId === 'hm03_surf')).toBe(true);
+
+    // Late Hoenn C17–C24 Gym Leaders, Rival #3, Elite Four, Champion & Hall of Fame
+    expect(getRivalTrainerForStarter(3, 'treecko').trainerId).toBe('rival_3_treecko');
+    expect(TRAINERS_BY_ID.leader_winona.rewardBadge).toBe('feather');
+    expect(TRAINERS_BY_ID.leader_winona.rewardItemId).toBe('tm40_aerial_ace');
+    expect(TRAINERS_BY_ID.leader_tate_liza.isDoubleBattle).toBe(true);
+    expect(TRAINERS_BY_ID.leader_tate_liza.rewardBadge).toBe('mind');
+    expect(TRAINERS_BY_ID.leader_tate_liza.rewardItemId).toBe('tm04_calm_mind');
+    expect(TRAINERS_BY_ID.leader_juan.rewardBadge).toBe('rain');
+    expect(TRAINERS_BY_ID.leader_juan.rewardItemId).toBe('tm03_water_pulse');
+    expect(TRAINERS_BY_ID.leader_juan.party.map((p) => p.speciesId)).toEqual([
+      'luvdisc', 'whiscash', 'sealeo', 'crawdaunt', 'kingdra',
+    ]);
+    expect(TRAINERS_BY_ID.e4_sidney.party).toHaveLength(5);
+    expect(TRAINERS_BY_ID.e4_phoebe.party).toHaveLength(5);
+    expect(TRAINERS_BY_ID.e4_glacia.party).toHaveLength(5);
+    expect(TRAINERS_BY_ID.e4_drake.party).toHaveLength(5);
+    expect(TRAINERS_BY_ID.champion_wallace.party).toHaveLength(6);
+    expect(
+      flattenScriptActions(SCRIPTS_BY_ID.script_hall_of_fame.actions).some(
+        (a) => a.type === 'hall_of_fame',
+      ),
+    ).toBe(true);
+    expect(isStrengthBoulder('boulder')).toBe(true);
+    expect(isTilePassable('boulder')).toBe(false);
+    expect(isTilePassable('boulder', { canStrength: true })).toBe(true);
   });
 
   it('verifies collision, ledge, HM tile, flag visibility, sight, and encounter helpers', () => {

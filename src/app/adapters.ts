@@ -346,7 +346,11 @@ export function createAppBattleRunner(
     startBattle: (config: BattleConfig, playerParty: PokemonInstance[]): BattleStepResult => {
       return createBattleState(config, playerParty, EMERALD_DATA, rng);
     },
-    executeTurn: (state: BattleState, action: BattleAction): BattleStepResult => {
+    executeTurn: (
+      state: BattleState,
+      action: BattleAction,
+      playerPartnerAction?: BattleAction,
+    ): BattleStepResult => {
       const save = getSaveState();
       if (action.type === 'item' && save && state.config.type !== 'tutorial') {
         const item = getItem(action.itemId);
@@ -355,7 +359,7 @@ export function createAppBattleRunner(
           consumeItem(save, action.itemId, 1);
         }
       }
-      return executeTurn(state, action, EMERALD_DATA, rng);
+      return executeTurn(state, action, EMERALD_DATA, rng, undefined, playerPartnerAction);
     },
     applyForcedSwitch: (state: BattleState, partyIndex: number): BattleStepResult => {
       return applyForcedSwitch(state, partyIndex, EMERALD_DATA, rng);

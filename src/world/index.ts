@@ -17,6 +17,7 @@ export {
   isCutTree,
   isInBounds,
   isRockSmash,
+  isStrengthBoulder,
   isTallGrassTile,
   isTilePassable,
   isWaterTile,

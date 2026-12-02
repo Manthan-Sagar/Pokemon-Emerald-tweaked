@@ -139,6 +139,7 @@ export type ScriptAction =
   | { type: 'award_badge'; badge: BadgeId }
   | { type: 'open_shop'; items: string[] }
   | { type: 'open_pc' }
+  | { type: 'hall_of_fame' }
   | { type: 'wait'; ms: number }
   | { type: 'fade'; kind: 'out' | 'in'; color?: 'black' | 'white'; ms?: number };
 

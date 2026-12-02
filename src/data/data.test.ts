@@ -423,6 +423,38 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       moveId: 'facade',
       isHm: false,
     });
+    expect(getItem('tm40_aerial_ace')?.effect).toEqual({
+      kind: 'tm_hm',
+      tmId: 'tm40',
+      moveId: 'aerial_ace',
+      isHm: false,
+    });
+    expect(getItem('tm04_calm_mind')?.effect).toEqual({
+      kind: 'tm_hm',
+      tmId: 'tm04',
+      moveId: 'calm_mind',
+      isHm: false,
+    });
+    expect(getItem('tm03_water_pulse')?.effect).toEqual({
+      kind: 'tm_hm',
+      tmId: 'tm03',
+      moveId: 'water_pulse',
+      isHm: false,
+    });
+    expect(getItem('hm07_dive')?.effect).toEqual({
+      kind: 'tm_hm',
+      tmId: 'hm07',
+      moveId: 'dive',
+      isHm: true,
+    });
+    expect(getItem('devon_scope')?.pocket).toBe('key_items');
+    expect(getSpecies('altaria').types).toEqual(['dragon', 'flying']);
+    expect(getSpecies('claydol').types).toEqual(['ground', 'psychic']);
+    expect(getSpecies('milotic').types).toEqual(['water']);
+    expect(getSpecies('salamence').types).toEqual(['dragon', 'flying']);
+    expect(getSpecies('flygon').types).toEqual(['ground', 'dragon']);
+    expect(getMove('aerial_ace')).toMatchObject({ type: 'flying', category: 'physical', power: 60, accuracy: null });
+    expect(getMove('water_pulse')).toMatchObject({ type: 'water', category: 'special', power: 60, accuracy: 100 });
   });
 
   it('exposes EMERALD_DATA lookup helpers cleanly', () => {

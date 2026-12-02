@@ -175,6 +175,14 @@ const EXPECTED_TRACKS: readonly AudioTrackId[] = [
   'route_112',
   'mauville',
   'lavaridge',
+  'route_119',
+  'fortree',
+  'mossdeep',
+  'sootopolis',
+  'victory_road',
+  'elite_four',
+  'champion',
+  'hall_of_fame',
   'cave',
   'granite_cave',
   'sky_pillar',
@@ -306,7 +314,7 @@ describe('src/audio', () => {
 
     it('enforces valid loopStartStep, non-empty lead patterns, low leading silence, and safe gain bounds on all tracks', () => {
       const playableIds = EXPECTED_TRACKS.filter((id): id is PlayableTrackId => id !== 'none');
-      expect(playableIds).toHaveLength(32);
+      expect(playableIds).toHaveLength(40);
 
       for (const id of playableIds) {
         const track = BGM_TRACKS[id];

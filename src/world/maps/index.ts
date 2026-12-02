@@ -77,6 +77,45 @@ import {
   route108,
   route109,
 } from './seaRoutes';
+import {
+  fortreeCity,
+  fortreeGym,
+  fortreeMart,
+  fortreePokecenter,
+  route118,
+  route119,
+  weatherInstitute,
+} from './fortree';
+import {
+  mossdeepCity,
+  mossdeepGym,
+  mossdeepMart,
+  mossdeepPokecenter,
+  mossdeepSpaceCenter,
+  route120,
+  route121,
+} from './mossdeep';
+import {
+  route122,
+  route123,
+  route124,
+  sootopolisCity,
+  sootopolisGym,
+  sootopolisMart,
+  sootopolisPokecenter,
+} from './sootopolis';
+import {
+  championWallace,
+  eliteFourDrake,
+  eliteFourGlacia,
+  eliteFourPhoebe,
+  eliteFourSidney,
+  everGrandeCity,
+  everGrandePokecenter,
+  hallOfFame,
+  pokemonLeagueLobby,
+  victoryRoad,
+} from './pokemonLeague';
 
 export const ALL_MAPS: readonly MapData[] = [
   littlerootPlayerHouse2f,
@@ -142,6 +181,37 @@ export const ALL_MAPS: readonly MapData[] = [
   route107,
   route108,
   route109,
+  route118,
+  route119,
+  weatherInstitute,
+  fortreeCity,
+  fortreePokecenter,
+  fortreeMart,
+  fortreeGym,
+  route120,
+  route121,
+  mossdeepCity,
+  mossdeepPokecenter,
+  mossdeepMart,
+  mossdeepSpaceCenter,
+  mossdeepGym,
+  route122,
+  route123,
+  route124,
+  sootopolisCity,
+  sootopolisPokecenter,
+  sootopolisMart,
+  sootopolisGym,
+  everGrandeCity,
+  everGrandePokecenter,
+  victoryRoad,
+  pokemonLeagueLobby,
+  eliteFourSidney,
+  eliteFourPhoebe,
+  eliteFourGlacia,
+  eliteFourDrake,
+  championWallace,
+  hallOfFame,
 ];
 
 export const MAPS_BY_ID: Record<string, MapData> = Object.fromEntries(

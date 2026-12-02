@@ -2304,4 +2304,60 @@ describe('Gen 3 Battle Engine', () => {
     expect(t3.events.some((e) => e.type === 'use_move' && e.side === 'enemy' && e.moveId === 'tackle')).toBe(true);
     expect(t3.state.player.party[0].currentHp).toBeLessThan(hpAfterT1);
   });
+
+  it('Double battles support explicit playerPartnerAction and do not deadlock forced_switch when no bench remains', () => {
+    const p0 = makeMon('treecko', 35, ['pound'], {
+      stats: { hp: 10, atk: 50, def: 10, spa: 50, spd: 10, spe: 5 },
+    });
+    const p1 = makeMon('mudkip', 40, ['pound'], {
+      stats: { hp: 200, atk: 80, def: 90, spa: 80, spd: 90, spe: 60 },
+    });
+    const e0 = makeMon('ralts', 25, ['tackle'], {
+      stats: { hp: 120, atk: 95, def: 40, spa: 60, spd: 40, spe: 95 },
+    });
+    const e1 = makeMon('zigzagoon', 25, ['tackle'], {
+      stats: { hp: 120, atk: 30, def: 40, spa: 30, spd: 40, spe: 10 },
+    });
+
+    const started = createBattleState(
+      {
+        type: 'double',
+        bgKey: 'gym',
+        bgmKey: 'gym_leader_battle',
+        canRun: false,
+        canCatch: false,
+        enemyParty: [e0, e1],
+      },
+      [p0, p1],
+      DATA,
+      createSeededRng(77),
+    );
+    expect(started.state.player.activeIndices).toEqual([0, 1]);
+    expect(started.state.enemy.activeIndices).toEqual([0, 1]);
+
+    // Turn 1: e0 knocks out p0 (0 bench mons left), p1 hits e1 via explicit playerPartnerAction
+    const t1 = executeTurn(
+      started.state,
+      { type: 'fight', moveIndex: 0, actorIndex: 0, targetIndex: 0 },
+      DATA,
+      createSeededRng(78),
+      { type: 'fight', moveIndex: 0, targetIndex: 0 },
+      { type: 'fight', moveIndex: 0, actorIndex: 1, targetIndex: 1 },
+    );
+
+    expect(t1.state.player.party[0].currentHp).toBe(0);
+    // Must stay in command phase rather than deadlocking forced_switch with 0 bench!
+    expect(t1.state.phase).toBe('command');
+    expect(t1.state.enemy.party[1].currentHp).toBeLessThan(120);
+
+    // Turn 2: p1 (slot 1) can act cleanly even without explicit actorIndex
+    const hpE0Before = t1.state.enemy.party[0].currentHp;
+    const t2 = executeTurn(
+      t1.state,
+      { type: 'fight', moveIndex: 0, targetIndex: 0 },
+      DATA,
+      createSeededRng(79),
+    );
+    expect(t2.state.enemy.party[0].currentHp).toBeLessThan(hpE0Before);
+  });
 });

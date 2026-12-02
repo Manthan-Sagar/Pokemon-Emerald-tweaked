@@ -220,11 +220,24 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 96/96 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 28 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** Next chunk is **C17 (Route 118/119 + Fortree City)** followed by **C18 (Winona — Fortree Gym 6)**.
 
+### Wave 11 — Full Late Hoenn Arc & Ending (C17–C24) (2026-12-02)
+- **Commit(s):** C17–C24 completion commit on `deepseek-approach`
+- **Changed:**
+  - **C17 Route 118/119, Weather Institute & Fortree City:** Opened Mauville east exit (`src/world/maps/mauvilleSkyPillar.ts`), added `src/world/maps/fortree.ts` (`route_118`, `route_119` with Rival #3 bridge trigger + Weather Institute Aqua grunt + Castform Lv.25 gift, `fortree_city` with PokéCenter/Mart and invisible Kecleon Devon Scope gate, `fortree_gym`).
+  - **C18 Fortree Gym 6 — Winona:** Added `leader_winona` (Swablu 29, Tropius 29, Pelipper 30, Skarmory 31, Altaria 33), Gym trainers, `feather` badge + `tm40_aerial_ace` reward flow (`script_winona_gym`).
+  - **C19 Routes 120/121, Mossdeep City & Space Center:** Added `src/world/maps/mossdeep.ts` (`route_120` with Steven + `devon_scope`, `route_121`, `mossdeep_city` PokéCenter/Mart, `mossdeep_space_center` with Team Magma Tabitha + Steven `hm07_dive` gift, `mossdeep_gym`).
+  - **C20 Mossdeep Gym 7 — Tate & Liza & 2v2 Double Battles:** Added `leader_tate_liza` (`isDoubleBattle: true`, Claydol 41, Xatu 41, Lunatone 42, Solrock 42) + `mind` badge + `tm04_calm_mind`; fixed `hasAvailableBenchPlayer` & `playerPartnerAction` routing in `src/engine/battle.ts` and upgraded `src/ui/BattleSceneController.ts` for full interactive 2v2 rendering, per-slot commands, and single-target selection.
+  - **C21–C22 Routes 122–124, Sootopolis City & Gym 8 Juan:** Added `src/world/maps/sootopolis.ts` (`route_122`, `route_123`, `route_124`, `sootopolis_city` PokéCenter/Mart, Wallace `hm08_waterfall` gift, `sootopolis_gym`) and Emerald-faithful `leader_juan` (Luvdisc 41, Whiscash 41, Sealeo 43, Crawdaunt 43, Kingdra 46) + `rain` badge + `tm03_water_pulse`.
+  - **C23–C24 Ever Grande, Victory Road, Elite Four, Champion Wallace & Hall of Fame:** Added `src/world/maps/pokemonLeague.ts` (`ever_grande_city`, `ever_grande_pokecenter`, `victory_road` with `boulder` HM04 Strength clearing in `worldHelpers.ts`/`overworldController.ts` and `vr_wally`, `pokemon_league_lobby` with 8-badge gate, `elite_four_sidney`, `elite_four_phoebe`, `elite_four_glacia`, `elite_four_drake`, `champion_wallace`, `hall_of_fame`), implemented `src/ui/HallOfFameScene.ts` (`mode: 'credits'`) + `{ type: 'hall_of_fame' }` script action with post-game return to `littleroot_player_house_2f`.
+  - **Data, Audio & Sprites:** Added 42 late-Hoenn species (`src/data/lateHoennSpecies.ts` wired into `src/data/species.ts`), 35 moves (`src/data/moves.ts`), TMs/HMs/Devon Scope/Max Elixir (`src/data/items.ts`), 8 Hoenn BGM tracks (`src/audio/tracks.ts`), and 42 species palettes + 13 custom trainer/NPC appearances (`src/render/overworldRenderer.ts`, `src/render/trainerAndBallSprites.ts`, `src/render/pokemonSprites.ts`).
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 99/99 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** Full Pokémon Emerald story arc (`C01`–`C24`) is complete and playable end-to-end from Littleroot New Game through Hall of Fame & Credits.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C16 are complete; start with `C17`.
+> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C24 are all complete!
 
 1. **Continue the Hoenn arc** — Route 118/119 + Fortree City (C17), and Gyms 6+ (Winona, Tate & Liza, Juan, Elite Four).
 2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `spinda`, `flannery`, `norman`, `swimmer`, `tuber`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.

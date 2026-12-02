@@ -42,6 +42,7 @@ export interface ScriptRunnerHost {
   startBattle(launch: ScriptBattleLaunch): void;
   openShop(items: string[], onClose: () => void): void;
   openPc(onClose: () => void): void;
+  openHallOfFame?(onComplete: () => void): void;
   warpTo(mapId: string, x: number, y: number, facing?: Direction): void;
   movePlayerOneStep(direction: Direction): void;
   moveNpcOneStep(npcId: string, direction: Direction): void;
@@ -65,6 +66,7 @@ type PendingStep =
   | { kind: 'battle' }
   | { kind: 'shop' }
   | { kind: 'pc' }
+  | { kind: 'hall_of_fame' }
   | { kind: 'wait'; remainingMs: number }
   | { kind: 'fade'; fadeKind: 'in' | 'out'; color: 'black' | 'white'; elapsedMs: number; durationMs: number }
   | { kind: 'move_player'; path: readonly Direction[]; stepIndex: number; elapsedMs: number }
@@ -394,8 +396,13 @@ export class ScriptRunner {
         const isTutorial = cfg.type === 'tutorial';
 
         let resolvedTrainerId = cfg.trainerId;
-        if (resolvedTrainerId === 'rival_1' || resolvedTrainerId === 'rival_2') {
-          const enc = resolvedTrainerId === 'rival_1' ? 1 : 2;
+        if (
+          resolvedTrainerId === 'rival_1' ||
+          resolvedTrainerId === 'rival_2' ||
+          resolvedTrainerId === 'rival_3'
+        ) {
+          const enc =
+            resolvedTrainerId === 'rival_1' ? 1 : resolvedTrainerId === 'rival_2' ? 2 : 3;
           resolvedTrainerId = getRivalTrainerForStarter(
             enc,
             save?.starterId ?? null,
@@ -602,6 +609,18 @@ export class ScriptRunner {
           durationMs: Math.max(1, action.ms ?? 250),
         };
         return true;
+
+      case 'hall_of_fame':
+        if (this.host.openHallOfFame) {
+          this.pending = { kind: 'hall_of_fame' };
+          this.host.openHallOfFame(() => {
+            if (!this.active) return;
+            this.pending = null;
+            this.pump();
+          });
+          return true;
+        }
+        return false;
     }
   }
 }

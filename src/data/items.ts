@@ -313,6 +313,15 @@ const RAW_ITEMS: ItemData[] = [
     { usableInBattle: true, usableInOverworld: true },
   ),
   makeItem(
+    'max_elixir',
+    'Max Elixir',
+    'items',
+    4500,
+    'Fully restores the PP of all moves for one Pokémon.',
+    { kind: 'restore_pp', amount: 'full', allMoves: true },
+    { usableInBattle: true, usableInOverworld: true },
+  ),
+  makeItem(
     'rare_candy',
     'Rare Candy',
     'items',
@@ -590,6 +599,13 @@ const RAW_ITEMS: ItemData[] = [
     'coin_case',
     'A case that holds up to 9,999 Coins for the Game Corner.',
   ),
+  makeKeyItem(
+    'devon_scope',
+    'Devon Scope',
+    'devon_scope',
+    'A device by Devon that signals any unseeable Pokémon.',
+    false,
+  ),
 
   // HMs & TMs
   makeTmHm({
@@ -641,6 +657,22 @@ const RAW_ITEMS: ItemData[] = [
     description: 'A rock-crushing attack that may also lower Defense.',
   }),
   makeTmHm({
+    id: 'hm07_dive',
+    name: 'HM07 Dive',
+    tmId: 'hm07',
+    moveId: 'dive',
+    isHm: true,
+    description: 'Dives underwater the first turn and strikes next turn.',
+  }),
+  makeTmHm({
+    id: 'hm08_waterfall',
+    name: 'HM08 Waterfall',
+    tmId: 'hm08',
+    moveId: 'waterfall',
+    isHm: true,
+    description: 'Charges the foe with speed to climb waterfalls.',
+  }),
+  makeTmHm({
     id: 'tm01_focus_punch',
     name: 'TM01 Focus Punch',
     tmId: 'tm01',
@@ -655,6 +687,22 @@ const RAW_ITEMS: ItemData[] = [
     moveId: 'dragon_claw',
     isHm: false,
     description: 'Slashes the foe with sharp claws.',
+  }),
+  makeTmHm({
+    id: 'tm03_water_pulse',
+    name: 'TM03 Water Pulse',
+    tmId: 'tm03',
+    moveId: 'water_pulse',
+    isHm: false,
+    description: 'Attacks with a pulsing blast of water. May confuse.',
+  }),
+  makeTmHm({
+    id: 'tm04_calm_mind',
+    name: 'TM04 Calm Mind',
+    tmId: 'tm04',
+    moveId: 'calm_mind',
+    isHm: false,
+    description: 'Raises Sp. Atk and Sp. Def by focusing the mind.',
   }),
   makeTmHm({
     id: 'tm06_toxic',
@@ -689,6 +737,14 @@ const RAW_ITEMS: ItemData[] = [
     description: 'An attack whose type and power vary with the user.',
   }),
   makeTmHm({
+    id: 'tm13_ice_beam',
+    name: 'TM13 Ice Beam',
+    tmId: 'tm13',
+    moveId: 'ice_beam',
+    isHm: false,
+    description: 'Fires an icy beam that may leave the foe frozen.',
+  }),
+  makeTmHm({
     id: 'tm16_light_screen',
     name: 'TM16 Light Screen',
     tmId: 'tm16',
@@ -719,6 +775,14 @@ const RAW_ITEMS: ItemData[] = [
     moveId: 'earthquake',
     isHm: false,
     description: 'A powerful quake, but has no effect on flying foes.',
+  }),
+  makeTmHm({
+    id: 'tm29_psychic',
+    name: 'TM29 Psychic',
+    tmId: 'tm29',
+    moveId: 'psychic',
+    isHm: false,
+    description: 'A powerful psychic attack that may lower Sp. Def.',
   }),
   makeTmHm({
     id: 'tm30_shadow_ball',
@@ -767,6 +831,14 @@ const RAW_ITEMS: ItemData[] = [
     moveId: 'rock_tomb',
     isHm: false,
     description: 'Stops the foe from moving with rocks and cuts Speed.',
+  }),
+  makeTmHm({
+    id: 'tm40_aerial_ace',
+    name: 'TM40 Aerial Ace',
+    tmId: 'tm40',
+    moveId: 'aerial_ace',
+    isHm: false,
+    description: 'An extremely fast attack that cannot be evaded.',
   }),
   makeTmHm({
     id: 'tm42_facade',

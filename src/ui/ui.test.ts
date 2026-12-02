@@ -25,6 +25,7 @@ import {
   ChoiceMenu,
   DialogueOverlay,
   EvolutionScene,
+  HallOfFameScene,
   IntroScene,
   MapPopupBanner,
   MoveLearnScene,
@@ -1916,5 +1917,120 @@ describe('src/ui scenes and menus', () => {
     battleLead.moves[0].pp = Math.max(0, battleLead.moves[0].pp - 1);
     stepKey(input, partyScene, 'a'); // now missing PP -> allowed!
     expect(etherOnSelect).toHaveBeenCalledWith(0);
+  });
+
+  it('BattleSceneController handles 2v2 Double Battles and HallOfFameScene runs through confetti -> party -> credits', () => {
+    const input = createInputManager();
+    const ctx2d = createMockCanvasContext();
+    const rng = createSeededRng(33);
+    const save = createNewGameState({ rng });
+    const p0 = createPokemonInstance({
+      species: TEST_SPECIES.treecko,
+      level: 40,
+      rng,
+      moves: ['pound'],
+      moveDataById: TEST_MOVES,
+    });
+    const p1 = createPokemonInstance({
+      species: TEST_SPECIES.torchic,
+      level: 40,
+      rng,
+      moves: ['scratch'],
+      moveDataById: TEST_MOVES,
+    });
+    const e0 = createPokemonInstance({ species: TEST_SPECIES.zigzagoon, level: 40, rng, moves: ['tackle'], moveDataById: TEST_MOVES });
+    const e1 = createPokemonInstance({ species: TEST_SPECIES.torchic, level: 40, rng, moves: ['scratch'], moveDataById: TEST_MOVES });
+    save.party.push(p0, p1);
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat', 'balance', 'feather', 'mind', 'rain'];
+    const { context } = createTestContext(save);
+
+    const calls: Array<{ primary: BattleAction; partner?: BattleAction }> = [];
+    const runner: BattleRunner = {
+      executeTurn(state, action, partnerAction) {
+        calls.push({ primary: action, partner: partnerAction });
+        return { state, events: [] };
+      },
+      applyForcedSwitch(state) {
+        return { state, events: [] };
+      },
+    };
+
+    const doubleState: BattleState = {
+      config: {
+        type: 'double',
+        enemyParty: [e0, e1],
+        canRun: false,
+        canCatch: false,
+        bgKey: 'gym',
+        bgmKey: 'gym_leader_battle',
+      },
+      turn: 1,
+      phase: 'command',
+      player: {
+        activeIndices: [0, 1],
+        party: [p0, p1],
+        statStages: [emptyStages(), emptyStages()],
+        volatiles: [{}, {}],
+        reflectTurns: 0,
+        lightScreenTurns: 0,
+        safeguardTurns: 0,
+        mistTurns: 0,
+        spikesLayers: 0,
+      },
+      enemy: {
+        activeIndices: [0, 1],
+        party: [e0, e1],
+        statStages: [emptyStages(), emptyStages()],
+        volatiles: [{}, {}],
+        reflectTurns: 0,
+        lightScreenTurns: 0,
+        safeguardTurns: 0,
+        mistTurns: 0,
+        spikesLayers: 0,
+      },
+      weather: 'none',
+      weatherTurns: 0,
+      escapeAttempts: 0,
+      outcome: 'ongoing',
+      participants: [0, 1],
+      log: [],
+    };
+
+    const battle = new BattleSceneController(context);
+    battle.enter({ state: doubleState, runner });
+    battle.render(ctx2d);
+
+    // Slot 0: FIGHT -> move 0 -> target enemy slot 1
+    stepKey(input, battle, 'a'); // fight
+    stepKey(input, battle, 'a'); // move 0 -> target mode
+    expect(battle.getUiMode()).toBe('target');
+    battle.render(ctx2d);
+    stepKey(input, battle, 'right'); // target slot 1
+    stepKey(input, battle, 'a'); // confirm slot 0 -> now command slot 1
+    expect(battle.getUiMode()).toBe('command');
+
+    // Slot 1: FIGHT -> move 0 -> target enemy slot 0 -> executes turn!
+    stepKey(input, battle, 'a'); // fight
+    stepKey(input, battle, 'a'); // move 0 -> target
+    stepKey(input, battle, 'a'); // confirm target slot 0
+    expect(calls).toHaveLength(1);
+    expect(calls[0].primary).toEqual({ type: 'fight', moveIndex: 0, targetIndex: 1, actorIndex: 0 });
+    expect(calls[0].partner).toEqual({ type: 'fight', moveIndex: 0, targetIndex: 0, actorIndex: 1 });
+
+    // HallOfFameScene confetti -> party -> credits -> onComplete
+    const hof = new HallOfFameScene(context);
+    const onHofDone = vi.fn();
+    hof.enter({ onComplete: onHofDone });
+    expect(hof.getStage()).toBe('confetti');
+    hof.render(ctx2d);
+    stepKey(input, hof, 'a');
+    expect(hof.getStage()).toBe('party');
+    hof.render(ctx2d);
+    stepKey(input, hof, 'a'); // party[0] -> party[1]
+    stepKey(input, hof, 'a'); // party[1] -> credits
+    expect(hof.getStage()).toBe('credits');
+    hof.render(ctx2d);
+    stepKey(input, hof, 'start');
+    expect(onHofDone).toHaveBeenCalledTimes(1);
   });
 });

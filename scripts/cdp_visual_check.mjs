@@ -714,6 +714,114 @@ try {
     throw new Error(`Expected walk warp to slateport_city from route_109, got ${atSlateport}`);
   }
 
+  // Late Hoenn C17–C24: Fortree/Winona, Tate & Liza 2v2, Sootopolis/Juan, Victory Road, Champion Wallace, Hall of Fame
+  await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const s = a.getSaveState();
+    s.flags.fortree_kecleon_cleared = true;
+    const lead = s.party[0];
+    if (lead) {
+      lead.level = 75;
+      lead.stats.hp = 400; lead.currentHp = 400;
+      lead.stats.atk = 400; lead.stats.spa = 400; lead.stats.spe = 400;
+    }
+    if (s.party.length < 2) {
+      const p2 = JSON.parse(JSON.stringify(lead));
+      p2.speciesId = 'swampert';
+      p2.moves = [
+        { moveId: 'surf', pp: 15, maxPp: 15 },
+        { moveId: 'earthquake', pp: 10, maxPp: 10 },
+        { moveId: 'ice_beam', pp: 10, maxPp: 10 },
+        { moveId: 'brick_break', pp: 15, maxPp: 15 },
+      ];
+      s.party.push(p2);
+    }
+  })()`);
+
+  const runBossShot = async (mapId, x, y, facing, expectedTrainerId, shotName, checkDouble) => {
+    await cdp.evalExpr(
+      `(() => { const a = window.__EMERALD_APP__; const s = a.getSaveState(); for (const mon of s.party) { mon.currentHp = mon.stats.hp; mon.status = 'none'; for (const m of mon.moves) m.pp = m.maxPp; } a.overworld.warpImmediate('${mapId}', ${x}, ${y}, '${facing}', false); a.step(1400); a.render(); })()`,
+    );
+    await cdp.tap('a', 6, 80);
+    for (let i = 0; i < 24; i++) {
+      const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+      if (snap.battleUiMode === 'command') break;
+      await cdp.tap('a', 6, 100);
+    }
+    const info = await cdp.evalExpr(`(() => {
+      const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+      return {
+        trainerId: bs?.config.trainer?.id ?? null,
+        type: bs?.config.type ?? null,
+        eSlots: bs?.enemy.activeIndices.length ?? 0,
+        pSlots: bs?.player.activeIndices.length ?? 0,
+      };
+    })()`);
+    if (info.trainerId !== expectedTrainerId) {
+      throw new Error(`Expected ${expectedTrainerId}, got ${JSON.stringify(info)}`);
+    }
+    if (checkDouble && (info.type !== 'double' || info.eSlots !== 2 || info.pSlots !== 2)) {
+      throw new Error(`Expected 2v2 double battle for ${expectedTrainerId}, got ${JSON.stringify(info)}`);
+    }
+    await cdp.evalExpr(`window.__EMERALD_APP__.render()`);
+    await cdp.snap(shotName);
+    for (let s = 0; s < 160; s++) {
+      const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+      if (snap.mode !== 'battle') break;
+      if (snap.battleUiMode === 'command' || snap.battleUiMode === 'fight' || snap.battleUiMode === 'target') {
+        await cdp.evalExpr(`(() => {
+          const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+          if (bs) {
+            for (const eIdx of bs.enemy.activeIndices) {
+              const mon = bs.enemy.party[eIdx];
+              if (mon && mon.currentHp > 0) mon.currentHp = 1;
+            }
+          }
+        })()`);
+        await cdp.tap('a', 2, 50);
+      } else {
+        await cdp.tap('a', 6, 120);
+      }
+    }
+    for (let i = 0; i < 40; i++) {
+      const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      await cdp.tap('a', 6, 80);
+    }
+  };
+
+  await warpShot('fortree_city', 12, 10, 'down', '27_fortree_city');
+  await runBossShot('fortree_gym', 6, 3, 'up', 'leader_winona', '28_winona_battle', false);
+  await runBossShot('mossdeep_gym', 6, 3, 'up', 'leader_tate_liza', '29_tate_liza_double', true);
+  await runBossShot('sootopolis_gym', 6, 3, 'up', 'leader_juan', '30_juan_battle', false);
+  await warpShot('victory_road', 11, 16, 'up', '31_victory_road');
+  await runBossShot('champion_wallace', 6, 5, 'up', 'champion_wallace', '32_champion_wallace', false);
+
+  // Hall of Fame -> Credits -> Return to Littleroot 2F
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('hall_of_fame', 5, 4, 'up', false); a.step(1400); a.render(); })()`,
+  );
+  await cdp.tap('a', 6, 80);
+  for (let i = 0; i < 20; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode === 'credits') break;
+    await cdp.tap('a', 6, 80);
+  }
+  await cdp.evalExpr(`window.__EMERALD_APP__.render()`);
+  await cdp.snap('33_hall_of_fame');
+  for (let i = 0; i < 20; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode === 'overworld') break;
+    await cdp.tap('start', 2, 80);
+  }
+  const hofCheck = await cdp.evalExpr(`(() => {
+    const d = window.__EMERALD_APP__.getDebugSnapshot();
+    return { mode: d.mode, mapId: d.mapId, hofCleared: Boolean(d.flags.hall_of_fame_cleared) };
+  })()`);
+  if (hofCheck.mode !== 'overworld' || hofCheck.mapId !== 'littleroot_player_house_2f' || !hofCheck.hofCleared) {
+    throw new Error(`Hall of Fame return check failed: ${JSON.stringify(hofCheck)}`);
+  }
+
   // Save persistence & version migration check
   await cdp.evalExpr(`(() => {
     const a = window.__EMERALD_APP__;

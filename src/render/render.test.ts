@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapData, PokemonType, SpeciesData, SpeciesVisualHint, TileType } from '../types';
+import { LATE_HOENN_SPECIES } from '../data/lateHoennSpecies';
 import { ALL_MAPS } from '../world';
 import {
   ALL_TILE_TYPES,
@@ -484,11 +485,37 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
       'hiker',
       'swimmer',
       'tuber',
+      'winona',
+      'tate_liza',
+      'juan',
+      'sidney',
+      'phoebe',
+      'glacia',
+      'drake',
+      'wallace',
+      'bird_keeper',
+      'hex_maniac',
+      'cooltrainer',
+      'aroma_lady',
+      'beauty',
     ]) {
       const tFront = sprites.getTrainerSprite(trainer, { back: false });
       const tBack = sprites.getTrainerSprite(trainer, { back: true });
       expect(tFront.spans.length).toBeGreaterThan(20);
       expect(tBack.spans.length).toBeGreaterThan(15);
+    }
+    for (const boss of ['winona', 'tate_liza', 'juan', 'sidney', 'phoebe', 'glacia', 'drake', 'wallace']) {
+      expect(sprites.getTrainerSprite(boss, { back: false }).spans).not.toEqual(
+        sprites.getTrainerSprite('youngster', { back: false }).spans,
+      );
+    }
+    for (const sp of LATE_HOENN_SPECIES) {
+      const front = sprites.getPokemonSprite(sp, { view: 'front', shiny: false });
+      const back = sprites.getPokemonSprite(sp, { view: 'back', shiny: false });
+      const shiny = sprites.getPokemonSprite(sp, { view: 'front', shiny: true });
+      expect(front.spans.length, `front spans for ${sp.id}`).toBeGreaterThan(10);
+      expect(back.spans.length, `back spans for ${sp.id}`).toBeGreaterThan(10);
+      expect(shiny.spans, `shiny distinct for ${sp.id}`).not.toEqual(front.spans);
     }
     expect(sprites.getTrainerSprite('flannery', { back: false }).spans).not.toEqual(
       sprites.getTrainerSprite('lass', { back: false }).spans,

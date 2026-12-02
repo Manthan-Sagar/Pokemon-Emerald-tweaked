@@ -25,8 +25,6 @@ import {
 } from './render';
 import { preloadEmeraldAssets } from './render/emeraldAssets';
 import {
-  GBA_HEIGHT,
-  GBA_WIDTH,
   type AudioController,
   type BadgeId,
   type BattleConfig,
@@ -49,6 +47,7 @@ import {
   BattleSceneController,
   DialogueOverlay,
   EvolutionScene,
+  HallOfFameScene,
   IntroScene,
   MapPopupBanner,
   MoveLearnScene,
@@ -144,6 +143,7 @@ export class PokemonEmeraldApp {
   private readonly moveLearnScene: MoveLearnScene;
   private readonly evolutionScene: EvolutionScene;
   private readonly optionsScene: OptionsScene;
+  private readonly hallOfFameScene: HallOfFameScene;
 
   private readonly overworld: OverworldController;
   private readonly scriptRunner: ScriptRunner;
@@ -268,6 +268,7 @@ export class PokemonEmeraldApp {
     this.moveLearnScene = new MoveLearnScene(this.uiContext);
     this.evolutionScene = new EvolutionScene(this.uiContext);
     this.optionsScene = new OptionsScene(this.uiContext);
+    this.hallOfFameScene = new HallOfFameScene(this.uiContext);
 
     this.overworld = new OverworldController(this.overworldRenderer, {
       getSaveState: () => this.saveState,
@@ -334,6 +335,34 @@ export class PokemonEmeraldApp {
           onClose: () => {
             this.mode = 'overworld';
             onClose();
+          },
+        });
+      },
+      openHallOfFame: (onComplete) => {
+        if (this.saveState) {
+          healParty(this.saveState);
+          this.saveState.flags.hall_of_fame_cleared = true;
+          this.saveState.flags.e4_sidney_defeated = false;
+          this.saveState.flags.e4_phoebe_defeated = false;
+          this.saveState.flags.e4_glacia_defeated = false;
+          this.saveState.flags.e4_drake_defeated = false;
+          this.saveState.flags.champion_wallace_defeated = false;
+          for (const id of [
+            'e4_sidney',
+            'e4_phoebe',
+            'e4_glacia',
+            'e4_drake',
+            'champion_wallace',
+          ]) {
+            const idx = this.saveState.defeatedTrainers.indexOf(id);
+            if (idx >= 0) this.saveState.defeatedTrainers.splice(idx, 1);
+          }
+          saveGame(this.saveState, this.storage);
+        }
+        this.setScreen('credits', {
+          onComplete: () => {
+            this.mode = 'overworld';
+            onComplete();
           },
         });
       },
@@ -514,7 +543,9 @@ export class PokemonEmeraldApp {
         this.optionsScene.update(dtMs, input);
         break;
       case 'map_popup':
+        break;
       case 'credits':
+        this.hallOfFameScene.update(dtMs, input);
         break;
     }
   }
@@ -580,8 +611,7 @@ export class PokemonEmeraldApp {
         this.mapPopupBanner.render(ctx);
         break;
       case 'credits':
-        ctx.fillStyle = '#071b13';
-        ctx.fillRect(0, 0, GBA_WIDTH, GBA_HEIGHT);
+        this.hallOfFameScene.render(ctx);
         break;
     }
   }
@@ -635,6 +665,8 @@ export class PokemonEmeraldApp {
         return this.evolutionScene;
       case 'options':
         return this.optionsScene;
+      case 'credits':
+        return this.hallOfFameScene;
       case 'menu':
         return this.startMenuOverlay;
       case 'dialogue':

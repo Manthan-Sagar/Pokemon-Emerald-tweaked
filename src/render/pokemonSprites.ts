@@ -155,6 +155,48 @@ const SPECIES_PALETTES: Record<string, SpeciesPaletteDef> = {
   oddish: { p: '#3858a8', s: '#48a848', a: '#e04040', sp: '#50a848', ss: '#78d058', sa: '#f06840' },
   gloom: { p: '#405898', s: '#a84830', a: '#e88830', sp: '#589848', ss: '#c87038', sa: '#f0b840' },
   rayquaza: { p: '#289858', s: '#f4c830', a: '#e04850', sp: '#2c3038', ss: '#f8d038', sa: '#e04850' },
+  swablu: { p: '#58a8e8', s: '#f8f8f8', a: '#e8a848', sp: '#f0c840', ss: '#f8f8f8', sa: '#e8a848' },
+  altaria: { p: '#58a8e8', s: '#f8f8f8', a: '#e8a848', sp: '#f0c840', ss: '#f8f8f8', sa: '#e8a848' },
+  tropius: { p: '#689848', s: '#58b848', a: '#e8d048', sp: '#88a840', ss: '#98d050', sa: '#e8d048' },
+  skarmory: { p: '#98a8b8', s: '#d04040', a: '#f0c840', sp: '#98a878', ss: '#68b058', sa: '#f0c840' },
+  kecleon: { p: '#58b848', s: '#e04848', a: '#f0d858', sp: '#58c058', ss: '#4090e8', sa: '#f0d858' },
+  castform: { p: '#d8e0e8', s: '#f8f8f8', a: '#80b0e0', sp: '#d8b8e0', ss: '#f8f8f8', sa: '#a090d8' },
+  natu: { p: '#58b850', s: '#e8c838', a: '#d84040', sp: '#88c850', ss: '#f0a838', sa: '#d84040' },
+  xatu: { p: '#58b850', s: '#e8c838', a: '#d84040', sp: '#88c850', ss: '#f0a838', sa: '#d84040' },
+  baltoy: { p: '#c8a868', s: '#d85040', a: '#484850', sp: '#d0b878', ss: '#d8a840', sa: '#484850' },
+  claydol: { p: '#383840', s: '#d04848', a: '#f4f4f8', sp: '#484858', ss: '#e8c848', sa: '#f4f4f8' },
+  lunatone: { p: '#c8b878', s: '#d84848', a: '#786848', sp: '#c8c088', ss: '#4888e0', sa: '#786848' },
+  solrock: { p: '#e88838', s: '#f0d048', a: '#d84038', sp: '#d86840', ss: '#f0d860', sa: '#4888e0' },
+  absol: { p: '#f0f0f4', s: '#384858', a: '#d84048', sp: '#f4e8e8', ss: '#c85048', sa: '#4088d8' },
+  shuppet: { p: '#485068', s: '#f0d040', a: '#8898b0', sp: '#388898', ss: '#f0d040', sa: '#88b8c0' },
+  banette: { p: '#383848', s: '#f0d040', a: '#d84058', sp: '#306078', ss: '#f0d040', sa: '#e05068' },
+  duskull: { p: '#383844', s: '#d8d0b8', a: '#e83838', sp: '#984048', ss: '#e8d8c0', sa: '#e83838' },
+  dusclops: { p: '#585868', s: '#c8c0b0', a: '#e83838', sp: '#a84858', ss: '#d8c8b8', sa: '#e83838' },
+  wailmer: { p: '#4888d8', s: '#e8d8b0', a: '#f8f8f8', sp: '#9858c8', ss: '#f0e0c0', sa: '#f8f8f8' },
+  wailord: { p: '#4078c8', s: '#d8d0b8', a: '#f8f8f8', sp: '#9850c8', ss: '#e8e0c8', sa: '#f8f8f8' },
+  corphish: { p: '#d84838', s: '#e8d0a8', a: '#f8f8f8', sp: '#d86838', ss: '#e8d8b8', sa: '#f8f8f8' },
+  crawdaunt: { p: '#d03830', s: '#f0d048', a: '#384868', sp: '#c85038', ss: '#f0d048', sa: '#485878' },
+  barboach: { p: '#a8b0b8', s: '#485878', a: '#e89070', sp: '#c0b880', ss: '#485878', sa: '#e8a850' },
+  whiscash: { p: '#3860a0', s: '#f0d040', a: '#7890b8', sp: '#486090', ss: '#f0b838', sa: '#8898c0' },
+  spheal: { p: '#5898d8', s: '#f0e0c0', a: '#f8f8f8', sp: '#9858c8', ss: '#f0e0c0', sa: '#f8f8f8' },
+  sealeo: { p: '#5898d8', s: '#f0e0c0', a: '#f8f8f8', sp: '#9858c8', ss: '#f0e0c0', sa: '#f8f8f8' },
+  walrein: { p: '#4878b8', s: '#e8e8f0', a: '#384878', sp: '#8848b8', ss: '#e8e8f0', sa: '#483878' },
+  horsea: { p: '#58a8e0', s: '#f0e0b0', a: '#3878b8', sp: '#48b8b0', ss: '#f0e0b0', sa: '#388880' },
+  seadra: { p: '#4888d0', s: '#f0e0a8', a: '#3060a0', sp: '#7878c8', ss: '#f0e0b0', sa: '#c84888' },
+  kingdra: { p: '#4878b8', s: '#f0d898', a: '#305898', sp: '#8858b8', ss: '#f0d898', sa: '#583888' },
+  luvdisc: { p: '#f088a8', s: '#f8c8d8', a: '#f8f8f8', sp: '#f0d048', ss: '#f8e898', sa: '#f8f8f8' },
+  cacnea: { p: '#58b048', s: '#f0d040', a: '#387830', sp: '#c87038', ss: '#58a848', sa: '#884820' },
+  cacturne: { p: '#488838', s: '#284828', a: '#f0d040', sp: '#a86038', ss: '#583828', sa: '#f0d040' },
+  snorunt: { p: '#383848', s: '#f0a838', a: '#68b8e8', sp: '#386098', ss: '#f0a838', sa: '#68b8e8' },
+  glalie: { p: '#c8d0d8', s: '#383848', a: '#68b8e8', sp: '#d8d8e8', ss: '#383848', sa: '#e84848' },
+  trapinch: { p: '#e07838', s: '#f0e0c0', a: '#a85020', sp: '#489888', ss: '#f0e0c0', sa: '#306858' },
+  vibrava: { p: '#a8d048', s: '#488838', a: '#f0e058', sp: '#d87838', ss: '#c84828', sa: '#f0d858' },
+  flygon: { p: '#58b850', s: '#d84040', a: '#98d868', sp: '#48a8a8', ss: '#f0a838', sa: '#78d8d0' },
+  bagon: { p: '#5898d8', s: '#b8c0c8', a: '#e8d8b0', sp: '#58b848', ss: '#b8c0c8', sa: '#f0c850' },
+  shelgon: { p: '#c8c8d0', s: '#4878b8', a: '#788090', sp: '#68b858', ss: '#4878b8', sa: '#788090' },
+  salamence: { p: '#4888c8', s: '#d84040', a: '#e8d8b0', sp: '#58b848', ss: '#e88838', sa: '#e8d8b0' },
+  feebas: { p: '#c8a870', s: '#5898d0', a: '#786848', sp: '#9870b8', ss: '#68b8e0', sa: '#584878' },
+  milotic: { p: '#e8d8c0', s: '#d85078', a: '#4898c8', sp: '#e8d8c0', ss: '#4878d0', sa: '#f0c848' },
 };
 
 function buildResolvedPalette(
@@ -1425,7 +1467,29 @@ export class PokemonSpriteRenderer {
         k.includes('magma') ||
         k.includes('norman') ||
         k.includes('swimmer') ||
-        k.includes('tuber')
+        k.includes('tuber') ||
+        k.includes('winona') ||
+        k.includes('tate') ||
+        k.includes('liza') ||
+        k.includes('juan') ||
+        k.includes('sidney') ||
+        k.includes('phoebe') ||
+        k.includes('glacia') ||
+        k.includes('drake') ||
+        k.includes('wallace') ||
+        k.includes('bird_keeper') ||
+        k.includes('hex_maniac') ||
+        k.includes('cooltrainer') ||
+        k.includes('aroma_lady') ||
+        k.includes('beauty') ||
+        k.includes('collector') ||
+        k.includes('black_belt') ||
+        k.includes('battle_girl') ||
+        k.includes('guitarist') ||
+        k.includes('triathlete') ||
+        k.includes('camper') ||
+        k.includes('picnicker') ||
+        k.includes('rich_boy')
           ? null
           : k.includes('roxanne')
             ? 'roxanne'

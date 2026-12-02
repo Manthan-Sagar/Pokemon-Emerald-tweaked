@@ -33,6 +33,7 @@ import {
   getWarpAt,
   isCutTree,
   isRockSmash,
+  isStrengthBoulder,
   isTallGrassTile,
   isWaterTile,
   rollWildEncounter,
@@ -676,6 +677,24 @@ export class OverworldController {
       } else {
         this.host.openDialogue([
           'A cracked boulder! It could be smashed with the DYNAMO BADGE and HM06 ROCK SMASH.',
+        ]);
+      }
+      return;
+    }
+
+    // 7b. HM04 Strength boulder
+    if (isStrengthBoulder(targetTile)) {
+      const pusher = save.party.find((m) =>
+        m.moves.some((slot) => slot.moveId === 'strength'),
+      );
+      if (save.badges.includes('heat') && pusher) {
+        const monName = (pusher.nickname || EMERALD_DATA.getSpecies(pusher.speciesId).name).toUpperCase();
+        this.host.getAudio().playSfx('hit_normal');
+        this.clearedObstacleKeys.add(`${tx},${ty}`);
+        this.host.openDialogue([`${monName} used STRENGTH! The boulder moved aside!`]);
+      } else {
+        this.host.openDialogue([
+          "It's a big boulder! A POKéMON with HM04 STRENGTH and the HEAT BADGE can move it.",
         ]);
       }
       return;

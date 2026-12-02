@@ -15,3 +15,4 @@ export * from './MoveLearnScene';
 export * from './EvolutionScene';
 export * from './OptionsScene';
 export * from './BattleSceneController';
+export * from './HallOfFameScene';

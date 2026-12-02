@@ -575,6 +575,186 @@ const TRACK_DEFINITIONS: Record<PlayableTrackId, TrackDefinition> = {
     },
   },
 
+  // Route 119: Lush rain-soaked Hoenn adventure march in F major
+  route_119: {
+    id: 'route_119',
+    bpm: 132,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'brass',
+      volume: 0.15,
+      pan: -0.08,
+      pattern:
+        'C5:2 F5:2 A5:2 G5:2 | F5:3 D5 C5:4 | Bb4:2 D5:2 G5:2 F5:2 | E5:4 C5:4 | ' +
+        'F5:2 A5:2 C6:2 A5:2 | G5:2 F5:2 E5:2 D5:2 | C5:2 Bb4:2 A4:2 G4:2 | F4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse25',
+      volume: 0.09,
+      pan: 0.2,
+      pattern:
+        'A4 . C5 . F5 . C5 . | D5 . Bb4 . A4 . F4 . | G4 . Bb4 . D5 . Bb4 . | C5 . G4 . E4 . G4 . | ' +
+        'C5 . F5 . A5 . F5 . | E5 . D5 . C5 . Bb4 . | A4 . G4 . F4 . E4 . | C4:4 A3:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.21,
+      pattern:
+        'F3 . C3 . F3 . C3 . | D3 . A2 . F3 . C3 . | G2 . D3 . G2 . D3 . | C3 . G2 . C3 . E2 . | ' +
+        'F2 . C3 . F3 . C3 . | C3 . G2 . Bb2 . F2 . | C3 . G2 . C3 . C2 . | F2:4 C3:2 R:2',
+    },
+    perc: {
+      volume: 0.12,
+      pattern:
+        'K . H . S . H . | K . H K S . H . | K . H . S . H . | K . H . S T S . | ' +
+        'K+C . H . S . H . | K . H K S . H O | K . H . S . S . | K . H . S . . .',
+    },
+  },
+
+  // Fortree City: Playful wooden-canopy xylophone-pulse groove in C major
+  fortree: {
+    id: 'fortree',
+    bpm: 118,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'pulse12',
+      volume: 0.14,
+      pan: -0.1,
+      pattern:
+        'E5* G5* C6:2 A5* G5* E5:2 | D5* F5* A5:2 G5:4 | C5:2 E5:2 G5:2 E5:2 | D5:4 G4:4 | ' +
+        'E5* G5* C6:2 B5* A5* G5:2 | F5* A5* B5:2 C6:4 | B5:2 G5:2 A5:2 F5:2 | E5:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse50',
+      volume: 0.08,
+      pan: 0.2,
+      pattern:
+        'C4 . E4 . G4 . E4 . | F4 . A4 . D4 . G4 . | E4 . G4 . C5 . G4 . | B3 . D4 . G4 . B3 . | ' +
+        'C4 . E4 . G4 . E4 . | D4 . F4 . A4 . F4 . | G4 . D4 . F4 . D4 . | C4:4 G3:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.2,
+      pattern:
+        'C3:2 G2:2 C3:2 G2:2 | F2:2 C3:2 G2:2 D3:2 | C3:2 G2:2 E3:2 C3:2 | G2:2 D3:2 G2:2 B2:2 | ' +
+        'C3:2 G2:2 E3:2 C3:2 | D3:2 A2:2 F2:2 C3:2 | G2:2 D3:2 G2:2 B2:2 | C3:4 G2:2 R:2',
+    },
+    perc: {
+      volume: 0.1,
+      pattern:
+        'K . T . S . T . | K . T . S . H . | K . T . S . T . | K . T . S T S . | ' +
+        'K . T . S . T . | K . T . S . H . | K . T . S . S . | K . T . S . . .',
+    },
+  },
+
+  // Mossdeep City: Breezy island port in Eb major
+  mossdeep: {
+    id: 'mossdeep',
+    bpm: 114,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'pulse25',
+      volume: 0.14,
+      pan: -0.08,
+      pattern:
+        'Bb4:2 Eb5:2 G5:2 F5:2 | Eb5:3 C5 Bb4:4 | Ab4:2 C5:2 F5:2 Eb5:2 | D5:4 Bb4:4 | ' +
+        'Eb5:2 G5:2 Bb5:2 G5:2 | Ab5:2 F5:2 Eb5:2 C5:2 | Bb4:2 Eb5:2 D5:2 F5:2 | Eb5:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse12',
+      volume: 0.08,
+      pan: 0.2,
+      pattern:
+        'G4 . Bb4 . Eb5 . Bb4 . | G4 . Eb4 . G4 . Bb4 . | C5 . Ab4 . C5 . Ab4 . | Bb4 . F4 . D4 . F4 . | ' +
+        'G4 . Bb4 . Eb5 . Bb4 . | C5 . Ab4 . G4 . Eb4 . | G4 . Bb4 . F4 . Ab4 . | G4:4 Eb4:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.2,
+      pattern:
+        'Eb3:2 Bb2:2 Eb3:2 Bb2:2 | Eb3:2 Bb2:2 G2:2 Bb2:2 | Ab2:2 Eb3:2 F2:2 C3:2 | Bb2:2 F2:2 Bb2:2 D2:2 | ' +
+        'Eb3:2 Bb2:2 G2:2 Eb2:2 | Ab2:2 F2:2 G2:2 C3:2 | Bb2:2 G2:2 Bb2:2 Bb1:2 | Eb2:4 Bb2:2 R:2',
+    },
+    perc: {
+      volume: 0.09,
+      pattern:
+        'H . H . S . H . | H . H . S . T . | H . H . S . H . | H . H . S T S . | ' +
+        'H . H . S . H . | H . H . S . T . | H . H . S . S . | H . H . . . . .',
+    },
+  },
+
+  // Sootopolis City: Grand white-stone caldera city in Bb major
+  sootopolis: {
+    id: 'sootopolis',
+    bpm: 106,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'brass',
+      volume: 0.14,
+      pan: -0.05,
+      pattern:
+        'F4:2 Bb4:2 D5:2 F5:2 | Eb5:3 D5 C5:4 | D5:2 C5:2 Bb4:2 A4:2 | G4:4 F4:4 | ' +
+        'Bb4:2 D5:2 F5:2 Bb5:2 | A5:2 G5:2 F5:2 D5:2 | Eb5:2 C5:2 D5:2 C5:2 | Bb4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse50',
+      volume: 0.09,
+      pan: 0.18,
+      pattern:
+        'D4 . F4 . Bb4 . D5 . | C5 . Bb4 . A4 . F4 . | Bb4 . F4 . D4 . F4 . | Eb4 . Bb4 . A4 . C4 . | ' +
+        'D4 . F4 . Bb4 . D5 . | F5 . Eb5 . D5 . Bb4 . | C5 . A4 . Bb4 . A4 . | F4:4 D4:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.21,
+      pattern:
+        'Bb2:2 F3:2 Bb2:2 F3:2 | C3:2 G2:2 F2:2 C3:2 | G2:2 D3:2 Bb2:2 F2:2 | Eb2:2 Bb2:2 F2:2 C3:2 | ' +
+        'Bb2:2 F3:2 D3:2 Bb2:2 | F3:2 C3:2 Bb2:2 G2:2 | C3:2 F2:2 Bb2:2 F2:2 | Bb2:4 F2:2 R:2',
+    },
+    perc: {
+      volume: 0.08,
+      pattern:
+        'K . H . S . H . | K . H . S . T . | K . H . S . H . | K . H . S . S . | ' +
+        'K+C . H . S . H . | K . H . S . T . | K . H . S . S . | K . H . . . . .',
+    },
+  },
+
+  // Victory Road: Tense, heroic dungeon march in E minor
+  victory_road: {
+    id: 'victory_road',
+    bpm: 136,
+    stepsPerBeat: 2,
+    pulse1: {
+      instrument: 'brass',
+      volume: 0.16,
+      pan: -0.05,
+      pattern:
+        'E4:2 G4:2 B4:2 E5:2 | D#5:3 E5 B4:4 | C5:2 B4:2 A4:2 G4:2 | F#4:4 B4:4 | ' +
+        'E5:2 G5:2 F#5:2 D#5:2 | E5:2 B4:2 C5:2 A4:2 | G4:2 F#4:2 E4:2 D#4:2 | E4:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse25',
+      volume: 0.1,
+      pan: 0.2,
+      pattern:
+        'B3 . E4 . G4 . B4 . | F#4 . B4 . D#5 . B4 . | E4 . A4 . C5 . A4 . | D#4 . F#4 . B4 . F#4 . | ' +
+        'G4 . B4 . F#4 . B4 . | G4 . E4 . E4 . C5 . | B4 . A4 . G4 . F#4 . | G4:4 E4:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.22,
+      pattern:
+        'E2 . B2 . E3 . B2 . | B2 . F#2 . B2 . D#2 . | A2 . E3 . C3 . A2 . | B2 . F#2 . B2 . B1 . | ' +
+        'E2 . B2 . B2 . F#2 . | E2 . G2 . A2 . E3 . | B2 . F#2 . B2 . B1 . | E2:4 B2:2 R:2',
+    },
+    perc: {
+      volume: 0.14,
+      pattern:
+        'K+C . H . S . H . | K . H K S . H . | K . H . S . H . | K . H . S T S T | ' +
+        'K+C . H . S . H . | K . H K S . H O | K . H . S . S . | K . H . S . . .',
+    },
+  },
+
   // Cave (Rusturf Tunnel / Connecting Caves): Atmospheric echoing C minor
   cave: {
     id: 'cave',
@@ -1091,6 +1271,136 @@ const TRACK_DEFINITIONS: Record<PlayableTrackId, TrackDefinition> = {
         'K . H K S . H K K . H K S T S T | ' +
         'K+C . H K S . H K K . H K S . H O | ' +
         'K . H K S . K . S . S . S T S T',
+    },
+  },
+
+  // Elite Four Battle: Urgent 172 BPM F# minor high-stakes league theme
+  elite_four: {
+    id: 'elite_four',
+    bpm: 172,
+    stepsPerBeat: 4,
+    loop: true,
+    loopStartStep: 16,
+    pulse1: {
+      instrument: 'pulse25',
+      volume: 0.16,
+      pan: -0.08,
+      pattern:
+        'F#5! . F5! . E5! . Eb5! . D5! . C#5! . B4! . C#5! . | ' +
+        'F#5:3 G#5 A5:2 B5:2 | C6:2 B5:2 A5:2 G#5:2 | F#5:3 A5 G#5:2 E5:2 | F#5:4 C#5:4 | ' +
+        'B5:2 A5:2 G#5:2 F#5:2 | G#5:2 F#5:2 E#5:2 C#5:2 | D5:2 F#5:2 E#5:2 G#5:2 | F#5:4 C#5:4',
+    },
+    pulse2: {
+      instrument: 'brass',
+      volume: 0.12,
+      pan: 0.2,
+      pattern:
+        'C#4 . D4 . E4 . F4 . F#4 . G#4 . A4 . B4 . | ' +
+        'A4 C#5 F#5 C#5 A4 C#5 F#5 C#5 | G#4 B4 E5 B4 G#4 B4 E5 B4 | A4 D5 F#5 D5 G#4 B4 E5 B4 | A4 C#5 F#5 C#5 G#4 B4 E#5 B4 | ' +
+        'B4 D5 F#5 D5 B4 D5 F#5 D5 | G#4 C#5 E#5 C#5 G#4 C#5 E#5 C#5 | A4 D5 F#5 D5 G#4 C#5 E#5 C#5 | A4 C#5 F#5 C#5 F#4:4',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.24,
+      pattern:
+        'F#2 F#1 F#2 F#1 E2 E1 E2 E1 D2 D1 D2 D1 C#2 C#1 C#2 C#1 | ' +
+        'F#2 F#1 C#3 F#2 F#2 F#1 C#3 F#2 | E2 E1 B2 E2 E2 E1 B2 E2 | D2 D1 A2 D2 E2 E1 B2 E2 | F#2 F#1 C#3 F#2 C#2 C#1 G#2 C#2 | ' +
+        'B2 B1 F#2 B2 B2 B1 F#2 B2 | C#3 C#2 G#2 C#3 C#3 C#2 G#2 C#3 | D3 D2 A2 D3 C#3 C#2 G#2 C#3 | F#2 F#1 C#3 F#2 F#1:4',
+    },
+    perc: {
+      volume: 0.16,
+      pattern:
+        'K+C . S . K . S . K S K S S S S S | ' +
+        'K+C . H K S . H K K . H K S . H . | ' +
+        'K . H K S . H K K . H K S T S T | ' +
+        'K+C . H K S . H K K . H K S . H O | ' +
+        'K . H K S . K . S . S . S T S T',
+    },
+  },
+
+  // Champion Wallace Battle: Regal, electrifying 176 BPM D minor championship theme
+  champion: {
+    id: 'champion',
+    bpm: 176,
+    stepsPerBeat: 4,
+    loop: true,
+    loopStartStep: 16,
+    pulse1: {
+      instrument: 'brass',
+      volume: 0.17,
+      pan: -0.06,
+      pattern:
+        'D5:2 E5:2 F5:2 G5:2 A5:2 Bb5:2 C6:2 A5:2 | ' +
+        'C6:3 B5 Bb5:2 A5:2 | G5:2 A5:2 Bb5:2 G5:2 | A5:3 G5 F5:2 E5:2 | D5:4 A4:4 | ' +
+        'Bb5:2 A5:2 G5:2 F5:2 | E5:2 G5:2 F5:2 D5:2 | C#5:2 E5:2 A5:2 G5:2 | F5:4 D5:4',
+    },
+    pulse2: {
+      instrument: 'pulse25',
+      volume: 0.12,
+      pan: 0.2,
+      pattern:
+        'A4 . Bb4 . C5 . D5 . E5 . F5 . G5 . A5 . | ' +
+        'F5 A5 D6 A5 F5 A5 D6 A5 | Eb5 G5 Bb5 G5 Eb5 G5 Bb5 G5 | F5 A5 D6 A5 E5 G5 C#6 G5 | F5 A5 D6 A5 E5 G5 C#6 G5 | ' +
+        'G5 Bb5 D6 Bb5 G5 Bb5 D6 Bb5 | E5 G5 Bb5 G5 F5 A5 D6 A5 | E5 A5 C#6 A5 E5 A5 C#6 A5 | F4 A4 D5 A4 D4:4',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.24,
+      pattern:
+        'D3 D2 D3 D2 D3 D2 D3 D2 A2 A1 A2 A1 A2 E2 A2 E2 | ' +
+        'D3 D2 A2 D3 D3 D2 A2 D3 | G2 G1 D2 G2 G2 G1 D2 G2 | D3 D2 A2 D3 A2 A1 E2 A2 | D3 D2 A2 D3 A2 A1 E2 A2 | ' +
+        'G2 G1 D2 G2 G2 G1 D2 G2 | C3 C2 G2 C3 D3 D2 A2 D3 | A2 A1 E2 A2 A2 A1 E2 A2 | D3 D2 A2 D3 D2:4',
+    },
+    perc: {
+      volume: 0.17,
+      pattern:
+        'K+C . S . K . S . K S K S S S S S | ' +
+        'K+C . H K S . H K K . H K S . H . | ' +
+        'K . H K S . H K K . H K S T S T | ' +
+        'K+C . H K S . H K K . H K S . H O | ' +
+        'K . H K S . K . S . S . S T S T',
+    },
+  },
+
+  // Hall of Fame & Ending Credits: Uplifting, triumphant D major anthem
+  hall_of_fame: {
+    id: 'hall_of_fame',
+    bpm: 116,
+    stepsPerBeat: 2,
+    loop: true,
+    loopStartStep: 8,
+    pulse1: {
+      instrument: 'brass',
+      volume: 0.16,
+      pan: -0.05,
+      pattern:
+        'D5 E5 F#5 A5 C6:4 | ' +
+        'B5:2 G5:2 D5:2 G5:2 | A5:2 F#5:2 D5:4 | G5:2 E5:2 F#5:2 D5:2 | E5:4 A4:4 | ' +
+        'D5:2 F#5:2 A5:2 B5:2 | C6:2 B5:2 A5:2 G5:2 | F#5:2 D5:2 E5:2 C#5:2 | D5:6 R:2',
+    },
+    pulse2: {
+      instrument: 'pulse25',
+      volume: 0.1,
+      pan: 0.2,
+      pattern:
+        'A4 D5 F#5 A5:5 | ' +
+        'G5 . D5 . B4 . D5 . | F#5 . D5 . A4 . D5 . | E5 . B4 . D5 . A4 . | C#5 . A4 . E4 . A4 . | ' +
+        'A4 . D5 . F#5 . A5 . | A5 . G5 . F#5 . E5 . | D5 . B4 . C#5 . A4 . | A4:4 F#4:2 R:2',
+    },
+    bass: {
+      instrument: 'triangle',
+      volume: 0.21,
+      pattern:
+        'D3 F#3 A3 D3:5 | ' +
+        'G2 . D3 . G2 . D3 . | D3 . A2 . D3 . A2 . | E3 . B2 . D3 . A2 . | A2 . E3 . A2 . E2 . | ' +
+        'D3 . A2 . F#2 . D2 . | G2 . D3 . A2 . E3 . | B2 . G2 . A2 . A1 . | D2:4 A2:2 R:2',
+    },
+    perc: {
+      volume: 0.12,
+      pattern:
+        'K+C S S S K+C . . . | ' +
+        'K . H . S . H . | K . H K S . H . | K . H . S . H . | K . H . S T S . | ' +
+        'K+C . H . S . H . | K . H K S . H . | K . H . S . S . | K+C . H . S . . .',
     },
   },
 

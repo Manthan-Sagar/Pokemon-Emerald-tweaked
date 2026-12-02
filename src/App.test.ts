@@ -1138,4 +1138,221 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     expect(save.x).toBe(13);
     expect(save.y).toBe(22);
   });
+
+  it('completes C17–C24: Mauville East -> Fortree/Winona -> Mossdeep/Tate&Liza 2v2 -> Sootopolis/Juan -> Victory Road -> Elite Four -> Champion Wallace -> Hall of Fame', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng: createSeededRng(2026),
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    // Title -> Intro -> Overworld
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    save.flags.wally_tutorial_done = true;
+    save.flags.stone_badge = true;
+    save.flags.knuckle_badge = true;
+    save.flags.dynamo_badge = true;
+    save.flags.heat_badge = true;
+    save.flags.balance_badge = true;
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat', 'balance'];
+    save.repelSteps = 200;
+
+    // 2 powerhouse mons so Tate & Liza 2v2 runs a full 2v2 double battle
+    const ace1 = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 75,
+      rng: createSeededRng(701),
+      moves: ['surf', 'earthquake', 'ice_beam', 'brick_break'],
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    const ace2 = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('sceptile'),
+      level: 75,
+      rng: createSeededRng(702),
+      moves: ['leaf_blade', 'dragon_claw', 'aerial_ace', 'crunch'],
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    ace1.stats.hp = 400;
+    ace1.currentHp = 400;
+    ace1.stats.spe = 400;
+    ace2.stats.hp = 400;
+    ace2.currentHp = 400;
+    ace2.stats.spe = 400;
+    save.party = [ace1, ace2];
+
+    const internals = app as unknown as {
+      overworld: {
+        warpImmediate: (
+          mapId: string,
+          x: number,
+          y: number,
+          facing: 'up' | 'down' | 'left' | 'right',
+          popup?: boolean,
+        ) => void;
+      };
+    };
+
+    const runNpcScriptBattle = (
+      mapId: string,
+      x: number,
+      y: number,
+      facing: 'up' | 'down' | 'left' | 'right',
+      expectedTrainerId: string,
+    ): void => {
+      for (const mon of save.party) {
+        mon.currentHp = mon.stats.hp;
+        mon.status = 'none';
+        for (const m of mon.moves) m.pp = m.maxPp;
+      }
+      internals.overworld.warpImmediate(mapId, x, y, facing, false);
+      tapAndStep(app, input, 'a', 6, 60);
+      for (let i = 0; i < 24 && app.getMode() !== 'battle'; i++) {
+        tapAndStep(app, input, 'a', 6, 80);
+      }
+      expect(app.getMode()).toBe('battle');
+      expect(app.getBattleScene().getBattleState()?.config.trainer?.id).toBe(
+        expectedTrainerId,
+      );
+
+      for (let safety = 0; safety < 240 && app.getMode() === 'battle'; safety++) {
+        const snap = app.getDebugSnapshot();
+        if (
+          snap.battleUiMode === 'command' ||
+          snap.battleUiMode === 'fight' ||
+          snap.battleUiMode === 'target'
+        ) {
+          const bs = app.getBattleScene().getBattleState();
+          if (bs) {
+            for (const eIdx of bs.enemy.activeIndices) {
+              const mon = bs.enemy.party[eIdx];
+              if (mon && mon.currentHp > 0) mon.currentHp = 1;
+            }
+          }
+          tapAndStep(app, input, 'a', 2, 50);
+        } else {
+          tapAndStep(app, input, 'a', 6, 120);
+        }
+      }
+      for (let i = 0; i < 40; i++) {
+        const snap = app.getDebugSnapshot();
+        if (!snap.scriptRunning && snap.mode === 'overworld') break;
+        tapAndStep(app, input, 'a', 6, 80);
+      }
+      expect(app.getMode()).toBe('overworld');
+    };
+
+    // 1. Mauville east gate -> Route 118
+    internals.overworld.warpImmediate('mauville_city', 24, 10, 'right', false);
+    walkDirection(app, input, 'right', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_118');
+
+    // 2. Fortree Gym blocked by Kecleon until Devon Scope from Steven on Route 120
+    internals.overworld.warpImmediate('fortree_city', 17, 15, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 16 && app.getDebugSnapshot().scriptRunning; i++) {
+      tapAndStep(app, input, 'a', 6, 60);
+    }
+    expect(save.flags.fortree_kecleon_cleared).not.toBe(true);
+
+    // Get Devon Scope from Steven on Route 120
+    internals.overworld.warpImmediate('route_120', 13, 8, 'right', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 16 && app.getDebugSnapshot().scriptRunning; i++) {
+      tapAndStep(app, input, 'a', 6, 60);
+    }
+    expect(save.flags.got_devon_scope).toBe(true);
+    expect(save.bag.devon_scope ?? 0).toBeGreaterThanOrEqual(1);
+
+    // Clear Kecleon outside Fortree Gym (flee wild Kecleon or defeat it)
+    internals.overworld.warpImmediate('fortree_city', 17, 15, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 16 && app.getMode() !== 'battle'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('battle');
+    for (let safety = 0; safety < 60 && app.getMode() === 'battle'; safety++) {
+      const snap = app.getDebugSnapshot();
+      if (snap.battleUiMode === 'command') {
+        const bs = app.getBattleScene().getBattleState();
+        if (bs?.enemy.party[0]) bs.enemy.party[0].currentHp = 1;
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'a', 2, 50);
+      } else {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+    for (let i = 0; i < 16 && app.getDebugSnapshot().scriptRunning; i++) {
+      tapAndStep(app, input, 'a', 6, 60);
+    }
+    expect(save.flags.fortree_kecleon_cleared).toBe(true);
+
+    // 3. Gym 6: Winona
+    runNpcScriptBattle('fortree_gym', 6, 3, 'up', 'leader_winona');
+    expect(save.badges).toContain('feather');
+    expect(save.bag.tm40_aerial_ace ?? 0).toBeGreaterThanOrEqual(1);
+
+    // 4. Gym 7: Tate & Liza (2v2 Double Battle!)
+    runNpcScriptBattle('mossdeep_gym', 6, 3, 'up', 'leader_tate_liza');
+    expect(save.badges).toContain('mind');
+    expect(save.bag.tm04_calm_mind ?? 0).toBeGreaterThanOrEqual(1);
+
+    // 5. Gym 8: Juan (Emerald-faithful)
+    runNpcScriptBattle('sootopolis_gym', 6, 3, 'up', 'leader_juan');
+    expect(save.badges).toContain('rain');
+    expect(save.bag.tm03_water_pulse ?? 0).toBeGreaterThanOrEqual(1);
+
+    // 6. Elite Four gauntlet -> Champion Wallace
+    runNpcScriptBattle('elite_four_sidney', 6, 5, 'up', 'e4_sidney');
+    expect(save.flags.e4_sidney_defeated).toBe(true);
+
+    runNpcScriptBattle('elite_four_phoebe', 6, 5, 'up', 'e4_phoebe');
+    expect(save.flags.e4_phoebe_defeated).toBe(true);
+
+    runNpcScriptBattle('elite_four_glacia', 6, 5, 'up', 'e4_glacia');
+    expect(save.flags.e4_glacia_defeated).toBe(true);
+
+    runNpcScriptBattle('elite_four_drake', 6, 5, 'up', 'e4_drake');
+    expect(save.flags.e4_drake_defeated).toBe(true);
+
+    runNpcScriptBattle('champion_wallace', 6, 5, 'up', 'champion_wallace');
+    expect(save.flags.champion_wallace_defeated).toBe(true);
+
+    // 7. Hall of Fame -> Credits -> Post-game return to Littleroot 2F
+    internals.overworld.warpImmediate('hall_of_fame', 5, 4, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 20 && app.getMode() !== 'credits'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('credits');
+    expect(save.flags.hall_of_fame_cleared).toBe(true);
+
+    // Advance Hall of Fame confetti -> party -> credits -> return to littleroot_player_house_2f
+    for (let i = 0; i < 20 && app.getMode() === 'credits'; i++) {
+      tapAndStep(app, input, 'start', 2, 80);
+    }
+    expect(app.getMode()).toBe('overworld');
+    expect(save.mapId).toBe('littleroot_player_house_2f');
+  });
 });
