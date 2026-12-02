@@ -352,11 +352,15 @@ export function createAppBattleRunner(
       playerPartnerAction?: BattleAction,
     ): BattleStepResult => {
       const save = getSaveState();
-      if (action.type === 'item' && save && state.config.type !== 'tutorial') {
-        const item = getItem(action.itemId);
-        const isBall = item?.pocket === 'pokeballs' || item?.effect.kind === 'pokeball';
-        if (!isBall || state.config.canCatch) {
-          consumeItem(save, action.itemId, 1);
+      if (save && state.config.type !== 'tutorial') {
+        for (const act of [action, playerPartnerAction]) {
+          if (act?.type !== 'item') continue;
+          const item = getItem(act.itemId);
+          const isBall =
+            item?.pocket === 'pokeballs' || item?.effect.kind === 'pokeball';
+          if (!isBall || state.config.canCatch) {
+            consumeItem(save, act.itemId, 1);
+          }
         }
       }
       return executeTurn(state, action, EMERALD_DATA, rng, undefined, playerPartnerAction);

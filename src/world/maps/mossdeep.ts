@@ -520,7 +520,7 @@ export const mossdeepSpaceCenter: MapData = {
       x: 7,
       y: 5,
       facing: 'down',
-      spriteKey: 'magma_grunt',
+      spriteKey: 'magma_admin',
       hiddenFlag: 'space_center_cleared',
       dialogue: ['TEAM MAGMA will claim this rocket’s power!'],
       scriptId: 'script_mossdeep_space_center',

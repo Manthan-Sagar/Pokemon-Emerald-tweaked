@@ -143,6 +143,10 @@ export class BattleSceneController implements GameScene<'battle'> {
   private eventQueue: BattleEvent[] = [];
   private activeStep: ActiveStep | null = null;
   private battleEndDispatched = false;
+  private pendingRecallSlot: Record<'player' | 'enemy', number | null> = {
+    player: null,
+    enemy: null,
+  };
 
   private playerVisuals: [SideVisualState, SideVisualState] = [
     {
@@ -235,6 +239,7 @@ export class BattleSceneController implements GameScene<'battle'> {
     this.activeStep = null;
     this.hitFlashSide = null;
     this.attackAnim = null;
+    this.pendingRecallSlot = { player: null, enemy: null };
     this.dialogue.close();
 
     let initialEvents: BattleEvent[] = [];
@@ -348,9 +353,38 @@ export class BattleSceneController implements GameScene<'battle'> {
   }
 
   private getSideSlotIndex(side: 'player' | 'enemy', partyIndex?: number): number {
-    if (!this.battleState || partyIndex === undefined) return 0;
+    if (partyIndex === undefined) return 0;
+    const visuals = side === 'player' ? this.playerVisuals : this.enemyVisuals;
+    const visIdx = visuals.findIndex((v) => v.activePartyIndex === partyIndex);
+    if (visIdx >= 0) return visIdx;
+    if (!this.battleState) return 0;
     const idx = this.battleState[side].activeIndices.indexOf(partyIndex);
     return idx >= 0 && idx < 2 ? idx : 0;
+  }
+
+  private resolveSendOutSlot(side: 'player' | 'enemy', partyIndex: number): number {
+    const visuals = side === 'player' ? this.playerVisuals : this.enemyVisuals;
+    const visIdx = visuals.findIndex((v) => v.activePartyIndex === partyIndex);
+    if (visIdx >= 0) return visIdx;
+
+    if (this.battleState) {
+      const idx = this.battleState[side].activeIndices.indexOf(partyIndex);
+      if (idx >= 0 && idx < 2) {
+        if (this.pendingRecallSlot[side] === idx) {
+          this.pendingRecallSlot[side] = null;
+        }
+        return idx;
+      }
+    }
+
+    const recalled = this.pendingRecallSlot[side];
+    if (recalled !== null) {
+      this.pendingRecallSlot[side] = null;
+      return recalled;
+    }
+
+    const openIdx = visuals.findIndex((v) => v.fainted || v.activePartyIndex < 0);
+    return openIdx >= 0 ? openIdx : 0;
   }
 
   private getAlivePlayerSlots(): number[] {
@@ -416,13 +450,9 @@ export class BattleSceneController implements GameScene<'battle'> {
       return;
     }
     const aliveSlots = this.getAlivePlayerSlots();
-    if (
-      action.type === 'run' ||
-      action.type === 'item' ||
-      aliveSlots.length <= 1
-    ) {
+    if (action.type === 'run' || aliveSlots.length <= 1) {
       const finalAction: BattleAction =
-        action.type === 'fight' || action.type === 'switch'
+        action.type === 'fight' || action.type === 'switch' || action.type === 'item'
           ? { ...action, actorIndex: aliveSlots[0] ?? 0 }
           : action;
       this.activeCommandSlotIndex = 0;
@@ -495,11 +525,18 @@ export class BattleSceneController implements GameScene<'battle'> {
 
   private openPartySelector(mode: 'battle_switch' | 'forced_switch'): void {
     if (!this.battleState) return;
+    const excludedPartyIndices =
+      mode === 'battle_switch' &&
+      this.activeCommandSlotIndex === 1 &&
+      this.queuedPrimaryAction?.type === 'switch'
+        ? [this.queuedPrimaryAction.partyIndex]
+        : undefined;
     this.uiMode = mode === 'forced_switch' ? 'forced_switch' : 'party';
     this.partySubScene.enter({
       mode,
       party: this.battleState.player.party,
       activePartyIndices: this.battleState.player.activeIndices,
+      excludedPartyIndices,
       onSelect: (partyIndex) => {
         if (mode === 'forced_switch') {
           this.submitForcedSwitch(partyIndex);
@@ -517,27 +554,20 @@ export class BattleSceneController implements GameScene<'battle'> {
 
   private openBagSelector(): void {
     if (!this.battleState) return;
+    const reservedItems =
+      this.activeCommandSlotIndex === 1 &&
+      this.queuedPrimaryAction?.type === 'item'
+        ? { [this.queuedPrimaryAction.itemId]: 1 }
+        : undefined;
     this.uiMode = 'bag';
     this.bagSubScene.enter({
       mode: 'battle',
       party: this.battleState.player.party,
       activePartyIndices: this.battleState.player.activeIndices,
+      canCatch: this.battleState.config.canCatch,
+      reservedItems,
       onUseInBattle: (itemId, targetPartyIndex) => {
-        const item = this.context.data.getItem(itemId);
-        const isBall =
-          item?.pocket === 'pokeballs' || item?.effect.kind === 'pokeball';
-        if (isBall && !this.battleState?.config.canCatch) {
-          safePlaySfx(this.context, 'bump');
-          this.uiMode = 'playing';
-          this.enqueueEvents([
-            {
-              type: 'message',
-              text: "The TRAINER blocked the BALL! Don't be a thief!",
-            },
-          ]);
-          return;
-        }
-        this.submitTurnAction({
+        this.submitSlotAction({
           type: 'item',
           itemId,
           targetPartyIndex,
@@ -578,7 +608,7 @@ export class BattleSceneController implements GameScene<'battle'> {
         return true;
 
       case 'send_out': {
-        const slot = this.getSideSlotIndex(ev.side, ev.partyIndex);
+        const slot = this.resolveSendOutSlot(ev.side, ev.partyIndex);
         const sideVis =
           ev.side === 'player' ? this.playerVisuals[slot] : this.enemyVisuals[slot];
         const party =
@@ -610,7 +640,12 @@ export class BattleSceneController implements GameScene<'battle'> {
         return true;
       }
 
-      case 'recall':
+      case 'recall': {
+        const visuals = ev.side === 'player' ? this.playerVisuals : this.enemyVisuals;
+        const slot = visuals.findIndex((v) => v.activePartyIndex === ev.partyIndex);
+        if (slot >= 0) {
+          this.pendingRecallSlot[ev.side] = slot;
+        }
         this.activeStep = {
           event: ev,
           elapsedMs: 0,
@@ -619,6 +654,7 @@ export class BattleSceneController implements GameScene<'battle'> {
           type: 'anim',
         };
         return true;
+      }
 
       case 'use_move':
         this.attackAnim = {
@@ -774,9 +810,15 @@ export class BattleSceneController implements GameScene<'battle'> {
         };
         return true;
 
-      case 'faint':
-        this.getSideVisual(ev.side, ev.partyIndex).fainted = true;
-        this.getSideVisual(ev.side, ev.partyIndex).displayedHp = 0;
+      case 'faint': {
+        const visuals = ev.side === 'player' ? this.playerVisuals : this.enemyVisuals;
+        const slot = visuals.findIndex((v) => v.activePartyIndex === ev.partyIndex);
+        if (slot >= 0) {
+          this.pendingRecallSlot[ev.side] = slot;
+        }
+        const vis = this.getSideVisual(ev.side, ev.partyIndex);
+        vis.fainted = true;
+        vis.displayedHp = 0;
         safePlaySfx(this.context, 'faint');
         this.activeStep = {
           event: ev,
@@ -786,6 +828,7 @@ export class BattleSceneController implements GameScene<'battle'> {
           type: 'anim',
         };
         return true;
+      }
 
       case 'exp_gain':
         safePlaySfx(this.context, 'exp_tick');
@@ -802,9 +845,11 @@ export class BattleSceneController implements GameScene<'battle'> {
 
       case 'level_up':
         safePlaySfx(this.context, 'level_up');
-        if (ev.partyIndex === this.playerVisual.activePartyIndex) {
-          this.playerVisual.level = ev.newLevel;
-          this.playerVisual.maxHp = ev.statsAfter.hp;
+        for (const vis of this.playerVisuals) {
+          if (vis.activePartyIndex === ev.partyIndex) {
+            vis.level = ev.newLevel;
+            vis.maxHp = ev.statsAfter.hp;
+          }
         }
         this.activeStep = {
           event: ev,
@@ -882,8 +927,10 @@ export class BattleSceneController implements GameScene<'battle'> {
       }
 
       case 'evolution_complete':
-        if (ev.partyIndex === this.playerVisual.activePartyIndex) {
-          this.playerVisual.speciesId = ev.toSpeciesId;
+        for (const vis of this.playerVisuals) {
+          if (vis.activePartyIndex === ev.partyIndex) {
+            vis.speciesId = ev.toSpeciesId;
+          }
         }
         return false;
 
@@ -1442,19 +1489,25 @@ export class BattleSceneController implements GameScene<'battle'> {
             ? this.battleState.player.party[vis.activePartyIndex]
             : undefined;
         if (!mon) continue;
-        const hy = 61 + slot * 25;
-        drawWindow(ctx, 124, hy, 112, 24, { style: 'hud' });
+        const hy = 54 + slot * 29;
+        drawWindow(ctx, 122, hy, 114, 28, { style: 'hud' });
         const lvText = `Lv${vis.level}`;
         const rawName = getPokemonDisplayName(mon, this.context.data);
-        const name = fitHudPokemonName(rawName, lvText, mon.gender, 130, 230);
-        drawPixelText(ctx, name, 130, hy + 3, { color: EMERALD_PALETTE.textDark });
+        const name = fitHudPokemonName(rawName, lvText, mon.gender, 128, 230);
+        drawPixelText(ctx, name, 128, hy + 3, { color: EMERALD_PALETTE.textDark });
+        drawGenderSymbol(ctx, mon.gender, 128 + measurePixelText(name) + 1, hy + 3);
         drawPixelText(ctx, lvText, 230, hy + 3, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
-        drawHpBar(ctx, 130, hy + 13, 36, vis.displayedHp, vis.maxHp, true);
+        if (vis.status !== 'none') {
+          drawStatusBadge(ctx, vis.status, 127, hy + 15);
+          drawHpBar(ctx, 147, hy + 16, 36, vis.displayedHp, vis.maxHp, false);
+        } else {
+          drawHpBar(ctx, 128, hy + 16, 40, vis.displayedHp, vis.maxHp, true);
+        }
         const shownHp = Math.max(0, Math.round(vis.displayedHp));
-        drawPixelText(ctx, `${shownHp}/${vis.maxHp}`, 230, hy + 12, {
+        drawPixelText(ctx, `${shownHp}/${vis.maxHp}`, 230, hy + 15, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -1462,7 +1515,7 @@ export class BattleSceneController implements GameScene<'battle'> {
           (this.uiMode === 'command' || this.uiMode === 'fight' || this.uiMode === 'target') &&
           controlSlot === slot
         ) {
-          drawCursorArrow(ctx, 116, hy + 7);
+          drawCursorArrow(ctx, 114, hy + 9);
         }
       }
       return;
@@ -1769,10 +1822,17 @@ export class BattleSceneController implements GameScene<'battle'> {
     ctx.fillRect(0, 112, GBA_WIDTH, 48);
     if (this.activeStep?.type === 'level_up' && this.activeStep.levelUpData) {
       const { newLevel, statDeltas, statsAfter } = this.activeStep.levelUpData;
+      const lvlMon =
+        this.activeStep.event.type === 'level_up'
+          ? this.battleState?.player.party[this.activeStep.event.partyIndex]
+          : undefined;
+      const lvlName = lvlMon
+        ? getPokemonDisplayName(lvlMon, this.context.data)
+        : pName;
       drawWindow(ctx, 2, 113, 236, 45, { style: 'emerald' });
       drawPixelText(
         ctx,
-        `${pName} grew to Lv. ${newLevel}!`,
+        `${lvlName} grew to Lv. ${newLevel}!`,
         12,
         122,
         { color: EMERALD_PALETTE.emeraldDeep },

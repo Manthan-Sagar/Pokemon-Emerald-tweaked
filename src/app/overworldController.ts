@@ -648,8 +648,8 @@ export class OverworldController {
 
     // 6. HM01 Cut tree
     if (isCutTree(targetTile)) {
-      const cutter = save.party.find((m) =>
-        m.moves.some((slot) => slot.moveId === 'cut'),
+      const cutter = save.party.find(
+        (m) => !m.isEgg && m.moves.some((slot) => slot.moveId === 'cut'),
       );
       if (save.badges.includes('stone') && cutter) {
         const monName = (cutter.nickname || EMERALD_DATA.getSpecies(cutter.speciesId).name).toUpperCase();
@@ -666,8 +666,8 @@ export class OverworldController {
 
     // 7. HM06 Rock Smash boulder
     if (isRockSmash(targetTile)) {
-      const smasher = save.party.find((m) =>
-        m.moves.some((slot) => slot.moveId === 'rock_smash'),
+      const smasher = save.party.find(
+        (m) => !m.isEgg && m.moves.some((slot) => slot.moveId === 'rock_smash'),
       );
       if (save.badges.includes('dynamo') && smasher) {
         const monName = (smasher.nickname || EMERALD_DATA.getSpecies(smasher.speciesId).name).toUpperCase();
@@ -684,8 +684,8 @@ export class OverworldController {
 
     // 7b. HM04 Strength boulder
     if (isStrengthBoulder(targetTile)) {
-      const pusher = save.party.find((m) =>
-        m.moves.some((slot) => slot.moveId === 'strength'),
+      const pusher = save.party.find(
+        (m) => !m.isEgg && m.moves.some((slot) => slot.moveId === 'strength'),
       );
       if (save.badges.includes('heat') && pusher) {
         const monName = (pusher.nickname || EMERALD_DATA.getSpecies(pusher.speciesId).name).toUpperCase();

@@ -2360,4 +2360,134 @@ describe('Gen 3 Battle Engine', () => {
     );
     expect(t2.state.enemy.party[0].currentHp).toBeLessThan(hpE0Before);
   });
+
+  it('Double battles honor playerPartnerAction when slot 0 uses an item and execute ally-target moves on allies', () => {
+    const allyTestData: BattleDataProvider = {
+      ...DATA,
+      getMove(id: string): MoveData {
+        if (id === 'helping_hand') {
+          return {
+            id: 'helping_hand',
+            name: 'Helping Hand',
+            type: 'normal',
+            category: 'status',
+            power: 0,
+            accuracy: 0,
+            pp: 20,
+            priority: 5,
+            target: 'ally',
+            flags: [],
+            secondaryChance: 0,
+            effect: { kind: 'custom', id: 'helping_hand' },
+            description: 'Boosts power of ally move.',
+          };
+        }
+        if (id === 'aromatherapy') {
+          return {
+            id: 'aromatherapy',
+            name: 'Aromatherapy',
+            type: 'grass',
+            category: 'status',
+            power: 0,
+            accuracy: 0,
+            pp: 5,
+            priority: 0,
+            target: 'all_allies',
+            flags: [],
+            secondaryChance: 0,
+            effect: { kind: 'custom', id: 'cure_party_status' },
+            description: 'Cures all party status.',
+          };
+        }
+        return DATA.getMove(id);
+      },
+    };
+    const p0 = createPokemonInstance({
+      species: allyTestData.getSpecies('treecko'),
+      level: 35,
+      rng: createSeededRng(100),
+      moves: ['helping_hand', 'pound'],
+      moveDataById: {
+        ...TEST_MOVES,
+        helping_hand: allyTestData.getMove('helping_hand'),
+      },
+    });
+    p0.stats = { hp: 140, atk: 50, def: 60, spa: 85, spd: 75, spe: 110 };
+    p0.currentHp = 80;
+    p0.status = 'poison';
+    const p1 = createPokemonInstance({
+      species: allyTestData.getSpecies('torchic'),
+      level: 35,
+      rng: createSeededRng(101),
+      moves: ['aromatherapy', 'pound'],
+      moveDataById: {
+        ...TEST_MOVES,
+        aromatherapy: allyTestData.getMove('aromatherapy'),
+      },
+    });
+    p1.stats = { hp: 140, atk: 50, def: 60, spa: 75, spd: 85, spe: 95 };
+    p1.currentHp = 140;
+    const p2Bench = makeMon('mudkip', 35, ['pound'], {
+      stats: { hp: 150, atk: 70, def: 70, spa: 70, spd: 70, spe: 50 },
+    });
+    p2Bench.status = 'burn';
+    const e0 = makeMon('ralts', 25, ['growl'], {
+      stats: { hp: 160, atk: 30, def: 50, spa: 50, spd: 50, spe: 20 },
+    });
+    const e1 = makeMon('zigzagoon', 25, ['growl'], {
+      stats: { hp: 160, atk: 30, def: 50, spa: 50, spd: 50, spe: 20 },
+    });
+    e1.status = 'burn';
+
+    const started = createBattleState(
+      {
+        type: 'double',
+        bgKey: 'gym',
+        bgmKey: 'gym_leader_battle',
+        canRun: false,
+        canCatch: false,
+        enemyParty: [e0, e1],
+      },
+      [p0, p1, p2Bench],
+      allyTestData,
+      createSeededRng(101),
+    );
+
+    // Slot 0 uses Potion on p0 while Slot 1 fights e0 via playerPartnerAction
+    const t1 = executeTurn(
+      started.state,
+      { type: 'item', itemId: 'potion', targetPartyIndex: 0, actorIndex: 0 },
+      allyTestData,
+      createSeededRng(102),
+      undefined,
+      { type: 'fight', moveIndex: 1, targetIndex: 0, actorIndex: 1 },
+    );
+    expect(t1.state.player.party[0].currentHp).toBeGreaterThan(80);
+    expect(t1.state.enemy.party[0].currentHp).toBeLessThan(160);
+
+    // Helping Hand (ally) + Aromatherapy (all_allies) must affect allies, never heal enemy e1's burn!
+    const t2 = executeTurn(
+      t1.state,
+      { type: 'fight', moveIndex: 0, actorIndex: 0 }, // helping_hand
+      allyTestData,
+      createSeededRng(103),
+      { type: 'fight', moveIndex: 0 },
+      { type: 'fight', moveIndex: 0, actorIndex: 1 }, // aromatherapy
+    );
+    expect(t2.events.some((e) => e.type === 'message' && e.text.includes('ready to help'))).toBe(true);
+    expect(t2.state.player.party[0].status).toBe('none');
+    expect(t2.state.player.party[2].status).toBe('none');
+    expect(t2.state.enemy.party[1].status).toBe('burn');
+
+    // Guard duplicate switch: both slots trying to switch to bench index 2 leaves one on field cleanly
+    const t3 = executeTurn(
+      t2.state,
+      { type: 'switch', partyIndex: 2, actorIndex: 0 },
+      allyTestData,
+      createSeededRng(104),
+      { type: 'fight', moveIndex: 0 },
+      { type: 'switch', partyIndex: 2, actorIndex: 1 },
+    );
+    expect(t3.state.player.activeIndices[0]).not.toBe(t3.state.player.activeIndices[1]);
+  });
 });

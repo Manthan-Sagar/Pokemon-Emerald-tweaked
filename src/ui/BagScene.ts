@@ -51,6 +51,8 @@ export interface BagScenePayload {
   initialPocket?: ItemPocket;
   party?: PokemonInstance[];
   activePartyIndices?: number[];
+  canCatch?: boolean;
+  reservedItems?: Record<string, number>;
   onUseInBattle?: (itemId: string, targetPartyIndex?: number) => void;
   onClose?: () => void;
 }
@@ -138,11 +140,16 @@ export class BagScene implements GameScene<'bag'> {
     if (!save) return [];
     const entries: BagSlotView[] = [];
     for (const [itemId, qty] of Object.entries(save.bag)) {
-      if (qty <= 0) continue;
+      const reserved =
+        this.bagMode === 'battle'
+          ? (this.payload.reservedItems?.[itemId] ?? 0)
+          : 0;
+      const effectiveQty = qty - reserved;
+      if (effectiveQty <= 0) continue;
       const data = this.context.data.getItem(itemId);
       const itemPocket: ItemPocket = data?.pocket ?? 'items';
       if (itemPocket === pocket) {
-        entries.push({ itemId, quantity: qty, data });
+        entries.push({ itemId, quantity: effectiveQty, data });
       }
     }
     return entries;
@@ -416,6 +423,14 @@ export class BagScene implements GameScene<'bag'> {
     if (action === 'USE') {
       if (this.bagMode === 'battle') {
         if (item?.pocket === 'pokeballs' || item?.effect.kind === 'pokeball') {
+          if (this.payload.canCatch === false) {
+            safePlaySfx(this.context, 'bump');
+            this.messageOverlay.open(
+              ["The TRAINER blocked the BALL! Don't be a thief!"],
+              { textSpeed: 'fast', instant: true },
+            );
+            return;
+          }
           safePlaySfx(this.context, 'confirm');
           this.payload.onUseInBattle?.(slot.itemId);
           return;

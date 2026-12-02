@@ -342,27 +342,15 @@ export class PokemonEmeraldApp {
         if (this.saveState) {
           healParty(this.saveState);
           this.saveState.flags.hall_of_fame_cleared = true;
-          this.saveState.flags.e4_sidney_defeated = false;
-          this.saveState.flags.e4_phoebe_defeated = false;
-          this.saveState.flags.e4_glacia_defeated = false;
-          this.saveState.flags.e4_drake_defeated = false;
-          this.saveState.flags.champion_wallace_defeated = false;
-          for (const id of [
-            'e4_sidney',
-            'e4_phoebe',
-            'e4_glacia',
-            'e4_drake',
-            'champion_wallace',
-          ]) {
-            const idx = this.saveState.defeatedTrainers.indexOf(id);
-            if (idx >= 0) this.saveState.defeatedTrainers.splice(idx, 1);
-          }
-          saveGame(this.saveState, this.storage);
+          this.resetEliteFourProgress();
         }
         this.setScreen('credits', {
           onComplete: () => {
             this.mode = 'overworld';
             onComplete();
+            if (this.saveState) {
+              saveGame(this.saveState, this.storage);
+            }
           },
         });
       },
@@ -380,7 +368,10 @@ export class PokemonEmeraldApp {
       onHealParty: () => {
         if (!this.saveState) return;
         const map = getMapById(this.saveState.mapId);
-        if (map && map.id.includes('pokecenter')) {
+        if (
+          map &&
+          (map.id.includes('pokecenter') || map.id === 'pokemon_league_lobby')
+        ) {
           this.saveState.lastHeal = {
             mapId: this.saveState.mapId,
             x: this.saveState.x,
@@ -917,9 +908,29 @@ export class PokemonEmeraldApp {
     }
   }
 
+  private resetEliteFourProgress(): void {
+    if (!this.saveState) return;
+    this.saveState.flags.e4_sidney_defeated = false;
+    this.saveState.flags.e4_phoebe_defeated = false;
+    this.saveState.flags.e4_glacia_defeated = false;
+    this.saveState.flags.e4_drake_defeated = false;
+    this.saveState.flags.champion_wallace_defeated = false;
+    for (const id of [
+      'e4_sidney',
+      'e4_phoebe',
+      'e4_glacia',
+      'e4_drake',
+      'champion_wallace',
+    ]) {
+      const idx = this.saveState.defeatedTrainers.indexOf(id);
+      if (idx >= 0) this.saveState.defeatedTrainers.splice(idx, 1);
+    }
+  }
+
   private handleBlackout(): void {
     if (!this.saveState) return;
     healParty(this.saveState);
+    this.resetEliteFourProgress();
     const heal = this.saveState.lastHeal;
     this.mode = 'overworld';
     this.overworld.warpImmediate(heal.mapId, heal.x, heal.y, heal.facing, true);

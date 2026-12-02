@@ -887,4 +887,42 @@ describe('src/world map integrity & Emerald story checks', () => {
     const sampleMap: MapData = r101;
     expect(sampleMap.id).toBe('route_101');
   });
+
+  it('hardens C17-C24 signs, HM04 Strength availability, trainer move validity, and Tabitha sprite', () => {
+    // 1. All signs across C17-C24 maps sit on 'sign' tiles
+    const lateMapIds = [
+      'route_118', 'route_119', 'fortree_city', 'fortree_gym',
+      'route_120', 'route_121', 'mossdeep_city', 'mossdeep_space_center', 'mossdeep_gym',
+      'route_122', 'route_123', 'route_124', 'sootopolis_city', 'sootopolis_gym',
+      'ever_grande_city', 'victory_road', 'pokemon_league_lobby',
+    ];
+    for (const id of lateMapIds) {
+      const map = MAPS_BY_ID[id];
+      expect(map).toBeDefined();
+      for (const s of map.signs ?? []) {
+        expect(getTileAt(map, s.x, s.y)).toBe('sign');
+      }
+    }
+
+    // 2. HM04 Strength is obtainable via scripts and Victory Road uses boulder tiles
+    expect(JSON.stringify(SCRIPTS_BY_ID.script_rusturf_strength)).toContain('hm04_strength');
+    expect(JSON.stringify(SCRIPTS_BY_ID.script_ever_grande_guide)).toContain('hm04_strength');
+    expect(
+      MAPS_BY_ID.victory_road.tiles.some((row) => row.some((t) => isStrengthBoulder(t))),
+    ).toBe(true);
+
+    // 3. Tabitha uses magma_admin spriteKey on both Space Center NPC and TrainerConfig
+    const tabithaNpc = MAPS_BY_ID.mossdeep_space_center.npcs.find((n) => n.id === 'space_center_tabitha');
+    expect(tabithaNpc?.spriteKey).toBe('magma_admin');
+    expect(TRAINERS_BY_ID.space_center_tabitha.spriteKey).toBe('magma_admin');
+
+    // 4. Every trainer move in TRAINERS_BY_ID resolves in MOVES_BY_ID
+    for (const trainer of Object.values(TRAINERS_BY_ID)) {
+      for (const mon of trainer.party) {
+        for (const moveId of mon.moves ?? []) {
+          expect(MOVES_BY_ID[moveId], `${trainer.trainerId}:${mon.speciesId}:${moveId}`).toBeDefined();
+        }
+      }
+    }
+  });
 });

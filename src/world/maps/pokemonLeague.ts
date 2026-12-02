@@ -81,6 +81,7 @@ export const everGrandeCity: MapData = {
       y: 7,
       facing: 'left',
       spriteKey: 'cooltrainer',
+      scriptId: 'script_ever_grande_guide',
       dialogue: [
         'Ahead lies VICTORY ROAD and the HOENN POKéMON LEAGUE!',
         'Make sure you heal at the POKéMON CENTER before entering.',

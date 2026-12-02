@@ -56,6 +56,7 @@ export interface PartyScenePayload {
   mode?: PartySceneMode;
   party?: PokemonInstance[];
   activePartyIndices?: number[];
+  excludedPartyIndices?: number[];
   itemId?: string;
   moveId?: string;
   onSelect?: (partyIndex: number) => void;
@@ -540,6 +541,13 @@ export class PartyScene implements GameScene<'party'> {
       if (this.isMonActiveInBattle(idx)) {
         safePlaySfx(this.context, 'bump');
         this.messageOverlay.open([`${name} is already in battle!`], {
+          textSpeed: 'fast',
+        });
+        return;
+      }
+      if (this.payload.excludedPartyIndices?.includes(idx)) {
+        safePlaySfx(this.context, 'bump');
+        this.messageOverlay.open([`${name} is already switching in!`], {
           textSpeed: 'fast',
         });
         return;

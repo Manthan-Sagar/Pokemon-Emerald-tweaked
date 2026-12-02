@@ -836,6 +836,16 @@ function switchInSlot(params: {
 }): void {
   const { state, events, sideKey, slot, newPartyIndex, data } = params;
   const side = getSide(state, sideKey);
+  const candidate = side.party[newPartyIndex];
+  if (
+    !candidate ||
+    candidate.isEgg ||
+    candidate.currentHp <= 0 ||
+    side.activeIndices.some((idx, s) => s !== slot && idx === newPartyIndex)
+  ) {
+    pushMessage(state, events, 'But it failed!');
+    return;
+  }
   const oldPartyIdx = side.activeIndices[slot];
   const oldMon = side.party[oldPartyIdx];
 
@@ -1462,6 +1472,45 @@ function executeSingleMove(params: {
     handleAllFieldMove(state, events, move);
     return;
   }
+  if (move.target === 'all_allies') {
+    if (move.effect.kind === 'custom' && move.effect.id === 'cure_party_status') {
+      for (let i = 0; i < attackerSide.party.length; i++) {
+        const allyMon = attackerSide.party[i];
+        if (!allyMon || allyMon.isEgg || allyMon.status === 'none') continue;
+        const old = allyMon.status;
+        allyMon.status = 'none';
+        delete allyMon.sleepTurns;
+        delete allyMon.toxicCounter;
+        events.push({
+          type: 'status_cured',
+          side: attackerSideKey,
+          partyIndex: i,
+          status: old,
+        });
+      }
+      pushMessage(state, events, 'A soothing aroma wafted through the area!');
+    } else {
+      pushMessage(state, events, `${attackerName} used ${move.name}!`);
+    }
+    return;
+  }
+  if (move.target === 'ally') {
+    const allySlot = getAliveActiveSlots(attackerSide).find(
+      (s) => s !== attackerSlot,
+    );
+    if (allySlot === undefined) {
+      pushMessage(state, events, 'But it failed!');
+      return;
+    }
+    const allyPartyIdx = attackerSide.activeIndices[allySlot];
+    const allyMon = attackerSide.party[allyPartyIdx];
+    const allyName = allyMon
+      ? getMonName(allyMon, attackerSideKey, data)
+      : 'its ally';
+    attackerSide.volatiles[allySlot].helping_hand = true;
+    pushMessage(state, events, `${attackerName} is ready to help ${allyName}!`);
+    return;
+  }
 
   // Determine target slots
   const aliveFoeSlots = getAliveActiveSlots(defenderSide);
@@ -1764,6 +1813,9 @@ function executeSingleMove(params: {
       const streak = Math.min(4, prevStreak);
       powerOverride = move.power * Math.pow(2, streak);
       attackerVols.furyCutterStreak = prevStreak + 1;
+    }
+    if (attackerVols.helping_hand && move.power > 0) {
+      powerOverride = Math.round((powerOverride ?? move.power) * 1.5);
     }
 
     let totalDamageDealt = 0;
@@ -3124,6 +3176,7 @@ function executeEndOfTurnResiduals(
       delete vols.endure;
       delete vols.flinch;
       delete vols.tookDamageThisTurn;
+      delete vols.helping_hand;
     }
   }
 
@@ -3402,7 +3455,9 @@ export function executeTurn(
 
   const alivePlayerSlots = getAliveActiveSlots(state.player);
   const rawPrimarySlot =
-    playerAction.type === 'fight' || playerAction.type === 'switch'
+    playerAction.type === 'fight' ||
+    playerAction.type === 'switch' ||
+    playerAction.type === 'item'
       ? Math.max(
           0,
           Math.min(
@@ -3423,12 +3478,14 @@ export function executeTurn(
   if (
     state.player.activeIndices.length > 1 &&
     playerAction.type !== 'run' &&
-    playerAction.type !== 'item'
+    (playerAction.type !== 'item' || playerPartnerAction !== undefined)
   ) {
     for (const slot of alivePlayerSlots) {
       if (slot === primaryPlayerSlot) continue;
       const partnerAction = playerPartnerAction
-        ? playerPartnerAction.type === 'fight' || playerPartnerAction.type === 'switch'
+        ? playerPartnerAction.type === 'fight' ||
+          playerPartnerAction.type === 'switch' ||
+          playerPartnerAction.type === 'item'
           ? { ...playerPartnerAction, actorIndex: slot }
           : playerPartnerAction
         : chooseTrainerAction(state, data, rng, slot, 'player');

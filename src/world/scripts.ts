@@ -1,5 +1,17 @@
 import type { DialogueScript, ScriptAction } from '../types';
 
+function requireAllFlags(
+  flags: readonly string[],
+  ifTrue: ScriptAction[],
+  ifFalse: ScriptAction[],
+): ScriptAction {
+  let acc = ifTrue;
+  for (let i = flags.length - 1; i >= 0; i--) {
+    acc = [{ type: 'check_flag', flag: flags[i], ifTrue: acc, ifFalse }];
+  }
+  return acc[0];
+}
+
 function makeBrineySailChoices(): ScriptAction {
   return {
     type: 'choice',
@@ -980,6 +992,37 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
             type: 'dialogue',
             lines: ['The tunnel echoes softly with the cries of wild WHISMUR.'],
           },
+        ],
+      },
+    ],
+  },
+
+  script_rusturf_strength: {
+    id: 'script_rusturf_strength',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_hm04_strength',
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'BLACK BELT',
+            lines: [
+              'With the HEAT BADGE and HM04 STRENGTH, your POKéMON can shove heavy boulders out of the way!',
+            ],
+          },
+        ],
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'BLACK BELT',
+            lines: [
+              'You cleared a path through RUSTURF TUNNEL! Take this HM04 STRENGTH as thanks!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm04_strength', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'got_hm04_strength', value: true },
         ],
       },
     ],
@@ -1985,7 +2028,7 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
           {
             type: 'dialogue',
             lines: [
-              'The DEVON SCOPE reacted! The invisible KECLEON became visible and fled!',
+              'The DEVON SCOPE reacted! The startled KECLEON became visible and attacked!',
             ],
           },
           { type: 'play_sfx', sfx: 'exclamation' },
@@ -2199,31 +2242,72 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
     ],
   },
 
-  script_league_badge_gate: {
-    id: 'script_league_badge_gate',
+  script_ever_grande_guide: {
+    id: 'script_ever_grande_guide',
     actions: [
       {
         type: 'check_flag',
-        flag: 'rain_badge',
+        flag: 'got_hm04_strength',
         ifTrue: [
           {
             type: 'dialogue',
-            speaker: 'LEAGUE GUARD',
+            speaker: 'ACE TRAINER',
             lines: [
-              'You hold the RAIN BADGE and all 8 HOENN GYM BADGEs! Step through to challenge the ELITE FOUR!',
+              'Ahead lies VICTORY ROAD and the HOENN POKéMON LEAGUE!',
+              'Make sure you heal at the POKéMON CENTER before entering.',
             ],
           },
         ],
         ifFalse: [
           {
             type: 'dialogue',
+            speaker: 'ACE TRAINER',
+            lines: [
+              'Ahead lies VICTORY ROAD! Heavy boulders block some caverns inside.',
+              'Take this spare HM04 STRENGTH so your team won’t get stuck!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm04_strength', quantity: 1 },
+          { type: 'play_sfx', sfx: 'item_get' },
+          { type: 'set_flag', flag: 'got_hm04_strength', value: true },
+        ],
+      },
+    ],
+  },
+
+  script_league_badge_gate: {
+    id: 'script_league_badge_gate',
+    actions: [
+      requireAllFlags(
+        [
+          'stone_badge',
+          'knuckle_badge',
+          'dynamo_badge',
+          'heat_badge',
+          'balance_badge',
+          'feather_badge',
+          'mind_badge',
+          'rain_badge',
+        ],
+        [
+          {
+            type: 'dialogue',
             speaker: 'LEAGUE GUARD',
             lines: [
-              'Halt! You must collect all 8 HOENN BADGEs—including SOOTOPOLIS’s RAIN BADGE—before entering!',
+              'You hold all 8 HOENN GYM BADGEs! Step through to challenge the ELITE FOUR!',
             ],
           },
         ],
-      },
+        [
+          {
+            type: 'dialogue',
+            speaker: 'LEAGUE GUARD',
+            lines: [
+              'Halt! You must collect all 8 HOENN BADGEs—from STONE to RAIN—before entering!',
+            ],
+          },
+        ],
+      ),
     ],
   },
 

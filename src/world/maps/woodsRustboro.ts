@@ -1421,6 +1421,17 @@ export const rusturfTunnel: MapData = {
       scriptId: 'script_rusturf_aqua',
       dialogue: ['PEEKO: Pii-kooro!'],
     },
+    {
+      id: 'rusturf_strength_hiker',
+      name: 'BLACK BELT',
+      x: 19,
+      y: 6,
+      facing: 'left',
+      spriteKey: 'hiker',
+      movement: 'static',
+      scriptId: 'script_rusturf_strength',
+      dialogue: ['This tunnel leads toward VERDANTURF if those boulders would budge!'],
+    },
   ],
   itemBalls: [
     {

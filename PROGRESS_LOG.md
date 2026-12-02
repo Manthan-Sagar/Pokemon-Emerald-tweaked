@@ -14,13 +14,13 @@
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `274152f` (`fix(battle,world,ui): harden battle Ether/Revival Herb paths, Mt. Chimney cave tiles, and CDP coverage`) |
-| Working tree | Clean after Wave 10 commit (C13–C16) |
+| Base commit | `0c04f17` + Wave 12 hardening (`C17–C24`) |
+| Working tree | Clean after Wave 12 hardening commit |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **96 / 96 passing** across 9 suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `world` 188.65 kB (40.44 kB gzip) / `audio` 176.38 kB (31.16 kB gzip) |
-| Gameplay coverage | Littleroot → Route 101/103 → Petalburg (Gym 5 Norman) → Rustboro → Dewford → Routes 105–109 (Surf sea loop + S.S. Cactus) → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Mt. Chimney (Team Magma) → Jagged Pass → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C16 complete; next up: C17 (Route 118/119 + Fortree City) onward |
+| Tests | **103 / 103 passing** across 9 Vitest suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 264 kB / `audio` 184 kB / `data` 179 kB / `ui` 151 kB) |
+| Gameplay coverage | Complete Hoenn Emerald arc (C01–C24): Littleroot → Routes 101–124 → Gyms 1–8 (Roxanne, Brawly, Wattson, Flannery, Norman, Winona, Tate & Liza 2v2 Doubles, Juan) → Sky Pillar → Victory Road → Elite Four (Sidney, Phoebe, Glacia, Drake) → Champion Wallace → Hall of Fame + post-game return |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 complete** |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
@@ -233,15 +233,20 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 99/99 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** Full Pokémon Emerald story arc (`C01`–`C24`) is complete and playable end-to-end from Littleroot New Game through Hall of Fame & Credits.
 
+### Wave 12 — Adversarial Audit & Hardening Pass on C17–C24 (2026-12-02)
+- **Changed:** `src/ui/BattleSceneController.ts`, `src/ui/BagScene.ts`, `src/ui/PartyScene.ts`, `src/engine/battle.ts`, `src/types/battle.ts`, `src/app/adapters.ts`, `src/App.ts`, `src/app/overworldController.ts`, `src/world/scripts.ts`, `src/world/maps/woodsRustboro.ts`, `src/world/maps/mossdeep.ts`, `src/world/maps/pokemonLeague.ts`, `src/world/trainers.ts`, plus regression tests in `battle.test.ts`, `ui.test.ts`, `world.test.ts`, `App.test.ts`.
+- **Why:** Fixed 2v2 double-battle player HUD overlap (`Lv`/`HP` spacing & bar width in `29_tate_liza_double.png`), 2v2 Bag slot queueing/item reservation/consumption/`blocked the BALL` isolation, duplicate double-switch bench guard, `helping_hand`/`aromatherapy` ally targeting, double-battle slot recall/send_out/level_up/evolution tracking, Elite Four blackout reset (`e4_*_defeated` + `defeatedTrainers`), League Nurse Joy `lastHeal`, post-Hall-of-Fame Littleroot save persistence, 8-badge League guard, `hm04_strength` obtainment (`rusturf_tunnel` & `ever_grande_city`), Egg HM field guard, Fortree Kecleon pre-battle text, and Tabitha's `magma_admin` spriteKey.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 103/103 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** C01–C24 full campaign + hardening verified end-to-end.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
 > **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C24 are all complete!
 
-1. **Continue the Hoenn arc** — Route 118/119 + Fortree City (C17), and Gyms 6+ (Winona, Tate & Liza, Juan, Elite Four).
-2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `spinda`, `flannery`, `norman`, `swimmer`, `tuber`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
-3. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
+1. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `spinda`, `flannery`, `norman`, `swimmer`, `tuber`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
+2. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
 
 ---
 

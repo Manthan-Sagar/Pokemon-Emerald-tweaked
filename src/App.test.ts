@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type PokemonEmeraldApp } from './App';
-import { createEggInstance, createInputManager, createNewGameState, createPokemonInstance, createSeededRng, hasSave } from './core';
+import { createEggInstance, createInputManager, createNewGameState, createPokemonInstance, createSeededRng, hasSave, loadGame } from './core';
 import { EMERALD_DATA } from './data';
 import { drawPixelText as drawRenderPixelText } from './render';
 import type { AudioController, AudioTrackId, ButtonKey, SfxId } from './types';
@@ -1354,5 +1354,98 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     }
     expect(app.getMode()).toBe('overworld');
     expect(save.mapId).toBe('littleroot_player_house_2f');
+    expect(hasSave()).toBe(true);
+    expect(loadGame()?.mapId).toBe('littleroot_player_house_2f');
+  });
+
+  it('resets Elite Four flags on mid-League blackout, updates lastHeal at League Nurse Joy, and blocks Egg HM moves', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng: createSeededRng(909),
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+    const internals = app as unknown as {
+      overworld: { warpImmediate: (mapId: string, x: number, y: number, facing: 'up' | 'down' | 'left' | 'right', flush?: boolean) => void };
+      handleBlackout: () => void;
+    };
+
+    // Title -> Intro -> Overworld
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    const mon = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 60,
+      rng: createSeededRng(910),
+      moves: ['surf', 'ice_beam', 'earthquake'],
+      moveDataById: EMERALD_DATA.movesById,
+    });
+    const eggCut = createEggInstance({
+      species: EMERALD_DATA.getSpecies('treecko'),
+      eggSteps: 50,
+      rng: createSeededRng(911),
+      metLocation: 'ROUTE 101',
+    });
+    eggCut.moves = [{ moveId: 'cut', pp: 30, maxPp: 30, ppUps: 0 }];
+    save.party = [mon, eggCut];
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat', 'balance', 'feather', 'mind', 'rain'];
+    save.flags = {
+      ...save.flags,
+      starter_chosen: true,
+      birch_rescued: true,
+      stone_badge: true,
+      knuckle_badge: true,
+      dynamo_badge: true,
+      heat_badge: true,
+      balance_badge: true,
+      feather_badge: true,
+      mind_badge: true,
+      rain_badge: true,
+      e4_sidney_defeated: true,
+    };
+    save.defeatedTrainers.push('e4_sidney');
+
+    // 1. Egg with 'cut' must NOT clear cut trees in overworld (route_116 c at x=10,y=4)
+    internals.overworld.warpImmediate('route_116', 10, 5, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    expect(app.getMode()).toBe('dialogue');
+    for (let i = 0; i < 6 && app.getMode() === 'dialogue'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('overworld');
+    walkDirection(app, input, 'up', 1);
+    expect(save.y).toBe(5);
+
+    // 2. Healing at League Lobby Nurse Joy sets lastHeal to pokemon_league_lobby
+    internals.overworld.warpImmediate('pokemon_league_lobby', 3, 6, 'up', false);
+    tapAndStep(app, input, 'a', 8, 60);
+    for (let i = 0; i < 8 && app.getMode() !== 'overworld'; i++) {
+      tapAndStep(app, input, 'a', 6, 60);
+    }
+    expect(save.lastHeal.mapId).toBe('pokemon_league_lobby');
+
+    // 3. Losing mid-Elite Four resets e4_*_defeated flags & defeatedTrainers and respawns in League Lobby
+    internals.overworld.warpImmediate('elite_four_phoebe', 6, 6, 'up', false);
+    internals.handleBlackout();
+    expect(save.mapId).toBe('pokemon_league_lobby');
+    expect(save.flags.e4_sidney_defeated).toBe(false);
+    expect(save.defeatedTrainers).not.toContain('e4_sidney');
   });
 });

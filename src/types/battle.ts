@@ -46,7 +46,7 @@ export interface BattleConfig {
 export type BattleAction =
   | { type: 'fight'; moveIndex: number; targetIndex?: number; actorIndex?: number }
   | { type: 'switch'; partyIndex: number; actorIndex?: number }
-  | { type: 'item'; itemId: string; targetPartyIndex?: number }
+  | { type: 'item'; itemId: string; targetPartyIndex?: number; actorIndex?: number }
   | { type: 'run' };
 
 /** Per-side mutable state within an active battle. */

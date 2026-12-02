@@ -1914,7 +1914,7 @@ export const TRAINERS_BY_ID: Record<string, TrainerConfig> = {
     trainerId: 'space_center_tabitha',
     name: 'TABITHA',
     trainerClass: 'MAGMA ADMIN',
-    spriteKey: 'magma_grunt',
+    spriteKey: 'magma_admin',
     sightRange: 0,
     isBoss: true,
     party: [

@@ -2033,4 +2033,96 @@ describe('src/ui scenes and menus', () => {
     stepKey(input, hof, 'start');
     expect(onHofDone).toHaveBeenCalledTimes(1);
   });
+
+  it('Double battle Bag and Switch preserve slot 0 actions, reserve single-qty items, block trainer Poké Balls cleanly, and reject duplicate bench switch', () => {
+    const input = createInputManager();
+    const ctx2d = createMockCanvasContext();
+    const rng = createSeededRng(41);
+    const save = createNewGameState({ rng });
+    const p0 = createPokemonInstance({ species: TEST_SPECIES.treecko, level: 40, rng, moves: ['pound'], moveDataById: TEST_MOVES });
+    p0.currentHp = Math.max(1, p0.stats.hp - 15);
+    const p1 = createPokemonInstance({ species: TEST_SPECIES.torchic, level: 40, rng, moves: ['scratch'], moveDataById: TEST_MOVES });
+    const p2Bench = createPokemonInstance({ species: TEST_SPECIES.zigzagoon, level: 30, rng, moves: ['tackle'], moveDataById: TEST_MOVES });
+    const e0 = createPokemonInstance({ species: TEST_SPECIES.zigzagoon, level: 40, rng, moves: ['tackle'], moveDataById: TEST_MOVES });
+    const e1 = createPokemonInstance({ species: TEST_SPECIES.torchic, level: 40, rng, moves: ['scratch'], moveDataById: TEST_MOVES });
+    save.party.push(p0, p1, p2Bench);
+    save.bag = { potion: 1, poke_ball: 2 };
+    const { context } = createTestContext(save);
+
+    const calls: Array<{ primary: BattleAction; partner?: BattleAction }> = [];
+    const runner: BattleRunner = {
+      executeTurn(state, action, partnerAction) {
+        calls.push({ primary: action, partner: partnerAction });
+        return { state, events: [] };
+      },
+      applyForcedSwitch(state) {
+        return { state, events: [] };
+      },
+    };
+    const doubleState: BattleState = {
+      config: { type: 'double', enemyParty: [e0, e1], canRun: false, canCatch: false, bgKey: 'gym', bgmKey: 'gym_leader_battle' },
+      turn: 1,
+      phase: 'command',
+      player: { activeIndices: [0, 1], party: [p0, p1, p2Bench], statStages: [emptyStages(), emptyStages()], volatiles: [{}, {}], reflectTurns: 0, lightScreenTurns: 0, safeguardTurns: 0, mistTurns: 0, spikesLayers: 0 },
+      enemy: { activeIndices: [0, 1], party: [e0, e1], statStages: [emptyStages(), emptyStages()], volatiles: [{}, {}], reflectTurns: 0, lightScreenTurns: 0, safeguardTurns: 0, mistTurns: 0, spikesLayers: 0 },
+      weather: 'none',
+      weatherTurns: 0,
+      escapeAttempts: 0,
+      outcome: 'ongoing',
+      participants: [0, 1],
+      log: [],
+    };
+
+    const battle = new BattleSceneController(context);
+    battle.enter({ state: doubleState, runner });
+    battle.render(ctx2d);
+
+    // Slot 0 uses the sole Potion on p0 -> advances to slot 1 command bar (does NOT fire turn prematurely!)
+    stepKey(input, battle, 'right'); // BAG
+    stepKey(input, battle, 'a'); // open Bag
+    expect(battle.getUiMode()).toBe('bag');
+    stepKey(input, battle, 'a'); // potion -> action menu
+    stepKey(input, battle, 'a'); // USE -> party target
+    stepKey(input, battle, 'a'); // slot 0 target
+    expect(calls).toHaveLength(0);
+    expect(battle.getUiMode()).toBe('command');
+
+    // Slot 1 opens Bag: the 1 Potion was reserved by slot 0 so items pocket is empty; try Poké Ball -> blocked inside Bag without losing slot 0!
+    stepKey(input, battle, 'right'); // BAG
+    stepKey(input, battle, 'a'); // open Bag
+    stepKey(input, battle, 'right'); // POKé BALLS pocket
+    stepKey(input, battle, 'a'); // poke_ball -> action menu
+    stepKey(input, battle, 'a'); // USE -> blocked!
+    expect(battle.getUiMode()).toBe('bag');
+    stepKey(input, battle, 'a'); // dismiss blocked message inside Bag
+    stepKey(input, battle, 'b'); // close Bag back to command for slot 1
+    expect(battle.getUiMode()).toBe('command');
+
+    // Slot 1 FIGHT -> executes BOTH slot 0 item AND slot 1 fight!
+    stepKey(input, battle, 'left'); // FIGHT
+    stepKey(input, battle, 'a'); // fight menu
+    stepKey(input, battle, 'a'); // move 0 -> target
+    stepKey(input, battle, 'a'); // target 0 -> submit!
+    expect(calls).toHaveLength(1);
+    expect(calls[0].primary).toEqual({ type: 'item', itemId: 'potion', targetPartyIndex: 0, actorIndex: 0 });
+    expect(calls[0].partner).toEqual({ type: 'fight', moveIndex: 0, targetIndex: 0, actorIndex: 1 });
+
+    // Next: Slot 0 queues switch -> p2Bench (index 2); Slot 1 must be blocked from also picking p2Bench!
+    battle.enter({ state: doubleState, runner });
+    stepKey(input, battle, 'down'); // POKéMON
+    stepKey(input, battle, 'a'); // party
+    stepKey(input, battle, 'down'); // slot 1
+    stepKey(input, battle, 'down'); // slot 2 (p2Bench)
+    stepKey(input, battle, 'a'); // submenu -> SHIFT
+    stepKey(input, battle, 'a'); // confirm switch for slot 0 -> now slot 1 command
+    expect(battle.getUiMode()).toBe('command');
+
+    stepKey(input, battle, 'down'); // POKéMON
+    stepKey(input, battle, 'a'); // party
+    stepKey(input, battle, 'down'); // slot 1
+    stepKey(input, battle, 'down'); // slot 2 (p2Bench)
+    stepKey(input, battle, 'a'); // submenu -> SHIFT
+    stepKey(input, battle, 'a'); // blocked ("already switching in")!
+    expect(calls).toHaveLength(1);
+  });
 });
