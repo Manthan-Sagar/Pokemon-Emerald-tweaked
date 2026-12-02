@@ -87,7 +87,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [41, 'detect'],
       [46, 'giga_drain'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm09', 'tm10', 'tm19', 'hm01', 'hm04', 'hm05', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm09', 'tm10', 'tm19', 'tm42', 'hm01', 'hm04', 'hm05', 'hm06'],
     evolutions: [{ method: 'level', level: 16, targetSpeciesId: 'grovyle' }],
     pokedexEntry:
       'It makes its nest in a giant tree in the forest. It ferociously guards against anything nearing its territory.',
@@ -207,7 +207,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [34, 'slash'],
       [43, 'flamethrower'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm35', 'tm39', 'tm50', 'hm01', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm35', 'tm39', 'tm42', 'tm50', 'hm01', 'hm06'],
     evolutions: [{ method: 'level', level: 16, targetSpeciesId: 'combusken' }],
     pokedexEntry:
       'If attacked, it strikes back by spitting balls of fire it forms in its stomach. A Torchic dislikes darkness because it can’t see.',
@@ -326,7 +326,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [37, 'protect'],
       [42, 'hydro_pump'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm39', 'hm03', 'hm04', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm39', 'tm42', 'hm03', 'hm04', 'hm06'],
     evolutions: [{ method: 'level', level: 16, targetSpeciesId: 'marshtomp' }],
     pokedexEntry:
       'In water, Mudkip breathes using the gills on its cheeks. If it is faced with a tight situation in battle, this Pokémon will unleash its amazing power.',
@@ -523,7 +523,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [33, 'flail'],
       [37, 'rest'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm46', 'hm01', 'hm03', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm42', 'tm46', 'hm01', 'hm03', 'hm06'],
     evolutions: [{ method: 'level', level: 20, targetSpeciesId: 'linoone' }],
     pokedexEntry:
       'Rubbing its nose against the ground, it always wanders about back and forth in search of something. It is distinguished by the zigzag footprints it leaves.',
@@ -562,7 +562,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [41, 'slash'],
       [47, 'rest'],
     ],
-    tmCompatibility: ['tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm46', 'hm01', 'hm03', 'hm04', 'hm06'],
+    tmCompatibility: ['tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm42', 'tm46', 'hm01', 'hm03', 'hm04', 'hm06'],
     evolutions: [],
     pokedexEntry:
       'It is exceedingly fast if it only has to run in a straight line. When it spots pond-dwelling prey underwater, it quickly leaps in and catches it.',
@@ -1398,7 +1398,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [31, 'covet'],
       [37, 'counter'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm35', 'tm39', 'hm01', 'hm04', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm10', 'tm24', 'tm30', 'tm34', 'tm35', 'tm39', 'tm42', 'hm01', 'hm04', 'hm06'],
     evolutions: [{ method: 'level', level: 18, targetSpeciesId: 'vigoroth' }],
     pokedexEntry:
       'Slakoth lolls around for over twenty hours every day. Because it moves so little, it does not need much food.',
@@ -1436,7 +1436,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [43, 'focus_punch'],
       [49, 'reversal'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm24', 'tm26', 'tm30', 'tm34', 'tm35', 'tm39', 'hm01', 'hm04', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm24', 'tm26', 'tm30', 'tm34', 'tm35', 'tm39', 'tm42', 'hm01', 'hm04', 'hm06'],
     evolutions: [{ method: 'level', level: 36, targetSpeciesId: 'slaking' }],
     pokedexEntry:
       'It is always hungry because it won’t stop rampaging. Even while it is eating, it can’t keep still.',
@@ -1473,7 +1473,7 @@ const RAW_SPECIES: SpeciesData[] = [
       [36, 'swagger'],
       [43, 'counter'],
     ],
-    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm24', 'tm26', 'tm30', 'tm34', 'tm35', 'tm39', 'hm01', 'hm04', 'hm06'],
+    tmCompatibility: ['tm01', 'tm06', 'tm08', 'tm10', 'tm24', 'tm26', 'tm30', 'tm34', 'tm35', 'tm39', 'tm42', 'hm01', 'hm04', 'hm06'],
     evolutions: [],
     pokedexEntry:
       'The world’s laziest Pokémon. It moves to another spot when there’s no food left within its reach.',
@@ -3696,6 +3696,46 @@ const RAW_SPECIES: SpeciesData[] = [
       accent: '#f5c84a',
       bodyShape: 'quadruped',
       visualHint: 'dark tortoise with glowing red coal shell and smoke vents',
+    },
+  }),
+
+  // #114 Spinda (National #327)
+  defineSpecies({
+    id: 'spinda',
+    dexNumber: 327,
+    hoennDexNumber: 114,
+    name: 'Spinda',
+    category: 'Spot Panda',
+    types: ['normal'],
+    stats: [60, 60, 60, 60, 60, 60],
+    catchRate: 255,
+    baseExp: 85,
+    evYield: { spa: 1 },
+    abilities: ['own_tempo'],
+    growthRate: 'fast',
+    genderRatio: 50,
+    learnset: [
+      [1, 'tackle'],
+      [5, 'uproar'],
+      [10, 'encore'],
+      [14, 'faint_attack'],
+      [19, 'psybeam'],
+      [23, 'hypnosis'],
+      [27, 'teeter_dance'],
+      [32, 'facade'],
+      [37, 'thrash'],
+      [42, 'double_edge'],
+    ],
+    tmCompatibility: ['tm01', 'tm06', 'tm10', 'tm16', 'tm30', 'tm33', 'tm34', 'tm42', 'tm46', 'hm04', 'hm06'],
+    evolutions: [],
+    pokedexEntry:
+      'No two Spinda have the same pattern of spots. Its tottering step foils the aim of foes.',
+    palette: {
+      primary: '#e8d8b0',
+      secondary: '#d04840',
+      accent: '#f8e8c8',
+      bodyShape: 'biped',
+      visualHint: 'dizzy cream spot panda with red spiral spots and tall spotted ears',
     },
   }),
 

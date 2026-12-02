@@ -97,6 +97,25 @@ export const dewfordTown: MapData = {
       transition: 'fade',
       requiredFlag: 'delivered_steven_letter',
     },
+    // West sea exit -> Route 105 (Surf)
+    {
+      x: 0,
+      y: 7,
+      targetMapId: 'route_105',
+      targetX: 22,
+      targetY: 7,
+      targetFacing: 'left',
+      transition: 'walk',
+    },
+    {
+      x: 0,
+      y: 8,
+      targetMapId: 'route_105',
+      targetX: 22,
+      targetY: 8,
+      targetFacing: 'left',
+      transition: 'walk',
+    },
   ],
   npcs: [
     {
@@ -148,6 +167,7 @@ export const dewfordTown: MapData = {
       { speciesId: 'wingull', minLevel: 10, maxLevel: 20, weight: 10 },
     ],
   },
+  connections: [{ direction: 'left', targetMapId: 'route_105', offset: 0 }],
 };
 
 export const dewfordPokecenter = createPokecenterMap({
@@ -554,7 +574,7 @@ export const slateportCity: MapData = {
     'T..~~~~~~======~~~~~~~~~...T',
     'T..~~~~~~======~~~~~~~~~...T',
     'T..~~~~~~======~~~~~~~~~...T',
-    'TTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTT==TTTTTTTTTTTTT',
   ]),
   warps: [
     // North to Route 110
@@ -627,6 +647,25 @@ export const slateportCity: MapData = {
       transition: 'fade',
       requiredFlag: 'dynamo_badge',
     },
+    // South boardwalk exit -> Route 109 beach
+    {
+      x: 13,
+      y: 23,
+      targetMapId: 'route_109',
+      targetX: 11,
+      targetY: 1,
+      targetFacing: 'down',
+      transition: 'walk',
+    },
+    {
+      x: 14,
+      y: 23,
+      targetMapId: 'route_109',
+      targetX: 12,
+      targetY: 1,
+      targetFacing: 'down',
+      transition: 'walk',
+    },
   ],
   npcs: [
     {
@@ -696,7 +735,10 @@ export const slateportCity: MapData = {
       { speciesId: 'pelipper', minLevel: 15, maxLevel: 25, weight: 15 },
     ],
   },
-  connections: [{ direction: 'up', targetMapId: 'route_110', offset: 2 }],
+  connections: [
+    { direction: 'up', targetMapId: 'route_110', offset: 2 },
+    { direction: 'down', targetMapId: 'route_109', offset: 2 },
+  ],
 };
 
 export const slateportPokecenter = createPokecenterMap({

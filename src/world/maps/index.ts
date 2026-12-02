@@ -70,6 +70,13 @@ import {
   route113,
 } from './fallarbor';
 import { jaggedPass, mtChimney } from './chimney';
+import {
+  route105,
+  route106,
+  route107,
+  route108,
+  route109,
+} from './seaRoutes';
 
 export const ALL_MAPS: readonly MapData[] = [
   littlerootPlayerHouse2f,
@@ -130,6 +137,11 @@ export const ALL_MAPS: readonly MapData[] = [
   meteorFallsEntrance,
   mtChimney,
   jaggedPass,
+  route105,
+  route106,
+  route107,
+  route108,
+  route109,
 ];
 
 export const MAPS_BY_ID: Record<string, MapData> = Object.fromEntries(

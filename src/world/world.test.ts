@@ -79,6 +79,11 @@ const EXPECTED_CORE_MAP_IDS = [
   'meteor_falls_entrance',
   'mt_chimney',
   'jagged_pass',
+  'route_105',
+  'route_106',
+  'route_107',
+  'route_108',
+  'route_109',
 ] as const;
 
 const KNOWN_SPECIES_IDS = new Set([
@@ -94,13 +99,13 @@ const KNOWN_SPECIES_IDS = new Set([
   'wingull', 'pelipper',
   'ralts', 'kirlia', 'gardevoir',
   'surskit', 'shroomish', 'breloom',
-  'slakoth', 'vigoroth', 'nincada', 'ninjask',
-  'whismur', 'skitty',
+  'slakoth', 'vigoroth', 'slaking', 'spinda', 'nincada', 'ninjask',
+  'whismur', 'skitty', 'delcatty',
   'makuhita', 'hariyama', 'meditite', 'machop',
   'abra', 'kadabra',
   'geodude', 'graveler', 'nosepass',
   'zubat', 'golbat', 'aron', 'lairon', 'sableye',
-  'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'carvanha',
+  'marill', 'azumarill', 'magikarp', 'gyarados', 'tentacool', 'tentacruel', 'carvanha',
   'slugma', 'electrike', 'manectric', 'voltorb', 'magnemite', 'magneton',
   'numel', 'camerupt', 'torkoal', 'wynaut',
   'gulpin', 'oddish', 'plusle', 'minun', 'rayquaza',
@@ -112,12 +117,13 @@ const KNOWN_ITEM_IDS = new Set([
   'antidote', 'paralyz_heal', 'awakening', 'burn_heal', 'ice_heal', 'full_heal', 'revive',
   'energy_powder', 'energy_root', 'heal_powder', 'revival_herb',
   'oran_berry', 'sitrus_berry', 'pecha_berry', 'cheri_berry', 'chesto_berry',
+  'ether', 'rare_candy', 'water_stone',
   'repel', 'super_repel', 'escape_rope',
   'miracle_seed', 'silk_scarf', 'quick_claw', 'exp_share',
   'pokedex', 'running_shoes', 'letter', 'devon_goods', 'pokenav',
   'old_rod', 'wailmer_pail', 'mach_bike', 'itemfinder',
-  'hm01_cut', 'hm05_flash', 'hm06_rock_smash',
-  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
+  'hm01_cut', 'hm03_surf', 'hm05_flash', 'hm06_rock_smash',
+  'tm08_bulk_up', 'tm09_bullet_seed', 'tm34_shock_wave', 'tm35_flamethrower', 'tm39_rock_tomb', 'tm42_facade', 'tm46_thief', 'tm47_steel_wing', 'tm50_overheat',
 ]);
 
 function flattenScriptActions(actions: readonly ScriptAction[]): ScriptAction[] {
@@ -183,8 +189,12 @@ describe('src/world map integrity & Emerald story checks', () => {
           isInBounds(map, warp.x, warp.y),
           `${map.id} warp (${warp.x},${warp.y}) out of bounds`,
         ).toBe(true);
+        const warpTile = getTileAt(map, warp.x, warp.y);
         expect(
-          isTilePassable(getTileAt(map, warp.x, warp.y)),
+          isTilePassable(
+            warpTile,
+            warpTile === 'water' ? { canSurf: true } : undefined,
+          ),
           `${map.id} warp (${warp.x},${warp.y}) sits on impassable tile`,
         ).toBe(true);
 
@@ -197,10 +207,13 @@ describe('src/world map integrity & Emerald story checks', () => {
           isInBounds(targetMap, warp.targetX, warp.targetY),
           `${map.id} -> ${warp.targetMapId} (${warp.targetX},${warp.targetY}) out of bounds`,
         ).toBe(true);
+        const targetTile = getTileAt(targetMap, warp.targetX, warp.targetY);
         expect(
           isTilePassable(
-            getTileAt(targetMap, warp.targetX, warp.targetY),
-            warp.targetFacing,
+            targetTile,
+            targetTile === 'water'
+              ? { direction: warp.targetFacing, canSurf: true }
+              : warp.targetFacing,
           ),
           `${map.id} -> ${warp.targetMapId} (${warp.targetX},${warp.targetY}) not passable`,
         ).toBe(true);
@@ -422,6 +435,7 @@ describe('src/world map integrity & Emerald story checks', () => {
               direction: d,
               canCut: true,
               canRockSmash: true,
+              canSurf: true,
             })
           ) {
             seen.add(key);
@@ -680,6 +694,11 @@ describe('src/world map integrity & Emerald story checks', () => {
       'meteor_falls_entrance',
       'mt_chimney',
       'jagged_pass',
+      'route_105',
+      'route_106',
+      'route_107',
+      'route_108',
+      'route_109',
     ] as const) {
       const m = MAPS_BY_ID[mapId];
       for (const sign of m.signs ?? []) {
@@ -688,6 +707,38 @@ describe('src/world map integrity & Emerald story checks', () => {
         }
       }
     }
+
+    // Sea routes 105–109 loop connects Dewford Town <-> Slateport City reciprocally
+    const seaLoop = [
+      ['dewford_town', 'route_105'],
+      ['route_105', 'route_106'],
+      ['route_106', 'route_107'],
+      ['route_107', 'route_108'],
+      ['route_108', 'route_109'],
+      ['route_109', 'slateport_city'],
+    ] as const;
+    for (const [a, b] of seaLoop) {
+      expect(MAPS_BY_ID[a].warps.some((w) => w.targetMapId === b)).toBe(true);
+      expect(MAPS_BY_ID[b].warps.some((w) => w.targetMapId === a)).toBe(true);
+    }
+
+    // Norman Gym 5 & Surf HM script wiring
+    const norman = TRAINERS_BY_ID.leader_norman;
+    expect(norman.rewardBadge).toBe('balance');
+    expect(norman.rewardItemId).toBe('tm42_facade');
+    expect(norman.spriteKey).toBe('norman');
+    expect(norman.party.map((p) => `${p.speciesId}:${p.level}`)).toEqual([
+      'spinda:27',
+      'vigoroth:27',
+      'linoone:29',
+      'slaking:31',
+    ]);
+    expect(MAPS_BY_ID.petalburg_gym.npcs.find((n) => n.id === 'petalburg_norman')?.spriteKey).toBe('norman');
+    const normanActs = flattenScriptActions(SCRIPTS_BY_ID.script_norman_gym.actions);
+    expect(normanActs.some((a) => a.type === 'award_badge' && a.badge === 'balance')).toBe(true);
+    expect(normanActs.some((a) => a.type === 'give_item' && a.itemId === 'tm42_facade')).toBe(true);
+    const surfActs = flattenScriptActions(SCRIPTS_BY_ID.script_petalburg_surf.actions);
+    expect(surfActs.some((a) => a.type === 'give_item' && a.itemId === 'hm03_surf')).toBe(true);
   });
 
   it('verifies collision, ledge, HM tile, flag visibility, sight, and encounter helpers', () => {

@@ -549,6 +549,171 @@ try {
     throw new Error(`Expected post-battle save.party[1] HP > 0, got ${syncedBenchHp}`);
   }
 
+  // C13–C16: Petalburg Gym 5 (Norman) -> Balance Badge + TM42 Facade -> Surf Routes 105–109 -> Slateport
+  await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const save = a.getSaveState();
+    save.flags.wally_tutorial_done = true;
+    save.flags.stone_badge = true;
+    save.flags.knuckle_badge = true;
+    save.flags.dynamo_badge = true;
+    if (!save.badges.includes('stone')) save.badges.push('stone');
+    if (!save.badges.includes('knuckle')) save.badges.push('knuckle');
+    if (!save.badges.includes('dynamo')) save.badges.push('dynamo');
+    save.repelSteps = 200;
+    a.overworld.warpImmediate('dewford_town', 2, 7, 'left', false);
+    a.step(50);
+    a.render();
+  })()`);
+  await cdp.walk('left', 1);
+  const dewfordWaterBeforeBalance = await cdp.evalExpr(`(() => {
+    const s = window.__EMERALD_APP__.getSaveState();
+    return { mapId: s.mapId, x: s.x };
+  })()`);
+  if (dewfordWaterBeforeBalance.mapId !== 'dewford_town' || dewfordWaterBeforeBalance.x !== 2) {
+    throw new Error(`Expected water blocked before Balance Badge, got ${JSON.stringify(dewfordWaterBeforeBalance)}`);
+  }
+
+  // Challenge Norman in Petalburg Gym 5
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('petalburg_gym', 6, 3, 'up', false); a.step(1400); a.render(); })()`,
+  );
+  await cdp.tap('a', 6, 80);
+  for (let i = 0; i < 24; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.battleUiMode === 'command') break;
+    await cdp.tap('a', 6, 100);
+  }
+  const normanCheck = await cdp.evalExpr(`(() => {
+    const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+    return {
+      trainerId: bs?.config.trainer?.id ?? null,
+      leadSpecies: bs?.enemy.party[0]?.speciesId ?? null,
+    };
+  })()`);
+  if (normanCheck.trainerId !== 'leader_norman' || normanCheck.leadSpecies !== 'spinda') {
+    throw new Error(`Expected leader_norman with Spinda lead, got ${JSON.stringify(normanCheck)}`);
+  }
+  await cdp.evalExpr(`window.__EMERALD_APP__.render()`);
+  await cdp.snap('21_norman_battle');
+
+  for (let s = 0; s < 160; s++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (snap.mode !== 'battle') break;
+    if (snap.battleUiMode === 'command') {
+      await cdp.evalExpr(`(() => {
+        const bs = window.__EMERALD_APP__.getBattleScene().getBattleState();
+        if (bs) {
+          const eIdx = bs.enemy.activeIndices[0] ?? 0;
+          if (bs.enemy.party[eIdx]) bs.enemy.party[eIdx].currentHp = 1;
+          const pIdx = bs.player.activeIndices[0] ?? 0;
+          const pMon = bs.player.party[pIdx];
+          if (pMon) {
+            pMon.stats.hp = 999;
+            pMon.stats.atk = 999;
+            pMon.stats.spa = 999;
+            pMon.stats.spe = 999;
+            pMon.currentHp = 999;
+          }
+        }
+      })()`);
+      await cdp.tap('a', 2, 50);
+      await cdp.tap('a', 2, 50);
+    } else {
+      await cdp.tap('a', 6, 120);
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const snap = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot()`);
+    if (!snap.scriptRunning && snap.mode === 'overworld') break;
+    await cdp.tap('a', 6, 80);
+  }
+  const afterNorman = await cdp.evalExpr(`(() => {
+    const a = window.__EMERALD_APP__;
+    const snap = a.getDebugSnapshot();
+    const save = a.getSaveState();
+    return {
+      mode: snap.mode,
+      badges: snap.badges,
+      balanceBadgeFlag: Boolean(snap.flags.balance_badge),
+      tm42Qty: save?.bag?.tm42_facade ?? 0,
+    };
+  })()`);
+  console.log('After Norman:', afterNorman);
+  if (
+    !afterNorman.badges.includes('balance') ||
+    !afterNorman.balanceBadgeFlag ||
+    afterNorman.tm42Qty < 1
+  ) {
+    throw new Error(`Norman reward verification failed: ${JSON.stringify(afterNorman)}`);
+  }
+
+  // Surf across Dewford -> Routes 105 -> 106 -> 107 -> 108 -> 109 -> Slateport City
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.getSaveState().repelSteps = 200; a.overworld.warpImmediate('dewford_town', 2, 7, 'left', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('left', 2);
+  await cdp.waitWarp();
+  const atR105 = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atR105 !== 'route_105') {
+    throw new Error(`Expected Surf warp to route_105, got ${atR105}`);
+  }
+  await warpShot('route_105', 14, 9, 'up', '22_route105_surf');
+
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_105', 11, 1, 'up', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('up', 1);
+  await cdp.waitWarp();
+  const atR106 = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atR106 !== 'route_106') {
+    throw new Error(`Expected Surf warp to route_106, got ${atR106}`);
+  }
+  await warpShot('route_106', 12, 10, 'right', '23_route106_surf');
+
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_106', 22, 9, 'right', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('right', 1);
+  await cdp.waitWarp();
+  const atR107 = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atR107 !== 'route_107') {
+    throw new Error(`Expected Surf warp to route_107, got ${atR107}`);
+  }
+  await warpShot('route_107', 12, 9, 'right', '24_route107_surf');
+
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_107', 22, 9, 'right', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('right', 1);
+  await cdp.waitWarp();
+  const atR108 = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atR108 !== 'route_108') {
+    throw new Error(`Expected Surf warp to route_108, got ${atR108}`);
+  }
+  await warpShot('route_108', 11, 7, 'up', '25_route108_shipwreck');
+
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_108', 24, 9, 'right', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('right', 1);
+  await cdp.waitWarp();
+  const atR109 = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atR109 !== 'route_109') {
+    throw new Error(`Expected Surf warp to route_109, got ${atR109}`);
+  }
+  await warpShot('route_109', 11, 5, 'up', '26_route109_beach');
+
+  await cdp.evalExpr(
+    `(() => { const a = window.__EMERALD_APP__; a.overworld.warpImmediate('route_109', 11, 1, 'up', false); a.step(50); a.render(); })()`,
+  );
+  await cdp.walk('up', 1);
+  await cdp.waitWarp();
+  const atSlateport = await cdp.evalExpr(`window.__EMERALD_APP__.getDebugSnapshot().mapId`);
+  if (atSlateport !== 'slateport_city') {
+    throw new Error(`Expected walk warp to slateport_city from route_109, got ${atSlateport}`);
+  }
+
   // Save persistence & version migration check
   await cdp.evalExpr(`(() => {
     const a = window.__EMERALD_APP__;
@@ -565,10 +730,16 @@ try {
       badges: a.getDebugSnapshot().badges,
       mapId: a.getDebugSnapshot().mapId,
       tm50Qty: a.getSaveState()?.bag?.tm50_overheat ?? 0,
+      tm42Qty: a.getSaveState()?.bag?.tm42_facade ?? 0,
     };
   })()`);
   console.log('Reloaded save:', reloadedState);
-  if (!reloadedState.badges.includes('heat') || reloadedState.tm50Qty < 1) {
+  if (
+    !reloadedState.badges.includes('heat') ||
+    !reloadedState.badges.includes('balance') ||
+    reloadedState.tm50Qty < 1 ||
+    reloadedState.tm42Qty < 1
+  ) {
     throw new Error(`Save reload failed: ${JSON.stringify(reloadedState)}`);
   }
 

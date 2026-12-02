@@ -385,6 +385,7 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
       'marill',
       'slugma',
       'oddish',
+      'spinda',
       'rayquaza',
     ];
 
@@ -474,12 +475,15 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
       'brawly',
       'wattson',
       'flannery',
+      'norman',
       'aqua_grunt',
       'rival',
       'youngster',
       'bug_catcher',
       'lass',
       'hiker',
+      'swimmer',
+      'tuber',
     ]) {
       const tFront = sprites.getTrainerSprite(trainer, { back: false });
       const tBack = sprites.getTrainerSprite(trainer, { back: true });
@@ -488,6 +492,15 @@ describe('PokemonSpriteRenderer & Trainers / Poké Balls', () => {
     }
     expect(sprites.getTrainerSprite('flannery', { back: false }).spans).not.toEqual(
       sprites.getTrainerSprite('lass', { back: false }).spans,
+    );
+    expect(sprites.getTrainerSprite('norman', { back: false }).spans).not.toEqual(
+      sprites.getTrainerSprite('youngster', { back: false }).spans,
+    );
+    expect(sprites.getTrainerSprite('swimmer', { back: false }).spans).not.toEqual(
+      sprites.getTrainerSprite('youngster', { back: false }).spans,
+    );
+    expect(sprites.getTrainerSprite('tuber', { back: false }).spans).not.toEqual(
+      sprites.getTrainerSprite('youngster', { back: false }).spans,
     );
 
     const ballClosed = sprites.getPokeballSprite('ultra_ball', 'closed');

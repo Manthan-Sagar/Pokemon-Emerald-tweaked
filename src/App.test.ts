@@ -994,4 +994,148 @@ describe('PokemonEmeraldApp end-to-end integration', () => {
     expect(save.mapId).toBe('lavaridge_town');
     expect(save.y).toBe(1);
   });
+
+  it('wins Petalburg Gym 5 vs Norman (Balance Badge + TM42 Facade) and Surfs across Routes 105–109 to Slateport', () => {
+    const ctx = createMockCanvas2dContext();
+    const input = createInputManager();
+    const audio = createMockAudio();
+    const rng = createSeededRng(1316);
+
+    const app = createApp({
+      canvas: ctx,
+      input,
+      audio,
+      rng,
+      autoStart: false,
+      autoAdvanceBattleMessages: true,
+    });
+
+    // Boot into overworld via Title -> Intro
+    tapAndStep(app, input, 'a');
+    tapAndStep(app, input, 'a');
+    for (let i = 0; i < 16 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+      if (i === 5) {
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'start', 2, 50);
+      }
+    }
+    for (let i = 0; i < 12 && app.getMode() === 'intro'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    const save = app.getSaveState()!;
+    save.flags.wally_tutorial_done = true;
+    save.flags.stone_badge = true;
+    save.flags.knuckle_badge = true;
+    save.flags.dynamo_badge = true;
+    save.flags.heat_badge = true;
+    save.badges = ['stone', 'knuckle', 'dynamo', 'heat'];
+    save.repelSteps = 200;
+
+    const ace = createPokemonInstance({
+      species: EMERALD_DATA.getSpecies('swampert'),
+      level: 50,
+      rng: createSeededRng(555),
+      moveDataById: EMERALD_DATA.movesById,
+      metLocation: 'ROUTE 101',
+    });
+    save.party.push(ace);
+
+    const internals = app as unknown as {
+      overworld: {
+        warpImmediate: (
+          mapId: string,
+          x: number,
+          y: number,
+          facing: 'up' | 'down' | 'left' | 'right',
+          popup?: boolean,
+        ) => void;
+      };
+    };
+
+    // 1. Before Balance Badge, stepping into Dewford's west water is blocked
+    internals.overworld.warpImmediate('dewford_town', 2, 7, 'left', false);
+    walkDirection(app, input, 'left', 1);
+    expect(save.mapId).toBe('dewford_town');
+    expect(save.x).toBe(2);
+
+    // 2. Petalburg Gym 5: challenge Norman at (6, 2) from (6, 3) facing up
+    internals.overworld.warpImmediate('petalburg_gym', 6, 3, 'up', false);
+    tapAndStep(app, input, 'a', 6, 60);
+    for (let i = 0; i < 20 && app.getMode() !== 'battle'; i++) {
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+    expect(app.getMode()).toBe('battle');
+    expect(app.getBattleScene().getBattleState()?.config.trainer?.id).toBe('leader_norman');
+
+    for (let safety = 0; safety < 80 && app.getMode() === 'battle'; safety++) {
+      const snap = app.getDebugSnapshot();
+      if (snap.battleUiMode === 'command') {
+        const bs = app.getBattleScene().getBattleState();
+        if (bs) {
+          const eIdx = bs.enemy.activeIndices[0] ?? 0;
+          if (bs.enemy.party[eIdx]) bs.enemy.party[eIdx].currentHp = 1;
+        }
+        tapAndStep(app, input, 'a', 2, 50);
+        tapAndStep(app, input, 'a', 2, 50);
+      } else {
+        tapAndStep(app, input, 'a', 6, 120);
+      }
+    }
+    for (let i = 0; i < 30; i++) {
+      const snap = app.getDebugSnapshot();
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    expect(save.badges).toContain('balance');
+    expect(save.flags.balance_badge).toBe(true);
+    expect(save.bag.tm42_facade ?? 0).toBeGreaterThanOrEqual(1);
+    expect(app.getMode()).toBe('overworld');
+
+    // Repeat-safe post-defeat dialogue (no second battle)
+    tapAndStep(app, input, 'a', 4, 60);
+    for (let i = 0; i < 16; i++) {
+      const snap = app.getDebugSnapshot();
+      expect(snap.mode).not.toBe('battle');
+      if (!snap.scriptRunning && snap.mode === 'overworld') break;
+      tapAndStep(app, input, 'a', 6, 80);
+    }
+
+    // 3. With Balance Badge, Surf continuously from Dewford Town -> Routes 105–109 -> Slateport City
+    internals.overworld.warpImmediate('dewford_town', 2, 7, 'left', false);
+    walkDirection(app, input, 'left', 1); // enters water at (1, 7)
+    expect(save.x).toBe(1);
+    walkDirection(app, input, 'left', 1); // steps onto warp (0, 7) -> route_105
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_105');
+
+    internals.overworld.warpImmediate('route_105', 11, 1, 'up', false);
+    walkDirection(app, input, 'up', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_106');
+
+    internals.overworld.warpImmediate('route_106', 22, 9, 'right', false);
+    walkDirection(app, input, 'right', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_107');
+
+    internals.overworld.warpImmediate('route_107', 22, 9, 'right', false);
+    walkDirection(app, input, 'right', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_108');
+
+    internals.overworld.warpImmediate('route_108', 24, 9, 'right', false);
+    walkDirection(app, input, 'right', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('route_109');
+
+    internals.overworld.warpImmediate('route_109', 11, 1, 'up', false);
+    walkDirection(app, input, 'up', 1);
+    waitForWarp(app);
+    expect(save.mapId).toBe('slateport_city');
+    expect(save.x).toBe(13);
+    expect(save.y).toBe(22);
+  });
 });

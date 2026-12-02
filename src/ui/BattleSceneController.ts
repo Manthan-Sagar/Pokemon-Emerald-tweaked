@@ -97,6 +97,23 @@ interface ActiveStep {
 
 const ROOT_COMMANDS = ['FIGHT', 'BAG', 'POKéMON', 'RUN'] as const;
 
+function fitHudPokemonName(
+  rawName: string,
+  levelText: string,
+  gender: PokemonInstance['gender'],
+  nameX: number,
+  lvRightX: number,
+): string {
+  const lvWidth = measurePixelText(levelText);
+  const genderWidth = gender === 'genderless' ? 0 : measurePixelText('♂') + 1;
+  const maxNameW = Math.max(24, lvRightX - lvWidth - 2 - genderWidth - nameX);
+  let fitted = rawName;
+  while (fitted.length > 1 && measurePixelText(fitted) > maxNameW) {
+    fitted = fitted.slice(0, -1);
+  }
+  return fitted;
+}
+
 /** Full Gen 3 Emerald Battle UI controller consuming BattleRunner and animating queued BattleEvents. */
 export class BattleSceneController implements GameScene<'battle'> {
   readonly mode = 'battle' as const;
@@ -1123,13 +1140,15 @@ export class BattleSceneController implements GameScene<'battle'> {
 
     // Enemy HUD (top-left)
     if (eMon) {
+      const eLvText = `Lv${this.enemyVisual.level}`;
+      const eRawName = getPokemonDisplayName(eMon, this.context.data);
       if (enemyBoxImg) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(enemyBoxImg, 12, 14);
-        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 8);
+        const eName = fitHudPokemonName(eRawName, eLvText, eMon.gender, 16, 100);
         drawPixelText(ctx, eName, 16, 19, { color: EMERALD_PALETTE.textDark });
         drawGenderSymbol(ctx, eMon.gender, 16 + measurePixelText(eName) + 1, 19);
-        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 100, 19, {
+        drawPixelText(ctx, eLvText, 100, 19, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -1154,10 +1173,10 @@ export class BattleSceneController implements GameScene<'battle'> {
         );
       } else {
         drawWindow(ctx, 6, 6, 108, 30, { style: 'hud' });
-        const eName = getPokemonDisplayName(eMon, this.context.data).slice(0, 8);
+        const eName = fitHudPokemonName(eRawName, eLvText, eMon.gender, 12, 108);
         drawPixelText(ctx, eName, 12, 11, { color: EMERALD_PALETTE.textDark });
         drawGenderSymbol(ctx, eMon.gender, 12 + measurePixelText(eName) + 1, 11);
-        drawPixelText(ctx, `Lv${this.enemyVisual.level}`, 108, 11, {
+        drawPixelText(ctx, eLvText, 108, 11, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -1199,13 +1218,16 @@ export class BattleSceneController implements GameScene<'battle'> {
       );
       const shownHp = Math.max(0, Math.round(this.playerVisual.displayedHp));
 
+      const pLvText = `Lv${this.playerVisual.level}`;
+      const pRawName = getPokemonDisplayName(pMon, this.context.data);
+
       if (playerBoxImg) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(playerBoxImg, 128, 72);
-        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 8);
+        const pName = fitHudPokemonName(pRawName, pLvText, pMon.gender, 141, 224);
         drawPixelText(ctx, pName, 141, 77, { color: EMERALD_PALETTE.textDark });
         drawGenderSymbol(ctx, pMon.gender, 141 + measurePixelText(pName) + 1, 77);
-        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 224, 77, {
+        drawPixelText(ctx, pLvText, 224, 77, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });
@@ -1243,10 +1265,10 @@ export class BattleSceneController implements GameScene<'battle'> {
         }
       } else {
         drawWindow(ctx, 122, 68, 114, 41, { style: 'hud' });
-        const pName = getPokemonDisplayName(pMon, this.context.data).slice(0, 8);
+        const pName = fitHudPokemonName(pRawName, pLvText, pMon.gender, 128, 230);
         drawPixelText(ctx, pName, 128, 73, { color: EMERALD_PALETTE.textDark });
         drawGenderSymbol(ctx, pMon.gender, 128 + measurePixelText(pName) + 1, 73);
-        drawPixelText(ctx, `Lv${this.playerVisual.level}`, 230, 73, {
+        drawPixelText(ctx, pLvText, 230, 73, {
           color: EMERALD_PALETTE.textDark,
           align: 'right',
         });

@@ -769,6 +769,14 @@ const RAW_ITEMS: ItemData[] = [
     description: 'Stops the foe from moving with rocks and cuts Speed.',
   }),
   makeTmHm({
+    id: 'tm42_facade',
+    name: 'TM42 Facade',
+    tmId: 'tm42',
+    moveId: 'facade',
+    isHm: false,
+    description: 'Raises power if the user is poisoned, burned, or paralyzed.',
+  }),
+  makeTmHm({
     id: 'tm46_thief',
     name: 'TM46 Thief',
     tmId: 'tm46',

@@ -2192,4 +2192,116 @@ describe('Gen 3 Battle Engine', () => {
       ),
     ).toBe(true);
   });
+
+  it('Facade doubles base power when user has burn, paralysis, poison, or bad_poison', () => {
+    const facadeMove: MoveData = {
+      id: 'facade',
+      name: 'Facade',
+      type: 'normal',
+      category: 'physical',
+      power: 70,
+      accuracy: 100,
+      pp: 20,
+      priority: 0,
+      target: 'single_enemy',
+      effect: { kind: 'custom', id: 'facade' },
+      secondaryChance: 0,
+      description: 'Boosts power if the user is burned, poisoned, or paralyzed.',
+    };
+    const healthyUser = makeMon('zigzagoon', 30, ['tackle'], {
+      stats: { hp: 100, atk: 90, def: 80, spa: 50, spd: 55, spe: 90 },
+    });
+    const defender = makeMon('geodude', 30, ['tackle'], {
+      stats: { hp: 200, atk: 60, def: 100, spa: 30, spd: 40, spe: 30 },
+    });
+
+    const calc = (attacker: PokemonInstance) =>
+      calculateDamage({
+        attacker,
+        defender,
+        attackerSpecies: DATA.getSpecies('zigzagoon'),
+        defenderSpecies: DATA.getSpecies('geodude'),
+        attackerStages: createDefaultStatStages(),
+        defenderStages: createDefaultStatStages(),
+        move: facadeMove,
+        effectiveness: 1,
+        weather: 'none',
+        isCritical: false,
+        randomRoll: 1,
+        defenderHasReflect: false,
+        defenderHasLightScreen: false,
+      }).damage;
+
+    const baseDmg = calc(healthyUser);
+    const paraDmg = calc({ ...healthyUser, status: 'paralysis' });
+    const psnDmg = calc({ ...healthyUser, status: 'poison' });
+    const toxDmg = calc({ ...healthyUser, status: 'bad_poison' });
+    const burnFacadeDmg = calc({ ...healthyUser, status: 'burn' });
+    const burnNormal70Dmg = calculateDamage({
+      attacker: { ...healthyUser, status: 'burn' },
+      defender,
+      attackerSpecies: DATA.getSpecies('zigzagoon'),
+      defenderSpecies: DATA.getSpecies('geodude'),
+      attackerStages: createDefaultStatStages(),
+      defenderStages: createDefaultStatStages(),
+      move: { ...facadeMove, id: 'slash', name: 'Slash', effect: { kind: 'none' } },
+      effectiveness: 1,
+      weather: 'none',
+      isCritical: false,
+      randomRoll: 1,
+      defenderHasReflect: false,
+      defenderHasLightScreen: false,
+    }).damage;
+
+    expect(paraDmg).toBeGreaterThanOrEqual(baseDmg * 1.9);
+    expect(psnDmg).toBe(paraDmg);
+    expect(toxDmg).toBe(paraDmg);
+    // Burn halves Attack in mechanics, while Facade doubles BP
+    expect(burnFacadeDmg).toBeGreaterThanOrEqual(burnNormal70Dmg * 1.9);
+  });
+
+  it('Truant alternates active attack turns and loafing turns for Slaking', () => {
+    const slaking = makeMon('zigzagoon', 31, ['tackle'], {
+      ability: 'truant',
+      stats: { hp: 160, atk: 120, def: 90, spa: 70, spd: 65, spe: 100 },
+    });
+    const player = makeMon('mudkip', 35, ['splash'], {
+      stats: { hp: 300, atk: 50, def: 90, spa: 50, spd: 90, spe: 40 },
+    });
+
+    const { state } = createBattleState(
+      {
+        type: 'trainer',
+        bgKey: 'gym',
+        bgmKey: 'gym_leader_battle',
+        canRun: false,
+        canCatch: false,
+        enemyParty: [slaking],
+        trainer: {
+          id: 'leader_norman',
+          name: 'NORMAN',
+          trainerClass: 'GYM LEADER',
+          spriteKey: 'norman',
+          prizeMoney: 3100,
+          defeatDialogue: ['I can scarcely believe it...'],
+        },
+      },
+      [player],
+      DATA,
+      createSeededRng(42),
+    );
+
+    const t1 = executeTurn(state, { type: 'fight', moveIndex: 0 }, DATA, createSeededRng(42), { type: 'fight', moveIndex: 0 });
+    expect(t1.events.some((e) => e.type === 'use_move' && e.side === 'enemy' && e.moveId === 'tackle')).toBe(true);
+    expect(t1.state.player.party[0].currentHp).toBeLessThan(300);
+
+    const hpAfterT1 = t1.state.player.party[0].currentHp;
+    const t2 = executeTurn(t1.state, { type: 'fight', moveIndex: 0 }, DATA, createSeededRng(43), { type: 'fight', moveIndex: 0 });
+    expect(t2.events.some((e) => e.type === 'message' && e.text.includes('loafing around'))).toBe(true);
+    expect(t2.state.player.party[0].currentHp).toBe(hpAfterT1);
+
+    const t3 = executeTurn(t2.state, { type: 'fight', moveIndex: 0 }, DATA, createSeededRng(44), { type: 'fight', moveIndex: 0 });
+    expect(t3.events.some((e) => e.type === 'use_move' && e.side === 'enemy' && e.moveId === 'tackle')).toBe(true);
+    expect(t3.state.player.party[0].currentHp).toBeLessThan(hpAfterT1);
+  });
 });

@@ -611,23 +611,69 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
         ifTrue: [
           {
             type: 'check_flag',
-            flag: 'dynamo_badge',
+            flag: 'balance_badge',
             ifTrue: [
               {
                 type: 'dialogue',
                 speaker: 'DAD (NORMAN)',
                 lines: [
-                  'Three BADGEs already—including WATTSON’s DYNAMO BADGE!',
-                  'I’m so proud of you. Keep reaching for the sky!',
+                  'With the BALANCE BADGE, your POKéMON can use SURF across HOENN’s sea routes!',
+                  'Visit WALLY’s family outside in PETALBURG—and sail from DEWFORD through ROUTES 105–109!',
                 ],
               },
             ],
             ifFalse: [
               {
-                type: 'dialogue',
-                speaker: 'DAD (NORMAN)',
-                lines: [
-                  'Keep challenging the GYM LEADERs in RUSTBORO, DEWFORD, and MAUVILLE!',
+                type: 'check_flag',
+                flag: 'heat_badge',
+                ifTrue: [
+                  {
+                    type: 'dialogue',
+                    speaker: 'DAD (NORMAN)',
+                    lines: [
+                      'You’ve defeated ROXANNE, BRAWLY, WATTSON, and FLANNERY—four BADGEs strong!',
+                      'Now it’s time for our promise. Let’s battle with everything we have!',
+                    ],
+                  },
+                  { type: 'start_battle', config: { trainerId: 'leader_norman' } },
+                  { type: 'award_badge', badge: 'balance' },
+                  { type: 'set_flag', flag: 'balance_badge', value: true },
+                  { type: 'play_sfx', sfx: 'badge_get' },
+                  {
+                    type: 'dialogue',
+                    speaker: 'DAD (NORMAN)',
+                    lines: [
+                      'I can’t hide how proud I am... That BALANCE BADGE belongs to you!',
+                      'Now your POKéMON can SURF across water! Please take TM42 FACADE as well.',
+                    ],
+                  },
+                  { type: 'give_item', itemId: 'tm42_facade', quantity: 1 },
+                  { type: 'play_sfx', sfx: 'item_get' },
+                ],
+                ifFalse: [
+                  {
+                    type: 'check_flag',
+                    flag: 'dynamo_badge',
+                    ifTrue: [
+                      {
+                        type: 'dialogue',
+                        speaker: 'DAD (NORMAN)',
+                        lines: [
+                          'Three BADGEs already—including WATTSON’s DYNAMO BADGE!',
+                          'Defeat FLANNERY in LAVARIDGE TOWN for the HEAT BADGE, then come face me!',
+                        ],
+                      },
+                    ],
+                    ifFalse: [
+                      {
+                        type: 'dialogue',
+                        speaker: 'DAD (NORMAN)',
+                        lines: [
+                          'Keep challenging the GYM LEADERs in RUSTBORO, DEWFORD, MAUVILLE, and LAVARIDGE!',
+                        ],
+                      },
+                    ],
+                  },
                 ],
               },
             ],
@@ -1756,6 +1802,45 @@ export const SCRIPTS_BY_ID: Record<string, DialogueScript> = {
           {
             label: 'STAY',
             actions: [{ type: 'dialogue', lines: ['Remaining atop SKY PILLAR SUMMIT.'] }],
+          },
+        ],
+      },
+    ],
+  },
+
+  script_petalburg_surf: {
+    id: 'script_petalburg_surf',
+    actions: [
+      {
+        type: 'check_flag',
+        flag: 'got_hm03_surf',
+        ifFalse: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLY’S DAD',
+            lines: [
+              'Thank you so much for helping WALLY catch his RALTS—and congratulations on defeating NORMAN!',
+              'Please take HM03 SURF as our family’s thanks!',
+            ],
+          },
+          { type: 'give_item', itemId: 'hm03_surf', quantity: 1 },
+          { type: 'set_flag', flag: 'got_hm03_surf', value: true },
+          { type: 'play_sfx', sfx: 'item_get' },
+          {
+            type: 'dialogue',
+            speaker: 'WALLY’S DAD',
+            lines: [
+              'With the BALANCE BADGE, you can glide across ROUTES 105–109 between DEWFORD and SLATEPORT!',
+            ],
+          },
+        ],
+        ifTrue: [
+          {
+            type: 'dialogue',
+            speaker: 'WALLY’S DAD',
+            lines: [
+              'Safe sailing across HOENN’s sea routes! ROUTE 105 west of DEWFORD leads all the way to SLATEPORT.',
+            ],
           },
         ],
       },

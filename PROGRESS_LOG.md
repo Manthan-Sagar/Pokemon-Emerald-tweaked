@@ -9,34 +9,34 @@
 
 ---
 
-## 0. Current Status Snapshot (last updated 2026-12-01)
+## 0. Current Status Snapshot (last updated 2026-12-02)
 
 | Item | Value |
 |---|---|
 | Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `d66048d` (`feat(world,render): add Mt. Chimney summit (C11) and Jagged Pass (C12)`) |
-| Working tree | Wave 9 review/hardening fixes verified (clean after commit) |
+| Base commit | `274152f` (`fix(battle,world,ui): harden battle Ether/Revival Herb paths, Mt. Chimney cave tiles, and CDP coverage`) |
+| Working tree | Clean after Wave 10 commit (C13–C16) |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **93 / 93 passing** across 9 suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `audio` 176 kB (31 kB gzip) |
-| Gameplay coverage | Littleroot → Route 101/103 → Petalburg → Rustboro → Dewford → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Mt. Chimney (Team Magma) → Jagged Pass → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C12 complete; next up: C13 (Route 105/106 sea routes) onward |
+| Tests | **96 / 96 passing** across 9 suites |
+| Production build | `npm run build` → **clean**; 7 hashed chunks, largest `world` 188.65 kB (40.44 kB gzip) / `audio` 176.38 kB (31.16 kB gzip) |
+| Gameplay coverage | Littleroot → Route 101/103 → Petalburg (Gym 5 Norman) → Rustboro → Dewford → Routes 105–109 (Surf sea loop + S.S. Cactus) → Slateport → Mauville (Gyms 1–3) → Route 111/112 → Mt. Chimney (Team Magma) → Jagged Pass → Lavaridge (Gym 4 Flannery, Hot Springs, Herb Shop, Wynaut Egg) → Route 113 → Fallarbor Town → Meteor Falls Entrance + Sky Pillar summit |
+| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — C01–C16 complete; next up: C17 (Route 118/119 + Fortree City) onward |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
 
-### Test breakdown (9 files, 93 tests)
+### Test breakdown (9 files, 96 tests)
 
 | Suite | Tests |
 |---|---|
 | `src/core/core.test.ts` | 5 |
 | `src/data/data.test.ts` | 8 |
-| `src/engine/battle.test.ts` | 18 |
+| `src/engine/battle.test.ts` | 20 |
 | `src/world/world.test.ts` | 9 |
 | `src/audio/audio.test.ts` | 12 |
 | `src/render/render.test.ts` | 10 |
 | `src/ui/ui.test.ts` | 18 |
 | `src/app/touchControls.test.ts` | 6 |
-| `src/App.test.ts` | 7 |
+| `src/App.test.ts` | 8 |
 
 ---
 
@@ -200,7 +200,7 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Notes for next agent:** Next chunks are **C11 (Mt. Chimney summit)** and **C12 (Jagged Pass)**, followed by **C13–C15 (Routes 105–109)** and **C16 (Norman)**.
 
 ### Wave 9 — Mt. Chimney summit (C11) & Jagged Pass (C12) (2026-12-01)
-- **Commit(s):** `d0cf3e1` (Wave 8) + `d66048d` (Wave 9 C11–C12) + follow-up review/hardening commit
+- **Commit(s):** `d0cf3e1` (Wave 8) + `d66048d` (Wave 9 C11–C12) + `274152f` (hardening)
 - **Changed:**
   - **C11 Mt. Chimney Summit:** Added `mt_chimney` in `src/world/maps/chimney.ts` (`mapType: 'cave'`) with volcanic crater rock/ash tiles, Cable Car building/warp from `route_112` (`src/world/maps/lavaridge.ts`), two Team Magma Grunts (`magma_grunt_chimney_1`, `magma_grunt_chimney_2`), Admin Tabitha (`magma_admin_tabitha`), `script_mt_chimney_magma` (repeat-safe, sets `mt_chimney_cleared`), meteorite resolution branch in `script_fallarbor_cozmo` (sequence-break safe when clearing Mt. Chimney before meeting Cozmo), and two item balls + signs.
   - **Team Magma Render Polish:** Added `magma_admin` to `CHARACTER_APPEARANCES` (`src/render/overworldRenderer.ts`) and `TRAINER_PALETTES` (`src/render/trainerAndBallSprites.ts`), and blocked `youngster.png` battle asset fallback for `magma_*` keys in `src/render/pokemonSprites.ts` (tested in `src/render/render.test.ts`).
@@ -210,14 +210,24 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 93/93 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 22 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** Next chunks are **C13–C15 (Routes 105–109 sea routes)** and **C16 (Norman — Petalburg Gym 5)**.
 
+### Wave 10 — Routes 105–109 Sea Loop (C13–C15) & Petalburg Gym 5 Norman (C16) (2026-12-02)
+- **Commit(s):** C13–C16 commit on `deepseek-approach`
+- **Changed:**
+  - **C13–C15 Sea Routes (Routes 105–109):** Added `src/world/maps/seaRoutes.ts` (`route_105`, `route_106`, `route_107`, `route_108` with S.S. Cactus shipwreck deck, `route_109` seashore beach) wired into `src/world/maps/index.ts` and connected reciprocally between `dewford_town` west and `slateport_city` south (`src/world/maps/dewfordSlateport.ts`), with Surf/Old Rod encounters, `'S'` signs, item balls, and Swimmer/Fisherman/Sailor/Tuber trainers (`src/world/trainers.ts`).
+  - **C16 Norman — Petalburg Gym 5 & HM03 Surf:** Added `spinda` (`src/data/species.ts`), `facade` and `teeter_dance` (`src/data/moves.ts`), `tm42_facade` (`src/data/items.ts`), Gym Cooltrainers Randall/Mary (`src/world/maps/oldalePetalburg.ts`), `leader_norman` (`spinda` 27 / `vigoroth` 27 / `linoone` 29 / `slaking` 31), `script_norman_gym` Balance Badge + TM42 Facade flow, and `script_petalburg_surf` (`hm03_surf` gift from Wally's Dad in `petalburg_city` after `balance_badge`) in `src/world/scripts.ts`.
+  - **Render & UI Polish:** Added `spinda` procedural sprite & palette (`src/render/pokemonSprites.ts`), `norman` / `swimmer` / `tuber` appearances and 404/hijack guards (`src/render/overworldRenderer.ts`, `src/render/trainerAndBallSprites.ts`, `src/render/pokemonSprites.ts`), and `fitHudPokemonName` in `src/ui/BattleSceneController.ts` so long Pokémon names fit cleanly without overlapping `♂/♀` or `Lv`.
+  - **Tests & CDP:** Added `spinda` / `facade` / `tm42_facade` checks (`src/data/data.test.ts`), Facade & Truant engine tests (`src/engine/battle.test.ts`), sea-loop/Norman/Surf world checks (`src/world/world.test.ts`), sprite checks (`src/render/render.test.ts`), full Norman + Routes 105–109 Surf integration test (`src/App.test.ts`), and live browser CDP checks (`21_norman_battle`, `22_route105_surf`..`26_route109_beach`, `balance` badge + `tm42_facade` + Surf traversal) in `scripts/cdp_visual_check.mjs`.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` 96/96 passing / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 28 screenshots, 0 console errors, 0 HTTP errors.
+- **Notes for next agent:** Next chunk is **C17 (Route 118/119 + Fortree City)** followed by **C18 (Winona — Fortree Gym 6)**.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C12 are complete; start with `C13`.
+> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C16 are complete; start with `C17`.
 
-1. **Continue the Hoenn arc** — Routes 105–109 sea routes (C13–C15), and Gyms 5+ (Norman, Winona, Tate & Liza, Juan).
-2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `flannery`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
+1. **Continue the Hoenn arc** — Route 118/119 + Fortree City (C17), and Gyms 6+ (Winona, Tate & Liza, Juan, Elite Four).
+2. **Authentic PNG extraction (optional)** — `numel`, `camerupt`, `torkoal`, `wynaut`, `spinda`, `flannery`, `norman`, `swimmer`, `tuber`, `magma_grunt`, and `magma_admin` currently use crisp procedural sprites (guarded against 404s); run `extract_emerald_assets.py` if `pret/pokeemerald` is available to add their PNGs.
 3. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
 
 ---

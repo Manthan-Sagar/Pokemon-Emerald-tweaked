@@ -145,6 +145,7 @@ const SPECIES_PALETTES: Record<string, SpeciesPaletteDef> = {
   gulpin: { p: '#70c850', s: '#f0d038', a: '#283028', sp: '#48a0e8', ss: '#f0d038', sa: '#283028' },
   carvanha: { p: '#d83840', s: '#3870c8', a: '#f0d038', sp: '#50b868', ss: '#387898', sa: '#f8d840' },
   numel: { p: '#e8c848', s: '#58a848', a: '#886838', sp: '#f0d058', ss: '#4888d8', sa: '#886838' },
+  spinda: { p: '#e8d8b0', s: '#d04840', a: '#f8e8c8', sp: '#d8e0a8', ss: '#68a840', sa: '#f8e8c8' },
   magikarp: { p: '#e85830', s: '#f0c838', a: '#f8f0d8', sp: '#f8c828', ss: '#f8e880', sa: '#f8f8f8' },
   gyarados: { p: '#3080d8', s: '#e8e0b8', a: '#d84040', sp: '#d83030', ss: '#f4e0a0', sa: '#f0c830' },
   tentacool: { p: '#48a0e0', s: '#e03850', a: '#8898b0', sp: '#6868c8', ss: '#40d068', sa: '#90a0b8' },
@@ -1016,6 +1017,31 @@ const CUSTOM_PAINTERS: Record<string, PokemonPainter> = {
     void back;
   },
 
+  spinda: ({ g, pal, back, drawEyes }) => {
+    // Tall bunny-like spotted ears
+    g.fillEllipse(11, 7, 2.5, 5, pal.p);
+    g.fillEllipse(21, 7, 2.5, 5, pal.p);
+    g.fillCircle(11, 6, 1.5, pal.s);
+    g.fillCircle(21, 6, 1.5, pal.s);
+    // Round head & chubby panda torso
+    g.fillEllipse(16, 12, 6, 5, pal.p);
+    g.fillEllipse(16, 21, 5.5, 5.5, pal.p);
+    if (!back) {
+      // Signature red swirl spots on face & belly
+      g.fillCircle(12, 11, 1.6, pal.s);
+      g.fillCircle(19, 14, 1.5, pal.s);
+      g.fillCircle(16, 21, 1.8, pal.s);
+    } else {
+      g.fillCircle(14, 20, 1.8, pal.s);
+      g.fillCircle(18, 12, 1.5, pal.s);
+    }
+    g.drawLine(10, 19, 6, 16, pal.p, 2);
+    g.drawLine(22, 19, 26, 21, pal.p, 2);
+    g.fillRect(11, 26, 3, 3, pal.p);
+    g.fillRect(18, 26, 3, 3, pal.p);
+    drawEyes(12, 18, 11, 2, 2, false);
+  },
+
   magikarp: ({ g, pal, back, drawEyes }) => {
     g.fillPolygon([[15, 9], [14, 4], [18, 6], [19, 9]], pal.s);
     g.fillPolygon([[22, 16], [29, 10], [27, 16], [29, 22], [22, 18]], pal.a);
@@ -1395,7 +1421,11 @@ export class PokemonSpriteRenderer {
     if (canDrawEmeraldImage(ctx) && !options.back && !options.tintColor) {
       const k = trainerKey.trim().toLowerCase();
       const mapped =
-        k.includes('flannery') || k.includes('magma')
+        k.includes('flannery') ||
+        k.includes('magma') ||
+        k.includes('norman') ||
+        k.includes('swimmer') ||
+        k.includes('tuber')
           ? null
           : k.includes('roxanne')
             ? 'roxanne'

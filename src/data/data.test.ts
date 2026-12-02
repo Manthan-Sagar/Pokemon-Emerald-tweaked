@@ -348,6 +348,7 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       'tm09_bullet_seed',
       'tm34_shock_wave',
       'tm39_rock_tomb',
+      'tm42_facade',
       'tm46_thief',
       'tm47_steel_wing',
     ];
@@ -395,6 +396,32 @@ describe('src/data referential integrity and Gen 3 mechanics', () => {
       dexNumber: 360,
       hoennDexNumber: 160,
       types: ['psychic'],
+    });
+    expect(getSpecies('spinda')).toMatchObject({
+      dexNumber: 327,
+      hoennDexNumber: 114,
+      types: ['normal'],
+    });
+    expect(getSpecies('spinda').tmCompatibility).toContain('tm42');
+    expect(getMove('facade')).toMatchObject({
+      type: 'normal',
+      category: 'physical',
+      power: 70,
+      accuracy: 100,
+      pp: 20,
+      effect: { kind: 'custom', id: 'facade' },
+    });
+    expect(getMove('teeter_dance')).toMatchObject({
+      type: 'normal',
+      category: 'status',
+      accuracy: 100,
+      pp: 20,
+    });
+    expect(getItem('tm42_facade')?.effect).toEqual({
+      kind: 'tm_hm',
+      tmId: 'tm42',
+      moveId: 'facade',
+      isHm: false,
     });
   });
 
