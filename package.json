@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:audio": "node scripts/build_wasm_audio.mjs",
+    "build:wasm": "node scripts/build_pokeemerald_wasm.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

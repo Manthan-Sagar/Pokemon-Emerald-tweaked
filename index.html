@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pokémon Emerald — Web Edition</title>
+    <title>Pokémon Emerald — Complete Source + WASM</title>
     <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
     <style>
       :root {
@@ -38,8 +38,8 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 14px;
-        padding: 20px 24px 18px;
+        gap: 12px;
+        padding: 18px 22px 16px;
         border-radius: 22px;
         background: linear-gradient(160deg, var(--shell-hi) 0%, var(--shell) 55%, var(--shell-lo) 100%);
         box-shadow:
@@ -47,6 +47,14 @@
           inset 0 2px 3px rgba(255, 255, 255, 0.22),
           inset 0 -4px 8px rgba(0, 0, 0, 0.35);
         max-width: calc(100vw - 24px);
+      }
+
+      .gba-shell:fullscreen {
+        width: 100vw;
+        height: 100vh;
+        max-width: none;
+        border-radius: 0;
+        justify-content: center;
       }
 
       .gba-header {
@@ -75,7 +83,7 @@
       }
 
       .screen-bezel {
-        padding: 14px 18px 18px;
+        padding: 14px 18px 14px;
         border-radius: 12px 12px 24px 12px;
         background: var(--bezel);
         box-shadow:
@@ -99,6 +107,10 @@
         image-rendering: crisp-edges;
       }
 
+      .gba-shell:fullscreen #game-canvas {
+        width: min(92vw, calc(82vh * 1.5));
+      }
+
       .bezel-brand {
         font-size: 11px;
         letter-spacing: 0.22em;
@@ -106,12 +118,93 @@
         font-weight: 700;
       }
 
+      .wasm-status {
+        font-size: 11px;
+        color: var(--accent);
+        text-align: center;
+        min-height: 1.2em;
+      }
+
+      .wasm-status[hidden] {
+        display: none;
+      }
+
+      .wasm-status.is-error {
+        color: #ffd4d4;
+        background: rgba(128, 22, 22, 0.72);
+        border: 1px solid rgba(255, 118, 118, 0.55);
+        border-radius: 6px;
+        padding: 4px 10px;
+        max-width: 100%;
+      }
+
+      .utility-bar {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .utility-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .utility-label {
+        font-size: 11px;
+        color: var(--muted);
+        margin-right: 2px;
+      }
+
+      .util-btn,
+      .upload-label {
+        appearance: none;
+        -webkit-appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(5, 26, 18, 0.72);
+        color: #e6f4ee;
+        border-radius: 6px;
+        padding: 4px 9px;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .util-btn:hover,
+      .upload-label:hover {
+        border-color: var(--accent);
+      }
+
+      .util-btn.is-active {
+        background: var(--accent);
+        color: #052619;
+        border-color: var(--accent);
+      }
+
+      #upload-save {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+      }
+
       .controls-hint {
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 8px 14px;
-        font-size: 12px;
+        gap: 6px 12px;
+        font-size: 11px;
         color: var(--muted);
       }
 
@@ -131,28 +224,34 @@
         font-size: 11px;
       }
 
-      /* On-screen controls, shown only on touch-first devices. */
+      /* On-screen controls, shown on touch-first devices. */
       .touch-controls {
         display: none;
         width: 100%;
-        max-width: 520px;
+        max-width: 540px;
         align-items: center;
         justify-content: space-between;
-        gap: 18px;
+        gap: 16px;
         padding: 2px 6px 4px;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
       }
 
-      @media (pointer: coarse) {
+      @media (pointer: coarse), (any-pointer: coarse) {
         .touch-controls {
           display: flex;
         }
+      }
 
+      @media (pointer: coarse) {
         .controls-hint {
           display: none;
         }
+      }
+
+      .gba-shell.has-touch .touch-controls {
+        display: flex;
       }
 
       .dpad {
@@ -166,21 +265,10 @@
         gap: 2px;
       }
 
-      .dpad-up {
-        grid-area: up;
-      }
-
-      .dpad-left {
-        grid-area: left;
-      }
-
-      .dpad-right {
-        grid-area: right;
-      }
-
-      .dpad-down {
-        grid-area: down;
-      }
+      .dpad-up { grid-area: up; }
+      .dpad-left { grid-area: left; }
+      .dpad-right { grid-area: right; }
+      .dpad-down { grid-area: down; }
 
       .dpad-hub {
         grid-area: center;
@@ -210,10 +298,7 @@
         user-select: none;
         -webkit-user-select: none;
         cursor: pointer;
-        transition:
-          transform 60ms ease,
-          background 60ms ease,
-          border-color 60ms ease;
+        transition: transform 60ms ease, background 60ms ease, border-color 60ms ease;
       }
 
       .touch-btn.is-pressed {
@@ -249,15 +334,8 @@
         font-size: 19px;
       }
 
-      .touch-a {
-        width: 58px;
-        height: 58px;
-      }
-
-      .touch-b {
-        width: 50px;
-        height: 50px;
-      }
+      .touch-a { width: 58px; height: 58px; }
+      .touch-b { width: 50px; height: 50px; }
 
       .touch-system {
         display: flex;
@@ -287,107 +365,83 @@
         #game-canvas {
           width: calc(100vw - 68px);
         }
-
-        .bezel-brand {
-          font-size: 9px;
-        }
       }
 
-      @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+      @media (max-height: 500px) and (orientation: landscape) {
         .gba-shell {
-          display: grid;
-          grid-template-columns: auto minmax(0, 1fr) auto;
-          grid-template-rows: auto 1fr;
-          align-items: center;
-          column-gap: 12px;
-          row-gap: 6px;
-          padding: 8px 14px;
-          border-radius: 16px;
-          max-width: calc(100vw - 12px);
-          max-height: calc(100dvh - 12px);
+          padding: 6px 14px;
+          gap: 4px;
+          border-radius: 14px;
         }
 
         .gba-header {
-          grid-column: 1 / -1;
-          grid-row: 1;
           font-size: 10px;
         }
 
         .screen-bezel {
-          grid-column: 2;
-          grid-row: 2;
-          justify-self: center;
-          padding: 6px 10px 8px;
-          gap: 4px;
+          padding: 6px 10px;
+          gap: 3px;
+          border-radius: 8px 8px 14px 8px;
         }
 
-        #game-canvas {
-          width: min(520px, 54vw, calc((100dvh - 88px) * 1.5), 510px);
-          height: auto;
-          aspect-ratio: 3 / 2;
+        .gba-shell:not(:fullscreen) #game-canvas {
+          width: min(720px, 88vw, calc(40vh * 1.5));
+          max-height: 40vh;
         }
 
         .bezel-brand {
-          font-size: 8px;
+          font-size: 9px;
+          line-height: 1.1;
+        }
+
+        .wasm-status {
+          font-size: 10px;
+          min-height: 1.1em;
+        }
+
+        .util-btn,
+        .upload-label {
+          padding: 2px 7px;
+          font-size: 10px;
         }
 
         .touch-controls {
-          display: contents;
+          padding: 0 6px;
+          gap: 12px;
         }
 
         .dpad {
-          grid-column: 1;
-          grid-row: 2;
-          justify-self: center;
-          grid-template-columns: repeat(3, 40px);
-          grid-template-rows: repeat(3, 40px);
+          grid-template-columns: repeat(3, 34px);
+          grid-template-rows: repeat(3, 34px);
         }
 
         .dpad .touch-btn {
-          width: 40px;
-          height: 40px;
-          font-size: 12px;
+          width: 34px;
+          height: 34px;
+          border-radius: 8px;
+          font-size: 11px;
         }
 
         .touch-actions {
-          grid-column: 3;
-          grid-row: 2;
-          justify-self: center;
-          gap: 10px;
+          gap: 4px;
         }
 
         .touch-a {
-          width: 52px;
-          height: 52px;
+          width: 44px;
+          height: 44px;
+          font-size: 16px;
         }
 
         .touch-b {
-          width: 46px;
-          height: 46px;
-        }
-      }
-
-      @media (pointer: coarse) and (min-width: 768px) and (min-height: 541px) {
-        .gba-shell {
-          padding: 14px 20px;
-          gap: 10px;
-          max-height: calc(100dvh - 16px);
+          width: 38px;
+          height: 38px;
+          font-size: 16px;
         }
 
-        .screen-bezel {
-          padding: 10px 14px 12px;
-          gap: 6px;
-        }
-
-        #game-canvas {
-          width: min(660px, 84vw, calc((100dvh - 270px) * 1.5));
-          height: auto;
-          aspect-ratio: 3 / 2;
-        }
-
-        .touch-controls {
-          max-width: 680px;
+        .touch-small {
+          height: 20px;
           padding: 0 8px;
+          font-size: 8px;
         }
       }
     </style>
@@ -399,20 +453,44 @@
           <span class="power-dot" aria-hidden="true"></span>
           POWER
         </span>
-        <span>HOENN // EMERALD VERSION</span>
+        <span>HOENN // POKéMON EMERALD (BPEE)</span>
       </div>
 
       <div class="screen-bezel">
-        <canvas id="game-canvas" width="240" height="160"></canvas>
+        <canvas id="game-canvas" width="240" height="160" aria-label="Pokémon Emerald Screen"></canvas>
         <div class="bezel-brand">GAME BOY ADVANCE</div>
+      </div>
+
+      <div class="wasm-status" id="wasm-status" aria-live="polite">Loading Pokémon Emerald…</div>
+      <div class="wasm-status is-error" id="wasm-error" role="alert" aria-live="polite" hidden></div>
+
+      <div class="utility-bar" aria-label="Emulator controls">
+        <div class="utility-group" role="group" aria-label="Speed controls">
+          <span class="utility-label">Speed (<output id="speed-value">1.0x</output>):</span>
+          <button type="button" class="util-btn" data-speed="0.5">0.5x</button>
+          <button type="button" class="util-btn is-active" data-speed="1">1x</button>
+          <button type="button" class="util-btn" data-speed="2">2x</button>
+          <button type="button" class="util-btn" data-speed="unlimited">Unlimited</button>
+        </div>
+
+        <div class="utility-group" role="group" aria-label="Save and display controls">
+          <button type="button" class="util-btn" id="toggle-sound" aria-pressed="false">Sound: On</button>
+          <button type="button" class="util-btn" id="download-save">Download .sav</button>
+          <label class="upload-label" for="upload-save">Upload .sav</label>
+          <input id="upload-save" type="file" accept=".sav,.srm,application/octet-stream" />
+          <button type="button" class="util-btn" id="reset-save">Reset Save</button>
+          <button type="button" class="util-btn" id="fullscreen">Fullscreen</button>
+        </div>
       </div>
 
       <div class="controls-hint" aria-label="Keyboard controls">
         <span><kbd>Arrows</kbd>/<kbd>WASD</kbd> D-Pad</span>
-        <span><kbd>Z</kbd>/<kbd>Enter</kbd> A</span>
-        <span><kbd>X</kbd>/<kbd>Backspace</kbd> B</span>
+        <span><kbd>Z</kbd>/<kbd>Enter</kbd>/<kbd>Space</kbd> A</span>
+        <span><kbd>X</kbd>/<kbd>Backspace</kbd>/<kbd>Esc</kbd> B</span>
         <span><kbd>M</kbd> Start</span>
         <span><kbd>Shift</kbd> Select</span>
+        <span><kbd>Q</kbd>/<kbd>[</kbd> L</span>
+        <span><kbd>E</kbd>/<kbd>]</kbd> R</span>
       </div>
 
       <div class="touch-controls" role="group" aria-label="Touch controls">
@@ -425,6 +503,10 @@
         </div>
 
         <div class="touch-actions">
+          <div class="touch-system">
+            <button type="button" class="touch-btn touch-small" data-gba-button="l" aria-label="L button">L</button>
+            <button type="button" class="touch-btn touch-small" data-gba-button="r" aria-label="R button">R</button>
+          </div>
           <div class="touch-action-group">
             <button type="button" class="touch-btn touch-b" data-gba-button="b" aria-label="B button">B</button>
             <button type="button" class="touch-btn touch-a" data-gba-button="a" aria-label="A button">A</button>
@@ -437,6 +519,6 @@
       </div>
     </main>
 
-    <script type="module" src="/src/App.ts"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

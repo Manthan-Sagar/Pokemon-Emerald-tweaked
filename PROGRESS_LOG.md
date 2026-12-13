@@ -9,34 +9,34 @@
 
 ---
 
-## 0. Current Status Snapshot (last updated 2026-12-02)
+## 0. Current Status Snapshot (last updated 2026-12-09)
 
 | Item | Value |
 |---|---|
-| Branch | `deepseek-approach` (tracks `origin/deepseek-approach`) |
-| Base commit | `44984de` + Wave 15 Emerald Detail Audit & Bug Fixes |
-| Working tree | Clean after Wave 15 commit |
+| Branch | `main` (uncommitted Wave 16–17 WASM integration on top of `9b70a41`) |
+| Working tree | Dirty with full `pokeemerald/` + `src/wasm/` + `public/` WASM/audio assets |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **107 / 107 passing** across 9 Vitest suites |
-| Production build | `npm run build` → **clean**; 7 hashed chunks (`world` 342 kB / `audio` 302 kB / `data` 258 kB / `ui` 152 kB) |
-| Gameplay coverage | Complete 202/202 Hoenn Pokédex (all 202 Emerald PNGs registered), 354+ Gen 3 moves, 50 TMs + 8 HMs, 130 connected maps (incl. Desert Ruins Regirock, Island Cave Regice, Ancient Tomb Registeel, Birth Island Deoxys, Battle Frontier + BP Exchange), hidden items + Itemfinder, scrollable HM02 Fly across all 17 hubs, Mach/Acro bike switching & `bike_slope`, strict HM07 Dive, interactive Day Care / Move Deleter / Game Corner, and legendary flee safety |
-| Next backlog | [NEXT_CHUNKS.md](NEXT_CHUNKS.md) — **C01–C24 + Full Emerald Parity complete** |
+| Tests | **118 / 118 passing** across 10 Vitest suites |
+| Production build | `npm run build` → **clean** (`vite build`) |
+| Gameplay coverage | Complete vanilla `pret/pokeemerald` decompilation compiled to `public/pokeemerald.wasm`, with Web Audio MIDI/cry synthesis (`610` songs / `388` cries), live RTC sync, 128 KiB GBA Flash `.sav` persistence/upload/download/reset, `A+B+Start+Select` SoftReset, keyboard & mobile touch controls |
+| E2E verification | `node scripts/cdp_wasm_verify.mjs` → intro/title, Birch lab, Moving Truck, Littleroot Town, Mudkip Lv.5 vs Zigzagoon Lv.2 battle, SoftReset, mobile 390×844 layout (0 console errors / 0 failed requests) |
 
-> ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Wave 6 is committed on `main`; Wave 7 is committed on `deepseek-approach`. Treat any dirty tree as someone's active work.
+> ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Treat uncommitted files as active work.
 
-### Test breakdown (9 files, 96 tests)
+### Test breakdown (10 files, 118 tests)
 
 | Suite | Tests |
 |---|---|
 | `src/core/core.test.ts` | 5 |
-| `src/data/data.test.ts` | 8 |
-| `src/engine/battle.test.ts` | 20 |
-| `src/world/world.test.ts` | 9 |
+| `src/data/data.test.ts` | 9 |
+| `src/engine/battle.test.ts` | 22 |
+| `src/world/world.test.ts` | 10 |
 | `src/audio/audio.test.ts` | 12 |
-| `src/render/render.test.ts` | 10 |
-| `src/ui/ui.test.ts` | 18 |
+| `src/render/render.test.ts` | 11 |
+| `src/ui/ui.test.ts` | 20 |
 | `src/app/touchControls.test.ts` | 6 |
-| `src/App.test.ts` | 8 |
+| `src/App.test.ts` | 12 |
+| `src/wasm/EmeraldWasmHost.test.ts` | 11 |
 
 ---
 
@@ -259,14 +259,25 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **107 / 107 passing** (9 suites) / `npm run build` clean / `node scripts/cdp_visual_check.mjs` 42 screenshots, 0 console errors, 0 HTTP errors.
 - **Notes for next agent:** `main` branch remains at `1e3e15b`; active completed work is on `deepseek-approach`.
 
+### Wave 16 — Full `pret/pokeemerald` Source + WebAssembly Runtime Integration (2026-12-09)
+- **Changed:** Added full `pokeemerald/` decompilation source tree (from `tripplyons/pokeemerald-wasm`, upstream `pret/pokeemerald` + WASM/native port) with `Makefile` / `tools/generate_wasm_assets.py` recursion & `python3` fallback fixes; compiled `public/pokeemerald.wasm` (12,284,899 bytes); created `src/wasm/{types,gbaBios,saveMigration,EmeraldWasmHost,index}.ts`, `src/wasm/EmeraldWasmHost.test.ts`, `src/main.ts`, `scripts/build_pokeemerald_wasm.mjs`, `scripts/cdp_wasm_verify.mjs`; updated `index.html`, `package.json`, `README.md`.
+- **Why:** Replaced the active browser entrypoint with the complete, exact vanilla Pokémon Emerald codebase compiled to WebAssembly so future modifications (such as 1-button single-person mode) operate directly on real Emerald source/scripts/data.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **115 / 115 passing** (10 suites) / `npm run build` clean / `node scripts/cdp_wasm_verify.mjs` verified real Game Freak intro, Birch intro, Moving Truck (`mapGroup: 25, mapNum: 40`), and Littleroot Town (`mapGroup: 0, mapNum: 9, trainerId: 36288`) with 0 console or HTTP errors.
+- **Notes for next agent:** `pokeemerald/src/m4a.c` tracks WASM song durations so audio-wait scripts never hang, while browser audio synthesis for the WASM build is currently silent/unwired. Use `npm run build:wasm` after editing C/data files in `pokeemerald/`.
+
+### Wave 17 — WASM Audio Engine, Live RTC, SoftReset, & BIOS Completeness (2026-12-09)
+- **Commit(s):** Uncommitted on `main` (ready for commit when desired)
+- **Changed:** `src/wasm/{WasmAudioEngine,EmeraldWasmHost,gbaBios}.ts`, `src/wasm/EmeraldWasmHost.test.ts`, `src/main.ts`, `index.html`, `package.json`, `scripts/{build_wasm_audio,cdp_wasm_verify}.mjs`, `public/emerald-audio-{midis,cries}.bin`, `public/emerald-audio-index.json`, `pokeemerald/src/{m4a,sound,rtc,librfu_stwi,main}.c`, `README.md`, `PROGRESS_LOG.md`.
+- **Why:** Wired full Web Audio MIDI + Pokémon cry playback (`610` songs / `388` cries) with persistent `#toggle-sound` (`Sound: On/Off`), live GBA RTC synchronization (`pokeemerald/src/rtc.c` + `EmeraldWasmHost.ts`), `A+B+Start+Select` SoftReset (`librfu_stwi.c` / `main.c` / `gbaBios.ts` / `EmeraldWasmHost.ts`, including mid-tick batch stop guard in `runFramesForTick`), and missing `ArcTan2`, `memcmp`, and `strcmp` WASM imports.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **118 / 118 passing** (10 suites) / `npm run build` clean / `node scripts/cdp_wasm_verify.mjs` verified title screen, `mudkip_starter.txt` replay through Littleroot outside + Mudkip Lv.5 vs Zigzagoon Lv.2 battle, SoftReset, RTC minutes, audio preload, and 390×844 mobile layout with 0 console or HTTP errors.
+- **Notes for next agent:** Run `npm run build:wasm` after editing C/script sources in `pokeemerald/`, and `npm run build:audio` if MIDI/cry assets under `pokeemerald/sound/` change.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-> **Detailed AI-ready chunk backlog:** [NEXT_CHUNKS.md](NEXT_CHUNKS.md). C01–C24 are all complete!
-
-1. **Optional touch haptics** — add `navigator.vibrate?.(8)` if desired.
-2. **Optional branch merge** — merge `deepseek-approach` into `main` when ready to ship from `main`.
+1. **1-Button / Single-Person Mode customization** — Implement the desired single-button gameplay layer directly inside [`pokeemerald/src/`](pokeemerald/src/) and [`src/wasm/EmeraldWasmHost.ts`](src/wasm/EmeraldWasmHost.ts), then rebuild with `npm run build:wasm`.
+2. **Optional commit to `main`** — Stage and commit the clean Wave 16–17 working tree on `main` (`pokeemerald/.gitignore` already ignores `pokeemerald/build/` and `*.o`).
 
 ---
 
