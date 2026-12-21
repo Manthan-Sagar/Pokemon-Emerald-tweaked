@@ -388,6 +388,7 @@ export class FirstPersonRenderer {
   private lastWasmExports: EmeraldWasmExports | null = null;
 
   private lastSceneKey = '';
+  private lastMapBlocks = new Uint16Array(0);
   private lastAtlasSig = 0;
   private lastSpriteHash = 0;
   private lastBg0Hash = 0;
@@ -622,7 +623,9 @@ export class FirstPersonRenderer {
     try {
       const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
       const isOutdoor = mapType !== 8 && mapType !== 9 && mapType !== 4 && mapType !== 5;
-      const sceneKey = `${mapKey}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}`;
+      const sceneKey = `${mapKey}:${mapPtr}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}`;
+      const mapStart = mapPtr >>> 1;
+      const mapBlocks = views.u16.subarray(mapStart, mapStart + width * height);
       const shouldCheckAnim = this.frameCounter % 10 === 1;
       const curSig =
         sceneKey !== this.lastSceneKey || shouldCheckAnim
@@ -638,7 +641,10 @@ export class FirstPersonRenderer {
         this.lastAtlasSig = this.atlas.signature;
       }
 
-      if (sceneKey !== this.lastSceneKey) {
+      if (
+        sceneKey !== this.lastSceneKey ||
+        mapBlocks.some((block, index) => block !== this.lastMapBlocks[index])
+      ) {
         const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
         const built = buildVoxelScene(
           views,
@@ -652,6 +658,7 @@ export class FirstPersonRenderer {
         );
         this.webgl.uploadScene(built);
         this.lastSceneKey = sceneKey;
+        this.lastMapBlocks = mapBlocks.slice();
       }
 
       const { entries: sprites } = decodeLiveObjectSprites(

@@ -226,6 +226,34 @@ describe('FirstPersonRenderer', () => {
     expect(renderer.getFacing()).toBe(1);
   });
 
+  it('refreshes voxel geometry when the live grid changes in the same map', () => {
+    const { exports, views } = makeSyntheticOverworld();
+    const renderer = new FirstPersonRenderer();
+    const gl = {
+      isContextLost: () => false,
+      needsRebuild: () => false,
+      uploadAtlas: vi.fn(),
+      uploadScene: vi.fn(),
+      uploadSprites: vi.fn(),
+      uploadBg0: vi.fn(),
+      render: vi.fn(),
+    };
+    Object.assign(renderer, { webgl: gl });
+
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(gl.uploadScene).toHaveBeenCalledTimes(1);
+
+    // A tile becomes water without loading a new map.
+    views.u16[(0x00102000 >>> 1) + 2] = 0x15;
+    views.u16[(0x00103100 >>> 1) + 8 * 20 + 11] = 2;
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(gl.uploadScene).toHaveBeenCalledTimes(2);
+    expect(gl.uploadAtlas).toHaveBeenCalledTimes(1);
+    expect(gl.uploadScene.mock.calls[0][0].waterCount).toBe(0);
+    expect(gl.uploadScene.mock.calls[1][0].waterCount).toBeGreaterThan(0);
+  });
+
   it('uses gObjectEvents coords directly in gBackupMapLayout space without subtracting MAP_OFFSET', () => {
     const { exports, views } = makeSyntheticOverworld();
     const objPal = new Uint32Array(256).fill(0xffffffff);
