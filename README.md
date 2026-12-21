@@ -37,7 +37,7 @@ node scripts/cdp_wasm_verify.mjs
 ## Open-Source Attribution
 
 - **`pret/pokeemerald`** — Complete Pokémon Emerald decompilation source under [`pokeemerald/`](pokeemerald/).
-- **`DJMAccie/pokemon-emerald-3d-voxel-mod` (MIT)** — Design reference and source for the outdoor/interior metatile classification rule tables in [`src/wasm/emeraldTilesetRules.ts`](src/wasm/emeraldTilesetRules.ts) (generated via [`scripts/gen_emerald_tileset_rules.mjs`](scripts/gen_emerald_tileset_rules.mjs)).
+- **`DJMAccie/pokemon-emerald-3d-voxel-mod` (MIT)** — Design reference and source for the outdoor/interior metatile classification rule tables in [`src/wasm/emeraldTilesetRules.ts`](src/wasm/emeraldTilesetRules.ts), generated via [`scripts/gen_emerald_tileset_rules.mjs`](scripts/gen_emerald_tileset_rules.mjs). [Upstream source](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/tree/840985c6557c69821a8ec92f5177a059a29f0915) · [MIT license and copyright notice](LICENSE-voxel-reference.txt)
 - **`gradenGnostic/pokeemerald-multiplatform` (MIT)** — Design reference.
 - No `CC BY-NC-SA 4.0` code from `bravely-emerald` and no unlicensed code from `tripplyons/pokeemerald-3d` was copied into this repository.
 
