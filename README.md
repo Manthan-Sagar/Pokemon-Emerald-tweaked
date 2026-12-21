@@ -20,9 +20,12 @@ npm run build:audio
 # 4. Typecheck, run tests, and build production dist/
 npx tsc --noEmit && npm test && npm run build
 
-# 5. Run headless Chrome E2E verification (title -> intro -> Littleroot -> Mudkip battle -> SoftReset)
+# 5. Run headless Chrome smoke tests with WebGL disabled and enabled
 node scripts/cdp_wasm_verify.mjs
+node scripts/cdp_wasm_verify.mjs --webgl
 ```
+
+The smoke tests cover the opening through the first battle, a Flash save/import/Continue round trip, soft reset, and mobile layout. See [the first-person QA plan](FIRST_PERSON_QA.md) for the remaining gameplay and visual coverage.
 
 ## Architecture
 
