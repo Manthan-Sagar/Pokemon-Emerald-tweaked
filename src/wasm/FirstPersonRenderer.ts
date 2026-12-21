@@ -383,6 +383,7 @@ export class FirstPersonRenderer {
     signature: 0,
   };
   private readonly spriteAtlas = new Uint32Array(SPRITE_ATLAS_W * SPRITE_ATLAS_H);
+  private readonly bg0Palette = new Uint32Array(256);
   private readonly bg0Pixels = new Uint32Array(GBA_WIDTH * GBA_HEIGHT);
 
   private cb2OverworldIdx = -1;
@@ -691,7 +692,7 @@ export class FirstPersonRenderer {
         }
       }
 
-      const hasBg0 = decodeBg0Overlay(views, this.atlas.bgPalette, this.bg0Pixels);
+      const hasBg0 = decodeBg0Overlay(views, this.bg0Palette, this.bg0Pixels);
       if (hasBg0) {
         const bgHash = hashUint32Array(this.bg0Pixels, 1);
         if (bgHash !== this.lastBg0Hash) {

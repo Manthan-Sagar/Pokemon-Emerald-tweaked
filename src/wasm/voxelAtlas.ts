@@ -589,6 +589,11 @@ export function decodeBg0Overlay(
     return false;
   }
 
+  // UI palettes may change independently of the world textures.
+  for (let i = 0; i < bgPalette.length; i++) {
+    bgPalette[i] = bgr555ToRgba(u16[(PLTT_BG_BASE >>> 1) + i]);
+  }
+
   const charBase = VRAM_BG_BASE + ((bg0cnt >> 2) & 0x03) * 0x4000;
   const is8bpp = (bg0cnt & 0x0080) !== 0;
   const screenBase = VRAM_BG_BASE + ((bg0cnt >> 8) & 0x1f) * 0x0800;

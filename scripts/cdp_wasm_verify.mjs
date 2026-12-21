@@ -1,10 +1,19 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const requireWebGL = process.argv.includes('--webgl');
-const SHOT_DIR = path.join(process.env.TEMP || '.', requireWebGL ? 'emerald_wasm_webgl_shots' : 'emerald_wasm_shots');
+const checkpointFlag = process.argv.indexOf('--checkpoint');
+const checkpointFile = checkpointFlag === -1 ? null : process.argv[checkpointFlag + 1];
+if (checkpointFlag !== -1 && (!checkpointFile || checkpointFile.startsWith('--'))) {
+  throw new Error('Pass a local .sav path after --checkpoint');
+}
+if (checkpointFile && fs.statSync(checkpointFile).size !== 0x20000) {
+  throw new Error('The checkpoint must be a 128 KiB Flash save');
+}
+const SHOT_DIR = path.join(os.tmpdir(), requireWebGL ? 'emerald_wasm_webgl_shots' : 'emerald_wasm_shots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 function sleep(ms) {
@@ -28,8 +37,7 @@ async function waitForServer() {
   throw new Error('Vite preview did not start on 4174');
 }
 
-const userDataDir = path.join(SHOT_DIR, 'chrome_profile');
-fs.mkdirSync(userDataDir, { recursive: true });
+const userDataDir = fs.mkdtempSync(path.join(SHOT_DIR, 'chrome_profile_'));
 
 let chromeProc;
 let ws;
@@ -45,7 +53,7 @@ try {
       ...(requireWebGL
         ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
         : ['--disable-webgl']),
-      '--remote-debugging-port=9231',
+      '--remote-debugging-port=0',
       `--user-data-dir=${userDataDir}`,
       '--window-size=960,820',
       'http://127.0.0.1:4174/',
@@ -56,7 +64,10 @@ try {
   let wsUrl = '';
   for (let i = 0; i < 40; i++) {
     try {
-      const res = await fetch('http://127.0.0.1:9231/json');
+      const portFile = fs.readFileSync(path.join(userDataDir, 'DevToolsActivePort'), 'utf8');
+      const port = Number(portFile.split(/\r?\n/, 1)[0]);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid CDP port');
+      const res = await fetch(`http://127.0.0.1:${port}/json`);
       const list = await res.json();
       const page = list.find((t) => t.type === 'page' && t.url.includes('4174'));
       if (page) {
@@ -281,7 +292,8 @@ try {
 
   const saveRoundTrip = await evalJs(`(async () => {
     const host = window.__EMERALD_WASM__;
-    const { TrySavingData } = window.pokeemerald.instance.exports;
+    const exports = window.pokeemerald.instance.exports;
+    const { ArePlayerFieldControlsLocked, ScriptContext_IsEnabled, FlagGet } = exports;
     const tap = (button, wait = 24) => {
       host.setButton(button, true);
       host.runFrames(2);
@@ -289,34 +301,79 @@ try {
       host.runFrames(wait);
     };
     const inLab = (state) => state?.mapGroup === 1 && state.mapNum === 4;
-    for (let i = 0; i < 100 && !inLab(host.getState()); i++) tap('a', 32);
-    const before = host.getState();
-    if (!inLab(before)) return { stage: 'lab arrival', before };
-
-    // Use the engine's normal Flash write so this round-trip is independent of menu timing.
+    const fieldReady = () => !ArePlayerFieldControlsLocked() && !ScriptContext_IsEnabled();
+    const isOverworld = () => host.firstPerson.isInOverworld(exports, host.views);
     host.setViewMode('2d', false);
-    const status = TrySavingData(0);
-    if (status !== 1) return { stage: 'flash write', status, before };
+    for (let i = 0; i < 100 && !inLab(host.getState()); i++) tap('a', 32);
+    if (!inLab(host.getState())) return { stage: 'lab arrival', state: host.getState() };
+
+    // Decline the nickname, then accept the rival prompt to restore field controls.
+    for (let i = 0; i < 45; i++) tap('b', 32);
+    for (let i = 0; i < 100 && !(fieldReady() && host.getState().birchLabState === 3); i++) tap('a', 32);
+    if (!fieldReady() || host.getState().birchLabState !== 3) {
+      return { stage: 'post-battle dialogue', state: host.getState() };
+    }
+    const beforeStep = host.getState();
+    host.setButton('down', true);
+    host.runFrames(16);
+    host.setButton('down', false);
+    host.runFrames(16);
+    const before = host.getState();
+    if (before.objectY !== beforeStep.objectY + 1) return { stage: 'lab movement', beforeStep, before };
+
+    tap('start', 40);
+    // Save follows the Bag, trainer card, and any unlocked list entries.
+    const saveIndex = 2 + FlagGet(0x860) + FlagGet(0x861) + FlagGet(0x862);
+    for (let i = 0; i < saveIndex; i++) tap('down', 16);
+    tap('a', 200);
+    for (let i = 0; i < 16 && !host.getFlashBytes().some(byte => byte !== 0xff); i++) tap('a', 80);
     const bytes = host.getFlashBytes();
     const uploaded = await host.uploadSave(bytes);
-    if (!uploaded.ok) return { stage: 'save validation', uploaded, before };
+    if (!uploaded.ok) return { stage: 'in-game Save or import', uploaded, before };
     host.runFrames(620);
     tap('start', 60);
-    for (let i = 0; i < 45 && !inLab(host.getState()); i++) tap('a', 32);
+    for (let i = 0; i < 45 && !isOverworld(); i++) tap('a', 32);
     const continued = host.getState();
     host.renderFrame();
     return { stage: 'continue', before, continued,
-      matched: inLab(continued) && continued.trainerId === before.trainerId && continued.starterMon === before.starterMon };
+      matched: isOverworld() && inLab(continued) && continued.objectX === before.objectX && continued.objectY === before.objectY &&
+        continued.trainerId === before.trainerId && continued.starterMon === before.starterMon };
   })()`);
   const saveShot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(SHOT_DIR, '05_save_continue.png'), Buffer.from(saveShot.data, 'base64'));
 
+  const labExit = saveRoundTrip.matched ? await evalJs(`(() => {
+    const host = window.__EMERALD_WASM__;
+    host.setViewMode(${requireWebGL} ? 'fp' : '2d', false);
+    const walk = ${requireWebGL} ? 'up' : 'down';
+    for (let i = 0; i < 12 && host.getState().mapGroup === 1; i++) {
+      host.setButton(walk, true);
+      host.runFrames(16);
+      host.setButton(walk, false);
+      host.runFrames(12);
+      host.renderFrame();
+    }
+    host.runFrames(90);
+    host.renderFrame();
+    const state = host.getState();
+    const active3d = host.isFirstPersonActive();
+    return { passed: state.mapGroup === 0 && state.mapNum === 9 && active3d === ${requireWebGL}, active3d, state };
+  })()`) : null;
+  if (labExit?.passed) {
+    const exitShot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(SHOT_DIR, '05b_lab_exit.png'), Buffer.from(exitShot.data, 'base64'));
+  }
+
   const softResetState = await evalJs(`(async () => {
     const host = window.__EMERALD_WASM__;
     host.setViewMode('2d', false);
-    // Test SoftReset (A+B+Start+Select = 0x0f) returns cleanly to boot and reaches intro
+    const beforeReset = window.pokeemerald.instance;
+    // SoftReset (A+B+Start+Select) must replace the running WASM instance.
     host.runFrames(2, 0x0f);
-    await new Promise((r) => setTimeout(r, 400));
+    for (let i = 0; i < 40 && window.pokeemerald.instance === beforeReset; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const rebooted = window.pokeemerald.instance !== beforeReset;
     const afterSoftResetFrame = host.getState()?.frame ?? -1;
     host.runFrames(620);
     host.renderFrame();
@@ -325,11 +382,119 @@ try {
     for (let i = 0; i < data.length; i += 4) {
       if (data[i] !== 0 || data[i+1] !== 0 || data[i+2] !== 0) nonZero++;
     }
-    return { afterSoftResetFrame, nonZero };
+    return { rebooted, afterSoftResetFrame, nonZero };
   })()`);
 
   const shot3 = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(SHOT_DIR, '03_after_soft_reset.png'), Buffer.from(shot3.data, 'base64'));
+
+  let firstPersonMovement = null;
+  if (requireWebGL) {
+    const branchFrames = [20574, 20652, 20756, 20886, 23126, 23152];
+    const checkpointButtons = replayEvents.filter((ev) => ev.type === 'button' && ev.frame < branchFrames.at(-1));
+    firstPersonMovement = await evalJs(`(async () => {
+      const host = window.__EMERALD_WASM__;
+      const keys = ${JSON.stringify(checkpointButtons)};
+      await host.resetSave();
+      const { ArePlayerFieldControlsLocked, GetPlayerFacingDirection, MapGridGetCollisionAt,
+        MapGridGetMetatileBehaviorAt, ScriptContext_IsEnabled } = window.pokeemerald.instance.exports;
+      const directions = [null, [0, 1], [0, -1], [-1, 0], [1, 0]];
+      let frame = 0;
+      let nextKey = 0;
+      let before;
+      let turn;
+      for (const branch of ${JSON.stringify(branchFrames)}) {
+        while (nextKey < keys.length && keys[nextKey].frame < branch) {
+          const key = keys[nextKey++];
+          host.runFrames(key.frame - frame);
+          host.setButton(key.arg1, key.arg2 === 'on');
+          frame = key.frame;
+        }
+        host.runFrames(branch - frame);
+        frame = branch;
+        before = host.getState();
+        const facing = directions[GetPlayerFacingDirection()];
+        if (!facing || before.mapGroup !== 0 || before.mapNum !== 9 ||
+            ArePlayerFieldControlsLocked() || ScriptContext_IsEnabled()) continue;
+        const [fx, fy] = facing;
+        turn = [
+          { key: 'ArrowLeft', dx: fy, dy: -fx },
+          { key: 'ArrowRight', dx: -fy, dy: fx },
+        ].find(({ dx, dy }) => {
+          const x = before.objectX + dx;
+          const y = before.objectY + dy;
+          return MapGridGetCollisionAt(x, y) === 0 && MapGridGetMetatileBehaviorAt(x, y) === 0;
+        });
+        if (turn) break;
+      }
+      if (!turn) return { passed: false, stage: 'find an unlocked outdoor checkpoint', before };
+
+      const sendKey = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+      sendKey('keydown', 'KeyV');
+      sendKey('keyup', 'KeyV');
+      const active3d = host.isFirstPersonActive();
+      if (!active3d) return { passed: false, stage: 'activate first-person', before };
+
+      const { key, dx, dy } = turn;
+      sendKey('keydown', key);
+      sendKey('keyup', key);
+      host.runFrames(8);
+      host.renderFrame();
+      const afterTurn = host.getState();
+
+      sendKey('keydown', 'ArrowUp');
+      host.runFrames(16);
+      sendKey('keyup', 'ArrowUp');
+      host.runFrames(12);
+      host.renderFrame();
+      const afterWalk = host.getState();
+      const turnedInPlace = before.objectX === afterTurn.objectX && before.objectY === afterTurn.objectY;
+      const walkedForward = afterWalk.objectX === before.objectX + dx && afterWalk.objectY === before.objectY + dy;
+      return {
+        passed: turnedInPlace && walkedForward && host.isFirstPersonActive(),
+        turnedInPlace, walkedForward, frame, turn,
+        before: [before.objectX, before.objectY],
+        afterTurn: [afterTurn.objectX, afterTurn.objectY],
+        afterWalk: [afterWalk.objectX, afterWalk.objectY],
+      };
+    })()`);
+    const movementShot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(SHOT_DIR, '06_first_person_movement.png'), Buffer.from(movementShot.data, 'base64'));
+  }
+
+  let importedCheckpoint = null;
+  if (checkpointFile) {
+    const encoded = fs.readFileSync(checkpointFile).toString('base64');
+    importedCheckpoint = await evalJs(`(async () => {
+      const host = window.__EMERALD_WASM__;
+      const exports = window.pokeemerald.instance.exports;
+      const save = Uint8Array.from(atob(${JSON.stringify(encoded)}), byte => byte.charCodeAt(0));
+      const result = await host.uploadSave(save);
+      if (!result.ok) return { passed: false, stage: 'import', error: result.error };
+
+      const tap = (button) => {
+        host.setButton(button, true);
+        host.runFrames(2);
+        host.setButton(button, false);
+        host.runFrames(60);
+      };
+      host.setViewMode('2d', false);
+      host.runFrames(620);
+      tap('start');
+      const isOverworld = () => host.firstPerson.isInOverworld(exports, host.views);
+      for (let i = 0; i < 30 && !isOverworld(); i++) tap('a');
+      if (!isOverworld()) return { passed: false, stage: 'continue into overworld' };
+
+      host.setViewMode('fp', false);
+      host.renderFrame();
+      const active3d = host.isFirstPersonActive();
+      const { mapGroup, mapNum, objectX, objectY } = host.getState();
+      return { passed: active3d === ${requireWebGL}, stage: 'render checkpoint', active3d,
+        mapGroup, mapNum, objectX, objectY };
+    })()`);
+    const checkpointShot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(SHOT_DIR, '07_imported_checkpoint.png'), Buffer.from(checkpointShot.data, 'base64'));
+  }
 
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   const mobileLayouts = [];
@@ -348,7 +513,10 @@ try {
     replayState: { ...replaySummary, checkpoints: captures.map(({ name, active3d }) => ({ name, active3d })) },
     firstVictory,
     saveRoundTrip,
+    labExit,
     softResetState,
+    firstPersonMovement,
+    importedCheckpoint,
     mobileLayouts,
     consoleErrors,
     consoleWarnings,
@@ -372,6 +540,7 @@ try {
     throw new Error(`The first battle did not end in a win: ${JSON.stringify(firstVictory)}`);
   }
   if (!saveRoundTrip.matched) throw new Error(`Save/Continue check failed: ${JSON.stringify(saveRoundTrip)}`);
+  if (!labExit?.passed) throw new Error(`Lab exit check failed: ${JSON.stringify(labExit)}`);
   const overworld = replayState.overworldView;
   if (overworld.active3d !== requireWebGL || overworld.visible3d !== requireWebGL || overworld.visible2d === requireWebGL) {
     throw new Error(`Unexpected overworld render mode: ${JSON.stringify(overworld)}`);
@@ -379,7 +548,13 @@ try {
   if (requireWebGL && (!replayState.contextRecovery?.fellBack || !replayState.contextRecovery.resumed)) {
     throw new Error(`Unexpected WebGL recovery: ${JSON.stringify(replayState.contextRecovery)}`);
   }
-  if (!softResetState || softResetState.afterSoftResetFrame < 0 || softResetState.nonZero < 1000) {
+  if (requireWebGL && !firstPersonMovement?.passed) {
+    throw new Error(`First-person turn/walk check failed: ${JSON.stringify(firstPersonMovement)}`);
+  }
+  if (checkpointFile && !importedCheckpoint?.passed) {
+    throw new Error(`Checkpoint check failed: ${JSON.stringify(importedCheckpoint)}`);
+  }
+  if (!softResetState.rebooted || softResetState.afterSoftResetFrame !== 0 || softResetState.nonZero < 1000) {
     throw new Error(`SoftReset failed to return to intro: ${JSON.stringify(softResetState)}`);
   }
   for (const layout of mobileLayouts) {
@@ -387,9 +562,26 @@ try {
       throw new Error(`Mobile touch layout broken: ${JSON.stringify(layout)}`);
     }
   }
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   await closeBrowser?.();
   try { ws?.close(); } catch {}
   try { chromeProc?.kill(); } catch {}
   try { previewProc.kill(); } catch {}
+  try {
+    const profilePath = fs.realpathSync(userDataDir);
+    if (path.dirname(profilePath) === fs.realpathSync(SHOT_DIR) && path.basename(profilePath).startsWith('chrome_profile_')) {
+      await fs.promises.rm(profilePath, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    }
+  } catch (error) {
+    console.warn('Temporary Chrome profile cleanup failed:', error.message);
+  }
 }
+
+// A closing CDP socket may keep the Node event loop alive after Chrome exits.
+await Promise.all([process.stdout, process.stderr].map(
+  (stream) => new Promise((resolve) => stream.write('', resolve)),
+));
+process.exit(process.exitCode ?? 0);

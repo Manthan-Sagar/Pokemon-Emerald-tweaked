@@ -299,6 +299,12 @@ describe('FirstPersonRenderer', () => {
     expect(renderer.render(exports, views)).toBe(true);
     expect(gl.uploadBg0).toHaveReturnedWith(0xffffffff);
 
+    // A palette-only UI update must appear without waiting for a world atlas refresh.
+    views.u16[(0x05000000 >>> 1) + 3] = 0x001f;
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(gl.uploadBg0).toHaveLastReturnedWith(0xff0000ff);
+    expect(gl.uploadAtlas).toHaveBeenCalledTimes(1);
+
     renderer.setFacing(4);
     expect(renderer.getFacing()).toBe(4);
     renderer.resetCamera();
