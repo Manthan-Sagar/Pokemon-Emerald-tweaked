@@ -408,14 +408,23 @@ void main() {
 }
 `;
 
-function compileShader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
-  const s = gl.createShader(type);
-  if (!s) throw new Error('WebGL2 createShader failed');
+function requireResource<T>(resource: T | null, name: string): T {
+  if (resource === null) throw new Error(`WebGL2 could not create ${name}`);
+  return resource;
+}
+
+function compileShader(
+  gl: WebGL2RenderingContext,
+  type: number,
+  src: string,
+  shaders: WebGLShader[],
+): WebGLShader {
+  const s = requireResource(gl.createShader(type), 'shader');
+  shaders.push(s);
   gl.shaderSource(s, src);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
     const info = gl.getShaderInfoLog(s) ?? 'unknown shader error';
-    gl.deleteShader(s);
     throw new Error(`WebGL2 shader compile failed: ${info}`);
   }
   return s;
@@ -425,33 +434,24 @@ function linkProgram(
   gl: WebGL2RenderingContext,
   vsSrc: string,
   fsSrc: string,
-  shaderOut?: WebGLShader[],
+  shaders: WebGLShader[],
 ): WebGLProgram {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
-  const prog = gl.createProgram();
-  if (!prog) {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    throw new Error('WebGL2 createProgram failed');
-  }
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const info = gl.getProgramInfoLog(prog) ?? 'unknown link error';
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc, shaders);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc, shaders);
+  const prog = requireResource(gl.createProgram(), 'program');
+  try {
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog) ?? 'unknown link error';
+      throw new Error(`WebGL2 program link failed: ${info}`);
+    }
+    return prog;
+  } catch (error) {
     gl.deleteProgram(prog);
-    throw new Error(`WebGL2 program link failed: ${info}`);
+    throw error;
   }
-  if (shaderOut) {
-    shaderOut.push(vs, fs);
-  } else {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-  }
-  return prog;
 }
 
 function makeTexture(
@@ -460,15 +460,26 @@ function makeTexture(
   h: number,
   filter: number,
 ): WebGLTexture {
-  const tex = gl.createTexture();
-  if (!tex) throw new Error('WebGL2 createTexture failed');
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  return tex;
+  const tex = requireResource(gl.createTexture(), 'texture');
+  try {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    return tex;
+  } catch (error) {
+    gl.deleteTexture(tex);
+    throw error;
+  }
+}
+
+function checkFramebuffer(gl: WebGL2RenderingContext, name: string): void {
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    throw new Error(`WebGL2 ${name} framebuffer incomplete (0x${status.toString(16)})`);
+  }
 }
 
 function buildPerspectiveViewProj(
@@ -522,44 +533,44 @@ export class VoxelWebGLRenderer {
   };
 
   private shaders: WebGLShader[] = [];
-  private worldProg: WebGLProgram | null;
-  private waterProg: WebGLProgram | null;
-  private shadowProg: WebGLProgram | null;
-  private skyProg: WebGLProgram | null;
-  private brightProg: WebGLProgram | null;
-  private blurProg: WebGLProgram | null;
-  private compositeProg: WebGLProgram | null;
+  private worldProg: WebGLProgram | null = null;
+  private waterProg: WebGLProgram | null = null;
+  private shadowProg: WebGLProgram | null = null;
+  private skyProg: WebGLProgram | null = null;
+  private brightProg: WebGLProgram | null = null;
+  private blurProg: WebGLProgram | null = null;
+  private compositeProg: WebGLProgram | null = null;
 
-  private atlasTex: WebGLTexture | null;
-  private cutoutTex: WebGLTexture | null;
-  private spriteTex: WebGLTexture | null;
-  private bg0Tex: WebGLTexture | null;
-  private minimapTex: WebGLTexture | null;
+  private atlasTex: WebGLTexture | null = null;
+  private cutoutTex: WebGLTexture | null = null;
+  private spriteTex: WebGLTexture | null = null;
+  private bg0Tex: WebGLTexture | null = null;
+  private minimapTex: WebGLTexture | null = null;
   private readonly minimapBytes = new Uint8Array(MINIMAP_SIZE * MINIMAP_SIZE * 4);
 
-  private sceneFbo: WebGLFramebuffer | null;
-  private sceneColorTex: WebGLTexture | null;
-  private depthRb: WebGLRenderbuffer | null;
-  private bloomFboA: WebGLFramebuffer | null;
-  private bloomTexA: WebGLTexture | null;
-  private bloomFboB: WebGLFramebuffer | null;
-  private bloomTexB: WebGLTexture | null;
+  private sceneFbo: WebGLFramebuffer | null = null;
+  private sceneColorTex: WebGLTexture | null = null;
+  private depthRb: WebGLRenderbuffer | null = null;
+  private bloomFboA: WebGLFramebuffer | null = null;
+  private bloomTexA: WebGLTexture | null = null;
+  private bloomFboB: WebGLFramebuffer | null = null;
+  private bloomTexB: WebGLTexture | null = null;
 
-  private emptyVao: WebGLVertexArrayObject | null;
-  private solidVao: WebGLVertexArrayObject | null;
-  private solidVbo: WebGLBuffer | null;
+  private emptyVao: WebGLVertexArrayObject | null = null;
+  private solidVao: WebGLVertexArrayObject | null = null;
+  private solidVbo: WebGLBuffer | null = null;
   private solidCount = 0;
-  private cutoutVao: WebGLVertexArrayObject | null;
-  private cutoutVbo: WebGLBuffer | null;
+  private cutoutVao: WebGLVertexArrayObject | null = null;
+  private cutoutVbo: WebGLBuffer | null = null;
   private cutoutCount = 0;
-  private waterVao: WebGLVertexArrayObject | null;
-  private waterVbo: WebGLBuffer | null;
+  private waterVao: WebGLVertexArrayObject | null = null;
+  private waterVbo: WebGLBuffer | null = null;
   private waterCount = 0;
-  private shadowVao: WebGLVertexArrayObject | null;
-  private shadowVbo: WebGLBuffer | null;
+  private shadowVao: WebGLVertexArrayObject | null = null;
+  private shadowVbo: WebGLBuffer | null = null;
   private shadowCount = 0;
-  private dynVao: WebGLVertexArrayObject | null;
-  private dynVbo: WebGLBuffer | null;
+  private dynVao: WebGLVertexArrayObject | null = null;
+  private dynVbo: WebGLBuffer | null = null;
   private readonly dynScratch = new Float32Array(256 * 6 * VERTEX_FLOATS);
   private readonly shadowDynScratch = new Float32Array(128 * 6 * VERTEX_FLOATS);
 
@@ -599,9 +610,18 @@ export class VoxelWebGLRenderer {
     }
     this.gl = gl;
 
-    canvas.addEventListener('webglcontextlost', this.onContextLost);
-    canvas.addEventListener('webglcontextrestored', this.onContextRestored);
+    try {
+      this.initializeResources();
+      canvas.addEventListener('webglcontextlost', this.onContextLost);
+      canvas.addEventListener('webglcontextrestored', this.onContextRestored);
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
 
+  private initializeResources(): void {
+    const { gl, width, height, halfW, halfH } = this;
     this.worldProg = linkProgram(gl, WORLD_VS, WORLD_FS, this.shaders);
     this.waterProg = linkProgram(gl, WORLD_VS, WATER_FS, this.shaders);
     this.shadowProg = linkProgram(gl, WORLD_VS, SHADOW_FS, this.shaders);
@@ -617,51 +637,57 @@ export class VoxelWebGLRenderer {
     this.minimapTex = makeTexture(gl, MINIMAP_SIZE, MINIMAP_SIZE, gl.NEAREST);
 
     // Scene offscreen FBO + Depth24 renderbuffer
-    const sceneFbo = gl.createFramebuffer();
-    if (!sceneFbo) throw new Error('createFramebuffer failed');
-    this.sceneFbo = sceneFbo;
+    this.sceneFbo = requireResource(gl.createFramebuffer(), 'scene framebuffer');
     this.sceneColorTex = makeTexture(gl, width, height, gl.LINEAR);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.sceneColorTex, 0);
-    const depthRb = gl.createRenderbuffer();
-    if (!depthRb) throw new Error('createRenderbuffer failed');
-    this.depthRb = depthRb;
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+    this.depthRb = requireResource(gl.createRenderbuffer(), 'scene depth renderbuffer');
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.depthRb);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depthRb);
+    checkFramebuffer(gl, 'scene');
 
     // Half-res ping-pong bloom FBOs
-    this.bloomFboA = gl.createFramebuffer()!;
-    this.bloomTexA = makeTexture(gl, this.halfW, this.halfH, gl.LINEAR);
+    this.bloomFboA = requireResource(gl.createFramebuffer(), 'bloom A framebuffer');
+    this.bloomTexA = makeTexture(gl, halfW, halfH, gl.LINEAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboA);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bloomTexA, 0);
+    checkFramebuffer(gl, 'bloom A');
 
-    this.bloomFboB = gl.createFramebuffer()!;
-    this.bloomTexB = makeTexture(gl, this.halfW, this.halfH, gl.LINEAR);
+    this.bloomFboB = requireResource(gl.createFramebuffer(), 'bloom B framebuffer');
+    this.bloomTexB = makeTexture(gl, halfW, halfH, gl.LINEAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomFboB);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bloomTexB, 0);
+    checkFramebuffer(gl, 'bloom B');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-    this.emptyVao = gl.createVertexArray()!;
+    this.emptyVao = requireResource(gl.createVertexArray(), 'fullscreen vertex array');
 
     const makeMesh = () => {
-      const vao = gl.createVertexArray()!;
-      const vbo = gl.createBuffer()!;
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      const stride = VERTEX_FLOATS * 4;
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
-      gl.enableVertexAttribArray(2);
-      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
-      gl.enableVertexAttribArray(3);
-      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32);
-      gl.enableVertexAttribArray(4);
-      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 36);
-      gl.bindVertexArray(null);
-      return { vao, vbo };
+      const vao = requireResource(gl.createVertexArray(), 'mesh vertex array');
+      let vbo: WebGLBuffer | null = null;
+      try {
+        vbo = requireResource(gl.createBuffer(), 'mesh vertex buffer');
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        const stride = VERTEX_FLOATS * 4;
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 32);
+        gl.enableVertexAttribArray(4);
+        gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 36);
+        gl.bindVertexArray(null);
+        return { vao, vbo };
+      } catch (error) {
+        gl.deleteVertexArray(vao);
+        if (vbo) gl.deleteBuffer(vbo);
+        throw error;
+      }
     };
 
     ({ vao: this.solidVao, vbo: this.solidVbo } = makeMesh());
@@ -669,6 +695,11 @@ export class VoxelWebGLRenderer {
     ({ vao: this.waterVao, vbo: this.waterVbo } = makeMesh());
     ({ vao: this.shadowVao, vbo: this.shadowVbo } = makeMesh());
     ({ vao: this.dynVao, vbo: this.dynVbo } = makeMesh());
+
+    const error = gl.getError();
+    if (error !== gl.NO_ERROR || gl.isContextLost()) {
+      throw new Error(`WebGL2 resource setup failed (0x${error.toString(16)})`);
+    }
   }
 
   isContextLost(): boolean {
@@ -688,7 +719,10 @@ export class VoxelWebGLRenderer {
     this.sceneMeta = null;
 
     const gl = this.gl;
-    const lost = this.contextLost || (typeof gl.isContextLost === 'function' && gl.isContextLost());
+    const lost =
+      this.contextLost ||
+      this.contextNeedsRebuild ||
+      (typeof gl.isContextLost === 'function' && gl.isContextLost());
     if (!lost) {
       for (const tex of [
         this.atlasTex,
