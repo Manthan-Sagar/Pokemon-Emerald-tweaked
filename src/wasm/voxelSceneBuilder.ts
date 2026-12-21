@@ -514,6 +514,35 @@ function findWindowGlassPixel(
   return best;
 }
 
+function addGableSiding(
+  mesh: MeshBuf,
+  x: number, wallTop: number, ridge: number,
+  z0: number, z1: number,
+  u: number, v: number, normalX: number,
+): void {
+  const midZ = (z0 + z1) / 2;
+  const courseCount = 4;
+  const height = ridge - wallTop;
+  const addStrip = (bottom: number, top: number, shade: number): void => {
+    const bottomY = wallTop + bottom * height;
+    const topY = wallTop + top * height;
+    mesh.quad(
+      x, bottomY, z0 + (midZ - z0) * bottom, u, v, shade, 0,
+      x, bottomY, z1 + (midZ - z1) * bottom, u, v, shade, 0,
+      x, topY, z1 + (midZ - z1) * top, u, v, shade, 0,
+      x, topY, z0 + (midZ - z0) * top, u, v, shade, 0,
+      normalX, 0, 0,
+    );
+  };
+  for (let course = 0; course < courseCount; course++) {
+    const bottom = course / courseCount;
+    const seamTop = (course + 0.1) / courseCount;
+    const top = (course + 1) / courseCount;
+    addStrip(bottom, seamTop, 0.77);
+    addStrip(seamTop, top, 0.9 + course * 0.025);
+  }
+}
+
 function addSidingWall(
   buf: MeshBuf,
   x0: number, z0: number, x1: number, z1: number,
@@ -1746,17 +1775,13 @@ export function buildVoxelScene(
 
       // Left / Right triangular gables with clean siding + roof fascia trim!
       if (x === b.minX) {
-        solid.vert(x, wallTop, zStart + eave, -1, 0, 0, guc, gvc, 0.88, 0);
-        solid.vert(x, wallTop, zEnd - eave, -1, 0, 0, guc, gvc, 0.88, 0);
-        solid.vert(x, yRidge, midZ, -1, 0, 0, guc, gvc, 0.98, 0);
+        addGableSiding(solid, x, wallTop, yRidge, zStart + eave, zEnd - eave, guc, gvc, -1);
         // Sloped fascia bargeboard trim on west gable edge
         solid.quad(x0, yEave - 0.06, zEnd, rtuc, rtvc, 0.82, 0, x0, yRidge - 0.04, midZ, rtuc, rtvc, 0.96, 0, x0, yRidge + 0.04, midZ, rtuc, rtvc, 1.04, 0, x0, yEave + 0.04, zEnd, rtuc, rtvc, 0.90, 0, -1, 0, 0);
         solid.quad(x0, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x0, yEave - 0.06, zStart, rtuc, rtvc, 0.80, 0, x0, yEave + 0.04, zStart, rtuc, rtvc, 0.88, 0, x0, yRidge + 0.04, midZ, rtuc, rtvc, 1.00, 0, -1, 0, 0);
       }
       if (x === b.maxX) {
-        solid.vert(x + 1, wallTop, zEnd - eave, 1, 0, 0, guc, gvc, 0.88, 0);
-        solid.vert(x + 1, wallTop, zStart + eave, 1, 0, 0, guc, gvc, 0.88, 0);
-        solid.vert(x + 1, yRidge, midZ, 1, 0, 0, guc, gvc, 0.98, 0);
+        addGableSiding(solid, x + 1, wallTop, yRidge, zEnd - eave, zStart + eave, guc, gvc, 1);
         // Sloped fascia bargeboard trim on east gable edge
         solid.quad(x1, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.06, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.04, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.04, midZ, rtuc, rtvc, 1.02, 0, 1, 0, 0);
         solid.quad(x1, yEave - 0.06, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.04, midZ, rtuc, rtvc, 1.00, 0, x1, yEave + 0.04, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
