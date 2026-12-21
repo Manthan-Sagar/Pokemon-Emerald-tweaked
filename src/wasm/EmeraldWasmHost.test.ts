@@ -912,6 +912,34 @@ describe('EmeraldWasmHost lifecycle, input, speed, and Flash save persistence', 
     expect(aBtn.classList.contains('is-pressed')).toBe(false);
   });
 
+  it('pulses a native touch button on keyboard/AT click for one frame while preserving held input and detaching on stop()', async () => {
+    document.body.innerHTML = `<button type="button" data-gba-button="a"><span>A</span></button>`;
+    const label = document.querySelector('span')!;
+    const observed: number[] = [];
+    const env = setupMockWasmEnvironment({
+      runFrame: () => observed.push(env.u16[GBA_KEYINPUT_ADDR >>> 1]),
+    });
+    const host = new EmeraldWasmHost({ canvas: env.canvas, storage: localStorage });
+    await host.start();
+    host.setButton('b', true, 'pointer');
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(env.u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a ^ WASM_BUTTON_BITS.b,
+    );
+
+    host.runFrames(2);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a ^ WASM_BUTTON_BITS.b,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.b,
+    ]);
+
+    host.stop();
+    const afterStop = env.u16[GBA_KEYINPUT_ADDR >>> 1];
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(env.u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(afterStop);
+  });
+
   it('does not overwrite saved view preference when persist=false, and maps FP forward/turn pulses cleanly', async () => {
     localStorage.setItem('pokeemerald.wasm.view.v1', '2d');
     const memory = new WebAssembly.Memory({ initial: 4096, maximum: 4096 });

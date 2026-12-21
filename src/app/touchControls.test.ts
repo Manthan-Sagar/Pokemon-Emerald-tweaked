@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInputManager } from '../core';
-import { attachTouchControls } from './touchControls';
+import { attachTouchControlActivation, attachTouchControls } from './touchControls';
 
 function pointerEvent(
   type: string,
@@ -99,6 +99,38 @@ describe('touch controls', () => {
     expect(snapshot.held.a).toBe(false);
 
     detach();
+  });
+
+  it('does not tap twice when a pointer press also generates a click', () => {
+    const { a, input, detach } = setup();
+    a.dispatchEvent(pointerEvent('pointerdown', 1));
+    expect(input.snapshot().justPressed.a).toBe(true);
+    a.dispatchEvent(pointerEvent('pointerup', 1));
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(input.snapshot().justPressed.a).toBe(false);
+
+    detach();
+  });
+
+  it('routes native keyboard activation for the WASM shoulder buttons and removes the listener on cleanup', () => {
+    const { root, detach } = setup();
+    detach();
+    root.innerHTML = '<button data-gba-button="l"><span>L</span></button>';
+    const label = root.querySelector('span')!;
+    const activated: string[] = [];
+    const detachActivation = attachTouchControlActivation((button) => activated.push(button), root);
+
+    const pointerClick = new MouseEvent('click', { bubbles: true, detail: 0 });
+    Object.defineProperty(pointerClick, 'pointerType', { value: 'touch' });
+    label.dispatchEvent(pointerClick);
+    expect(activated).toEqual([]);
+
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(activated).toEqual(['l']);
+
+    detachActivation();
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(activated).toEqual(['l']);
   });
 
   it('releases held buttons and stops listening after detach', () => {

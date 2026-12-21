@@ -10,6 +10,27 @@ export interface TouchControlsOptions {
 
 type TouchRoot = EventTarget & ParentNode;
 
+export function isNonPointerClick(event: MouseEvent): boolean {
+  return event.detail === 0 && !(event as PointerEvent).pointerType;
+}
+
+/** Handles native button activation from the keyboard or assistive technology. */
+export function attachTouchControlActivation(
+  tapButton: (button: string) => void,
+  root: TouchRoot,
+): () => void {
+  const onClick = (event: Event): void => {
+    if (!isNonPointerClick(event as MouseEvent) || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button[data-gba-button]');
+    if (!button || button.disabled || !root.contains(button)) return;
+    const name = button.dataset.gbaButton;
+    if (name) tapButton(name);
+  };
+
+  root.addEventListener('click', onClick, true);
+  return () => root.removeEventListener('click', onClick, true);
+}
+
 /**
  * Wires on-screen GBA buttons (`[data-gba-button]`) to an InputManager.
  *
@@ -33,6 +54,14 @@ export function attachTouchControls(
   const pointersByButton = new Map<ButtonKey, Set<number>>();
   const cleanups: Array<() => void> = [];
   const pressedClass = 'is-pressed';
+
+  if (keyboardActivation) {
+    cleanups.push(attachTouchControlActivation((name) => {
+      if (!BUTTON_SET.has(name)) return;
+      const button = name as ButtonKey;
+      if (!pointersByButton.has(button)) input.tapButton(button);
+    }, root));
+  }
 
   const press = (button: ButtonKey, element: HTMLElement, pointerId: number): void => {
     let pointers = pointersByButton.get(button);
@@ -99,19 +128,11 @@ export function attachTouchControls(
       event.preventDefault();
     };
 
-    const onKeyboardClick = (event: Event): void => {
-      if (!keyboardActivation) return;
-      if ((event as MouseEvent).detail !== 0) return;
-      input.tapButton(button);
-    };
-
     element.addEventListener('pointerdown', onPointerDown);
     element.addEventListener('contextmenu', onContextMenu);
-    element.addEventListener('click', onKeyboardClick);
     cleanups.push(() => {
       element.removeEventListener('pointerdown', onPointerDown);
       element.removeEventListener('contextmenu', onContextMenu);
-      element.removeEventListener('click', onKeyboardClick);
     });
   }
 

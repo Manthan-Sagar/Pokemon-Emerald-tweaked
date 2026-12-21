@@ -1,3 +1,4 @@
+import { attachTouchControlActivation } from '../app/touchControls';
 import { createGbaWasmImports, createMemoryViews, readS16, readU32 } from './gbaBios';
 import {
   FirstPersonRenderer,
@@ -969,6 +970,14 @@ export class EmeraldWasmHost {
     const touchButtons = Array.from(
       document.querySelectorAll<HTMLElement>('[data-gba-button]'),
     );
+    this.cleanups.push(attachTouchControlActivation((name) => {
+      if (!Object.hasOwn(WASM_BUTTON_BITS, name)) return;
+      const button = name as WasmButtonKey;
+      this.audio.unlock();
+      if (this.isButtonHeld(button)) return;
+      this.setButton(button, true);
+      this.setButton(button, false);
+    }, document));
 
     const addPointerButton = (btn: WasmButtonKey, pointerId: number): void => {
       let ids = pointersByButton.get(btn);

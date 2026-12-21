@@ -1,3 +1,4 @@
+import { isNonPointerClick } from './app/touchControls';
 import { EmeraldWasmHost, formatWasmSpeed } from './wasm/EmeraldWasmHost';
 import { GBA_FLASH_SIZE } from './wasm/types';
 
@@ -34,6 +35,12 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
   const downloadBtn = document.getElementById('download-save');
   const uploadInput = document.getElementById('upload-save');
   const resetBtn = document.getElementById('reset-save');
+
+  shellEl?.querySelector<HTMLElement>('.utility-bar')?.addEventListener('click', (event) => {
+    if (isNonPointerClick(event) || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button');
+    if (button && button === document.activeElement) button.blur();
+  });
 
   const setStatus = (text: string): void => {
     if (statusEl) statusEl.textContent = text;
