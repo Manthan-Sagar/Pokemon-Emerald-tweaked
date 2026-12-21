@@ -9,21 +9,21 @@
 
 ---
 
-## 0. Current Status Snapshot (last updated 2026-12-09)
+## 0. Current Status Snapshot (last updated 2026-12-21)
 
 | Item | Value |
 |---|---|
-| Branch | `main` (uncommitted Wave 16–17 WASM integration on top of `9b70a41`) |
-| Working tree | Dirty with full `pokeemerald/` + `src/wasm/` + `public/` WASM/audio assets |
+| Branch | `main` (commit `cd6b1a9` + Wave 18 `RenderTiled` BG priority fix) |
+| Archived branch | `origin/option-a-mgba-rom` (`bc8da6d`, `@thenick775/mgba-wasm` evaluation) |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **118 / 118 passing** across 10 Vitest suites |
+| Tests | **136 / 136 passing** across 12 Vitest suites |
 | Production build | `npm run build` → **clean** (`vite build`) |
-| Gameplay coverage | Complete vanilla `pret/pokeemerald` decompilation compiled to `public/pokeemerald.wasm`, with Web Audio MIDI/cry synthesis (`610` songs / `388` cries), live RTC sync, 128 KiB GBA Flash `.sav` persistence/upload/download/reset, `A+B+Start+Select` SoftReset, keyboard & mobile touch controls |
-| E2E verification | `node scripts/cdp_wasm_verify.mjs` → intro/title, Birch lab, Moving Truck, Littleroot Town, Mudkip Lv.5 vs Zigzagoon Lv.2 battle, SoftReset, mobile 390×844 layout (0 console errors / 0 failed requests) |
+| Gameplay coverage | Complete vanilla `pret/pokeemerald` compiled to `public/pokeemerald.wasm` (`12,305,579` B), Contests (`contest_ai_scripts.s` + `BG3→BG0` draw order), DirectSound/PSG/MIDI/cry audio (`610` songs / `388` cries / `156` samples / `195` voicegroups), real cry ducking, Timer1/RNG microsecond entropy, HBlank/VCount/32-bit DMA/`OBJWIN`/Mosaic/Mode 5 PPU, `RtcReset`, `RegisterRamReset`, `CpuFastSet` rounding, 128 KiB Flash `.sav` (sector 4 `0x0f08`), `A+B+Start+Select` SoftReset, sticky error alerts, and hybrid mobile touch + D-pad thumb-sliding |
+| E2E verification | `scripts/cdp_wasm_verify.mjs` + `tkt11_e2e_verify.mjs` → **all checks passed** (`0` console errors / `0` failed requests) |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Treat uncommitted files as active work.
 
-### Test breakdown (10 files, 118 tests)
+### Test breakdown (12 files, 136 tests)
 
 | Suite | Tests |
 |---|---|
@@ -36,7 +36,9 @@
 | `src/ui/ui.test.ts` | 20 |
 | `src/app/touchControls.test.ts` | 6 |
 | `src/App.test.ts` | 12 |
-| `src/wasm/EmeraldWasmHost.test.ts` | 11 |
+| `src/wasm/EmeraldWasmHost.test.ts` | 17 |
+| `src/wasm/WasmAudioEngine.test.ts` | 6 |
+| `src/wasm/biosAndSave.test.ts` | 6 |
 
 ---
 
@@ -272,12 +274,24 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
 - **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **118 / 118 passing** (10 suites) / `npm run build` clean / `node scripts/cdp_wasm_verify.mjs` verified title screen, `mudkip_starter.txt` replay through Littleroot outside + Mudkip Lv.5 vs Zigzagoon Lv.2 battle, SoftReset, RTC minutes, audio preload, and 390×844 mobile layout with 0 console or HTTP errors.
 - **Notes for next agent:** Run `npm run build:wasm` after editing C/script sources in `pokeemerald/`, and `npm run build:audio` if MIDI/cry assets under `pokeemerald/sound/` change.
 
+### Wave 18 — Option B Complete (`TKT-01`–`TKT-11`) & `RenderTiled` Priority Fix (2026-12-21)
+- **Commit(s):** `cd6b1a9` (Waves 16–17 + Option B fixes) + uncommitted `wasm_display.c` / `public/pokeemerald.wasm` / `PROGRESS_LOG.md`
+- **Changed:** `pokeemerald/src/wasm_display.c` (`RenderTiled` equal-priority BG loop reversed `BG3 → BG2 → BG1 → BG0` so `BG0` Contest contestant cards/text render above `BG2`), rebuilt `public/pokeemerald.wasm` (`12,305,579` bytes), updated `PROGRESS_LOG.md`. Earlier Option B tickets in `cd6b1a9` fixed `contest_ai_scripts.s` + `wasm_asm_data.py` (`TKT-01`), 10 `SetPokemonCry*`/`IsPokemonCryPlaying` cry timing stubs (`TKT-02`), DirectSound `156` samples / `195` voicegroups / PSG audio synthesis (`TKT-03`), fadeouts/cry modes/pitch bends/Safari unlock (`TKT-04`), Timer 1 `WasmGetMicros` entropy (`TKT-05`), `HBlankIntr`/`VCountIntr`/32-bit HBlank DMA (`TKT-06`), `OBJWIN`/`REG_MOSAIC`/forced blank/Mode 5 (`TKT-07`), `RtcReset`/`RegisterRamReset`/`CpuFastSet`/sector 4 `0x0f08` (`TKT-08`), shell error toast/quota/retry/unlimited budget/`stop()` cleanup (`TKT-09`), and hybrid touch + landscape cap + D-pad thumb-slide + focus-aware `Space`/`Enter` (`TKT-10`).
+- **Why:** Closed every ticket from the independent cross-check audit so vanilla Pokémon Emerald runs cleanly as the foundation for a 1-button first-person GBA-style mode; fixed the final visual PPU defect found during `TKT-11` Contest verification (`WIN_CONTESTANT0_NAME..3` obscured by `BG2`).
+- **Verification:** `npm run build:wasm` exit 0 (`12,305,579` B) / `npx tsc --noEmit` 0 errors / `npm test` **136 / 136 passing** (12 suites) / `npm run build` clean / `node scripts/cdp_wasm_verify.mjs` exit 0 (`0` console/HTTP errors) / `tkt11_e2e_verify.mjs` exit 0:
+  - Trainer ID entropy: `6/6` unique non-multiple-of-64 (`[49582, 1726, 10147, 3617, 65446, 6214]`, mod 64 `[46, 62, 35, 33, 38, 6]`).
+  - Cry ducking: `duckDurationFrames: 33` (`frame 26680 → 26713`), `610` songs / `388` cries / `156` samples (`770,820` B) / `195` voicegroups.
+  - Save/Continue reload: saved Birch's Lab `(6, 6, mapGroup 1, mapNum 4, trainerId 63355, starterMon 2)` and reloaded cleanly.
+  - Pokémon Contest: completed 5 rounds (`returnedToOverworld: true`), visually confirmed all 4 contestant cards (`RONAR / MARIAH`, `RIKELEC / CHANCE`, `WHIRIS / SYDNEY`, `A / AAAAAAA`) and appeal text render properly in `tkt11_01_contest_appeal.png`.
+  - Shell/Mobile: invalid `.sav` & `QuotaExceededError` persisted in `#wasm-error`, focus-aware `Space` toggled mute without pressing `A`, D-pad thumb-slide (`right → up → release`) worked, mobile portrait (`390×844`) and landscape (`844×390`) had zero overflow and `0` button overlaps, `0` console/HTTP errors.
+- **Notes for next agent:** Ready to implement the **1-button first-person GBA-style mode** directly on top of `pokeemerald/` + `src/wasm/EmeraldWasmHost.ts` (reading live exported symbols like `gSaveBlock1Ptr`, `gMapHeader`, `gObjectEvents`, tilesets, and palettes directly from WASM memory).
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-1. **1-Button / Single-Person Mode customization** — Implement the desired single-button gameplay layer directly inside [`pokeemerald/src/`](pokeemerald/src/) and [`src/wasm/EmeraldWasmHost.ts`](src/wasm/EmeraldWasmHost.ts), then rebuild with `npm run build:wasm`.
-2. **Optional commit to `main`** — Stage and commit the clean Wave 16–17 working tree on `main` (`pokeemerald/.gitignore` already ignores `pokeemerald/build/` and `*.o`).
+1. **1-Button First-Person Mode (GBA style)** — Build the single-button toggle between standard 2D Pokémon Emerald and a 240×160 GBA-style first-person renderer reading live map/metatile/tileset/object-event data straight from `public/pokeemerald.wasm` exports (`gSaveBlock1Ptr`, `gMapHeader`, `gObjectEvents`, `gPlayerAvatar`).
+2. **Optional commit of Wave 18 fix** — Commit the 3 updated files (`pokeemerald/src/wasm_display.c`, `public/pokeemerald.wasm`, `PROGRESS_LOG.md`) cleanly on `main`.
 
 ---
 

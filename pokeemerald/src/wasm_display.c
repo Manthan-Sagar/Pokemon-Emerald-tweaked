@@ -1866,7 +1866,7 @@ static void RenderTiled(u16 dispcnt)
     ClearScreen();
     for (s8 priority = 3; priority >= 0; priority--)
     {
-        for (u8 i = 0; i < count; i++)
+        for (s8 i = (s8)count - 1; i >= 0; i--)
         {
             const u8 bg = layers[i].bg;
             if (sHasScanlineEffects || (ReadU16(REG_BASE + REG_OFFSET_BG0CNT + bg * 2) & 3) == priority)
