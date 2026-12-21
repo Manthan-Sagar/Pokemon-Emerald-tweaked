@@ -87,6 +87,7 @@ const DIR_WEST: CardinalDir = 3;
 const DIR_EAST: CardinalDir = 4;
 
 const EYE_HEIGHT = 0.62;
+const CAMERA_FRAME_MS = 1000 / 60;
 
 function isDoorBehavior(behavior: number): boolean {
   return (
@@ -398,6 +399,7 @@ export class FirstPersonRenderer {
   private camX = 0;
   private camZ = 0;
   private camYaw = dirToYaw(DIR_SOUTH);
+  private lastCameraTimeMs: number | null = null;
   private facing: CardinalDir = DIR_SOUTH;
   private turnGraceFrames = 0;
   private bobPhase = 0;
@@ -459,6 +461,7 @@ export class FirstPersonRenderer {
 
   resetCamera(): void {
     this.initialized = false;
+    this.lastCameraTimeMs = null;
     this.facing = DIR_SOUTH;
     this.camYaw = dirToYaw(DIR_SOUTH);
     this.lastMapKey = -1;
@@ -535,6 +538,7 @@ export class FirstPersonRenderer {
     exports: EmeraldWasmExports,
     views: WasmMemoryViews,
     mapKey: number,
+    elapsedFrames: number,
   ): { gx: number; gz: number; playerObjId: number } {
     const playerAvatar = globalAddr(exports.gPlayerAvatar);
     const objectEvents = globalAddr(exports.gObjectEvents);
@@ -567,18 +571,18 @@ export class FirstPersonRenderer {
     } else {
       const dx = targetX - this.camX;
       const dz = targetZ - this.camZ;
-      this.camX += dx * 0.24;
-      this.camZ += dz * 0.24;
+      // Apply the same fraction of remaining distance per 60 Hz interval.
+      const positionBlend = 1 - 0.76 ** elapsedFrames;
+      this.camX += dx * positionBlend;
+      this.camZ += dz * positionBlend;
       const speed = Math.hypot(dx, dz);
       if (speed > 0.015) {
-        this.bobPhase += 0.34;
+        this.bobPhase += 0.34 * elapsedFrames;
       } else {
-        this.bobPhase *= 0.85;
+        this.bobPhase *= 0.85 ** elapsedFrames;
       }
 
-      if (this.turnGraceFrames > 0) {
-        this.turnGraceFrames--;
-      } else {
+      if (this.turnGraceFrames === 0) {
         this.facing = gameDir;
       }
       const targetYaw = dirToYaw(this.facing);
@@ -586,7 +590,7 @@ export class FirstPersonRenderer {
       if (Math.abs(diff) < 0.008) {
         this.camYaw = targetYaw;
       } else {
-        this.camYaw += diff * 0.26;
+        this.camYaw += diff * (1 - 0.74 ** elapsedFrames);
       }
     }
 
@@ -598,13 +602,23 @@ export class FirstPersonRenderer {
     views: WasmMemoryViews,
   ): boolean {
     if (!this.isInOverworld(exports, views)) {
+      this.lastCameraTimeMs = null;
       return false;
     }
 
     if (this.webgl?.needsRebuild()) {
       this.attachWebGLCanvas(this.webgl.canvas);
     }
-    if (!this.webgl || !this.hasActiveWebGL()) return false;
+    if (!this.webgl || !this.hasActiveWebGL()) {
+      this.lastCameraTimeMs = null;
+      return false;
+    }
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : null;
+    const elapsedFrames = nowMs === null || this.lastCameraTimeMs === null
+      ? 1
+      : Math.max(0, nowMs - this.lastCameraTimeMs) / CAMERA_FRAME_MS;
+    this.lastCameraTimeMs = nowMs;
 
     this.frameCounter++;
     const mapHeaderAddr = globalAddr(exports.gMapHeader);
@@ -618,7 +632,7 @@ export class FirstPersonRenderer {
     const saveBlock1 = readU32(views.u16, globalAddr(exports.gSaveBlock1Ptr));
     const mapKey = (views.u8[saveBlock1 + 4] << 8) | views.u8[saveBlock1 + 5];
 
-    const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey);
+    const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey, elapsedFrames);
 
     try {
       const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
@@ -715,8 +729,7 @@ export class FirstPersonRenderer {
       });
 
       const fade = this.readFadeState(exports, views);
-      const timeSec =
-        ((typeof performance !== 'undefined' ? performance.now() : 0) - this.startTimeMs) * 0.001;
+      const timeSec = ((nowMs ?? 0) - this.startTimeMs) * 0.001;
       const bobY = Math.sin(this.bobPhase) * 0.024;
 
       this.webgl.render(
@@ -740,6 +753,7 @@ export class FirstPersonRenderer {
     } catch (err) {
       console.error('FirstPersonRenderer WebGL2 error, falling back to 2D:', err);
       this.webglFailed = true;
+      this.lastCameraTimeMs = null;
       return false;
     }
   }

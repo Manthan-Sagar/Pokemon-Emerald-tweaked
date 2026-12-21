@@ -133,7 +133,24 @@ function makeSyntheticOverworld() {
     ScriptContext_IsEnabled: () => 0,
   } as unknown as EmeraldWasmExports;
 
-  return { exports, views, mainAddr };
+  return { exports, views, mainAddr, objectEventsAddr, saveBlock1Addr };
+}
+
+function makeCameraRenderer() {
+  const renderer = new FirstPersonRenderer();
+  const draw = vi.fn<VoxelWebGLRenderer['render']>();
+  Object.assign(renderer, {
+    webgl: {
+      isContextLost: () => false,
+      needsRebuild: () => false,
+      uploadAtlas: vi.fn(),
+      uploadScene: vi.fn(),
+      uploadSprites: vi.fn(),
+      uploadBg0: vi.fn(),
+      render: draw,
+    },
+  });
+  return { renderer, draw };
 }
 
 describe('FirstPersonRenderer', () => {
@@ -192,6 +209,68 @@ describe('FirstPersonRenderer', () => {
     expect(renderer.render(exports, views)).toBe(false);
     expect(renderer.isFreeOverworldControl(exports, views)).toBe(false);
     expect(gl.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('matches 60 Hz camera easing over the same elapsed time at other refresh rates', () => {
+    const { exports, views, objectEventsAddr, saveBlock1Addr } = makeSyntheticOverworld();
+    const { renderer, draw } = makeCameraRenderer();
+    let nowMs = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+
+    function drawAtRate(refreshRate: number) {
+      renderer.resetCamera();
+      writeS16(views.u16, objectEventsAddr + 0x10, 11);
+      views.u8[objectEventsAddr + 0x18] = 1;
+      expect(renderer.render(exports, views)).toBe(true);
+      writeS16(views.u16, objectEventsAddr + 0x10, 12);
+      views.u8[objectEventsAddr + 0x18] = 4;
+
+      for (let i = 0; i < refreshRate / 30; i++) {
+        nowMs += 1000 / refreshRate;
+        expect(renderer.render(exports, views)).toBe(true);
+      }
+      return draw.mock.lastCall![0];
+    }
+
+    try {
+      const baseline = drawAtRate(60);
+      expect(baseline.camX).toBeCloseTo(11.5 + (1 - 0.76 ** 2), 8);
+      expect(baseline.camYaw).toBeCloseTo(dirToYaw(1) * 0.74 ** 2, 8);
+
+      for (const refreshRate of [30, 120]) {
+        const camera = drawAtRate(refreshRate);
+        expect(camera.camX).toBeCloseTo(baseline.camX, 8);
+        expect(camera.camYaw).toBeCloseTo(baseline.camYaw, 8);
+        expect(camera.camY).toBeCloseTo(baseline.camY, 8);
+      }
+
+      // Map changes must snap immediately, even with no elapsed time.
+      views.u8[saveBlock1Addr + 5]++;
+      views.u8[objectEventsAddr + 0x18] = 2;
+      expect(renderer.render(exports, views)).toBe(true);
+      expect(draw.mock.lastCall![0].camX).toBe(12.5);
+      expect(draw.mock.lastCall![0].camYaw).toBe(dirToYaw(2));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('holds the input facing for ten emulated frames even when rendering extra frames', () => {
+    const { exports, views } = makeSyntheticOverworld();
+    const { renderer } = makeCameraRenderer();
+    expect(renderer.render(exports, views)).toBe(true);
+    renderer.setFacing(4);
+
+    for (let i = 0; i < 9; i++) {
+      renderer.tickTurnGrace();
+      expect(renderer.render(exports, views)).toBe(true);
+      expect(renderer.render(exports, views)).toBe(true);
+      expect(renderer.getFacing()).toBe(4);
+    }
+
+    renderer.tickTurnGrace();
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(renderer.getFacing()).toBe(1);
   });
 
   it('respects BG0CNT priority bits 0..1 and resets facing/yaw in resetCamera()', () => {
