@@ -4,6 +4,14 @@ import {
   SPRITE_ATLAS_W,
   type SpriteAtlasEntry,
 } from './voxelAtlas';
+import {
+  MAX_WEATHER_PARTICLES,
+  WEATHER_FLOATS_PER_PARTICLE,
+  computeLightningFlash,
+  fillWeatherVertices,
+  getWeatherProfile,
+  type WeatherParticleKind,
+} from './voxelWeather';
 import { VERTEX_FLOATS, type BuiltVoxelScene } from './voxelSceneBuilder';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
 
@@ -260,6 +268,44 @@ void main() {
   fragColor = vec4(0.05, 0.07, 0.10, soft * vAo);
 }
 `;
+
+const WEATHER_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUv;
+in float vAo;
+uniform vec4 uColor;
+uniform float uShape; // 0=streak(rain), 1=disc(snow/ash/sand/dust/motes), 2=ring(bubbles)
+out vec4 fragColor;
+void main() {
+  float mask = 1.0;
+  if (uShape < 0.5) {
+    float hx = abs(vUv.x - 0.5) * 2.0;
+    float vy = abs(vUv.y - 0.5) * 2.0;
+    mask = (1.0 - smoothstep(0.32, 1.0, hx)) * (1.0 - smoothstep(0.62, 1.0, vy));
+  } else if (uShape < 1.5) {
+    vec2 d = vUv * 2.0 - 1.0;
+    float r = dot(d, d);
+    if (r > 1.0) discard;
+    mask = 1.0 - smoothstep(0.22, 1.0, r);
+  } else {
+    vec2 d = vUv * 2.0 - 1.0;
+    float r = length(d);
+    if (r > 1.0) discard;
+    float ring = smoothstep(0.54, 0.78, r) * (1.0 - smoothstep(0.82, 1.0, r));
+    float glint = 1.0 - smoothstep(0.18, 0.36, length(d - vec2(-0.28, 0.28)));
+    mask = clamp(ring * 0.9 + glint * 0.85, 0.0, 1.0);
+  }
+  float alpha = uColor.a * vAo * mask;
+  if (alpha < 0.02) discard;
+  fragColor = vec4(uColor.rgb, alpha);
+}
+`;
+
+function weatherShapeForKind(kind: WeatherParticleKind): number {
+  if (kind === 'rain' || kind === 'heavyRain') return 0;
+  if (kind === 'bubbles') return 2;
+  return 1;
+}
 
 const SKY_VS = /* glsl */ `#version 300 es
 precision highp float;
@@ -613,6 +659,7 @@ export class VoxelWebGLRenderer {
   private brightProg: WebGLProgram | null = null;
   private blurProg: WebGLProgram | null = null;
   private compositeProg: WebGLProgram | null = null;
+  private weatherProg: WebGLProgram | null = null;
 
   private atlasTex: WebGLTexture | null = null;
   private cutoutTex: WebGLTexture | null = null;
@@ -646,6 +693,7 @@ export class VoxelWebGLRenderer {
   private dynVbo: WebGLBuffer | null = null;
   private readonly dynScratch = new Float32Array(256 * 6 * VERTEX_FLOATS);
   private readonly shadowDynScratch = new Float32Array(128 * 6 * VERTEX_FLOATS);
+  private readonly weatherScratch = new Float32Array(MAX_WEATHER_PARTICLES * WEATHER_FLOATS_PER_PARTICLE);
 
   private readonly width: number;
   private readonly height: number;
@@ -702,6 +750,7 @@ export class VoxelWebGLRenderer {
     this.brightProg = linkProgram(gl, POST_VS, BRIGHT_FS, this.shaders);
     this.blurProg = linkProgram(gl, POST_VS, BLUR_FS, this.shaders);
     this.compositeProg = linkProgram(gl, POST_VS, COMPOSITE_FS, this.shaders);
+    this.weatherProg = linkProgram(gl, WORLD_VS, WEATHER_FS, this.shaders);
 
     this.atlasTex = makeTexture(gl, ATLAS_SIZE, ATLAS_SIZE, gl.NEAREST);
     this.cutoutTex = makeTexture(gl, ATLAS_SIZE, ATLAS_SIZE, gl.NEAREST);
@@ -834,6 +883,7 @@ export class VoxelWebGLRenderer {
         this.brightProg,
         this.blurProg,
         this.compositeProg,
+        this.weatherProg,
       ]) {
         if (prog) gl.deleteProgram(prog);
       }
@@ -872,6 +922,7 @@ export class VoxelWebGLRenderer {
     this.brightProg = null;
     this.blurProg = null;
     this.compositeProg = null;
+    this.weatherProg = null;
     this.shaders = [];
     this.solidCount = 0;
     this.cutoutCount = 0;
@@ -1052,42 +1103,32 @@ export class VoxelWebGLRenderer {
       0.12, 42.0,
     );
 
-    // Sun & Atmosphere palette (bright Hoenn defaults + weather variations!)
-    const isRain = params.weather === 3 || params.weather === 5 || params.weather === 13;
-    const isFog = params.weather === 6 || params.weather === 7 || params.weather === 9 || params.weather === 10;
-    const isSand = params.weather === 8;
+    // Sun, Atmosphere & 3D Weather profile (covers all Emerald WEATHER_* IDs + lightning pulse)
+    const wp = getWeatherProfile(params.weather, meta.isOutdoor, meta.isCave, meta.isUnderwater);
+    const lightning = computeLightningFlash(params.weather, params.timeSec);
+    const flashBoost = (c: [number, number, number], k: number): [number, number, number] =>
+      lightning > 0
+        ? [
+            Math.min(1, c[0] + (0.90 - c[0]) * lightning * k),
+            Math.min(1, c[1] + (0.94 - c[1]) * lightning * k),
+            Math.min(1, c[2] + (1.00 - c[2]) * lightning * k),
+          ]
+        : c;
 
-    let skyTop: [number, number, number] = [0.16, 0.42, 0.78];
-    let skyMid: [number, number, number] = [0.32, 0.60, 0.86];
-    let skyBot: [number, number, number] = [0.58, 0.75, 0.86];
-    let fogColor = skyBot;
-    let sunColor: [number, number, number] = [1.0, 0.94, 0.80];
-    let ambientColor: [number, number, number] = [0.73, 0.74, 0.71];
-    let fogStart = 16.0;
-    let fogEnd = 40.0;
+    let skyTop: [number, number, number] = flashBoost(wp.skyTop, 0.72);
+    let skyMid: [number, number, number] = flashBoost(wp.skyMid, 0.65);
+    let skyBot: [number, number, number] = flashBoost(wp.skyBot, 0.58);
+    let fogColor: [number, number, number] = flashBoost(wp.fogColor, 0.52);
+    let sunColor: [number, number, number] = flashBoost(wp.sunColor, 0.85);
+    let ambientColor: [number, number, number] = flashBoost(wp.ambientColor, 0.60);
+    const fogStart = wp.fogStart;
+    const fogEnd = wp.fogEnd;
 
-    if (meta.isUnderwater) {
-      skyTop = [0.05, 0.22, 0.36]; skyMid = [0.09, 0.36, 0.50]; skyBot = [0.16, 0.50, 0.62];
-      fogColor = [0.09, 0.36, 0.50]; ambientColor = [0.58, 0.76, 0.84]; sunColor = [0.4, 0.85, 0.95];
-      fogStart = 4.0; fogEnd = 14.5;
-    } else if (meta.isCave) {
-      skyTop = [0.12, 0.10, 0.10]; skyMid = [0.15, 0.13, 0.12]; skyBot = [0.18, 0.15, 0.13];
-      fogColor = [0.16, 0.13, 0.12]; ambientColor = [0.58, 0.54, 0.50]; sunColor = [0.55, 0.50, 0.44];
-      fogStart = 4.5; fogEnd = 18.0;
-    } else if (!meta.isOutdoor) {
-      skyTop = meta.ceilColor; skyMid = meta.ceilColor; skyBot = meta.ceilColor;
+    if (!meta.isOutdoor && !meta.isCave && !meta.isUnderwater) {
+      skyTop = meta.ceilColor;
+      skyMid = meta.ceilColor;
+      skyBot = meta.ceilColor;
       fogColor = [meta.ceilColor[0] * 0.88, meta.ceilColor[1] * 0.85, meta.ceilColor[2] * 0.80];
-      ambientColor = [0.76, 0.74, 0.70]; sunColor = [1.0, 0.95, 0.86];
-      fogStart = 8.0; fogEnd = 24.0;
-    } else if (isSand) {
-      skyTop = [0.56, 0.44, 0.26]; skyMid = [0.70, 0.58, 0.36]; skyBot = [0.80, 0.69, 0.48];
-      fogColor = [0.76, 0.65, 0.44]; ambientColor = [0.74, 0.66, 0.54]; fogStart = 4.5; fogEnd = 16.0;
-    } else if (isRain) {
-      skyTop = [0.20, 0.30, 0.44]; skyMid = [0.34, 0.44, 0.58]; skyBot = [0.50, 0.60, 0.69];
-      fogColor = [0.47, 0.57, 0.66]; ambientColor = [0.60, 0.66, 0.74]; fogStart = 7.0; fogEnd = 20.0;
-    } else if (isFog) {
-      skyTop = [0.50, 0.60, 0.67]; skyMid = [0.63, 0.71, 0.75]; skyBot = [0.73, 0.79, 0.82];
-      fogColor = [0.70, 0.76, 0.79]; fogStart = 4.0; fogEnd = 14.0;
     }
     const wallHeight = meta.isCave ? 1.95 : meta.isOutdoor ? 1.56 : 1.62;
 
@@ -1125,7 +1166,7 @@ export class VoxelWebGLRenderer {
       gl.useProgram(prog);
       gl.uniformMatrix4fv(this.loc(prog, 'uViewProj'), false, viewProj);
       gl.uniform1f(this.loc(prog, 'uTime'), params.timeSec);
-      gl.uniform1f(this.loc(prog, 'uBreeze'), meta.isOutdoor ? 1 : 0);
+      gl.uniform1f(this.loc(prog, 'uBreeze'), wp.breeze);
       gl.uniform3f(this.loc(prog, 'uSunDir'), sdx, sdy, sdz);
       gl.uniform3fv(this.loc(prog, 'uFogColor'), fogColor);
       gl.uniform1f(this.loc(prog, 'uFogStart'), fogStart);
@@ -1253,6 +1294,44 @@ export class VoxelWebGLRenderer {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.dynVbo);
         gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, idx), gl.DYNAMIC_DRAW);
         gl.drawArrays(gl.TRIANGLES, 0, idx / VERTEX_FLOATS);
+      }
+    }
+
+    // Camera-wrapped 3D weather particles (rain, storm, sandstorm, ash, snow, bubbles, cave dust, sun motes)
+    if (this.weatherProg && wp.particleKind !== 'none' && wp.particleCount > 0) {
+      const weatherVerts = fillWeatherVertices(
+        this.weatherScratch,
+        wp.particleKind,
+        params.camX,
+        params.camY,
+        params.camZ,
+        rnx,
+        rnz,
+        params.timeSec,
+        wp.particleCount,
+      );
+      if (weatherVerts > 0) {
+        const wProg = this.weatherProg;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.disable(gl.CULL_FACE);
+        gl.useProgram(wProg);
+        gl.uniformMatrix4fv(this.loc(wProg, 'uViewProj'), false, viewProj);
+        gl.uniform1f(this.loc(wProg, 'uTime'), params.timeSec);
+        gl.uniform1f(this.loc(wProg, 'uBreeze'), 0);
+        gl.uniform4fv(this.loc(wProg, 'uColor'), wp.particleColor);
+        gl.uniform1f(this.loc(wProg, 'uShape'), weatherShapeForKind(wp.particleKind));
+        gl.bindVertexArray(this.dynVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.dynVbo);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          this.weatherScratch.subarray(0, weatherVerts * VERTEX_FLOATS),
+          gl.DYNAMIC_DRAW,
+        );
+        gl.drawArrays(gl.TRIANGLES, 0, weatherVerts);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
       }
     }
 

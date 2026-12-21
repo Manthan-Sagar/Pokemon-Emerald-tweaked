@@ -250,6 +250,9 @@ function makeRenderCanvas() {
     uniform3fv: vi.fn((loc: { name: string } | null, v: ArrayLike<number>) => {
       if (loc) uniformValues.set(loc.name, Array.from(v));
     }),
+    uniform4fv: vi.fn((loc: { name: string } | null, v: ArrayLike<number>) => {
+      if (loc) uniformValues.set(loc.name, Array.from(v));
+    }),
     uniformMatrix4fv: noop,
     viewport: noop,
     enable: noop,
@@ -433,6 +436,55 @@ describe('VoxelWebGLRenderer visual quality helpers', () => {
       );
       expect(passRecords[1].wallHeight).toBeCloseTo(expectedH, 3);
     }
+
+    renderer.dispose();
+  });
+
+  it('renders 3D weather particles and storm lighting for Emerald weather IDs', () => {
+    const { element, bufferUploads, passRecords } = makeRenderCanvas();
+    const renderer = new VoxelWebGLRenderer(element, 480, 320);
+
+    renderer.uploadScene({
+      solid: new Float32Array(6 * VERTEX_FLOATS),
+      solidCount: 6,
+      cutout: new Float32Array(0),
+      cutoutCount: 0,
+      water: new Float32Array(0),
+      waterCount: 0,
+      shadows: new Float32Array(0),
+      shadowsCount: 0,
+      minimap: new Uint8Array(16),
+      width: 4,
+      height: 4,
+      ceilColor: [0.6, 0.56, 0.5],
+      isOutdoor: true,
+      isCave: false,
+      isUnderwater: false,
+    });
+
+    const uploadsBefore = bufferUploads.length;
+    renderer.render(
+      {
+        camX: 5,
+        camY: 0.62,
+        camZ: 5,
+        camYaw: 0,
+        timeSec: 1.0,
+        weather: 5, // WEATHER_RAIN_THUNDERSTORM
+        fadeAmount: 0,
+        fadeColor: [0, 0, 0],
+        hasBg0: true,
+        playerGridX: 5,
+        playerGridZ: 5,
+        facingDir: 4,
+      },
+      [],
+    );
+
+    expect(bufferUploads.length).toBe(uploadsBefore + 1);
+    expect(bufferUploads.at(-1)!.length).toBeGreaterThan(0);
+    expect(bufferUploads.at(-1)!.length % (6 * VERTEX_FLOATS)).toBe(0);
+    expect(passRecords.some((p) => p.breeze === 0)).toBe(true);
 
     renderer.dispose();
   });
