@@ -384,9 +384,6 @@ export class FirstPersonRenderer {
   private readonly spriteAtlas = new Uint32Array(SPRITE_ATLAS_W * SPRITE_ATLAS_H);
   private readonly bg0Pixels = new Uint32Array(GBA_WIDTH * GBA_HEIGHT);
 
-  private readonly fallbackImageData: ImageData;
-  private readonly fallbackPixels: Uint32Array;
-
   private cb2OverworldIdx = -1;
   private lastWasmExports: EmeraldWasmExports | null = null;
 
@@ -406,22 +403,6 @@ export class FirstPersonRenderer {
   private lastMapKey = -1;
   private initialized = false;
   private readonly npcSmooth = new Map<number, { x: number; z: number }>();
-
-  constructor() {
-    if (typeof ImageData !== 'undefined') {
-      this.fallbackImageData = new ImageData(GBA_WIDTH, GBA_HEIGHT);
-      this.fallbackPixels = new Uint32Array(this.fallbackImageData.data.buffer);
-    } else {
-      const data = new Uint8ClampedArray(GBA_WIDTH * GBA_HEIGHT * 4);
-      this.fallbackImageData = {
-        data,
-        width: GBA_WIDTH,
-        height: GBA_HEIGHT,
-        colorSpace: 'srgb',
-      } as ImageData;
-      this.fallbackPixels = new Uint32Array(data.buffer);
-    }
-  }
 
   attachWebGLCanvas(canvas: HTMLCanvasElement | null): boolean {
     if (!canvas) {
@@ -450,17 +431,16 @@ export class FirstPersonRenderer {
   }
 
   hasActiveWebGL(): boolean {
-    return this.webgl !== null && !this.webglFailed && !this.webgl.isContextLost();
+    return this.webgl !== null &&
+      !this.webglFailed &&
+      !this.webgl.isContextLost() &&
+      !this.webgl.needsRebuild();
   }
 
   dispose(): void {
     this.webgl?.dispose();
     this.webgl = null;
     this.resetCamera();
-  }
-
-  getImageData(): ImageData {
-    return this.fallbackImageData;
   }
 
   getFacing(): CardinalDir {
@@ -525,7 +505,7 @@ export class FirstPersonRenderer {
   }
 
   isFreeOverworldControl(exports: EmeraldWasmExports, views: WasmMemoryViews): boolean {
-    if (!this.isInOverworld(exports, views)) return false;
+    if (!this.hasActiveWebGL() || !this.isInOverworld(exports, views)) return false;
     if (callZeroArg(exports.ArePlayerFieldControlsLocked) !== 0) return false;
     if (callZeroArg(exports.ScriptContext_IsEnabled) !== 0) return false;
     return true;
@@ -615,11 +595,15 @@ export class FirstPersonRenderer {
   render(
     exports: EmeraldWasmExports,
     views: WasmMemoryViews,
-    ctx2d: CanvasRenderingContext2D,
   ): boolean {
     if (!this.isInOverworld(exports, views)) {
       return false;
     }
+
+    if (this.webgl?.needsRebuild()) {
+      this.attachWebGLCanvas(this.webgl.canvas);
+    }
+    if (!this.webgl || !this.hasActiveWebGL()) return false;
 
     this.frameCounter++;
     const mapHeaderAddr = globalAddr(exports.gMapHeader);
@@ -635,158 +619,121 @@ export class FirstPersonRenderer {
 
     const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey);
 
-    // WebGL2 High-Resolution HD-2D Voxel path!
-    if (this.webgl?.needsRebuild()) {
-      this.attachWebGLCanvas(this.webgl.canvas);
-    }
-    if (this.webgl && !this.webglFailed && !this.webgl.isContextLost()) {
-      try {
-        const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
-        const isOutdoor = mapType !== 8 && mapType !== 9 && mapType !== 4 && mapType !== 5;
-        const sceneKey = `${mapKey}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}`;
-        const shouldCheckAnim = this.frameCounter % 10 === 1;
-        const curSig =
-          sceneKey !== this.lastSceneKey || shouldCheckAnim
-            ? computeVramSignature(views, tileset)
-            : this.lastAtlasSig;
+    try {
+      const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
+      const isOutdoor = mapType !== 8 && mapType !== 9 && mapType !== 4 && mapType !== 5;
+      const sceneKey = `${mapKey}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}`;
+      const shouldCheckAnim = this.frameCounter % 10 === 1;
+      const curSig =
+        sceneKey !== this.lastSceneKey || shouldCheckAnim
+          ? computeVramSignature(views, tileset)
+          : this.lastAtlasSig;
 
-        if (sceneKey !== this.lastSceneKey || curSig !== this.lastAtlasSig) {
-          // Use real GBA backdrop color 0 (or warm dark neutral indoors) instead of neon outdoor grass
-          const backdrop = mapType === 8 || mapType === 9 ? 0xff2c2420 : mapType === 4 ? 0xff1c1816 : 0;
-          const floorRefMt = isOutdoor ? (tileset.outdoorRule?.floor ?? GENERAL_OUTDOOR_RULE.floor) : -1;
-          decodeAtlasInto(views, tileset, this.atlas, backdrop, floorRefMt);
-          this.webgl.uploadAtlas(this.atlas.composite, this.atlas.cutout);
-          this.lastAtlasSig = this.atlas.signature;
-        }
+      if (sceneKey !== this.lastSceneKey || curSig !== this.lastAtlasSig) {
+        // Use real GBA backdrop color 0 (or warm dark neutral indoors) instead of neon outdoor grass
+        const backdrop = mapType === 8 || mapType === 9 ? 0xff2c2420 : mapType === 4 ? 0xff1c1816 : 0;
+        const floorRefMt = isOutdoor ? (tileset.outdoorRule?.floor ?? GENERAL_OUTDOOR_RULE.floor) : -1;
+        decodeAtlasInto(views, tileset, this.atlas, backdrop, floorRefMt);
+        this.webgl.uploadAtlas(this.atlas.composite, this.atlas.cutout);
+        this.lastAtlasSig = this.atlas.signature;
+      }
 
-        if (sceneKey !== this.lastSceneKey) {
-          const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
-          const built = buildVoxelScene(
-            views,
-            mapPtr,
-            width,
-            height,
-            mapType,
-            tileset,
-            this.atlas,
-            borderBlocks,
-          );
-          this.webgl.uploadScene(built);
-          this.lastSceneKey = sceneKey;
-        }
-
-        const { entries: sprites } = decodeLiveObjectSprites(
-          exports,
+      if (sceneKey !== this.lastSceneKey) {
+        const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
+        const built = buildVoxelScene(
           views,
-          this.atlas.objPalette,
-          this.spriteAtlas,
-          this.npcSmooth,
-          playerObjId,
+          mapPtr,
+          width,
+          height,
+          mapType,
+          tileset,
+          this.atlas,
+          borderBlocks,
         );
-        if (sprites.length > 0) {
-          const spHash = hashUint32Array(this.spriteAtlas, 16);
-          if (spHash !== this.lastSpriteHash) {
-            this.webgl.uploadSprites(this.spriteAtlas);
-            this.lastSpriteHash = spHash;
-          }
-        }
-
-        const hasBg0 = decodeBg0Overlay(views, this.atlas.bgPalette, this.bg0Pixels);
-        if (hasBg0) {
-          const bgHash = hashUint32Array(this.bg0Pixels, 1);
-          if (bgHash !== this.lastBg0Hash) {
-            this.webgl.uploadBg0(this.bg0Pixels);
-            this.lastBg0Hash = bgHash;
-          }
-        }
-
-        // Frame outdoor house doors at a readable pullback distance and never clip inside facade trim
-        const readCellAt = (x: number, z: number): { mt: number; col: number; beh: number } | null => {
-          if (x < 0 || z < 0 || x >= width || z >= height || mapPtr === 0) return null;
-          const raw = views.u16[(mapPtr >>> 1) + z * width + x];
-          const mt = raw & 0x03ff;
-          const col = (raw >> 10) & 0x03;
-          const beh =
-            mt === 0x03ff
-              ? 0
-              : getMetatileAttr(views, mt, tileset.primaryAttrs, tileset.secondaryAttrs) & 0xff;
-          return { mt, col, beh };
-        };
-        const renderCamZ = computeOutdoorDoorCamZ({
-          camZ: this.camZ,
-          gx,
-          gz,
-          facing: this.facing,
-          isOutdoor,
-          isDoorAt: (x, z) => {
-            const cell = readCellAt(x, z);
-            return cell !== null && isDoorBehavior(cell.beh);
-          },
-          isSolidAt: (x, z) => {
-            const cell = readCellAt(x, z);
-            return cell !== null && cell.mt !== 0x03ff && cell.col !== 0;
-          },
-        });
-
-        const fade = this.readFadeState(exports, views);
-        const timeSec =
-          ((typeof performance !== 'undefined' ? performance.now() : 0) - this.startTimeMs) * 0.001;
-        const bobY = Math.sin(this.bobPhase) * 0.024;
-
-        this.webgl.render(
-          {
-            camX: this.camX,
-            camY: EYE_HEIGHT + bobY,
-            camZ: renderCamZ,
-            camYaw: this.camYaw,
-            timeSec,
-            weather,
-            fadeAmount: fade.amount,
-            fadeColor: fade.color,
-            hasBg0,
-            playerGridX: gx,
-            playerGridZ: gz,
-            facingDir: this.facing,
-          },
-          sprites,
-        );
-        return true;
-      } catch (err) {
-        console.error('FirstPersonRenderer WebGL2 error, falling back to 2D:', err);
-        this.webglFailed = true;
-        return false;
+        this.webgl.uploadScene(built);
+        this.lastSceneKey = sceneKey;
       }
-    }
 
-    // Minimal software fallback ONLY when WebGL2 is unavailable (e.g. jsdom unit tests)
-    return this.renderFallback2d(exports, views, ctx2d, mapLayoutPtr);
-  }
-
-  private renderFallback2d(
-    exports: EmeraldWasmExports,
-    views: WasmMemoryViews,
-    ctx2d: CanvasRenderingContext2D,
-    mapLayoutPtr: number,
-  ): boolean {
-    const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
-    decodeAtlasInto(views, tileset, this.atlas, 0xff5fa858);
-
-    const skyColor = 0xfff0c070;
-    const floorColor = this.atlas.bgPalette[1] || 0xff40a040;
-    const mid = GBA_HEIGHT >> 1;
-    this.fallbackPixels.fill(skyColor, 0, mid * GBA_WIDTH);
-    this.fallbackPixels.fill(floorColor, mid * GBA_WIDTH, GBA_WIDTH * GBA_HEIGHT);
-
-    const hasBg0 = decodeBg0Overlay(views, this.atlas.bgPalette, this.bg0Pixels);
-    if (hasBg0) {
-      for (let i = 0; i < GBA_WIDTH * GBA_HEIGHT; i++) {
-        if ((this.bg0Pixels[i] >>> 24) > 0) {
-          this.fallbackPixels[i] = this.bg0Pixels[i];
+      const { entries: sprites } = decodeLiveObjectSprites(
+        exports,
+        views,
+        this.atlas.objPalette,
+        this.spriteAtlas,
+        this.npcSmooth,
+        playerObjId,
+      );
+      if (sprites.length > 0) {
+        const spHash = hashUint32Array(this.spriteAtlas, 16);
+        if (spHash !== this.lastSpriteHash) {
+          this.webgl.uploadSprites(this.spriteAtlas);
+          this.lastSpriteHash = spHash;
         }
       }
-    }
 
-    ctx2d.putImageData(this.fallbackImageData, 0, 0);
-    return true;
+      const hasBg0 = decodeBg0Overlay(views, this.atlas.bgPalette, this.bg0Pixels);
+      if (hasBg0) {
+        const bgHash = hashUint32Array(this.bg0Pixels, 1);
+        if (bgHash !== this.lastBg0Hash) {
+          this.webgl.uploadBg0(this.bg0Pixels);
+          this.lastBg0Hash = bgHash;
+        }
+      }
+
+      // Frame outdoor house doors at a readable pullback distance and never clip inside facade trim
+      const readCellAt = (x: number, z: number): { mt: number; col: number; beh: number } | null => {
+        if (x < 0 || z < 0 || x >= width || z >= height || mapPtr === 0) return null;
+        const raw = views.u16[(mapPtr >>> 1) + z * width + x];
+        const mt = raw & 0x03ff;
+        const col = (raw >> 10) & 0x03;
+        const beh =
+          mt === 0x03ff
+            ? 0
+            : getMetatileAttr(views, mt, tileset.primaryAttrs, tileset.secondaryAttrs) & 0xff;
+        return { mt, col, beh };
+      };
+      const renderCamZ = computeOutdoorDoorCamZ({
+        camZ: this.camZ,
+        gx,
+        gz,
+        facing: this.facing,
+        isOutdoor,
+        isDoorAt: (x, z) => {
+          const cell = readCellAt(x, z);
+          return cell !== null && isDoorBehavior(cell.beh);
+        },
+        isSolidAt: (x, z) => {
+          const cell = readCellAt(x, z);
+          return cell !== null && cell.mt !== 0x03ff && cell.col !== 0;
+        },
+      });
+
+      const fade = this.readFadeState(exports, views);
+      const timeSec =
+        ((typeof performance !== 'undefined' ? performance.now() : 0) - this.startTimeMs) * 0.001;
+      const bobY = Math.sin(this.bobPhase) * 0.024;
+
+      this.webgl.render(
+        {
+          camX: this.camX,
+          camY: EYE_HEIGHT + bobY,
+          camZ: renderCamZ,
+          camYaw: this.camYaw,
+          timeSec,
+          weather,
+          fadeAmount: fade.amount,
+          fadeColor: fade.color,
+          hasBg0,
+          playerGridX: gx,
+          playerGridZ: gz,
+          facingDir: this.facing,
+        },
+        sprites,
+      );
+      return this.hasActiveWebGL();
+    } catch (err) {
+      console.error('FirstPersonRenderer WebGL2 error, falling back to 2D:', err);
+      this.webglFailed = true;
+      return false;
+    }
   }
 }

@@ -671,7 +671,7 @@ export class VoxelWebGLRenderer {
   }
 
   isContextLost(): boolean {
-    return this.contextLost;
+    return this.contextLost || this.gl.isContextLost();
   }
 
   needsRebuild(): boolean {

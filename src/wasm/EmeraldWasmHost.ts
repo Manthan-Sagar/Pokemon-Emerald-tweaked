@@ -388,9 +388,9 @@ export class EmeraldWasmHost {
     if (!this.frameImage) return;
     if (this.viewMode === 'fp') {
       try {
-        if (this.firstPerson.render(this.exports, this.views, this.ctx)) {
+        if (this.firstPerson.render(this.exports, this.views)) {
           this.fpActive = true;
-          this.syncCanvasVisibility(this.firstPerson.hasActiveWebGL());
+          this.syncCanvasVisibility(true);
           return;
         }
       } catch (err) {

@@ -981,6 +981,15 @@ describe('EmeraldWasmHost lifecycle, input, speed, and Flash save persistence', 
     // URL-style non-persisting override must leave saved localStorage value untouched
     expect(localStorage.getItem('pokeemerald.wasm.view.v1')).toBe('2d');
 
+    expect(host.isFirstPersonActive()).toBe(false);
+    host.setButton('up', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    host.setButton('up', false, 'key');
+    host.runFrames(1);
+    observed.length = 0;
+
+    vi.spyOn(host['firstPerson'], 'hasActiveWebGL').mockReturnValue(true);
+
     // Facing SOUTH (1): pressing 'up' (walk forward) must send ONLY DOWN, never UP|DOWN!
     host.setButton('up', true, 'key');
     expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down);

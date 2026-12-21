@@ -157,49 +157,68 @@ describe('FirstPersonRenderer', () => {
     expect(classifyMetatile(3, 0x00, false).kind).toBe('wall');
   });
 
-  it('renders 240x160 3D scene with wall, floor, NPC billboard, minimap, and BG0 overlay', () => {
+  it('uses 2D rendering and controls without a working WebGL context', () => {
     const { exports, views, mainAddr } = makeSyntheticOverworld();
     const renderer = new FirstPersonRenderer();
-    const putImageData = vi.fn();
-    const ctx = { putImageData } as unknown as CanvasRenderingContext2D;
+    expect(renderer.render(exports, views)).toBe(false);
+    expect(renderer.isFreeOverworldControl(exports, views)).toBe(false);
+
+    const gl = {
+      isContextLost: vi.fn(() => false),
+      needsRebuild: () => false,
+      uploadAtlas: vi.fn(),
+      uploadScene: vi.fn(),
+      uploadSprites: vi.fn(),
+      uploadBg0: vi.fn((pixels: Uint32Array) => pixels[0]),
+      render: vi.fn(),
+    };
+    Object.assign(renderer, { webgl: gl });
 
     // Enable BG0 and place one opaque tile at top-left (0, 0)
     views.u16[0x04000000 >>> 1] = 0x0100;
     views.u16[0x0600f800 >>> 1] = 1;
 
-    expect(renderer.render(exports, views, ctx)).toBe(true);
-    expect(putImageData).toHaveBeenCalledTimes(1);
-
-    const img = renderer.getImageData();
-    // Top-left pixel should carry opaque white BG0 overlay
-    expect(img.data[0]).toBe(255);
-    expect(img.data[1]).toBe(255);
-    expect(img.data[2]).toBe(255);
-    expect(img.data[3]).toBe(255);
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(renderer.isFreeOverworldControl(exports, views)).toBe(true);
+    expect(gl.render).toHaveBeenCalledTimes(1);
+    expect(gl.uploadBg0).toHaveReturnedWith(0xffffffff);
 
     // Entering battle cleanly falls back to 2D
     views.u8[mainAddr + 0x439] = 0x02;
-    expect(renderer.render(exports, views, ctx)).toBe(false);
+    expect(renderer.render(exports, views)).toBe(false);
+
+    views.u8[mainAddr + 0x439] = 0;
+    gl.isContextLost.mockReturnValue(true);
+    expect(renderer.render(exports, views)).toBe(false);
+    expect(renderer.isFreeOverworldControl(exports, views)).toBe(false);
+    expect(gl.render).toHaveBeenCalledTimes(1);
   });
 
   it('respects BG0CNT priority bits 0..1 and resets facing/yaw in resetCamera()', () => {
     const { exports, views } = makeSyntheticOverworld();
     const renderer = new FirstPersonRenderer();
-    const putImageData = vi.fn();
-    const ctx = { putImageData } as unknown as CanvasRenderingContext2D;
+    const gl = {
+      isContextLost: () => false,
+      needsRebuild: () => false,
+      uploadAtlas: vi.fn(),
+      uploadScene: vi.fn(),
+      uploadSprites: vi.fn(),
+      uploadBg0: vi.fn((pixels: Uint32Array) => pixels[0]),
+      render: vi.fn(),
+    };
+    Object.assign(renderer, { webgl: gl });
 
     // Enable BG0 with explicit priority 2 (hidden behind world layers) at charBase=2, mapBase=31
     views.u16[0x04000000 >>> 1] = 0x0100;
     views.u16[0x04000008 >>> 1] = (31 << 8) | (2 << 2) | 2;
     views.u16[0x0600f800 >>> 1] = 1;
-    expect(renderer.render(exports, views, ctx)).toBe(true);
-    expect(renderer.getImageData().data[0]).not.toBe(255);
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(gl.uploadBg0).not.toHaveBeenCalled();
 
     // Priority 0 shows crisp opaque white BG0 tile
     views.u16[0x04000008 >>> 1] = (31 << 8) | (2 << 2) | 0;
-    expect(renderer.render(exports, views, ctx)).toBe(true);
-    expect(renderer.getImageData().data[0]).toBe(255);
-    expect(renderer.getImageData().data[3]).toBe(255);
+    expect(renderer.render(exports, views)).toBe(true);
+    expect(gl.uploadBg0).toHaveReturnedWith(0xffffffff);
 
     renderer.setFacing(4);
     expect(renderer.getFacing()).toBe(4);
