@@ -628,6 +628,8 @@ function buildPerspectiveViewProj(
 
 const MINIMAP_SIZE = 19; // 19x19 tile window centered on player
 
+export const SPRITE_PX_SCALE = 0.036;
+
 export function computeBillboardScale(dist: number): number {
   const safeDist = Math.max(0, dist);
   if (safeDist >= 1.8) return 1.0;
@@ -1266,7 +1268,7 @@ export class VoxelWebGLRenderer {
     if (sprites.length > 0) {
       let idx = 0;
       const d = this.dynScratch;
-      const pxScale = 0.029;
+      const pxScale = SPRITE_PX_SCALE;
       for (const sp of sprites) {
         if (idx + 6 * VERTEX_FLOATS > d.length) break;
         const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);

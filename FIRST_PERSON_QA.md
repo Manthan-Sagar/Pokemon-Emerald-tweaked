@@ -15,6 +15,14 @@ node scripts/cdp_wasm_verify.mjs --webgl
 
 The default run explicitly disables WebGL. The WebGL run uses Chromium's software rendering for repeatability. It checks that the view toggle, an in-place turn, and a forward step work during live play. Set `CHROME_PATH` if Chrome lives outside the default Windows install path.
 
+For a broader active-host check past Birch's Lab (Littleroot → Route 101 → Oldale Town → Pokémon Center → Poké Mart → Route 103, with 2D/3D side-by-side screenshots, a real 128 KiB `.sav` dump, and SwiftShader render-time stats):
+
+```sh
+node scripts/cdp_campaign_verify.mjs
+```
+
+See also [TILESET_COVERAGE_REPORT.md](TILESET_COVERAGE_REPORT.md) (`node scripts/audit_tileset_rules.mjs`) and [WORLD_READABILITY_AUDIT.md](WORLD_READABILITY_AUDIT.md) for full-Hoenn secondary tileset, elevation, lighting, and biome coverage details.
+
 For an isolated scene check, pass a local 128 KiB Flash save. The test reads the file and imports it into the browser test profile. It checks Continue and captures the resulting scene.
 
 ```sh
@@ -23,7 +31,7 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/checkpoint.sav
 
 An imported scene checks that the build can load and render that checkpoint. Progression between checkpoints still needs continuous play.
 
-The route capture now shows tapered crowns and trunks, a softer sky, and more of the path behind the nearby character. Indoor walls have shading where they meet the floor and ceiling. The truck still opens close to a wall with few orientation cues, and the bedroom is still sparse from the captured angle.
+The campaign probe verified active-host play from Birch's Lab through Littleroot, Route 101, Oldale Town, Oldale Pokémon Center, Oldale Poké Mart, and Route 103 (2 battles completed, 5 cutscenes cleared, 133 steps, real 128 KiB `.sav` dump, zero console errors/warnings/failed requests). The first-person renderer now integrates 3D weather particles and storm lightning (`voxelWeather.ts`), bespoke multi-part voxel props (`voxelProps.ts`), conservative GBA surface/sprite elevation (`elev=0/3/15` grounded), `caveWall`/`inside_of_truck`/`inside_ship`/`bike_shop` tileset routing, framed interior doors, exit daylight apertures, cave ladders, underwater open surface/kelp, live `SaveBlock1` weather, normal-vs-fast palette fade scaling, and `preventStep` turn gating. Progression beyond Route 103 through badges, Elite Four, credits, and postgame still needs active-host replay/checkpoint verification.
 
 ## Work order
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FirstPersonRenderer } from './FirstPersonRenderer';
-import { VoxelWebGLRenderer, computeBillboardScale } from './VoxelWebGLRenderer';
+import { SPRITE_PX_SCALE, VoxelWebGLRenderer, computeBillboardScale } from './VoxelWebGLRenderer';
 import { VERTEX_FLOATS } from './voxelSceneBuilder';
 
 function makeCanvas() {
@@ -365,7 +365,7 @@ describe('VoxelWebGLRenderer visual quality helpers', () => {
 
     // Sprite top vertex Y should match scaled world height and feet stay grounded at y=0
     expect(spriteVerts[1]).toBeCloseTo(0, 5);
-    expect(spriteVerts[2 * VERTEX_FLOATS + 1]).toBeCloseTo(32 * 0.029 * expectedScale, 4);
+    expect(spriteVerts[2 * VERTEX_FLOATS + 1]).toBeCloseTo(32 * SPRITE_PX_SCALE * expectedScale, 4);
 
     // Verify pass flags: solid (0,0), cutout (1,0), sprite (1,1 with breeze=0)
     const skyPass = passRecords[0];
