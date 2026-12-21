@@ -104,7 +104,7 @@ function assertValidMesh(
 describe('resolveSurfaceY', () => {
   const elevs = [0, 1, 2, 3, 4, 5, 7, 15];
 
-  it('keeps standard Emerald ground (elev = 3) and universal transitions (elev = 0) at 0.0', () => {
+  it('keeps standard Emerald ground (elev = 3) and universal transitions (elev = 0, 15) at 0.0', () => {
     for (const [isOutdoor, isCave] of [
       [true, false],
       [false, true],
@@ -112,11 +112,12 @@ describe('resolveSurfaceY', () => {
     ] as const) {
       expect(resolveSurfaceY(3, false, isOutdoor, isCave)).toBe(0);
       expect(resolveSurfaceY(0, false, isOutdoor, isCave)).toBe(0);
+      expect(resolveSurfaceY(15, false, isOutdoor, isCave)).toBe(0);
     }
   });
 
   it('maps water surfaces sensibly and elevates upper pools cleanly', () => {
-    for (const elev of [0, 1, 2, 3]) {
+    for (const elev of [0, 1, 2, 3, 15]) {
       expect(resolveSurfaceY(elev, true, true, false)).toBe(SURFACE_WATER_Y);
       expect(resolveSurfaceY(elev, true, false, true)).toBe(SURFACE_WATER_Y);
       expect(resolveSurfaceY(elev, true, false, false)).toBe(SURFACE_WATER_Y);
@@ -124,7 +125,7 @@ describe('resolveSurfaceY', () => {
     expect(resolveSurfaceY(4, true, true, false)).toBeGreaterThan(SURFACE_WATER_Y);
     expect(resolveSurfaceY(5, true, true, false)).toBeGreaterThan(resolveSurfaceY(4, true, true, false));
     expect(resolveSurfaceY(7, true, true, false)).toBeGreaterThan(resolveSurfaceY(5, true, true, false));
-    expect(resolveSurfaceY(15, true, true, false)).toBe(SURFACE_MAX_Y);
+    expect(resolveSurfaceY(12, true, true, false)).toBe(SURFACE_MAX_Y);
   });
 
   it('steps outdoor, cave, and interior elevations smoothly and clamps to safe bounds', () => {
@@ -133,7 +134,7 @@ describe('resolveSurfaceY', () => {
     expect(resolveSurfaceY(5, false, true, false)).toBeCloseTo(0.44, 5);
     expect(resolveSurfaceY(7, false, true, false)).toBeCloseTo(0.88, 5);
     expect(resolveSurfaceY(1, false, true, false)).toBe(SURFACE_MIN_Y);
-    expect(resolveSurfaceY(15, false, true, false)).toBe(SURFACE_MAX_Y);
+    expect(resolveSurfaceY(12, false, true, false)).toBe(SURFACE_MAX_Y);
 
     // Cave matches outdoor elevation stepping
     for (const elev of elevs) {
@@ -158,7 +159,8 @@ describe('resolveSurfaceY', () => {
     expect(resolveSurfaceY(4, false, true, false, true)).toBeGreaterThan(
       resolveSurfaceY(4, false, true, false, false),
     );
-    expect(resolveSurfaceY(15, false, true, false, true)).toBe(SURFACE_MAX_Y);
+    expect(resolveSurfaceY(15, false, true, false, true)).toBeCloseTo(0.06, 5);
+    expect(resolveSurfaceY(12, false, true, false, true)).toBe(SURFACE_MAX_Y);
   });
 });
 

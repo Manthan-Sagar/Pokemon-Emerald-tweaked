@@ -85,14 +85,15 @@ export function resolveSurfaceY(
     ? Math.max(0, Math.min(15, Math.trunc(elev)))
     : SURFACE_ELEV_BASE;
 
+  // In Pokémon Emerald, elev = 0 and elev = 15 (0x0f) are universal/transition markers, not high tiers.
   if (isWater) {
-    if (e <= SURFACE_ELEV_BASE) {
+    if (e <= SURFACE_ELEV_BASE || e === 15) {
       return SURFACE_WATER_Y;
     }
     return clampY((e - SURFACE_ELEV_BASE) * SURFACE_ELEV_STEP + SURFACE_WATER_Y);
   }
 
-  if (e === 0 || e === SURFACE_ELEV_BASE) {
+  if (e === 0 || e === 15 || e === SURFACE_ELEV_BASE) {
     return isBridgeDeck ? clampY(BRIDGE_DECK_LIFT) : 0;
   }
 

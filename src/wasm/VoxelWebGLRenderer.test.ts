@@ -396,7 +396,7 @@ describe('VoxelWebGLRenderer visual quality helpers', () => {
     const renderer = new VoxelWebGLRenderer(element, 480, 320);
 
     for (const [isCave, expectedH] of [
-      [false, 1.62],
+      [false, 2.02],
       [true, 1.95],
     ] as const) {
       passRecords.length = 0;

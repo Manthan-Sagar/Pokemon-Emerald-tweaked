@@ -16,6 +16,7 @@ import {
 } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE } from './emeraldTilesetRules';
 import { buildVoxelScene } from './voxelSceneBuilder';
+import { resolveSurfaceY } from './voxelProps';
 import { VoxelWebGLRenderer } from './VoxelWebGLRenderer';
 import {
   GBA_HEIGHT,
@@ -86,7 +87,7 @@ const DIR_NORTH: CardinalDir = 2;
 const DIR_WEST: CardinalDir = 3;
 const DIR_EAST: CardinalDir = 4;
 
-const EYE_HEIGHT = 0.62;
+const EYE_HEIGHT = 0.72;
 const CAMERA_FRAME_MS = 1000 / 60;
 
 function isDoorBehavior(behavior: number): boolean {
@@ -398,6 +399,7 @@ export class FirstPersonRenderer {
   private startTimeMs = typeof performance !== 'undefined' ? performance.now() : 0;
 
   private camX = 0;
+  private camY = EYE_HEIGHT;
   private camZ = 0;
   private camYaw = dirToYaw(DIR_SOUTH);
   private lastCameraTimeMs: number | null = null;
@@ -463,6 +465,7 @@ export class FirstPersonRenderer {
   resetCamera(): void {
     this.initialized = false;
     this.lastCameraTimeMs = null;
+    this.camY = EYE_HEIGHT;
     this.facing = DIR_SOUTH;
     this.camYaw = dirToYaw(DIR_SOUTH);
     this.lastMapKey = -1;
@@ -513,6 +516,8 @@ export class FirstPersonRenderer {
     if (!this.hasActiveWebGL() || !this.isInOverworld(exports, views)) return false;
     if (callZeroArg(exports.ArePlayerFieldControlsLocked) !== 0) return false;
     if (callZeroArg(exports.ScriptContext_IsEnabled) !== 0) return false;
+    const playerAvatar = globalAddr(exports.gPlayerAvatar);
+    if (playerAvatar && views.u8[playerAvatar + 6] !== 0) return false; // preventStep during ledges/transitions
     return true;
   }
 
@@ -527,10 +532,13 @@ export class FirstPersonRenderer {
     const word4 = views.u16[(pf + 4) >>> 1];
     const y = (word4 >> 6) & 0x1f;
     if (y === 0) return { amount: 0, color: [0, 0, 0] };
+    const word8 = views.u16[(pf + 8) >>> 1];
+    const mode = (word8 >> 8) & 0x03; // 0=NORMAL_FADE (0..16), 1=FAST_FADE (0..31)
+    const denom = mode === 0 && y <= 16 ? 16 : 31;
     const blendColor = views.u16[(pf + 6) >>> 1] & 0x7fff;
     const rgba = bgr555ToRgba(blendColor);
     return {
-      amount: Math.min(1, y / 31),
+      amount: Math.min(1, y / denom),
       color: [(rgba & 0xff) / 255, ((rgba >> 8) & 0xff) / 255, ((rgba >> 16) & 0xff) / 255],
     };
   }
@@ -625,12 +633,13 @@ export class FirstPersonRenderer {
     const mapHeaderAddr = globalAddr(exports.gMapHeader);
     const mapLayoutPtr = readU32(views.u16, mapHeaderAddr);
     const mapType = views.u8[mapHeaderAddr + 0x17];
-    const weather = views.u8[mapHeaderAddr + 0x16];
+    const saveBlock1 = readU32(views.u16, globalAddr(exports.gSaveBlock1Ptr));
+    const saveWeather = saveBlock1 ? views.u8[saveBlock1 + 0x2e] : 0;
+    const weather = saveWeather !== 0 ? saveWeather : views.u8[mapHeaderAddr + 0x16];
     const layoutAddr = globalAddr(exports.gBackupMapLayout);
     const width = readS16(views.u16, layoutAddr);
     const height = readS16(views.u16, layoutAddr + 4);
     const mapPtr = readU32(views.u16, layoutAddr + 8);
-    const saveBlock1 = readU32(views.u16, globalAddr(exports.gSaveBlock1Ptr));
     const mapKey = (views.u8[saveBlock1 + 4] << 8) | views.u8[saveBlock1 + 5];
 
     const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey, elapsedFrames);
@@ -685,7 +694,7 @@ export class FirstPersonRenderer {
         playerObjId,
       );
       if (sprites.length > 0) {
-        const spHash = hashUint32Array(this.spriteAtlas, 16);
+        const spHash = hashUint32Array(this.spriteAtlas, 1);
         if (spHash !== this.lastSpriteHash) {
           this.webgl.uploadSprites(this.spriteAtlas);
           this.lastSpriteHash = spHash;
@@ -729,6 +738,28 @@ export class FirstPersonRenderer {
         },
       });
 
+      const playerCell = readCellAt(gx, gz);
+      const playerBeh = playerCell?.beh ?? 0;
+      const isPlayerBridge = playerBeh === 0x70 || playerBeh === 0x78 || playerBeh === 0x7f;
+      const isPlayerWater =
+        playerBeh === MB_POND_WATER ||
+        playerBeh === MB_OCEAN_WATER ||
+        playerBeh === MB_DEEP_WATER ||
+        playerBeh === MB_INTERIOR_DEEP_WATER ||
+        playerBeh === MB_SOOTOPOLIS_DEEP_WATER ||
+        playerBeh === MB_SHALLOW_WATER ||
+        playerBeh === MB_PUDDLE ||
+        playerBeh === MB_WATERFALL;
+      const playerElev = playerCell ? (views.u16[(mapPtr >>> 1) + gz * width + gx] >> 12) & 0x0f : 3;
+      const targetCamY =
+        resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge) +
+        EYE_HEIGHT;
+      if (this.frameCounter <= 1 || Math.abs(targetCamY - this.camY) > 1.2) {
+        this.camY = targetCamY;
+      } else {
+        this.camY += (targetCamY - this.camY) * (1 - 0.78 ** elapsedFrames);
+      }
+
       const fade = this.readFadeState(exports, views);
       const timeSec = ((nowMs ?? 0) - this.startTimeMs) * 0.001;
       const bobY = Math.sin(this.bobPhase) * 0.024;
@@ -736,7 +767,7 @@ export class FirstPersonRenderer {
       this.webgl.render(
         {
           camX: this.camX,
-          camY: EYE_HEIGHT + bobY,
+          camY: this.camY + bobY,
           camZ: renderCamZ,
           camYaw: this.camYaw,
           timeSec,

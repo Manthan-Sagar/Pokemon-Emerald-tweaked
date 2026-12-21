@@ -13,6 +13,7 @@ import {
   type WeatherParticleKind,
 } from './voxelWeather';
 import { VERTEX_FLOATS, type BuiltVoxelScene } from './voxelSceneBuilder';
+import { resolveSurfaceY } from './voxelProps';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
 
 export interface VoxelFrameParams {
@@ -172,12 +173,13 @@ void main() {
     wallTint = mix(vec3(0.98, 0.99, 1.02), vec3(1.02, 1.00, 0.97), smoothstep(0.15, 0.85, 1.0 - hNorm));
   }
 
-  // Underwater sunlit caustics on seafloor and walls
+  // Underwater sunlit caustics + subtle cool headlamp fill on seafloor and walls
   if (uIsUnderwater > 0.5) {
     float c1 = sin(vWorldPos.x * 3.1 + uTime * 1.9 + vWorldPos.z * 2.1);
     float c2 = cos(vWorldPos.z * 3.7 - uTime * 1.5 + vWorldPos.x * 1.8);
-    float caustic = pow(max(0.0, c1 * c2), 3.0) * 0.28;
-    light += vec3(0.28, 0.82, 0.95) * caustic;
+    float caustic = pow(max(0.0, c1 * c2), 3.0) * 0.30;
+    float headFill = exp(-dist * 0.14) * 0.24;
+    light += vec3(0.28, 0.82, 0.95) * caustic + vec3(0.20, 0.52, 0.66) * headFill;
   }
 
   // Clear perpendicular plane separation so building and room corners read cleanly
@@ -1078,7 +1080,7 @@ export class VoxelWebGLRenderer {
 
     // Camera basis in XZ (yaw: 0=east/+X, PI/2=south/+Z, PI=west/-X, -PI/2=north/-Z)
     const fx = Math.cos(params.camYaw);
-    const fy = -0.01; // crisp human eye-level horizon!
+    const fy = -0.07; // slight downward trainer eye-level pitch frames close NPCs and counters cleanly
     const fz = Math.sin(params.camYaw);
     const fLen = Math.hypot(fx, fy, fz);
     const fnx = fx / fLen, fny = fy / fLen, fnz = fz / fLen;
@@ -1130,7 +1132,7 @@ export class VoxelWebGLRenderer {
       skyBot = meta.ceilColor;
       fogColor = [meta.ceilColor[0] * 0.88, meta.ceilColor[1] * 0.85, meta.ceilColor[2] * 0.80];
     }
-    const wallHeight = meta.isCave ? 1.95 : meta.isOutdoor ? 1.56 : 1.62;
+    const wallHeight = meta.isCave ? 1.95 : meta.isOutdoor ? 1.56 : 2.02;
 
     const sunLen = Math.hypot(0.45, 0.77, -0.45);
     const sdx = 0.45 / sunLen, sdy = 0.77 / sunLen, sdz = -0.45 / sunLen;
@@ -1236,6 +1238,7 @@ export class VoxelWebGLRenderer {
     for (const sp of sprites) {
       if (!sp.hasShadow) continue;
       if (shIdx + 6 * VERTEX_FLOATS > this.shadowDynScratch.length) break;
+      const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);
       const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
       const spScale = computeBillboardScale(spDist);
       const rx = 0.24 * (sp.width / 16) * spScale;
@@ -1243,7 +1246,7 @@ export class VoxelWebGLRenderer {
       const cx = sp.wx, cz = sp.wz;
       const d = this.shadowDynScratch;
       const push = (x: number, z: number, u: number, v: number) => {
-        d[shIdx++] = x; d[shIdx++] = 0.016; d[shIdx++] = z;
+        d[shIdx++] = x; d[shIdx++] = spY + 0.016; d[shIdx++] = z;
         d[shIdx++] = 0; d[shIdx++] = 1; d[shIdx++] = 0;
         d[shIdx++] = u; d[shIdx++] = v; d[shIdx++] = 0.36; d[shIdx++] = 0;
       };
@@ -1266,6 +1269,7 @@ export class VoxelWebGLRenderer {
       const pxScale = 0.029;
       for (const sp of sprites) {
         if (idx + 6 * VERTEX_FLOATS > d.length) break;
+        const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);
         const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
         const spScale = computeBillboardScale(spDist);
         const halfW = sp.width * pxScale * 0.5 * spScale;
@@ -1279,12 +1283,12 @@ export class VoxelWebGLRenderer {
           d[idx++] = -fnx; d[idx++] = 0.2; d[idx++] = -fnz;
           d[idx++] = u; d[idx++] = v; d[idx++] = ao; d[idx++] = 0;
         };
-        push(lx, 0, lz, sp.u0, sp.v1, 0.90);
-        push(rxp, 0, rzp, sp.u1, sp.v1, 0.90);
-        push(rxp, hWorld, rzp, sp.u1, sp.v0, 1.0);
-        push(lx, 0, lz, sp.u0, sp.v1, 0.90);
-        push(rxp, hWorld, rzp, sp.u1, sp.v0, 1.0);
-        push(lx, hWorld, lz, sp.u0, sp.v0, 1.0);
+        push(lx, spY, lz, sp.u0, sp.v1, 0.90);
+        push(rxp, spY, rzp, sp.u1, sp.v1, 0.90);
+        push(rxp, spY + hWorld, rzp, sp.u1, sp.v0, 1.0);
+        push(lx, spY, lz, sp.u0, sp.v1, 0.90);
+        push(rxp, spY + hWorld, rzp, sp.u1, sp.v0, 1.0);
+        push(lx, spY + hWorld, lz, sp.u0, sp.v0, 1.0);
       }
       if (idx > 0) {
         gl.bindTexture(gl.TEXTURE_2D, this.spriteTex);

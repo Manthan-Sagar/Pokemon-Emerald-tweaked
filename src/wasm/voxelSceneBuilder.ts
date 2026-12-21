@@ -12,6 +12,13 @@ import {
   GENERAL_SURFACE,
   GENERAL_TREE_ART,
 } from './emeraldTilesetRules';
+import {
+  classifyPropBehavior,
+  emitIndoorWallTrim,
+  emitVoxelProp,
+  resolveSurfaceY,
+  type VoxelPropKind,
+} from './voxelProps';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -30,6 +37,8 @@ const MB_OCEAN_WATER = 0x15;
 const MB_PUDDLE = 0x16;
 const MB_SHALLOW_WATER = 0x17;
 const MB_ASHGRASS = 0x24;
+const MB_SEAWEED = 0x22;
+const MB_SEAWEED_NO_SURFACING = 0x2a;
 const MB_JUMP_EAST = 0x38;
 const MB_JUMP_WEST = 0x39;
 const MB_JUMP_NORTH = 0x3a;
@@ -41,17 +50,13 @@ const MB_WEST_ARROW_WARP = 0x63;
 const MB_NORTH_ARROW_WARP = 0x64;
 const MB_SOUTH_ARROW_WARP = 0x65;
 const MB_ANIMATED_DOOR = 0x69;
+const MB_UP_ESCALATOR = 0x6a;
+const MB_DOWN_ESCALATOR = 0x6b;
 const MB_WATER_DOOR = 0x6c;
-const MB_COUNTER = 0x80;
-const MB_PC = 0x83;
-const MB_TELEVISION = 0x86;
-const MB_BERRY_TREE_SOIL = 0xa0;
-const MB_BOOKSHELF = 0xe1;
-const MB_PICTURE_BOOK_SHELF = 0xe0;
-const MB_POKEMON_CENTER_BOOKSHELF = 0xe2;
-const MB_VASE = 0xe3;
-const MB_TRASH_CAN = 0xe4;
-const MB_SHOP_SHELF = 0xe5;
+const MB_BRIDGE_OVER_OCEAN = 0x70;
+const MB_FORTREE_BRIDGE = 0x78;
+const MB_BIKE_BRIDGE_OVER_BARRIER = 0x7f;
+const MB_REGION_MAP = 0x85;
 const MB_CLOSED_SOOTOPOLIS_DOOR = 0x8b;
 const MB_TRICK_HOUSE_PUZZLE_DOOR = 0x8c;
 const MB_PETALBURG_GYM_DOOR = 0x8d;
@@ -86,13 +91,16 @@ export interface SceneCell {
   col: number;
   beh: number;
   elev: number;
+  surfaceY: number;
   kind: CellKind;
   floorMt: number;
   propHeight: number;
+  propKind: VoxelPropKind | null;
   buildingId: number;
   isWater: boolean;
   isDoor: boolean;
   isSolid: boolean;
+  isBridgeDeck: boolean;
 }
 
 export interface BuiltVoxelScene {
@@ -287,8 +295,92 @@ function isWarpBeh(b: number): boolean {
     b === MB_WEST_ARROW_WARP ||
     b === MB_NORTH_ARROW_WARP ||
     b === MB_SOUTH_ARROW_WARP ||
-    b === MB_LADDER
+    b === MB_LADDER ||
+    b === MB_UP_ESCALATOR ||
+    b === MB_DOWN_ESCALATOR
   );
+}
+
+function isBridgeBehavior(b: number): boolean {
+  return b === MB_BRIDGE_OVER_OCEAN || b === MB_FORTREE_BRIDGE || b === MB_BIKE_BRIDGE_OVER_BARRIER;
+}
+
+const PROP_UV_HELPER = { mtUv, pxUv };
+
+// Emit a backlit daylight doorway/opening frame for interior arrow warps and cave exits
+function addExitAperture(
+  solid: MeshBuf,
+  x: number, yBase: number, z: number,
+  wallH: number,
+  side: 'east' | 'west' | 'north' | 'south',
+  glowUv: [number, number],
+  trimUv: [number, number],
+): void {
+  const [gu, gv] = glowUv;
+  const [tu, tv] = trimUv;
+  const doorH = wallH * 0.86;
+  const inset = 0.08;
+  const frameT = 0.07;
+
+  if (side === 'east') {
+    const faceX = x + 0.96;
+    solid.quad(faceX, yBase, z + 1 - inset, gu, gv, 1.35, 0, faceX, yBase, z + inset, gu, gv, 1.35, 0, faceX, yBase + doorH, z + inset, gu, gv, 1.55, 0, faceX, yBase + doorH, z + 1 - inset, gu, gv, 1.55, 0, -1, 0, 0);
+    addSolidTrimStrip(solid, faceX - 0.03, yBase + doorH, z + inset - frameT, faceX + 0.02, yBase + wallH, z + 1 - inset + frameT, tu, tv, 0.72, 0.86);
+    addSolidTrimStrip(solid, faceX - 0.03, yBase, z + inset - frameT, faceX + 0.02, yBase + doorH, z + inset, tu, tv, 0.68, 0.82);
+    addSolidTrimStrip(solid, faceX - 0.03, yBase, z + 1 - inset, faceX + 0.02, yBase + doorH, z + 1 - inset + frameT, tu, tv, 0.68, 0.82);
+  } else if (side === 'west') {
+    const faceX = x + 0.04;
+    solid.quad(faceX, yBase, z + inset, gu, gv, 1.35, 0, faceX, yBase, z + 1 - inset, gu, gv, 1.35, 0, faceX, yBase + doorH, z + 1 - inset, gu, gv, 1.55, 0, faceX, yBase + doorH, z + inset, gu, gv, 1.55, 0, 1, 0, 0);
+    addSolidTrimStrip(solid, faceX - 0.02, yBase + doorH, z + inset - frameT, faceX + 0.03, yBase + wallH, z + 1 - inset + frameT, tu, tv, 0.72, 0.86);
+    addSolidTrimStrip(solid, faceX - 0.02, yBase, z + inset - frameT, faceX + 0.03, yBase + doorH, z + inset, tu, tv, 0.68, 0.82);
+    addSolidTrimStrip(solid, faceX - 0.02, yBase, z + 1 - inset, faceX + 0.03, yBase + doorH, z + 1 - inset + frameT, tu, tv, 0.68, 0.82);
+  } else if (side === 'south') {
+    const faceZ = z + 0.96;
+    solid.quad(x + inset, yBase, faceZ, gu, gv, 1.35, 0, x + 1 - inset, yBase, faceZ, gu, gv, 1.35, 0, x + 1 - inset, yBase + doorH, faceZ, gu, gv, 1.55, 0, x + inset, yBase + doorH, faceZ, gu, gv, 1.55, 0, 0, 0, -1);
+    addSolidTrimStrip(solid, x + inset - frameT, yBase + doorH, faceZ - 0.03, x + 1 - inset + frameT, yBase + wallH, faceZ + 0.02, tu, tv, 0.72, 0.86);
+    addSolidTrimStrip(solid, x + inset - frameT, yBase, faceZ - 0.03, x + inset, yBase + doorH, faceZ + 0.02, tu, tv, 0.68, 0.82);
+    addSolidTrimStrip(solid, x + 1 - inset, yBase, faceZ - 0.03, x + 1 - inset + frameT, yBase + doorH, faceZ + 0.02, tu, tv, 0.68, 0.82);
+  } else {
+    const faceZ = z + 0.04;
+    solid.quad(x + 1 - inset, yBase, faceZ, gu, gv, 1.35, 0, x + inset, yBase, faceZ, gu, gv, 1.35, 0, x + inset, yBase + doorH, faceZ, gu, gv, 1.55, 0, x + 1 - inset, yBase + doorH, faceZ, gu, gv, 1.55, 0, 0, 0, 1);
+    addSolidTrimStrip(solid, x + inset - frameT, yBase + doorH, faceZ - 0.02, x + 1 - inset + frameT, yBase + wallH, faceZ + 0.03, tu, tv, 0.72, 0.86);
+    addSolidTrimStrip(solid, x + inset - frameT, yBase, faceZ - 0.02, x + inset, yBase + doorH, faceZ + 0.03, tu, tv, 0.68, 0.82);
+    addSolidTrimStrip(solid, x + 1 - inset, yBase, faceZ - 0.02, x + 1 - inset + frameT, yBase + doorH, faceZ + 0.03, tu, tv, 0.68, 0.82);
+  }
+}
+
+function addSolidTrimStrip(
+  buf: MeshBuf,
+  x0: number, y0: number, z0: number,
+  x1: number, y1: number, z1: number,
+  u: number, v: number,
+  aoBot = 0.74, aoTop = 0.92,
+): void {
+  buf.quad(x0,y0,z1,u,v,aoBot,0, x1,y0,z1,u,v,aoBot,0, x1,y1,z1,u,v,aoTop,0, x0,y1,z1,u,v,aoTop,0, 0,0,1);
+  buf.quad(x1,y0,z0,u,v,aoBot,0, x0,y0,z0,u,v,aoBot,0, x0,y1,z0,u,v,aoTop,0, x1,y1,z0,u,v,aoTop,0, 0,0,-1);
+  buf.quad(x1,y0,z1,u,v,aoBot,0, x1,y0,z0,u,v,aoBot,0, x1,y1,z0,u,v,aoTop,0, x1,y1,z1,u,v,aoTop,0, 1,0,0);
+  buf.quad(x0,y0,z0,u,v,aoBot,0, x0,y0,z1,u,v,aoBot,0, x0,y1,z1,u,v,aoTop,0, x0,y1,z0,u,v,aoTop,0, -1,0,0);
+  buf.quad(x0,y1,z1,u,v,aoTop,0, x1,y1,z1,u,v,aoTop,0, x1,y1,z0,u,v,aoTop,0, x0,y1,z0,u,v,aoTop,0, 0,1,0);
+  buf.quad(x0,y0,z0,u,v,aoBot,0, x1,y0,z0,u,v,aoBot,0, x1,y0,z1,u,v,aoBot,0, x0,y0,z1,u,v,aoBot,0, 0,-1,0);
+}
+
+// Vertical wooden cave ladder with rungs for MB_LADDER (0x61)
+function addCaveLadder(
+  solid: MeshBuf,
+  cx: number, yBase: number, cz: number,
+  wallH: number,
+  woodUv: [number, number],
+): void {
+  const [wu, wv] = woodUv;
+  const railW = 0.045;
+  const span = 0.24;
+  addSolidTrimStrip(solid, cx - span - railW, yBase, cz - 0.04, cx - span + railW, yBase + wallH, cz + 0.04, wu, wv, 0.72, 0.96);
+  addSolidTrimStrip(solid, cx + span - railW, yBase, cz - 0.04, cx + span + railW, yBase + wallH, cz + 0.04, wu, wv, 0.72, 0.96);
+  const rungs = 6;
+  for (let i = 1; i <= rungs; i++) {
+    const ry = yBase + (wallH * i) / (rungs + 0.6);
+    addSolidTrimStrip(solid, cx - span, ry - 0.025, cz - 0.03, cx + span, ry + 0.025, cz + 0.03, wu, wv, 0.78, 1.0);
+  }
 }
 
 function findBarkTexPixel(atlas: DecodedAtlas, mt: number): [number, number, number] {
@@ -1028,17 +1120,21 @@ export function buildVoxelScene(
         isOutdoor &&
         borderBlocks &&
         hasValidBounds &&
-        x >= validMinX - 4 &&
-        x <= validMaxX + 4 &&
-        z >= validMinZ - 4 &&
-        z <= validMaxZ + 4
+        x >= validMinX - 7 &&
+        x <= validMaxX + 7 &&
+        z >= validMinZ - 7 &&
+        z <= validMaxZ + 7
       ) {
         const bi = ((x - 7) & 1) + (((z - 7) & 1) << 1);
         const bmt = borderBlocks[bi] & 0x03ff;
         if (bmt !== 0x03ff) {
           const bAttr = getMetatileAttr(views, bmt, tileset.primaryAttrs, tileset.secondaryAttrs);
+          const isBorderFloor =
+            isWaterBeh(bAttr & 0xff) ||
+            GENERAL_SURFACE.has(bmt) ||
+            (outRule !== null && outRule.floor === bmt);
           mt = bmt;
-          col = isWaterBeh(bAttr & 0xff) ? 0 : 1;
+          col = isBorderFloor ? 0 : 1;
         }
       }
 
@@ -1047,9 +1143,12 @@ export function buildVoxelScene(
       const isWater = isWaterBeh(beh);
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
+      const isBridgeDeck = isBridgeBehavior(beh);
+      const surfaceY = resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
 
       let kind: CellKind = 'floor';
       let propHeight = 0;
+      let propKind: VoxelPropKind | null = null;
 
       if (mt === 0x03ff) {
         // MAPGRID_UNDEFINED border padding around gBackupMapLayout: never decode bogus tile 1023!
@@ -1122,29 +1221,59 @@ export function buildVoxelScene(
           }
         }
       } else {
-        // Interior / Cave / Underwater
-        if (beh === MB_COUNTER) {
+        // Interior / Cave / Underwater (also falls back cleanly to outRule for caveWall/inside_of_truck/inside_ship/bike_shop)
+        const behaviorProp = classifyPropBehavior(beh);
+        if (behaviorProp === 'counter') {
           kind = 'prop';
-          propHeight = 0.80;
+          propKind = 'counter';
+          propHeight = 0.56;
+        } else if (behaviorProp === 'bookshelf') {
+          kind = 'prop';
+          propKind = 'bookshelf';
+          propHeight = 1.22;
+        } else if (behaviorProp === 'pc') {
+          kind = 'prop';
+          propKind = 'pc';
+          propHeight = 0.92;
+        } else if (behaviorProp === 'tv') {
+          kind = 'prop';
+          propKind = 'tv';
+          propHeight = 0.90;
+        } else if (behaviorProp === 'vase' || behaviorProp === 'trashCan' || behaviorProp === 'berrySoil') {
+          kind = 'prop';
+          propKind = behaviorProp;
+          propHeight = 0.58;
+        } else if (beh === MB_REGION_MAP) {
+          kind = 'indoorWall';
+        } else if (tileset.secondaryKey === 'inside_of_truck' && (mt === 0x21a || mt === 0x21b) && col !== 0) {
+          kind = 'prop';
+          propKind = 'crate';
+          propHeight = 0.62;
         } else if (
-          beh === MB_BOOKSHELF ||
-          beh === MB_PICTURE_BOOK_SHELF ||
-          beh === MB_POKEMON_CENTER_BOOKSHELF ||
-          beh === MB_SHOP_SHELF
+          tileset.secondaryKey === 'pokemon_center' &&
+          (mt === 0x22a || mt === 0x22b || mt === 0x250 || mt === 0x251 || mt === 0x258 || mt === 0x259 || mt === 0x25b) &&
+          col !== 0
         ) {
           kind = 'prop';
-          propHeight = 1.35;
-        } else if (beh === MB_PC || beh === MB_TELEVISION) {
-          kind = 'prop';
-          propHeight = 1.05;
-        } else if (beh === MB_VASE || beh === MB_TRASH_CAN || beh === MB_BERRY_TREE_SOIL) {
-          kind = 'prop';
-          propHeight = 0.65;
+          propKind = 'counter';
+          propHeight = 0.56;
+        } else if (isCave || isUnderwater) {
+          if (outRule?.caveWall.has(mt) && col !== 0) {
+            kind = 'indoorWall';
+          } else if (col !== 0) {
+            kind = outRule?.shrub.has(mt) ? 'prop' : 'indoorWall';
+            if (kind === 'prop') propHeight = 0.72;
+          } else if (isWarp) {
+            kind = 'warp';
+          }
         } else if (inRule?.props.has(mt)) {
           kind = 'prop';
-          propHeight = inRule.props.get(mt) ?? 0.8;
+          propHeight = Math.min(1.18, inRule.props.get(mt) ?? 0.78);
         } else if (inRule?.walls.has(mt)) {
           kind = col !== 0 ? 'indoorWall' : 'floor';
+        } else if (!inRule && outRule?.shrub.has(mt) && col !== 0) {
+          kind = 'prop';
+          propHeight = 0.72;
         } else if (col !== 0) {
           kind = 'indoorWall';
         } else if (isWarp) {
@@ -1176,13 +1305,16 @@ export function buildVoxelScene(
         col,
         beh,
         elev,
+        surfaceY,
         kind,
         floorMt: mt,
         propHeight,
+        propKind,
         buildingId: -1,
         isWater,
         isDoor,
         isSolid,
+        isBridgeDeck,
       };
     }
   }
@@ -1260,8 +1392,10 @@ export function buildVoxelScene(
     }
   }
 
-  // Pick dominant clean ground tile for under trees/props/buildings
-  let defaultFloor = isOutdoor ? (outRule?.floor ?? GENERAL_OUTDOOR_RULE.floor) : (inRule?.floor ?? 0);
+  // Pick dominant clean ground tile for under trees/props/buildings (falls back to outRule.floor for caves/underwater/truck/ship)
+  let defaultFloor = isOutdoor
+    ? (outRule?.floor ?? GENERAL_OUTDOOR_RULE.floor)
+    : (inRule?.floor ?? outRule?.floor ?? 0);
   if (defaultFloor < 0) defaultFloor = 0;
   let bestCount = -1;
   for (const [mt, cnt] of floorCounts) {
@@ -1403,7 +1537,7 @@ export function buildVoxelScene(
   const shadows = new MeshBuf(512);
   const minimap = new Uint8Array(w * h);
 
-  const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 1.62;
+  const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
   let ceilSumR = 0;
   let ceilSumG = 0;
   let ceilSumB = 0;
@@ -1527,49 +1661,94 @@ export function buildVoxelScene(
           : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower'
             ? c.mt
             : c.floorMt;
+      const ySurf = c.surfaceY;
       const [gu0, gv0, gu1, gv1] = mtUv(gMt);
       const ao00 = cornerAo(x, z);
       const ao10 = cornerAo(x + 1, z);
       const ao11 = cornerAo(x + 1, z + 1);
       const ao01 = cornerAo(x, z + 1);
       solid.quad(
-        x, 0, z + 1, gu0, gv1, ao01, 0,
-        x + 1, 0, z + 1, gu1, gv1, ao11, 0,
-        x + 1, 0, z, gu1, gv0, ao10, 0,
-        x, 0, z, gu0, gv0, ao00, 0,
+        x, ySurf, z + 1, gu0, gv1, ao01, 0,
+        x + 1, ySurf, z + 1, gu1, gv1, ao11, 0,
+        x + 1, ySurf, z, gu1, gv0, ao10, 0,
+        x, ySurf, z, gu0, gv0, ao00, 0,
         0, 1, 0,
       );
 
-      // Cozy interior / cave / underwater ceiling
-      if (!isOutdoor && c.kind !== 'indoorWall') {
+      // Vertical riser skirts wherever elevated ground/bridges step above lower neighbors
+      if (ySurf > -0.08) {
+        const emitRiser = (nx: number, nz: number, x0: number, z0: number, x1: number, z1: number, rnx: number, rnz: number) => {
+          const nc = nx >= 0 && nz >= 0 && nx < w && nz < h ? cells[nz * w + nx] : null;
+          const nY = nc ? nc.surfaceY : (c.isBridgeDeck ? -0.09 : 0);
+          if (ySurf - nY > 0.04) {
+            solid.quad(
+              x0, nY, z0, gu0, gv1, 0.66, 0,
+              x1, nY, z1, gu1, gv1, 0.66, 0,
+              x1, ySurf, z1, gu1, gv0, 0.90, 0,
+              x0, ySurf, z0, gu0, gv0, 0.90, 0,
+              rnx, 0, rnz,
+            );
+          }
+        };
+        emitRiser(x, z + 1, x, z + 1, x + 1, z + 1, 0, 1);
+        emitRiser(x, z - 1, x + 1, z, x, z, 0, -1);
+        emitRiser(x + 1, z, x + 1, z + 1, x + 1, z, 1, 0);
+        emitRiser(x - 1, z, x, z, x, z + 1, -1, 0);
+      }
+
+      // Cozy interior / cave ceiling (skip underwater so looking up reveals open sunlit ocean surface!)
+      if (!isOutdoor && !isUnderwater && c.kind !== 'indoorWall') {
         const [cu0, cv0, cu1, cv1] = mtUv(c.floorMt);
         const cAo = 0.84 + 0.12 * cornerAo(x, z);
-        // Sample average color for sky/backdrop inside
         const st = getStats(c.mt);
         ceilSumR += st.r;
         ceilSumG += st.g;
         ceilSumB += st.b;
         ceilSamples++;
         solid.quad(
-          x, wallH, z, cu0, cv0, cAo, 0,
-          x + 1, wallH, z, cu1, cv0, cAo, 0,
-          x + 1, wallH, z + 1, cu1, cv1, cAo, 0,
-          x, wallH, z + 1, cu0, cv1, cAo, 0,
+          x, ySurf + wallH, z, cu0, cv0, cAo, 0,
+          x + 1, ySurf + wallH, z, cu1, cv0, cAo, 0,
+          x + 1, ySurf + wallH, z + 1, cu1, cv1, cAo, 0,
+          x, ySurf + wallH, z + 1, cu0, cv1, cAo, 0,
           0, -1, 0,
         );
       }
 
+      // Underwater swaying seaweed/kelp tufts
+      if (isUnderwater && (c.beh === MB_SEAWEED || c.beh === MB_SEAWEED_NO_SURFACING)) {
+        addCrossTuft(cutout, x + 0.5, z + 0.5, 0.36, 0.82, c.mt, 0.24, ySurf - 0.02);
+      }
+
+      // Vertical cave ladder rungs & glowing exit apertures on interior/cave arrow warps
+      if (!isOutdoor && c.beh === MB_LADDER) {
+        const [lMt, lpx, lpy] = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
+        const [lu0, lv0, lu1, lv1] = pxUv(lMt, lpx, lpy);
+        addCaveLadder(solid, x + 0.5, ySurf, z + 0.16, wallH, [(lu0 + lu1) * 0.5, (lv0 + lv1) * 0.5]);
+      } else if (!isOutdoor && (c.beh === MB_EAST_ARROW_WARP || c.beh === MB_WEST_ARROW_WARP || c.beh === MB_NORTH_ARROW_WARP || c.beh === MB_SOUTH_ARROW_WARP)) {
+        const trimRef = indoorSiding?.trim ?? [defaultFloor, 8, 14];
+        const [tu0, tv0, tu1, tv1] = pxUv(trimRef[0], trimRef[1], trimRef[2]);
+        const trimUv: [number, number] = [(tu0 + tu1) * 0.5, (tv0 + tv1) * 0.5];
+        const glowRef = indoorSiding?.siding ?? [defaultFloor, 8, 8];
+        const [gl0, gv0, gl1, gv1] = pxUv(glowRef[0], glowRef[1], glowRef[2]);
+        const glowUv: [number, number] = [(gl0 + gl1) * 0.5, (gv0 + gv1) * 0.5];
+        const isEdge = (nx: number, nz: number) => nx < 0 || nz < 0 || nx >= w || nz >= h || cells[nz * w + nx].mt === 0x03ff;
+        if (c.beh === MB_EAST_ARROW_WARP && isEdge(x + 1, z)) addExitAperture(solid, x, ySurf, z, wallH, 'east', glowUv, trimUv);
+        else if (c.beh === MB_WEST_ARROW_WARP && isEdge(x - 1, z)) addExitAperture(solid, x, ySurf, z, wallH, 'west', glowUv, trimUv);
+        else if (c.beh === MB_SOUTH_ARROW_WARP && isEdge(x, z + 1)) addExitAperture(solid, x, ySurf, z, wallH, 'south', glowUv, trimUv);
+        else if (c.beh === MB_NORTH_ARROW_WARP && isEdge(x, z - 1)) addExitAperture(solid, x, ySurf, z, wallH, 'north', glowUv, trimUv);
+      }
+
       // Lush animated cutout vegetation
       if (c.kind === 'grass' || c.kind === 'longGrass') {
-        const hBlade = c.kind === 'longGrass' ? 0.64 : 0.44;
-        const wAmp = c.kind === 'longGrass' ? 0.22 : 0.16;
+        const hBlade = c.kind === 'longGrass' ? 0.42 : 0.38;
+        const wAmp = c.kind === 'longGrass' ? 0.20 : 0.15;
         const ov = countOverOpaque(c.mt);
         const bladeMt = ov > 0 && ov < 48 && grassBladeMt >= 0 ? grassBladeMt : c.mt;
-        addCrossTuft(cutout, x + 0.28, z + 0.30, 0.34, hBlade, bladeMt, wAmp, -0.02);
-        addCrossTuft(cutout, x + 0.72, z + 0.70, 0.34, hBlade * 0.94, bladeMt, wAmp * 0.9, -0.02);
-        addCrossTuft(cutout, x + 0.50, z + 0.50, 0.28, hBlade * 0.88, bladeMt, wAmp, -0.02);
+        addCrossTuft(cutout, x + 0.28, z + 0.30, 0.34, hBlade, bladeMt, wAmp, ySurf - 0.02);
+        addCrossTuft(cutout, x + 0.72, z + 0.70, 0.34, hBlade * 0.94, bladeMt, wAmp * 0.9, ySurf - 0.02);
+        addCrossTuft(cutout, x + 0.50, z + 0.50, 0.28, hBlade * 0.88, bladeMt, wAmp, ySurf - 0.02);
       } else if (c.kind === 'flower') {
-        addCrossTuft(cutout, x + 0.5, z + 0.5, 0.30, 0.30, c.mt, 0.14, -0.01);
+        addCrossTuft(cutout, x + 0.5, z + 0.5, 0.30, 0.30, c.mt, 0.14, ySurf - 0.01);
       } else if (c.kind === 'tree') {
         // Place full Hoenn voxel tree centered slightly right when part of a 2-tile trunk pair
         const pairRight = x + 1 < w && cells[z * w + x + 1].kind === 'treePart';
@@ -1599,10 +1778,9 @@ export function buildVoxelScene(
         cutout.quad(x, 0, z + 0.54, fu0, fv1, 0.78, 0, x + 1, 0, z + 0.54, fu1, fv1, 0.78, 0, x + 1, 0.72, z + 0.54, fu1, fv0, 1, 0, x, 0.72, z + 0.54, fu0, fv0, 1, 0, 0, 0, 1);
         cutout.quad(x + 1, 0, z + 0.46, fu0, fv1, 0.78, 0, x, 0, z + 0.46, fu1, fv1, 0.78, 0, x, 0.72, z + 0.46, fu1, fv0, 1, 0, x + 1, 0.72, z + 0.46, fu0, fv0, 1, 0, 0, 0, -1);
       } else if (c.kind === 'sign') {
-        addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.42, 0.34, 0.26);
-        const [sbMt, bpx, bpy] = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
-        addPixelBox(solid, x + 0.43, 0, z + 0.43, x + 0.57, 0.52, z + 0.57, sbMt, bpx, bpy, 0.76, 0.92);
-        addTexturedBox(solid, x + 0.14, 0.42, z + 0.36, x + 0.86, 0.94, z + 0.64, c.mt, 0.88, 1.0);
+        addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.42, 0.34, 0.26);
+        const wood = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
+        emitVoxelProp(solid, 'sign', x, ySurf, z, c.mt, 0.96, PROP_UV_HELPER, { wood, trim: wood });
       } else if (c.kind === 'rock') {
         addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.52, 0.52, 0.28);
         addTexturedBox(solid, x + 0.08, 0, z + 0.08, x + 0.92, 0.50, z + 0.92, c.mt, 0.68, 0.94);
@@ -1667,16 +1845,32 @@ export function buildVoxelScene(
           solid.vert(x, 0, z + 1, 0, 0, 1, lu0, lv1, 0.82, 0);
           solid.vert(x + 1, 0, z + 1, 0, 0, 1, lu1, lv1, 0.82, 0);
           solid.vert(x + 0.78, hLedge, z + 1, 0, 0, 1, (lu0 + lu1) * 0.5, lv0, 0.94, 0);
+        } else if (c.beh === MB_JUMP_NORTH) {
+          // South ramp (+Z, +Y)
+          solid.quad(x, 0, z + 1, lu0, lv0, 0.92, 0, x + 1, 0, z + 1, lu1, lv0, 0.92, 0, x + 1, hLedge, z + 0.22, lu1, lv1, 1, 0, x, hLedge, z + 0.22, lu0, lv1, 1, 0, 0, 0.88, 0.47);
+          // North drop (-Z, +Y)
+          solid.quad(x + 1, 0, z, lu1, lv1, 0.78, 0, x, 0, z, lu0, lv1, 0.78, 0, x, hLedge, z + 0.22, lu0, lv0, 0.96, 0, x + 1, hLedge, z + 0.22, lu1, lv0, 0.96, 0, 0, 0.46, -0.89);
+          solid.vert(x, 0, z, -1, 0, 0, lu0, lv1, 0.82, 0);
+          solid.vert(x, 0, z + 1, -1, 0, 0, lu1, lv1, 0.82, 0);
+          solid.vert(x, hLedge, z + 0.22, -1, 0, 0, (lu0 + lu1) * 0.5, lv0, 0.94, 0);
+          solid.vert(x + 1, 0, z + 1, 1, 0, 0, lu0, lv1, 0.82, 0);
+          solid.vert(x + 1, 0, z, 1, 0, 0, lu1, lv1, 0.82, 0);
+          solid.vert(x + 1, hLedge, z + 0.22, 1, 0, 0, (lu0 + lu1) * 0.5, lv0, 0.94, 0);
         } else {
           addTexturedBox(solid, x, 0, z, x + 1, hLedge, z + 1, c.mt, 0.80, 1.0);
         }
       } else if ((c.kind as CellKind) === 'truck') {
-        addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.64, 0.64, 0.34);
-        addTexturedBox(solid, x + 0.02, 0.06, z + 0.06, x + 0.98, 1.28, z + 0.94, c.mt, 0.78, 1.0);
+        addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.64, 0.64, 0.34);
+        addTexturedBox(solid, x + 0.02, ySurf + 0.06, z + 0.06, x + 0.98, ySurf + 1.28, z + 0.94, c.mt, 0.78, 1.0);
       } else if (c.kind === 'prop') {
-        addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.54, 0.54, 0.24);
-        const pad = c.propHeight < 0.7 ? 0.08 : 0.03;
-        addTexturedBox(solid, x + pad, 0, z + pad, x + 1 - pad, c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
+        addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.54, 0.54, 0.24);
+        const resolvedProp = c.propKind ?? classifyPropBehavior(c.beh);
+        if (resolvedProp) {
+          emitVoxelProp(solid, resolvedProp, x, ySurf, z, c.mt, c.propHeight, PROP_UV_HELPER, indoorSiding ? { wood: indoorSiding.siding, trim: indoorSiding.trim } : undefined);
+        } else {
+          const pad = c.propHeight < 0.7 ? 0.06 : 0.02;
+          addTexturedBox(solid, x + pad, ySurf, z + pad, x + 1 - pad, ySurf + c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
+        }
       } else if (c.kind === 'indoorWall') {
         // Real Emerald indoor/cave wall face only where exposed to open room!
         // Stack 2-row interior wall art (upper window/cabinet over lower baseboard/counter) when stacked vertically!
@@ -1684,12 +1878,26 @@ export function buildVoxelScene(
           nx >= 0 && nz >= 0 && nx < w && nz < h && cells[nz * w + nx].kind !== 'indoorWall';
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
         if (c.mt === 0x03ff && !hasOpenNeighbor) continue;
-        if (c.mt === 0x03ff && indoorSiding) {
-          // Clean warm plaster enclosure matching the room's walls (never pitch-black border filler 0x21f)
-          if (open(x, z + 1)) addSidingWall(solid, x, z + 1, x + 1, z + 1, wallH, indoorSiding.siding, indoorSiding.trim, 0, 1, 0.80, 0.94);
-          if (open(x, z - 1)) addSidingWall(solid, x + 1, z, x, z, wallH, indoorSiding.siding, indoorSiding.trim, 0, -1, 0.80, 0.94);
-          if (open(x + 1, z)) addSidingWall(solid, x + 1, z + 1, x + 1, z, wallH, indoorSiding.siding, indoorSiding.trim, 1, 0, 0.80, 0.94);
-          if (open(x - 1, z)) addSidingWall(solid, x, z, x, z + 1, wallH, indoorSiding.siding, indoorSiding.trim, -1, 0, 0.80, 0.94);
+        if ((c.mt === 0x03ff || (tileset.secondaryKey === 'inside_of_truck' && c.mt >= 0x220 && c.mt <= 0x224)) && indoorSiding) {
+          // Clean warm plaster / cargo wall enclosure with crisp baseboard + crown molding (no black void bands)
+          const [tu0, tv0, tu1, tv1] = pxUv(indoorSiding.trim[0], indoorSiding.trim[1], indoorSiding.trim[2]);
+          const trimUv: [number, number] = [(tu0 + tu1) * 0.5, (tv0 + tv1) * 0.5];
+          if (open(x, z + 1)) {
+            addSidingWall(solid, x, z + 1, x + 1, z + 1, wallH, indoorSiding.siding, indoorSiding.trim, 0, 1, 0.82, 0.96);
+            emitIndoorWallTrim(solid, x, z + 1, x + 1, z + 1, 0, wallH, 0, 1, trimUv);
+          }
+          if (open(x, z - 1)) {
+            addSidingWall(solid, x + 1, z, x, z, wallH, indoorSiding.siding, indoorSiding.trim, 0, -1, 0.82, 0.96);
+            emitIndoorWallTrim(solid, x + 1, z, x, z, 0, wallH, 0, -1, trimUv);
+          }
+          if (open(x + 1, z)) {
+            addSidingWall(solid, x + 1, z + 1, x + 1, z, wallH, indoorSiding.siding, indoorSiding.trim, 1, 0, 0.82, 0.96);
+            emitIndoorWallTrim(solid, x + 1, z + 1, x + 1, z, 0, wallH, 1, 0, trimUv);
+          }
+          if (open(x - 1, z)) {
+            addSidingWall(solid, x, z, x, z + 1, wallH, indoorSiding.siding, indoorSiding.trim, -1, 0, 0.82, 0.96);
+            emitIndoorWallTrim(solid, x, z, x, z + 1, 0, wallH, -1, 0, trimUv);
+          }
           continue;
         }
         const [wu0, wv0, wu1, wv1] = mtUv(c.mt);
@@ -1718,8 +1926,19 @@ export function buildVoxelScene(
         if (open(x - 1, z)) emitIndoorFace(x, z, x, z + 1, -1, 0);
         solid.quad(x, wallH, z + 1, wu0, wv1, 0.88, 0, x + 1, wallH, z + 1, wu1, wv1, 0.88, 0, x + 1, wallH, z, wu1, wv0, 0.88, 0, x, wallH, z, wu0, wv0, 0.88, 0, 0, 1, 0);
       } else if (!isOutdoor && c.isDoor) {
+        // Framed interior door with closed top lintel & side jambs (no open cavity above!)
         const [du0, dv0, du1, dv1] = mtUv(c.mt);
-        solid.quad(x, 0, z + 0.92, du0, dv1, 0.85, 0, x + 1, 0, z + 0.92, du1, dv1, 0.85, 0, x + 1, wallH * 0.88, z + 0.92, du1, dv0, 1.0, 0, x, wallH * 0.88, z + 0.92, du0, dv0, 1.0, 0, 0, 0, 1);
+        const doorH = wallH * 0.86;
+        const doorZ = z + 0.92;
+        const trimRef = indoorSiding?.trim ?? [defaultFloor, 8, 14];
+        const [tu0, tv0, tu1, tv1] = pxUv(trimRef[0], trimRef[1], trimRef[2]);
+        const tuc = (tu0 + tu1) * 0.5;
+        const tvc = (tv0 + tv1) * 0.5;
+        solid.quad(x, ySurf, doorZ, du0, dv1, 0.85, 0, x + 1, ySurf, doorZ, du1, dv1, 0.85, 0, x + 1, ySurf + doorH, doorZ, du1, dv0, 1.0, 0, x, ySurf + doorH, doorZ, du0, dv0, 1.0, 0, 0, 0, 1);
+        // Closed lintel filling doorH..wallH + side jamb returns
+        addSolidTrimStrip(solid, x, ySurf + doorH, doorZ - 0.02, x + 1, ySurf + wallH, z + 1.0, tuc, tvc, 0.72, 0.86);
+        addSolidTrimStrip(solid, x, ySurf, doorZ, x + 0.06, ySurf + doorH, z + 1.0, tuc, tvc, 0.68, 0.82);
+        addSolidTrimStrip(solid, x + 0.94, ySurf, doorZ, x + 1, ySurf + doorH, z + 1.0, tuc, tvc, 0.68, 0.82);
       }
     }
   }
@@ -1896,18 +2115,16 @@ export function buildVoxelScene(
         0, -1, 0,
       );
 
-      // Left / Right triangular gables with clean siding + roof fascia trim!
+      // Left / Right triangular gables with clean siding + flush roof fascia trim (no stray ridge tabs!)
       if (x === b.minX) {
         addGableSiding(solid, x, wallTop, yRidge, zStart + eave, zEnd - eave, guc, gvc, -1);
-        // Sloped fascia bargeboard trim on west gable edge
-        solid.quad(x0, yEave - 0.06, zEnd, rtuc, rtvc, 0.82, 0, x0, yRidge - 0.04, midZ, rtuc, rtvc, 0.96, 0, x0, yRidge + 0.04, midZ, rtuc, rtvc, 1.04, 0, x0, yEave + 0.04, zEnd, rtuc, rtvc, 0.90, 0, -1, 0, 0);
-        solid.quad(x0, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x0, yEave - 0.06, zStart, rtuc, rtvc, 0.80, 0, x0, yEave + 0.04, zStart, rtuc, rtvc, 0.88, 0, x0, yRidge + 0.04, midZ, rtuc, rtvc, 1.00, 0, -1, 0, 0);
+        solid.quad(x0, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.96, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.02, 0, x0, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, -1, 0, 0);
+        solid.quad(x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x0, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x0, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, -1, 0, 0);
       }
       if (x === b.maxX) {
         addGableSiding(solid, x + 1, wallTop, yRidge, zEnd - eave, zStart + eave, guc, gvc, 1);
-        // Sloped fascia bargeboard trim on east gable edge
-        solid.quad(x1, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.06, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.04, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.04, midZ, rtuc, rtvc, 1.02, 0, 1, 0, 0);
-        solid.quad(x1, yEave - 0.06, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.04, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.04, midZ, rtuc, rtvc, 1.00, 0, x1, yEave + 0.04, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
+        solid.quad(x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, 1, 0, 0);
+        solid.quad(x1, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 0.98, 0, x1, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
       }
     }
   }
@@ -1917,18 +2134,17 @@ export function buildVoxelScene(
   const wOut = water.finish();
   const shOut = shadows.finish();
 
-  const ceilColor: [number, number, number] =
-    ceilSamples > 0
-      ? [
-          Math.min(0.95, 0.45 + (ceilSumR / ceilSamples / 255) * 0.50),
-          Math.min(0.92, 0.42 + (ceilSumG / ceilSamples / 255) * 0.48),
-          Math.min(0.88, 0.38 + (ceilSumB / ceilSamples / 255) * 0.45),
-        ]
-      : isUnderwater
-        ? [0.09, 0.34, 0.48]
-        : isCave
-          ? [0.16, 0.13, 0.12]
-          : [0.88, 0.84, 0.76];
+  const ceilColor: [number, number, number] = isUnderwater
+    ? [0.09, 0.34, 0.48]
+    : isCave
+      ? [0.16, 0.13, 0.12]
+      : ceilSamples > 0
+        ? [
+            Math.min(0.95, 0.72 + (ceilSumR / ceilSamples / 255) * 0.18),
+            Math.min(0.93, 0.70 + (ceilSumG / ceilSamples / 255) * 0.17),
+            Math.min(0.90, 0.65 + (ceilSumB / ceilSamples / 255) * 0.15),
+          ]
+        : [0.88, 0.84, 0.78];
 
   return {
     solid: sOut.buf,

@@ -646,13 +646,13 @@ describe('FirstPersonRenderer', () => {
     decodeAtlasInto(views, tileset, atlas, 0, 0x001);
     const built = buildVoxelScene(views, mapGrid, w, h, 1, tileset, atlas, border);
 
-    // West border within 4 tiles of x=7 (x=3..6) is now populated with trees (minimap=3)
+    // West border within full MAP_OFFSET (7 tiles) of x=7 (x=0..6) is populated with trees (minimap=3)
     expect(built.minimap[8 * w + 5]).toBe(3);
     expect(built.minimap[8 * w + 6]).toBe(3);
     // Walkable interior map tile at x=7 stays floor (minimap=0)
     expect(built.minimap[8 * w + 7]).toBe(0);
-    // Far outer ring beyond 4 tiles (x=0..2) remains plain floor (perf bound)
-    expect(built.minimap[8 * w + 0]).toBe(0);
+    // Far outer column x=0 also receives border padding so towns never show abrupt sky edges
+    expect(built.minimap[8 * w + 0]).toBe(3);
   });
 
   it('reclassifies Route-103-style water ripples and sea boulders instead of extruding blue cliff walls', () => {

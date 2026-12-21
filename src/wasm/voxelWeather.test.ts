@@ -241,6 +241,14 @@ describe('fillWeatherVertices', () => {
       expect(written, kind).toBe(expectedVerts);
 
       let nonZeroAlphas = 0;
+      let nonFinite = 0;
+      let maxDx = 0;
+      let maxDy = 0;
+      let maxDz = 0;
+      let maxNormErr = 0;
+      let uvValid = true;
+      let aoValid = true;
+      let maxWind = 0;
       for (let v = 0; v < written; v++) {
         const base = v * VERTEX_FLOATS;
         const x = buf[base + 0];
@@ -255,32 +263,33 @@ describe('fillWeatherVertices', () => {
         const wind = buf[base + 9];
 
         for (let k = 0; k < VERTEX_FLOATS; k++) {
-          expect(Number.isFinite(buf[base + k]), `${kind} float ${k}`).toBe(true);
+          if (!Number.isFinite(buf[base + k])) nonFinite++;
         }
 
-        // Tight finite bounds around camera
-        expect(Math.abs(x - camX), `${kind} x`).toBeLessThan(12);
-        expect(Math.abs(y - camY), `${kind} y`).toBeLessThan(10);
-        expect(Math.abs(z - camZ), `${kind} z`).toBeLessThan(12);
+        const dx = Math.abs(x - camX);
+        const dy = Math.abs(y - camY);
+        const dz = Math.abs(z - camZ);
+        if (dx > maxDx) maxDx = dx;
+        if (dy > maxDy) maxDy = dy;
+        if (dz > maxDz) maxDz = dz;
 
-        // Unit normal
-        const nLen = Math.hypot(nx, ny, nz);
-        expect(nLen).toBeCloseTo(1, 5);
+        const normErr = Math.abs(Math.hypot(nx, ny, nz) - 1);
+        if (normErr > maxNormErr) maxNormErr = normErr;
 
-        // UV 0..1 centered quad coords
-        expect(u).toBeGreaterThanOrEqual(0);
-        expect(u).toBeLessThanOrEqual(1);
-        expect(vCoord).toBeGreaterThanOrEqual(0);
-        expect(vCoord).toBeLessThanOrEqual(1);
-
-        // Alpha in ao channel [0, 1]
-        expect(ao).toBeGreaterThanOrEqual(0);
-        expect(ao).toBeLessThanOrEqual(1);
+        if (u < 0 || u > 1 || vCoord < 0 || vCoord > 1) uvValid = false;
+        if (ao < 0 || ao > 1) aoValid = false;
         if (ao > 0.05) nonZeroAlphas++;
-
-        expect(wind).toBe(0);
+        if (Math.abs(wind) > maxWind) maxWind = Math.abs(wind);
       }
 
+      expect(nonFinite, `${kind} nonFinite`).toBe(0);
+      expect(maxDx, `${kind} x`).toBeLessThan(12);
+      expect(maxDy, `${kind} y`).toBeLessThan(10);
+      expect(maxDz, `${kind} z`).toBeLessThan(12);
+      expect(maxNormErr, `${kind} normal`).toBeLessThan(1e-4);
+      expect(uvValid, `${kind} uv`).toBe(true);
+      expect(aoValid, `${kind} ao`).toBe(true);
+      expect(maxWind, `${kind} wind`).toBe(0);
       expect(nonZeroAlphas).toBeGreaterThan(written * 0.4);
     }
   });

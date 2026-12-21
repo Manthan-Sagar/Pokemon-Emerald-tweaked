@@ -187,9 +187,9 @@ export function computeVramSignature(
     h = Math.imul(h ^ tileset.primaryAttrs, 16777619) >>> 0;
     h = Math.imul(h ^ tileset.secondaryAttrs, 16777619) >>> 0;
   }
-  // Hash all BG palettes (256 u16 = 128 u32)
+  // Hash BG + OBJ palettes (512 u16 = 256 u32) to catch weather tints & sprite palette swaps
   const palStart = PLTT_BG_BASE >>> 2;
-  for (let i = 0; i < 128; i++) {
+  for (let i = 0; i < 256; i++) {
     h = Math.imul(h ^ u32[palStart + i], 16777619) >>> 0;
   }
   // Sample BG VRAM tiles sparsely to catch animated water/flowers/door tiles
@@ -528,7 +528,6 @@ export function decodeLiveObjectSprites(
     // gObjectEvents.currentCoords are already in gBackupMapLayout coordinates (including MAP_OFFSET=7).
     const gx = readS16(u16, addr + 0x10);
     const gz = readS16(u16, addr + 0x12);
-    const bobX = readS16(u16, sp + 0x24) / 16;
     const targetX = gx + 0.5;
     const targetZ = gz + 0.5;
 
@@ -544,7 +543,7 @@ export function decodeLiveObjectSprites(
 
     entries.push({
       slot,
-      wx: sm.x + bobX * 0.15,
+      wx: sm.x,
       wz: sm.z,
       width: w,
       height: h,
