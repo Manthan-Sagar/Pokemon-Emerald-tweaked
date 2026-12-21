@@ -924,22 +924,62 @@ export class EmeraldWasmHost {
       this.setButton(name, false, 'key');
     };
 
-    const onBlur = (): void => {
+    const pointersByButton = new Map<WasmButtonKey, Set<number>>();
+    const dpadEl = document.querySelector<HTMLElement>('.dpad');
+    const dpadPointerButtons = new Map<number, WasmButtonKey | null>();
+    const touchButtons = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-gba-button]'),
+    );
+
+    const clearHeldInput = (): void => {
+      const activePointerIds = new Set<number>(dpadPointerButtons.keys());
+      for (const ids of pointersByButton.values()) {
+        for (const id of ids) activePointerIds.add(id);
+      }
+      this.pendingPresses.clear();
+      this.activeTurnPulse = null;
       for (const btn of Array.from(this.keyPressed)) {
         this.setButton(btn, false, 'key');
       }
       for (const btn of Array.from(this.pointerPressed)) {
         this.setButton(btn, false, 'pointer');
       }
-      this.pendingPresses.clear();
-      this.activeTurnPulse = null;
+      dpadPointerButtons.clear();
+      pointersByButton.clear();
+      for (const pointerId of activePointerIds) {
+        for (const el of [dpadEl, ...touchButtons]) {
+          if (!el) continue;
+          try {
+            if (el.hasPointerCapture?.(pointerId)) {
+              el.releasePointerCapture?.(pointerId);
+            }
+          } catch {
+            // Best-effort pointer release
+          }
+        }
+      }
+      if (this.views) {
+        this.ensureMemoryViews();
+        this.writeKeys();
+      }
+    };
+
+    const onBlur = (): void => {
+      clearHeldInput();
     };
 
     const flush = (): void => {
       this.saveFlashIfChanged(true);
     };
     const onVisChange = (): void => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') {
+        clearHeldInput();
+        flush();
+      }
+    };
+    const onPageHide = (): void => {
+      clearHeldInput();
+      flush();
     };
 
     const onDocPointerDown = (): void => {
@@ -950,7 +990,7 @@ export class EmeraldWasmHost {
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     window.addEventListener('beforeunload', flush);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisChange);
     document.addEventListener('pointerdown', onDocPointerDown);
 
@@ -959,17 +999,11 @@ export class EmeraldWasmHost {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('beforeunload', flush);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisChange);
       document.removeEventListener('pointerdown', onDocPointerDown);
     });
 
-    const pointersByButton = new Map<WasmButtonKey, Set<number>>();
-    const dpadEl = document.querySelector<HTMLElement>('.dpad');
-    const dpadPointerButtons = new Map<number, WasmButtonKey | null>();
-    const touchButtons = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-gba-button]'),
-    );
     this.cleanups.push(attachTouchControlActivation((name) => {
       if (!Object.hasOwn(WASM_BUTTON_BITS, name)) return;
       const button = name as WasmButtonKey;

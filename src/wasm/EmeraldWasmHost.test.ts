@@ -801,6 +801,102 @@ describe('EmeraldWasmHost lifecycle, input, speed, and Flash save persistence', 
     host.stop();
   });
 
+  it('releases generic held keys, touch buttons, pending pulses, and D-pad tracking on blur/hide while preserving save flush', async () => {
+    document.body.innerHTML = `
+      <div class="dpad">
+        <button type="button" data-gba-button="up"></button>
+        <button type="button" data-gba-button="right"></button>
+      </div>
+      <button type="button" data-gba-button="a"></button>
+    `;
+    const dpadEl = document.querySelector<HTMLElement>('.dpad')!;
+    const upBtn = document.querySelector<HTMLElement>('[data-gba-button="up"]')!;
+    const rightBtn = document.querySelector<HTMLElement>('[data-gba-button="right"]')!;
+    const aBtn = document.querySelector<HTMLElement>('[data-gba-button="a"]')!;
+    const dpadReleaseSpy = vi.fn();
+    const aReleaseSpy = vi.fn();
+    dpadEl.setPointerCapture = vi.fn();
+    dpadEl.hasPointerCapture = vi.fn(() => true);
+    dpadEl.releasePointerCapture = dpadReleaseSpy;
+    aBtn.setPointerCapture = vi.fn();
+    aBtn.hasPointerCapture = vi.fn(() => true);
+    aBtn.releasePointerCapture = aReleaseSpy;
+
+    let hitElement: Element | null = upBtn;
+    (document as unknown as { elementFromPoint: () => Element | null }).elementFromPoint =
+      () => hitElement;
+
+    const { u8, u16, canvas } = setupMockWasmEnvironment();
+    const host = new EmeraldWasmHost({ canvas, storage: localStorage });
+    await host.start();
+
+    const makePointerEvent = (type: string, pointerId: number): Event => {
+      const ev = new Event(type, { bubbles: true, cancelable: true }) as unknown as {
+        pointerId: number;
+        pointerType: string;
+        button: number;
+        clientX: number;
+        clientY: number;
+      };
+      ev.pointerId = pointerId;
+      ev.pointerType = 'touch';
+      ev.button = 0;
+      ev.clientX = 10;
+      ev.clientY = 10;
+      return ev as unknown as Event;
+    };
+
+    // Blur while keyboard A is held (with a pending pulse) and D-pad Up is held.
+    host.setButton('a', true, 'key');
+    upBtn.dispatchEvent(makePointerEvent('pointerdown', 42));
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a ^ WASM_BUTTON_BITS.up,
+    );
+    window.dispatchEvent(new Event('blur'));
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+    expect(aBtn.classList.contains('is-pressed')).toBe(false);
+    expect(upBtn.classList.contains('is-pressed')).toBe(false);
+    expect(dpadReleaseSpy).toHaveBeenCalledWith(42);
+
+    // Stale D-pad tracking must not re-press or hold anything after blur.
+    hitElement = rightBtn;
+    dpadEl.dispatchEvent(makePointerEvent('pointermove', 42));
+    dpadEl.dispatchEvent(makePointerEvent('pointerup', 42));
+    expect(rightBtn.classList.contains('is-pressed')).toBe(false);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+
+    // Touch button + keyboard input cleared when the page becomes hidden; save flush remains.
+    aBtn.dispatchEvent(makePointerEvent('pointerdown', 50));
+    host.setButton('b', true, 'key');
+    u8[GBA_FLASH_BASE] = 0x5a;
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+    expect(aBtn.classList.contains('is-pressed')).toBe(false);
+    expect(aReleaseSpy).toHaveBeenCalledWith(50);
+    const hiddenSave = localStorage.getItem(WASM_SAVE_STORAGE_KEY);
+    expect(hiddenSave).not.toBeNull();
+    expect(base64ToBytes(hiddenSave!)[0]).toBe(0x5a);
+
+    // Pagehide also clears held pointer/keyboard input and flushes.
+    hitElement = upBtn;
+    upBtn.dispatchEvent(makePointerEvent('pointerdown', 60));
+    host.setButton('start', true, 'key');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+    expect(upBtn.classList.contains('is-pressed')).toBe(false);
+    expect(dpadReleaseSpy).toHaveBeenCalledWith(60);
+
+    // Fresh input still works after the clear.
+    dpadEl.dispatchEvent(makePointerEvent('pointerdown', 70));
+    expect(upBtn.classList.contains('is-pressed')).toBe(true);
+    document.dispatchEvent(makePointerEvent('pointerup', 70));
+    host.runFrames(1);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+
+    host.stop();
+  });
+
   it('skips preventDefault on Space/Enter when an interactive UI control has focus and cleans up globals on stop()', async () => {
     document.body.innerHTML = `
       <div class="gba-shell">
