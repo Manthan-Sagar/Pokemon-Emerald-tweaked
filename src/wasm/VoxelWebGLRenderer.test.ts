@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FirstPersonRenderer } from './FirstPersonRenderer';
-import { VoxelWebGLRenderer } from './VoxelWebGLRenderer';
+import { VoxelWebGLRenderer, computeBillboardScale } from './VoxelWebGLRenderer';
+import { VERTEX_FLOATS } from './voxelSceneBuilder';
 
 function makeCanvas() {
   const live = new Set<object>();
@@ -179,5 +180,260 @@ describe('VoxelWebGLRenderer initialization', () => {
     renderer.dispose();
     expect(gl.deleteTexture).not.toHaveBeenCalled();
     expect(canvas.removeEventListener).toHaveBeenCalledTimes(2);
+  });
+});
+
+function makeRenderCanvas() {
+  const uniformValues = new Map<string, number | number[]>();
+  const uniformLocs = new Map<object, Map<string, { name: string }>>();
+  const bufferUploads: Float32Array[] = [];
+  let activeProg: object | null = null;
+  const passRecords: Array<{
+    isCutout: number | number[] | undefined;
+    isSprite: number | number[] | undefined;
+    breeze: number | number[] | undefined;
+    wallHeight: number | number[] | undefined;
+    skyTop: number | number[] | undefined;
+    skyBot: number | number[] | undefined;
+  }> = [];
+  const noop = () => {};
+  const create = () => vi.fn(() => ({}));
+  const gl = {
+    FRAMEBUFFER_COMPLETE: 0x8cd5,
+    NO_ERROR: 0,
+    ARRAY_BUFFER: 0x8892,
+    TEXTURE_2D: 0x0de1,
+    createShader: create(), deleteShader: noop,
+    createProgram: create(), deleteProgram: noop,
+    createTexture: create(), deleteTexture: noop,
+    createFramebuffer: create(), deleteFramebuffer: noop,
+    createRenderbuffer: create(), deleteRenderbuffer: noop,
+    createVertexArray: create(), deleteVertexArray: noop,
+    createBuffer: create(), deleteBuffer: noop,
+    shaderSource: noop, compileShader: noop, getShaderParameter: vi.fn(() => true),
+    getShaderInfoLog: () => '',
+    attachShader: noop, linkProgram: noop, getProgramParameter: vi.fn(() => true),
+    getProgramInfoLog: () => '',
+    bindTexture: noop, texParameteri: noop, texImage2D: noop, texSubImage2D: noop,
+    bindFramebuffer: noop, framebufferTexture2D: noop,
+    bindRenderbuffer: noop, renderbufferStorage: noop, framebufferRenderbuffer: noop,
+    checkFramebufferStatus: vi.fn(() => 0x8cd5),
+    bindVertexArray: noop, bindBuffer: noop, enableVertexAttribArray: noop,
+    vertexAttribPointer: noop,
+    bufferData: vi.fn((_target: number, data: Float32Array | ArrayBufferView | null) => {
+      if (data instanceof Float32Array) {
+        bufferUploads.push(data.slice());
+      }
+    }),
+    useProgram: vi.fn((prog: object) => {
+      activeProg = prog;
+    }),
+    getUniformLocation: vi.fn((prog: object, name: string) => {
+      let map = uniformLocs.get(prog);
+      if (!map) {
+        map = new Map();
+        uniformLocs.set(prog, map);
+      }
+      let loc = map.get(name);
+      if (!loc) {
+        loc = { name };
+        map.set(name, loc);
+      }
+      return loc;
+    }),
+    uniform1f: vi.fn((loc: { name: string } | null, v: number) => {
+      if (loc) uniformValues.set(loc.name, v);
+    }),
+    uniform1i: noop,
+    uniform2f: noop,
+    uniform3f: noop,
+    uniform3fv: vi.fn((loc: { name: string } | null, v: ArrayLike<number>) => {
+      if (loc) uniformValues.set(loc.name, Array.from(v));
+    }),
+    uniformMatrix4fv: noop,
+    viewport: noop,
+    enable: noop,
+    disable: noop,
+    depthFunc: noop,
+    depthMask: noop,
+    clear: noop,
+    cullFace: noop,
+    activeTexture: noop,
+    blendFunc: noop,
+    drawArrays: vi.fn(() => {
+      if (activeProg) {
+        passRecords.push({
+          isCutout: uniformValues.get('uIsCutout'),
+          isSprite: uniformValues.get('uIsSprite'),
+          breeze: uniformValues.get('uBreeze'),
+          wallHeight: uniformValues.get('uWallHeight'),
+          skyTop: uniformValues.get('uSkyTop'),
+          skyBot: uniformValues.get('uSkyBot'),
+        });
+      }
+    }),
+    getError: () => 0,
+    isContextLost: () => false,
+  };
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => gl,
+    addEventListener: noop,
+    removeEventListener: noop,
+  };
+  return { element: canvas as unknown as HTMLCanvasElement, bufferUploads, passRecords };
+}
+
+describe('VoxelWebGLRenderer visual quality helpers', () => {
+  it('smoothly scales close billboards while keeping mid/far actors full size', () => {
+    expect(computeBillboardScale(-1)).toBeCloseTo(0.66, 5);
+    expect(computeBillboardScale(0.55)).toBeCloseTo(0.66, 5);
+    expect(computeBillboardScale(1.0)).toBeGreaterThan(0.70);
+    expect(computeBillboardScale(1.0)).toBeLessThan(0.82);
+    expect(computeBillboardScale(1.4)).toBeGreaterThan(computeBillboardScale(1.0));
+    expect(computeBillboardScale(1.8)).toBe(1.0);
+    expect(computeBillboardScale(4.0)).toBe(1.0);
+  });
+
+  it('scales close sprite billboards and contact shadows identically and separates sprite shader mode', () => {
+    const { element, bufferUploads, passRecords } = makeRenderCanvas();
+    const renderer = new VoxelWebGLRenderer(element, 480, 320);
+
+    renderer.uploadScene({
+      solid: new Float32Array(6 * VERTEX_FLOATS),
+      solidCount: 6,
+      cutout: new Float32Array(6 * VERTEX_FLOATS),
+      cutoutCount: 6,
+      water: new Float32Array(0),
+      waterCount: 0,
+      shadows: new Float32Array(0),
+      shadowsCount: 0,
+      minimap: new Uint8Array(16),
+      width: 4,
+      height: 4,
+      ceilColor: [0.6, 0.56, 0.5],
+      isOutdoor: true,
+      isCave: false,
+      isUnderwater: false,
+    });
+
+    const closeDist = 1.0;
+    const expectedScale = computeBillboardScale(closeDist);
+    renderer.render(
+      {
+        camX: 0,
+        camY: 0.62,
+        camZ: 0,
+        camYaw: 0,
+        timeSec: 1.5,
+        weather: 0,
+        fadeAmount: 0,
+        fadeColor: [0, 0, 0],
+        hasBg0: true,
+        playerGridX: 0,
+        playerGridZ: 0,
+        facingDir: 4,
+      },
+      [
+        {
+          slot: 0,
+          wx: closeDist,
+          wz: 0,
+          width: 32,
+          height: 32,
+          u0: 0,
+          v0: 0,
+          u1: 0.1,
+          v1: 0.1,
+          isPlayer: false,
+          hasShadow: true,
+          localId: 1,
+          elevation: 3,
+        },
+      ],
+    );
+
+    // First 4 static bufferData uploads are scene meshes; last 2 dynamic uploads are shadow + sprite quads
+    const shadowVerts = bufferUploads[bufferUploads.length - 2];
+    const spriteVerts = bufferUploads[bufferUploads.length - 1];
+    const shadowHalfX = (shadowVerts[VERTEX_FLOATS] - shadowVerts[0]) * 0.5;
+    expect(shadowHalfX).toBeCloseTo(0.24 * (32 / 16) * expectedScale, 4);
+
+    // Sprite top vertex Y should match scaled world height and feet stay grounded at y=0
+    expect(spriteVerts[1]).toBeCloseTo(0, 5);
+    expect(spriteVerts[2 * VERTEX_FLOATS + 1]).toBeCloseTo(32 * 0.029 * expectedScale, 4);
+
+    // Verify pass flags: solid (0,0), cutout (1,0), sprite (1,1 with breeze=0)
+    const skyPass = passRecords[0];
+    expect(skyPass.skyTop).toBeDefined();
+    expect(skyPass.skyBot).toBeDefined();
+    const skyBot = skyPass.skyBot as number[];
+    expect(Math.max(...skyBot)).toBeLessThan(0.87);
+
+    const solidPass = passRecords[1];
+    expect(solidPass.isCutout).toBe(0);
+    expect(solidPass.isSprite).toBe(0);
+    expect(solidPass.wallHeight).toBeCloseTo(1.56, 3);
+
+    const cutoutPass = passRecords[2];
+    expect(cutoutPass.isCutout).toBe(1);
+    expect(cutoutPass.isSprite).toBe(0);
+
+    const spritePass = passRecords[4];
+    expect(spritePass.isCutout).toBe(1);
+    expect(spritePass.isSprite).toBe(1);
+    expect(spritePass.breeze).toBe(0);
+
+    renderer.dispose();
+  });
+
+  it('passes indoor and cave wall heights cleanly', () => {
+    const { element, passRecords } = makeRenderCanvas();
+    const renderer = new VoxelWebGLRenderer(element, 480, 320);
+
+    for (const [isCave, expectedH] of [
+      [false, 1.62],
+      [true, 1.95],
+    ] as const) {
+      passRecords.length = 0;
+      renderer.uploadScene({
+        solid: new Float32Array(6 * VERTEX_FLOATS),
+        solidCount: 6,
+        cutout: new Float32Array(0),
+        cutoutCount: 0,
+        water: new Float32Array(0),
+        waterCount: 0,
+        shadows: new Float32Array(0),
+        shadowsCount: 0,
+        minimap: new Uint8Array(16),
+        width: 4,
+        height: 4,
+        ceilColor: [0.55, 0.5, 0.45],
+        isOutdoor: false,
+        isCave,
+        isUnderwater: false,
+      });
+      renderer.render(
+        {
+          camX: 0,
+          camY: 0.62,
+          camZ: 0,
+          camYaw: 0,
+          timeSec: 0,
+          weather: 0,
+          fadeAmount: 0,
+          fadeColor: [0, 0, 0],
+          hasBg0: true,
+          playerGridX: 0,
+          playerGridZ: 0,
+          facingDir: 4,
+        },
+        [],
+      );
+      expect(passRecords[1].wallHeight).toBeCloseTo(expectedH, 3);
+    }
+
+    renderer.dispose();
   });
 });

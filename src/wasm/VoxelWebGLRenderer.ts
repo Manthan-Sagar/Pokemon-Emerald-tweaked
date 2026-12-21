@@ -73,9 +73,11 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform vec3 uCamPos;
 uniform float uIsCutout;
+uniform float uIsSprite;
 uniform float uIsOutdoor;
 uniform float uIsCave;
 uniform float uIsUnderwater;
+uniform float uWallHeight;
 uniform vec3 uCeilColor;
 uniform float uTime;
 
@@ -104,30 +106,62 @@ void main() {
 
   vec3 N = normalize(vNormal);
   vec3 albedo = texel.rgb;
-
-  // Cozy warm plaster ceiling indoors / rocky ceiling in caves
-  if (uIsOutdoor < 0.5 && N.y < -0.5) {
-    float grain = (noise2(vWorldPos.xz * 4.5) - 0.5) * 0.05;
-    albedo = clamp(uCeilColor + vec3(grain), 0.0, 1.0);
-  }
-
-  // Subtle world-space ground micro-variation (prevents flat plastic tiling!)
-  float micro = 1.0;
-  if (N.y > 0.7 && uIsOutdoor > 0.5) {
-    float g = noise2(vWorldPos.xz * 5.2) * 0.6 + noise2(vWorldPos.xz * 13.0) * 0.4;
-    micro = 0.94 + g * 0.12;
-  }
+  float dist = length(vWorldPos - uCamPos);
 
   float ndl = max(dot(N, uSunDir), 0.0);
+  float ndlWrap = clamp((dot(N, uSunDir) + 0.25) / 1.25, 0.0, 1.0);
   float hemi = N.y * 0.5 + 0.5;
-  vec3 skyBounce = mix(uAmbientColor * 0.86, uAmbientColor * 1.08, hemi);
-  vec3 light = skyBounce + uSunColor * ndl * (uIsOutdoor > 0.5 ? 0.36 : 0.24);
+  vec3 coolAmbient = uAmbientColor * vec3(0.84, 0.88, 0.95);
+  vec3 warmAmbient = uAmbientColor * vec3(1.05, 1.04, 1.00);
+  vec3 skyBounce = mix(coolAmbient, warmAmbient, hemi);
+  vec3 keyLight = uSunColor * mix(ndl, ndlWrap, 0.35) * (uIsOutdoor > 0.5 ? 0.42 : 0.22);
+  vec3 light = skyBounce + keyLight;
 
   // Cave lantern warmth near player camera
   if (uIsCave > 0.5 && uIsUnderwater < 0.5) {
-    float pd = length(vWorldPos - uCamPos);
-    float lantern = exp(-pd * 0.20) * 0.82;
+    float lantern = exp(-dist * 0.20) * 0.82;
     light += vec3(1.0, 0.84, 0.58) * lantern;
+  } else if (uIsOutdoor < 0.5 && uIsUnderwater < 0.5) {
+    float roomFill = exp(-dist * 0.28) * 0.08;
+    light += vec3(1.0, 0.95, 0.86) * roomFill;
+  }
+
+  // Keep actor billboards crisp, grounded, and readable across outdoor and dim scenes
+  if (uIsSprite > 0.5) {
+    vec3 spriteLight = mix(vec3(0.96, 0.96, 0.95), light, 0.42);
+    vec3 lit = albedo * spriteLight * vAo;
+    float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
+    fogT = fogT * fogT * 0.78;
+    fragColor = vec4(mix(lit, uFogColor, fogT), 1.0);
+    return;
+  }
+
+  // World-space architectural and surface variation keeps the pattern anchored to the scene.
+  float micro = 1.0;
+  float wallShade = 1.0;
+  vec3 wallTint = vec3(1.0);
+  if (uIsCutout < 0.5 && uIsOutdoor < 0.5 && N.y < -0.5) {
+    float coarse = noise2(vWorldPos.xz * 1.1 + vec2(3.1, 7.4));
+    float fine = noise2(vWorldPos.xz * 5.6 + vec2(11.3, 2.7));
+    float grain = (coarse - 0.5) * 0.055 + (fine - 0.5) * 0.025;
+    albedo = clamp(uCeilColor + vec3(grain), 0.0, 1.0);
+  } else if (uIsCutout < 0.5 && N.y > 0.7 && uIsOutdoor > 0.5) {
+    float g = noise2(vWorldPos.xz * 0.9) * 0.30 + noise2(vWorldPos.xz * 4.8) * 0.45 + noise2(vWorldPos.xz * 12.5) * 0.25;
+    micro = 0.92 + g * 0.16;
+  } else if (uIsCutout < 0.5 && abs(N.y) < 0.35) {
+    vec2 wallCoord = vec2(vWorldPos.x * abs(N.z) + vWorldPos.z * abs(N.x), vWorldPos.y);
+    float broad = noise2(wallCoord * vec2(1.35, 1.05) + vec2(4.2, 1.9));
+    float fine = noise2(wallCoord * vec2(6.5, 4.8) + vec2(13.7, 5.1));
+    float plaster = 0.96 + broad * 0.055 + fine * 0.025;
+
+    float hNorm = clamp(vWorldPos.y / max(0.5, uWallHeight), 0.0, 1.0);
+    float botContact = mix(0.79, 1.0, smoothstep(0.0, 0.42, vWorldPos.y));
+    float topBand = smoothstep(uWallHeight - 0.38, uWallHeight, vWorldPos.y);
+    float topOcc = mix(1.0, uIsOutdoor > 0.5 ? 0.84 : 0.82, topBand);
+    float midArch = 0.96 + 0.06 * sin(hNorm * 3.14159);
+
+    wallShade = plaster * botContact * topOcc * midArch;
+    wallTint = mix(vec3(0.98, 0.99, 1.02), vec3(1.02, 1.00, 0.97), smoothstep(0.15, 0.85, 1.0 - hNorm));
   }
 
   // Underwater sunlit caustics on seafloor and walls
@@ -138,15 +172,24 @@ void main() {
     light += vec3(0.28, 0.82, 0.95) * caustic;
   }
 
-  // Gentle edge-face contrast (crisp voxel separation without crushing shaded sides)
+  // Clear perpendicular plane separation so building and room corners read cleanly
   float sideContrast = 1.0;
-  if (abs(N.z) > 0.6) sideContrast = 0.97;
-  else if (abs(N.x) > 0.6) sideContrast = 0.91;
+  if (uIsCutout < 0.5) {
+    if (abs(N.z) > 0.6) sideContrast = 0.96;
+    else if (abs(N.x) > 0.6) sideContrast = uIsOutdoor > 0.5 ? 0.85 : 0.86;
+    else if (N.y < -0.5) sideContrast = 0.94;
+  }
 
-  vec3 lit = albedo * light * vAo * micro * sideContrast;
+  // Soften stepped per-tile AO on flat indoor ceilings so tile seams disappear
+  float aoFactor = (uIsOutdoor < 0.5 && uIsCutout < 0.5 && N.y < -0.5)
+    ? mix(1.0, vAo, 0.30)
+    : mix(vAo * vAo, vAo, 0.62);
 
-  float dist = length(vWorldPos - uCamPos);
+  vec3 lit = albedo * light * wallTint * aoFactor * micro * wallShade * sideContrast;
+
   float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
+  float litLuma = dot(lit, vec3(0.299, 0.587, 0.114));
+  lit = mix(lit, mix(vec3(litLuma), uFogColor, 0.35), fogT * 0.18);
   fogT *= fogT;
   vec3 finalCol = mix(lit, uFogColor, fogT);
 
@@ -213,8 +256,8 @@ void main() {
   vec2 d = vUv * 2.0 - 1.0;
   float r = dot(d, d);
   if (r > 1.0) discard;
-  float soft = smoothstep(1.0, 0.15, r);
-  fragColor = vec4(0.06, 0.09, 0.14, soft * vAo);
+  float soft = 1.0 - smoothstep(0.10, 1.0, r);
+  fragColor = vec4(0.05, 0.07, 0.10, soft * vAo);
 }
 `;
 
@@ -268,40 +311,57 @@ void main() {
     uUp * (vNdc.y * uTanHalfFov.y)
   );
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = h < 0.35
-    ? mix(uSkyBot, uSkyMid, h / 0.35)
-    : mix(uSkyMid, uSkyTop, (h - 0.35) / 0.65);
+  float gradT = pow(max(h, 1e-4), 0.68);
+  vec3 col = gradT < 0.42
+    ? mix(uSkyBot, uSkyMid, gradT / 0.42)
+    : mix(uSkyMid, uSkyTop, (gradT - 0.42) / 0.58);
 
-  // Crisp stepped pixel-art Hoenn sun disc
-  float sunAmt = max(dot(dir, uSunDir), 0.0);
-  vec2 sunCell = floor(dir.xy * 26.0) / 26.0;
-  float sunBlock = max(dot(normalize(vec3(sunCell, dir.z)), uSunDir), 0.0);
-  col += vec3(1.0, 0.94, 0.72) * (step(0.992, sunAmt) * 0.25 + step(0.997, sunBlock) * 0.85);
+  // Subtle horizon atmospheric scatter haze
+  float horizonBand = exp(-h * 5.2);
+  col = mix(col, min(uSkyBot + vec3(0.05, 0.04, 0.02), vec3(0.82, 0.85, 0.88)), horizonBand * 0.24);
 
-  // Dual-layer crisp stepped pixel-art clouds anchored to world azimuth
-  if (dir.y > 0.05) {
-    vec2 cloudUv = dir.xz / (dir.y + 0.16);
-    float drift1 = floor(uTime * 0.35) * 0.03;
-    float drift2 = floor(uTime * 0.20) * 0.025;
+  // Rotation-invariant stepped sun disc with restrained atmospheric halo
+  float sunAmt = max(dot(dir, uSunDir), 1e-4);
+  vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), uSunDir));
+  vec3 sunUp = normalize(cross(uSunDir, sunRight));
+  vec2 sunUv = vec2(dot(dir, sunRight), dot(dir, sunUp));
+  vec2 sunCell = floor(sunUv * 28.0 + 0.5) / 28.0;
+  float sunDiscDist = length(sunCell);
+  float sunFront = step(0.8, dot(dir, uSunDir));
+  float sunHalo = pow(sunAmt, 14.0) * 0.20 + pow(sunAmt, 5.0) * 0.07 * (1.0 - h * 0.5);
+  float sunCore = step(sunDiscDist, 0.055) * sunFront;
+  float sunRing = step(sunDiscDist, 0.095) * (1.0 - sunCore) * sunFront;
+  col += vec3(1.0, 0.92, 0.72) * (sunHalo + sunRing * 0.18 + sunCore * 0.52);
 
-    // Sample the cloud silhouette on a fine grid and shade its underside separately.
-    vec2 p1 = floor((cloudUv * 1.15 + vec2(drift1, 0.0)) * 16.0) / 16.0;
-    float c1 = vnoise(p1) * 0.62 + vnoise(p1 * 2.0 + 3.7) * 0.38;
-    vec2 sunward = p1 + vec2(0.05, 0.12);
-    float c1Lit = vnoise(sunward) * 0.62 + vnoise(sunward * 2.0 + 3.7) * 0.38;
+  // Dual-layer crisp stepped clouds with sun-directed shading and soft horizon fade
+  if (dir.y > 0.04) {
+    vec2 cloudUv = dir.xz / (dir.y + 0.18);
+    float drift1 = floor(uTime * 0.35) * 0.025;
+    float drift2 = floor(uTime * 0.20) * 0.02;
+    vec2 sunStep = normalize(uSunDir.xz + vec2(0.0001)) * 0.10;
 
-    float yMask1 = step(0.06, dir.y) * step(dir.y, 0.86);
-    float cloudBody1 = step(0.64, c1) * yMask1;
-    float cloudShadow1 = cloudBody1 * (1.0 - step(0.64, c1Lit));
+    vec2 p1 = floor((cloudUv * 1.35 + vec2(drift1, 0.0)) * 22.0) / 22.0;
+    float c1 = vnoise(p1) * 0.60 + vnoise(p1 * 2.1 + 3.7) * 0.40;
+    float c1Lit = vnoise(p1 + sunStep) * 0.60 + vnoise(p1 * 2.1 + sunStep * 2.0 + 3.7) * 0.40;
+    float c1Shad = vnoise(p1 - sunStep) * 0.60 + vnoise(p1 * 2.1 - sunStep * 2.0 + 3.7) * 0.40;
 
-    // Distant smaller secondary pixel-stepped clouds
-    vec2 p2 = floor((cloudUv * 0.70 + vec2(drift2, 2.3)) * 18.0) / 18.0;
-    float c2 = vnoise(p2 + 11.4) * 0.68 + vnoise(p2 * 2.0 + 4.2) * 0.32;
-    float cloudBody2 = step(0.67, c2) * step(0.08, dir.y) * step(dir.y, 0.78);
+    float horizonFade = smoothstep(0.04, 0.22, dir.y) * (1.0 - smoothstep(0.76, 0.95, dir.y));
+    float cloudBody1 = smoothstep(0.64, 0.69, c1) * horizonFade;
+    float shadeBand = clamp((c1Lit - c1Shad) * 2.2 + 0.5, 0.0, 1.0);
 
-    col = mix(col, vec3(0.88, 0.94, 1.0), cloudBody2 * 0.92);
-    vec3 mainCloudCol = mix(vec3(0.96, 0.97, 0.99), vec3(0.80, 0.87, 0.95), cloudShadow1);
-    col = mix(col, mainCloudCol, cloudBody1);
+    vec3 cloudLitCol = vec3(0.87, 0.90, 0.94);
+    vec3 cloudMidCol = vec3(0.76, 0.82, 0.89);
+    vec3 cloudShdCol = vec3(0.60, 0.69, 0.80);
+    vec3 mainCloudCol = mix(cloudShdCol, mix(cloudMidCol, cloudLitCol, smoothstep(0.45, 0.92, shadeBand)), smoothstep(0.08, 0.62, shadeBand));
+    mainCloudCol = mix(uSkyBot, mainCloudCol, smoothstep(0.04, 0.26, dir.y));
+
+    vec2 p2 = floor((cloudUv * 0.85 + vec2(drift2, 2.3)) * 26.0) / 26.0;
+    float c2 = vnoise(p2 + 11.4) * 0.66 + vnoise(p2 * 2.0 + 4.2) * 0.34;
+    float cloudBody2 = smoothstep(0.68, 0.72, c2) * horizonFade * 0.72;
+    vec3 distCloudCol = mix(uSkyMid, vec3(0.78, 0.84, 0.91), 0.72);
+
+    col = mix(col, distCloudCol, cloudBody2 * 0.70);
+    col = mix(col, mainCloudCol, cloudBody1 * 0.84);
   }
 
   fragColor = vec4(col, 1.0);
@@ -327,7 +387,7 @@ out vec4 fragColor;
 void main() {
   vec3 c = texture(uScene, vUv).rgb;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  fragColor = vec4(c * smoothstep(0.80, 1.0, l), 1.0);
+  fragColor = vec4(c * smoothstep(0.86, 1.06, l), 1.0);
 }
 `;
 
@@ -364,11 +424,15 @@ out vec4 fragColor;
 void main() {
   vec3 scene = texture(uScene, vUv).rgb;
   vec3 bloom = texture(uBloom, vUv).rgb;
-  vec3 col = scene + bloom * 0.08;
+  vec3 col = scene + bloom * 0.055;
+
+  // Soft highlight shoulder rolloff prevents flat white sky/cloud clipping
+  vec3 shoulder = col / (1.0 + max(vec3(0.0), col - vec3(0.78)) * 0.48);
+  col = mix(col, shoulder, smoothstep(0.65, 1.05, max(col.r, max(col.g, col.b))));
 
   // Mild HD-2D warmth & crisp saturation
   float l = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(l), col, 1.04);
+  col = mix(vec3(l), col, 1.05);
   col = mix(col * vec3(0.97, 0.99, 1.03), col * vec3(1.03, 1.01, 0.96), smoothstep(0.35, 0.75, l));
 
   // Subtle corner vignette
@@ -515,6 +579,15 @@ function buildPerspectiveViewProj(
 }
 
 const MINIMAP_SIZE = 19; // 19x19 tile window centered on player
+
+export function computeBillboardScale(dist: number): number {
+  const safeDist = Math.max(0, dist);
+  if (safeDist >= 1.8) return 1.0;
+  if (safeDist <= 0.55) return 0.66;
+  const t = (safeDist - 0.55) / (1.8 - 0.55);
+  const smooth = t * t * (3 - 2 * t);
+  return 0.66 + (1.0 - 0.66) * smooth;
+}
 
 export class VoxelWebGLRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -984,9 +1057,9 @@ export class VoxelWebGLRenderer {
     const isFog = params.weather === 6 || params.weather === 7 || params.weather === 9 || params.weather === 10;
     const isSand = params.weather === 8;
 
-    let skyTop: [number, number, number] = [0.22, 0.56, 0.94];
-    let skyMid: [number, number, number] = [0.38, 0.69, 0.91];
-    let skyBot: [number, number, number] = [0.70, 0.85, 0.91];
+    let skyTop: [number, number, number] = [0.16, 0.42, 0.78];
+    let skyMid: [number, number, number] = [0.32, 0.60, 0.86];
+    let skyBot: [number, number, number] = [0.58, 0.75, 0.86];
     let fogColor = skyBot;
     let sunColor: [number, number, number] = [1.0, 0.94, 0.80];
     let ambientColor: [number, number, number] = [0.73, 0.74, 0.71];
@@ -1007,15 +1080,16 @@ export class VoxelWebGLRenderer {
       ambientColor = [0.76, 0.74, 0.70]; sunColor = [1.0, 0.95, 0.86];
       fogStart = 8.0; fogEnd = 24.0;
     } else if (isSand) {
-      skyTop = [0.64, 0.50, 0.30]; skyMid = [0.78, 0.66, 0.42]; skyBot = [0.90, 0.78, 0.55];
-      fogColor = [0.84, 0.72, 0.48]; ambientColor = [0.74, 0.66, 0.54]; fogStart = 4.5; fogEnd = 16.0;
+      skyTop = [0.56, 0.44, 0.26]; skyMid = [0.70, 0.58, 0.36]; skyBot = [0.80, 0.69, 0.48];
+      fogColor = [0.76, 0.65, 0.44]; ambientColor = [0.74, 0.66, 0.54]; fogStart = 4.5; fogEnd = 16.0;
     } else if (isRain) {
-      skyTop = [0.24, 0.34, 0.48]; skyMid = [0.40, 0.50, 0.64]; skyBot = [0.58, 0.68, 0.76];
-      fogColor = [0.54, 0.64, 0.72]; ambientColor = [0.60, 0.66, 0.74]; fogStart = 7.0; fogEnd = 20.0;
+      skyTop = [0.20, 0.30, 0.44]; skyMid = [0.34, 0.44, 0.58]; skyBot = [0.50, 0.60, 0.69];
+      fogColor = [0.47, 0.57, 0.66]; ambientColor = [0.60, 0.66, 0.74]; fogStart = 7.0; fogEnd = 20.0;
     } else if (isFog) {
-      skyTop = [0.58, 0.68, 0.74]; skyMid = [0.72, 0.79, 0.82]; skyBot = [0.82, 0.87, 0.88];
-      fogColor = [0.78, 0.84, 0.85]; fogStart = 4.0; fogEnd = 14.0;
+      skyTop = [0.50, 0.60, 0.67]; skyMid = [0.63, 0.71, 0.75]; skyBot = [0.73, 0.79, 0.82];
+      fogColor = [0.70, 0.76, 0.79]; fogStart = 4.0; fogEnd = 14.0;
     }
+    const wallHeight = meta.isCave ? 1.95 : meta.isOutdoor ? 1.56 : 1.62;
 
     const sunLen = Math.hypot(0.45, 0.77, -0.45);
     const sdx = 0.45 / sunLen, sdy = 0.77 / sunLen, sdz = -0.45 / sunLen;
@@ -1047,7 +1121,7 @@ export class VoxelWebGLRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
 
-    const bindWorldUniforms = (prog: WebGLProgram, isCutout: number) => {
+    const bindWorldUniforms = (prog: WebGLProgram, isCutout: number, isSprite = 0) => {
       gl.useProgram(prog);
       gl.uniformMatrix4fv(this.loc(prog, 'uViewProj'), false, viewProj);
       gl.uniform1f(this.loc(prog, 'uTime'), params.timeSec);
@@ -1062,9 +1136,11 @@ export class VoxelWebGLRenderer {
         gl.uniform3fv(this.loc(prog, 'uSunColor'), sunColor);
         gl.uniform3fv(this.loc(prog, 'uAmbientColor'), ambientColor);
         gl.uniform1f(this.loc(prog, 'uIsCutout'), isCutout);
+        gl.uniform1f(this.loc(prog, 'uIsSprite'), isSprite);
         gl.uniform1f(this.loc(prog, 'uIsOutdoor'), meta.isOutdoor ? 1 : 0);
         gl.uniform1f(this.loc(prog, 'uIsCave'), meta.isCave ? 1 : 0);
         gl.uniform1f(this.loc(prog, 'uIsUnderwater'), meta.isUnderwater ? 1 : 0);
+        gl.uniform1f(this.loc(prog, 'uWallHeight'), wallHeight);
         gl.uniform3fv(this.loc(prog, 'uCeilColor'), meta.ceilColor);
       }
     };
@@ -1074,7 +1150,7 @@ export class VoxelWebGLRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    bindWorldUniforms(worldProg, 0);
+    bindWorldUniforms(worldProg, 0, 0);
     if (this.solidCount > 0) {
       gl.bindVertexArray(this.solidVao);
       gl.drawArrays(gl.TRIANGLES, 0, this.solidCount);
@@ -1084,6 +1160,7 @@ export class VoxelWebGLRenderer {
     gl.disable(gl.CULL_FACE);
     gl.bindTexture(gl.TEXTURE_2D, this.cutoutTex);
     gl.uniform1f(this.loc(worldProg, 'uIsCutout'), 1);
+    gl.uniform1f(this.loc(worldProg, 'uIsSprite'), 0);
     if (this.cutoutCount > 0) {
       gl.bindVertexArray(this.cutoutVao);
       gl.drawArrays(gl.TRIANGLES, 0, this.cutoutCount);
@@ -1118,14 +1195,16 @@ export class VoxelWebGLRenderer {
     for (const sp of sprites) {
       if (!sp.hasShadow) continue;
       if (shIdx + 6 * VERTEX_FLOATS > this.shadowDynScratch.length) break;
-      const rx = 0.24 * (sp.width / 16);
+      const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
+      const spScale = computeBillboardScale(spDist);
+      const rx = 0.24 * (sp.width / 16) * spScale;
       const rz = rx * 0.85;
       const cx = sp.wx, cz = sp.wz;
       const d = this.shadowDynScratch;
       const push = (x: number, z: number, u: number, v: number) => {
         d[shIdx++] = x; d[shIdx++] = 0.016; d[shIdx++] = z;
         d[shIdx++] = 0; d[shIdx++] = 1; d[shIdx++] = 0;
-        d[shIdx++] = u; d[shIdx++] = v; d[shIdx++] = 0.34; d[shIdx++] = 0;
+        d[shIdx++] = u; d[shIdx++] = v; d[shIdx++] = 0.36; d[shIdx++] = 0;
       };
       push(cx - rx, cz + rz, 0, 1); push(cx + rx, cz + rz, 1, 1); push(cx + rx, cz - rz, 1, 0);
       push(cx - rx, cz + rz, 0, 1); push(cx + rx, cz - rz, 1, 0); push(cx - rx, cz - rz, 0, 0);
@@ -1139,15 +1218,17 @@ export class VoxelWebGLRenderer {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
 
-    // Upright Y-axis cylindrical NPC / Object Event billboards (1:1 square pixel aspect!)
+    // Upright Y-axis cylindrical actor billboards (1:1 square pixel aspect + close-range comfort scale)
     if (sprites.length > 0) {
       let idx = 0;
       const d = this.dynScratch;
       const pxScale = 0.029;
       for (const sp of sprites) {
         if (idx + 6 * VERTEX_FLOATS > d.length) break;
-        const halfW = sp.width * pxScale * 0.5;
-        const hWorld = sp.height * pxScale;
+        const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
+        const spScale = computeBillboardScale(spDist);
+        const halfW = sp.width * pxScale * 0.5 * spScale;
+        const hWorld = sp.height * pxScale * spScale;
         const lx = sp.wx - rnx * halfW;
         const lz = sp.wz - rnz * halfW;
         const rxp = sp.wx + rnx * halfW;
@@ -1157,16 +1238,16 @@ export class VoxelWebGLRenderer {
           d[idx++] = -fnx; d[idx++] = 0.2; d[idx++] = -fnz;
           d[idx++] = u; d[idx++] = v; d[idx++] = ao; d[idx++] = 0;
         };
-        push(lx, 0, lz, sp.u0, sp.v1, 0.96);
-        push(rxp, 0, rzp, sp.u1, sp.v1, 0.96);
+        push(lx, 0, lz, sp.u0, sp.v1, 0.90);
+        push(rxp, 0, rzp, sp.u1, sp.v1, 0.90);
         push(rxp, hWorld, rzp, sp.u1, sp.v0, 1.0);
-        push(lx, 0, lz, sp.u0, sp.v1, 0.96);
+        push(lx, 0, lz, sp.u0, sp.v1, 0.90);
         push(rxp, hWorld, rzp, sp.u1, sp.v0, 1.0);
         push(lx, hWorld, lz, sp.u0, sp.v0, 1.0);
       }
       if (idx > 0) {
         gl.bindTexture(gl.TEXTURE_2D, this.spriteTex);
-        bindWorldUniforms(worldProg, 1);
+        bindWorldUniforms(worldProg, 1, 1);
         gl.uniform1f(this.loc(worldProg, 'uBreeze'), 0);
         gl.bindVertexArray(this.dynVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.dynVbo);
