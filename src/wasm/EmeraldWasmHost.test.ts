@@ -889,4 +889,119 @@ describe('EmeraldWasmHost lifecycle, input, speed, and Flash save persistence', 
     expect('__EMERALD_WASM__' in window).toBe(false);
     expect('pokeemerald' in window).toBe(false);
   });
+
+  it('tracks keyboard and pointer refcounts independently and clears .is-pressed on stop()', async () => {
+    document.body.innerHTML = `<button type="button" data-gba-button="a"></button>`;
+    const aBtn = document.querySelector<HTMLElement>('[data-gba-button="a"]')!;
+    const { u16, canvas } = setupMockWasmEnvironment();
+    const host = new EmeraldWasmHost({ canvas, storage: localStorage });
+    await host.start();
+
+    host.setButton('a', true, 'key');
+    host.setButton('a', true, 'pointer');
+    expect(aBtn.classList.contains('is-pressed')).toBe(true);
+
+    // Releasing keyboard keeps button held while pointer is still down
+    host.setButton('a', false, 'key');
+    expect(aBtn.classList.contains('is-pressed')).toBe(true);
+    host.runFrames(1);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.a);
+
+    // stop() clears pressed state and DOM highlight cleanly
+    host.stop();
+    expect(aBtn.classList.contains('is-pressed')).toBe(false);
+  });
+
+  it('does not overwrite saved view preference when persist=false, and maps FP forward/turn pulses cleanly', async () => {
+    localStorage.setItem('pokeemerald.wasm.view.v1', '2d');
+    const memory = new WebAssembly.Memory({ initial: 4096, maximum: 4096 });
+    const views = createMemoryViews(memory.buffer);
+    const { u8, u16 } = views;
+    const mainAddr = 0x00100000;
+    const mapHeaderAddr = 0x00101000;
+    const mapLayoutPtr = 0x00101100;
+    const backupLayoutAddr = 0x00103000;
+    const mapGridPtr = 0x00103100;
+    const saveBlock1PtrAddr = 0x00104000;
+    const saveBlock1Addr = 0x00104100;
+    const playerAvatarAddr = 0x00105000;
+    const objectEventsAddr = 0x00105100;
+
+    writeS32(u16, saveBlock1PtrAddr, saveBlock1Addr);
+    writeS32(u16, mapHeaderAddr, mapLayoutPtr);
+    writeS32(u16, backupLayoutAddr, 20);
+    writeS32(u16, backupLayoutAddr + 4, 20);
+    writeS32(u16, backupLayoutAddr + 8, mapGridPtr);
+    u8[playerAvatarAddr + 5] = 0;
+    u8[objectEventsAddr] = 1;
+    writeS16(u16, objectEventsAddr + 0x10, 10);
+    writeS16(u16, objectEventsAddr + 0x12, 10);
+    u8[objectEventsAddr + 0x18] = 1; // DIR_SOUTH
+
+    const observed: number[] = [];
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new ArrayBuffer(1024),
+      json: async () => ({ songs: [], cries: [] }),
+    } as Response);
+    vi.spyOn(WebAssembly, 'compile').mockResolvedValue({} as WebAssembly.Module);
+    vi.spyOn(WebAssembly.Module, 'imports').mockReturnValue([]);
+    vi.spyOn(WebAssembly, 'instantiate').mockImplementation((async () => ({
+      exports: {
+        memory,
+        AgbMain: vi.fn(),
+        WasmRunFrame: () => {
+          observed.push(u16[GBA_KEYINPUT_ADDR >>> 1]);
+        },
+        WasmRenderFrame: vi.fn(),
+        WasmDisplayBuffer: () => 0x02000000,
+        WasmDisplayBufferSize: () => GBA_WIDTH * GBA_HEIGHT * 4,
+        gMain: new WebAssembly.Global({ value: 'i32', mutable: false }, mainAddr),
+        gMapHeader: new WebAssembly.Global({ value: 'i32', mutable: false }, mapHeaderAddr),
+        gBackupMapLayout: new WebAssembly.Global({ value: 'i32', mutable: false }, backupLayoutAddr),
+        gSaveBlock1Ptr: new WebAssembly.Global({ value: 'i32', mutable: false }, saveBlock1PtrAddr),
+        gPlayerAvatar: new WebAssembly.Global({ value: 'i32', mutable: false }, playerAvatarAddr),
+        gObjectEvents: new WebAssembly.Global({ value: 'i32', mutable: false }, objectEventsAddr),
+        ArePlayerFieldControlsLocked: () => 0,
+        ScriptContext_IsEnabled: () => 0,
+      },
+    })) as unknown as typeof WebAssembly.instantiate);
+
+    const canvas = {
+      width: GBA_WIDTH,
+      height: GBA_HEIGHT,
+      getContext: () => ({ imageSmoothingEnabled: true, putImageData: vi.fn() }),
+    } as unknown as HTMLCanvasElement;
+
+    const host = new EmeraldWasmHost({ canvas, storage: localStorage });
+    await host.start();
+    host.setViewMode('fp', false);
+    expect(host.getViewMode()).toBe('fp');
+    // URL-style non-persisting override must leave saved localStorage value untouched
+    expect(localStorage.getItem('pokeemerald.wasm.view.v1')).toBe('2d');
+
+    // Facing SOUTH (1): pressing 'up' (walk forward) must send ONLY DOWN, never UP|DOWN!
+    host.setButton('up', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down);
+
+    // Pressing 'left' while holding 'up' pivots cleanly (SOUTH -> EAST = RIGHT) with NO forward step!
+    host.setButton('left', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+
+    // Rapid opposite turn tap ('right' right after 'left' while pulse is live) cancels stale RIGHT pulse -> sends ONLY DOWN!
+    host.setButton('right', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down);
+
+    // Live 2-frame pulse must survive releasing keys immediately and pressing another button ('a')
+    host.setButton('left', false, 'key');
+    host.setButton('right', false, 'key');
+    host.setButton('up', false, 'key');
+    host.setButton('a', true, 'key');
+    host.runFrames(2);
+    expect(observed[0]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down ^ WASM_BUTTON_BITS.a);
+    expect(observed[1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down ^ WASM_BUTTON_BITS.a);
+
+    host.stop();
+  });
 });

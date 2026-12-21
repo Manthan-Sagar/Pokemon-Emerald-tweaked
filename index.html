@@ -95,7 +95,8 @@
         gap: 8px;
       }
 
-      #game-canvas {
+      #game-canvas,
+      #game-canvas-3d {
         display: block;
         width: min(720px, 88vw);
         height: auto;
@@ -107,7 +108,13 @@
         image-rendering: crisp-edges;
       }
 
-      .gba-shell:fullscreen #game-canvas {
+      #game-canvas[hidden],
+      #game-canvas-3d[hidden] {
+        display: none;
+      }
+
+      .gba-shell:fullscreen #game-canvas,
+      .gba-shell:fullscreen #game-canvas-3d {
         width: min(92vw, calc(82vh * 1.5));
       }
 
@@ -362,7 +369,8 @@
           border-radius: 8px 8px 16px 8px;
         }
 
-        #game-canvas {
+        #game-canvas,
+        #game-canvas-3d {
           width: calc(100vw - 68px);
         }
       }
@@ -384,7 +392,8 @@
           border-radius: 8px 8px 14px 8px;
         }
 
-        .gba-shell:not(:fullscreen) #game-canvas {
+        .gba-shell:not(:fullscreen) #game-canvas,
+        .gba-shell:not(:fullscreen) #game-canvas-3d {
           width: min(720px, 88vw, calc(40vh * 1.5));
           max-height: 40vh;
         }
@@ -458,6 +467,7 @@
 
       <div class="screen-bezel">
         <canvas id="game-canvas" width="240" height="160" aria-label="Pokémon Emerald Screen"></canvas>
+        <canvas id="game-canvas-3d" width="960" height="640" aria-label="Pokémon Emerald 3D First-Person Screen" hidden></canvas>
         <div class="bezel-brand">GAME BOY ADVANCE</div>
       </div>
 

@@ -38,7 +38,8 @@ const UNLIMITED_FRAME_BATCH = 16;
 const MAX_UNLIMITED_FRAMES_PER_TICK = 512;
 const ERROR_STATUS_HOLD_MS = 5000;
 const SAVE_FLUSH_INTERVAL_MS = 1000;
-const INTERACTIVE_CONTROL_SELECTOR = 'button, input, select, textarea, a[href]';
+const INTERACTIVE_CONTROL_SELECTOR =
+  'button, input, select, textarea, a[href], [contenteditable=""], [contenteditable="true"]';
 
 const KEY_CODE_MAP: Readonly<Record<string, WasmButtonKey>> = {
   ArrowUp: 'up',
@@ -66,6 +67,7 @@ const KEY_CODE_MAP: Readonly<Record<string, WasmButtonKey>> = {
 
 export interface EmeraldWasmHostOptions {
   canvas: HTMLCanvasElement;
+  canvas3d?: HTMLCanvasElement | null;
   wasmUrl?: string;
   storage?: Storage;
   onStatus?: (text: string) => void;
@@ -83,6 +85,7 @@ export function formatWasmSpeed(value: number): string {
 
 export class EmeraldWasmHost {
   readonly canvas: HTMLCanvasElement;
+  readonly canvas3d: HTMLCanvasElement | null;
   readonly ctx: CanvasRenderingContext2D;
   readonly wasmUrl: string;
   readonly storage?: Storage;
@@ -103,8 +106,10 @@ export class EmeraldWasmHost {
   private frameImage: ImageData | null = null;
   private globalDebugHandle: Record<string, unknown> | null = null;
 
-  private readonly pressed = new Set<WasmButtonKey>();
+  private readonly keyPressed = new Set<WasmButtonKey>();
+  private readonly pointerPressed = new Set<WasmButtonKey>();
   private readonly pendingPresses = new Map<WasmButtonKey, number>();
+  private activeTurnPulse: WasmButtonKey | null = null;
 
   private bootId = 0;
   private currentFrame = 0;
@@ -126,12 +131,16 @@ export class EmeraldWasmHost {
 
   constructor(options: EmeraldWasmHostOptions) {
     this.canvas = options.canvas;
+    this.canvas3d = options.canvas3d ?? null;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) {
       throw new Error('Could not acquire 2D rendering context for #game-canvas');
     }
     ctx.imageSmoothingEnabled = false;
     this.ctx = ctx;
+    if (this.canvas3d) {
+      this.firstPerson.attachWebGLCanvas(this.canvas3d);
+    }
     this.wasmUrl = options.wasmUrl ?? './pokeemerald.wasm';
     this.storage =
       options.storage ??
@@ -168,6 +177,18 @@ export class EmeraldWasmHost {
     }
     this.saveFlashIfChanged(true);
     this.audio.dispose();
+    this.firstPerson.dispose();
+    this.fpActive = false;
+    this.keyPressed.clear();
+    this.pointerPressed.clear();
+    this.pendingPresses.clear();
+    this.activeTurnPulse = null;
+    if (typeof document !== 'undefined') {
+      document
+        .querySelectorAll('[data-gba-button].is-pressed')
+        .forEach((el) => el.classList.remove('is-pressed'));
+    }
+    this.syncCanvasVisibility(false);
     if (typeof window !== 'undefined') {
       const win = window as unknown as Record<string, unknown>;
       if (win.__EMERALD_WASM__ === this) {
@@ -208,20 +229,43 @@ export class EmeraldWasmHost {
     return this.fpActive;
   }
 
-  setViewMode(mode: EmeraldViewMode): void {
+  private syncCanvasVisibility(show3d: boolean): void {
+    if (!this.canvas3d) return;
+    this.canvas3d.hidden = !show3d;
+    this.canvas.hidden = show3d;
+  }
+
+  private ensureMemoryViews(): void {
+    if (!this.exports) return;
+    const buf = this.exports.memory.buffer;
+    if (!this.views || this.views.u8.buffer !== buf) {
+      this.views = createMemoryViews(buf);
+      this.refreshFrameImage();
+    }
+  }
+
+  private isButtonHeld(name: WasmButtonKey): boolean {
+    return this.keyPressed.has(name) || this.pointerPressed.has(name);
+  }
+
+  setViewMode(mode: EmeraldViewMode, persist = true): void {
     this.viewMode = mode;
     if (mode === '2d') {
       this.fpActive = false;
+      this.syncCanvasVisibility(false);
     } else {
       this.firstPerson.resetCamera();
     }
-    try {
-      this.storage?.setItem(WASM_VIEW_STORAGE_KEY, mode);
-    } catch {
-      // Ignore storage errors for view preference
+    if (persist) {
+      try {
+        this.storage?.setItem(WASM_VIEW_STORAGE_KEY, mode);
+      } catch {
+        // Ignore storage errors for view preference
+      }
     }
     this.onViewModeChange?.(mode);
     if (this.views) {
+      this.ensureMemoryViews();
       this.writeKeys();
       this.renderFrame();
     }
@@ -229,7 +273,7 @@ export class EmeraldWasmHost {
 
   toggleViewMode(): EmeraldViewMode {
     const next: EmeraldViewMode = this.viewMode === 'fp' ? '2d' : 'fp';
-    this.setViewMode(next);
+    this.setViewMode(next, true);
     return next;
   }
 
@@ -251,35 +295,57 @@ export class EmeraldWasmHost {
     this.setSpeed(this.speed === Infinity ? this.lastFiniteSpeed : Infinity);
   }
 
-  setButton(name: WasmButtonKey, isPressed: boolean): void {
-    const wasPressed = this.pressed.has(name);
+  setButton(
+    name: WasmButtonKey,
+    isPressed: boolean,
+    source: 'key' | 'pointer' = 'key',
+  ): void {
+    const set = source === 'pointer' ? this.pointerPressed : this.keyPressed;
+    const wasPressed = this.isButtonHeld(name);
     if (isPressed) {
-      this.pressed.add(name);
-      if (
-        !wasPressed &&
+      set.add(name);
+      this.ensureMemoryViews();
+      const fpFree =
         this.viewMode === 'fp' &&
-        this.exports &&
-        this.views &&
-        this.firstPerson.isFreeOverworldControl(this.exports, this.views) &&
-        (name === 'left' || name === 'right')
-      ) {
+        this.exports !== null &&
+        this.views !== null &&
+        this.firstPerson.isFreeOverworldControl(this.exports, this.views);
+      if (!wasPressed && fpFree && (name === 'left' || name === 'right')) {
         const curFacing = this.firstPerson.getFacing();
         const nextFacing = name === 'left' ? turnDirLeft(curFacing) : turnDirRight(curFacing);
         this.firstPerson.setFacing(nextFacing);
-        // 2-frame tap turns Emerald's avatar cleanly in place without stepping off the tile
-        this.pendingPresses.set(dirToButton(nextFacing), 2);
-      } else {
-        this.pendingPresses.set(name, 1);
+        // 2-frame tap turns Emerald's avatar cleanly in place without stepping off the tile.
+        // Drop any stale conflicting directional pulse so rapid left+right taps never cancel.
+        const turnBtn = dirToButton(nextFacing);
+        for (const dirKey of ['up', 'down', 'left', 'right'] as const) {
+          if (dirKey !== turnBtn) this.pendingPresses.delete(dirKey);
+        }
+        this.activeTurnPulse = turnBtn;
+        this.pendingPresses.set(turnBtn, Math.max(this.pendingPresses.get(turnBtn) ?? 0, 2));
+      } else if (!wasPressed && fpFree && (name === 'up' || name === 'down')) {
+        const turningNow =
+          this.isButtonHeld('left') ||
+          this.isButtonHeld('right') ||
+          (this.activeTurnPulse !== null && this.pendingPresses.has(this.activeTurnPulse));
+        if (!turningNow) {
+          const facing = this.firstPerson.getFacing();
+          const mapped = dirToButton(name === 'up' ? facing : oppositeDir(facing));
+          this.pendingPresses.set(mapped, Math.max(this.pendingPresses.get(mapped) ?? 0, 1));
+        }
+      } else if (!wasPressed) {
+        this.pendingPresses.set(name, Math.max(this.pendingPresses.get(name) ?? 0, 1));
       }
     } else {
-      this.pressed.delete(name);
+      set.delete(name);
     }
+    const stillHeld = this.isButtonHeld(name);
     if (typeof document !== 'undefined') {
       document
         .querySelectorAll(`[data-gba-button='${name}']`)
-        .forEach((el) => el.classList.toggle('is-pressed', isPressed));
+        .forEach((el) => el.classList.toggle('is-pressed', stillHeld));
     }
     if (this.views) {
+      this.ensureMemoryViews();
       this.writeKeys();
     }
   }
@@ -288,6 +354,7 @@ export class EmeraldWasmHost {
     if (!this.exports || !this.views) return;
     const suppressSfx = frameCount > 8 || this.speed > 4;
     for (let i = 0; i < frameCount; i++) {
+      this.ensureMemoryViews();
       if (keyMask) {
         this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ keyMask;
       } else {
@@ -295,6 +362,7 @@ export class EmeraldWasmHost {
       }
       this.exports.WasmRunFrame();
       this.currentFrame++;
+      this.firstPerson.tickTurnGrace();
       this.stepPendingPresses();
       this.drainAudioEvents(suppressSfx);
       if (this.softResetPending) {
@@ -305,6 +373,7 @@ export class EmeraldWasmHost {
         return;
       }
     }
+    this.ensureMemoryViews();
     if (keyMask) {
       this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK;
     } else {
@@ -314,12 +383,22 @@ export class EmeraldWasmHost {
   }
 
   renderFrame(): void {
-    if (!this.exports || !this.frameImage || !this.views) return;
-    if (this.viewMode === 'fp' && this.firstPerson.render(this.exports, this.views, this.ctx)) {
-      this.fpActive = true;
-      return;
+    if (!this.exports || !this.views) return;
+    this.ensureMemoryViews();
+    if (!this.frameImage) return;
+    if (this.viewMode === 'fp') {
+      try {
+        if (this.firstPerson.render(this.exports, this.views, this.ctx)) {
+          this.fpActive = true;
+          this.syncCanvasVisibility(this.firstPerson.hasActiveWebGL());
+          return;
+        }
+      } catch (err) {
+        console.error('First-person render error, falling back to 2D:', err);
+      }
     }
     this.fpActive = false;
+    this.syncCanvasVisibility(false);
     this.exports.WasmRenderFrame();
     this.ctx.putImageData(this.frameImage, 0, 0);
   }
@@ -356,8 +435,10 @@ export class EmeraldWasmHost {
         this.reportStorageError('save upload', err);
       }
     }
-    this.pressed.clear();
+    this.keyPressed.clear();
+    this.pointerPressed.clear();
     this.pendingPresses.clear();
+    this.activeTurnPulse = null;
     await this.boot(normalized, persisted);
     return { ok: true };
   }
@@ -370,8 +451,10 @@ export class EmeraldWasmHost {
       cleared = false;
       this.reportStorageError('save reset', err);
     }
-    this.pressed.clear();
+    this.keyPressed.clear();
+    this.pointerPressed.clear();
     this.pendingPresses.clear();
+    this.activeTurnPulse = null;
     const blank = new Uint8Array(GBA_FLASH_SIZE).fill(0xff);
     await this.boot(blank, cleared);
   }
@@ -498,6 +581,7 @@ export class EmeraldWasmHost {
         setViewMode: (mode: EmeraldViewMode) => this.setViewMode(mode),
         toggleViewMode: () => this.toggleViewMode(),
         isFirstPersonActive: () => this.isFirstPersonActive(),
+        isWebGLActive: () => this.firstPerson.hasActiveWebGL(),
       };
       this.globalDebugHandle = debugHandle;
       (window as unknown as Record<string, unknown>).__EMERALD_WASM__ = this;
@@ -654,14 +738,24 @@ export class EmeraldWasmHost {
       this.firstPerson.isFreeOverworldControl(this.exports, this.views);
     if (fpFree) {
       const facing = this.firstPerson.getFacing();
-      for (const key of this.pressed) {
+      const turning =
+        this.isButtonHeld('left') ||
+        this.isButtonHeld('right') ||
+        (this.activeTurnPulse !== null && this.pendingPresses.has(this.activeTurnPulse));
+      for (const key of ['up', 'down', 'left', 'right', 'a', 'b', 'select', 'start', 'l', 'r'] as const) {
+        if (!this.isButtonHeld(key)) continue;
+        if (key === 'left' || key === 'right') {
+          // Turning uses the 2-frame pulse in pendingPresses so the player pivots cleanly
+          continue;
+        }
+        if ((key === 'up' || key === 'down') && turning) {
+          // Prevent stray forward/side step while pivoting
+          continue;
+        }
         if (key === 'up') {
           held |= WASM_BUTTON_BITS[dirToButton(facing)];
         } else if (key === 'down') {
           held |= WASM_BUTTON_BITS[dirToButton(oppositeDir(facing))];
-        } else if (key === 'left' || key === 'right') {
-          // Turning uses the 2-frame pulse in pendingPresses so the player pivots cleanly
-          continue;
         } else {
           held |= WASM_BUTTON_BITS[key];
         }
@@ -670,7 +764,8 @@ export class EmeraldWasmHost {
         held |= WASM_BUTTON_BITS[key];
       }
     } else {
-      for (const key of this.pressed) held |= WASM_BUTTON_BITS[key];
+      for (const key of this.keyPressed) held |= WASM_BUTTON_BITS[key];
+      for (const key of this.pointerPressed) held |= WASM_BUTTON_BITS[key];
       for (const key of this.pendingPresses.keys()) held |= WASM_BUTTON_BITS[key];
     }
     this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ held;
@@ -678,8 +773,12 @@ export class EmeraldWasmHost {
 
   private stepPendingPresses(): void {
     for (const [key, frames] of this.pendingPresses) {
-      if (frames <= 1) this.pendingPresses.delete(key);
-      else this.pendingPresses.set(key, frames - 1);
+      if (frames <= 1) {
+        this.pendingPresses.delete(key);
+        if (this.activeTurnPulse === key) this.activeTurnPulse = null;
+      } else {
+        this.pendingPresses.set(key, frames - 1);
+      }
     }
   }
 
@@ -804,37 +903,35 @@ export class EmeraldWasmHost {
       }
       const name = KEY_CODE_MAP[event.code];
       if (!name) return;
-      if (
-        (event.code === 'Space' || event.code === 'Enter') &&
-        this.isInteractiveControlFocused(event)
-      ) {
+      if (this.isInteractiveControlFocused(event)) {
         return;
       }
       event.preventDefault();
-      this.setButton(name, true);
+      this.setButton(name, true, 'key');
     };
 
     const onKeyUp = (event: KeyboardEvent): void => {
       const name = KEY_CODE_MAP[event.code];
       if (!name) return;
-      if (
-        (event.code === 'Space' || event.code === 'Enter') &&
-        this.isInteractiveControlFocused(event)
-      ) {
-        if (this.pressed.has(name)) {
-          this.setButton(name, false);
+      if (this.isInteractiveControlFocused(event)) {
+        if (this.keyPressed.has(name)) {
+          this.setButton(name, false, 'key');
         }
         return;
       }
       event.preventDefault();
-      this.setButton(name, false);
+      this.setButton(name, false, 'key');
     };
 
     const onBlur = (): void => {
-      for (const btn of Array.from(this.pressed)) {
-        this.setButton(btn, false);
+      for (const btn of Array.from(this.keyPressed)) {
+        this.setButton(btn, false, 'key');
+      }
+      for (const btn of Array.from(this.pointerPressed)) {
+        this.setButton(btn, false, 'pointer');
       }
       this.pendingPresses.clear();
+      this.activeTurnPulse = null;
     };
 
     const flush = (): void => {
@@ -880,7 +977,7 @@ export class EmeraldWasmHost {
         pointersByButton.set(btn, ids);
       }
       ids.add(pointerId);
-      this.setButton(btn, true);
+      this.setButton(btn, true, 'pointer');
     };
 
     const removePointerButton = (btn: WasmButtonKey, pointerId: number): void => {
@@ -888,7 +985,7 @@ export class EmeraldWasmHost {
       if (!ids || !ids.delete(pointerId)) return;
       if (ids.size === 0) {
         pointersByButton.delete(btn);
-        this.setButton(btn, false);
+        this.setButton(btn, false, 'pointer');
       }
     };
 
@@ -898,7 +995,7 @@ export class EmeraldWasmHost {
         if (!ids.delete(pointerId)) continue;
         if (ids.size === 0) {
           pointersByButton.delete(btn);
-          this.setButton(btn, false);
+          this.setButton(btn, false, 'pointer');
         }
       }
     };

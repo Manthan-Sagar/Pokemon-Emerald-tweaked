@@ -18,6 +18,8 @@ function downloadBytes(bytes: Uint8Array, filename: string): void {
 export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
   const canvas = document.getElementById('game-canvas');
   if (!(canvas instanceof HTMLCanvasElement)) return null;
+  const canvas3dEl = document.getElementById('game-canvas-3d');
+  const canvas3d = canvas3dEl instanceof HTMLCanvasElement ? canvas3dEl : null;
 
   const statusEl = document.getElementById('wasm-status');
   const errorEl = document.getElementById('wasm-error');
@@ -71,6 +73,7 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
 
   const host = new EmeraldWasmHost({
     canvas,
+    canvas3d,
     wasmUrl: './pokeemerald.wasm',
     onStatus: setStatus,
     onError: setError,
@@ -96,9 +99,9 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
   const params = new URLSearchParams(window.location.search);
   const viewParam = params.get('view');
   if (viewParam === '3d' || viewParam === 'fp') {
-    host.setViewMode('fp');
+    host.setViewMode('fp', false);
   } else if (viewParam === '2d') {
-    host.setViewMode('2d');
+    host.setViewMode('2d', false);
   }
   const speedParam = params.get('speed');
   if (speedParam === '0' || speedParam === 'unlimited') {
