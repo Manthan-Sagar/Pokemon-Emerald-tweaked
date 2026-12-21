@@ -643,23 +643,40 @@ function addSidingWall(
   }
 }
 
-function sampleLeafTexPixel(atlas: DecodedAtlas, mt: number): [number, number] {
-  const safe = mt & 0x3ff;
-  const ox = (safe & (ATLAS_COLS - 1)) * 16;
-  const oy = (safe >> 5) * 16;
-  for (let py = 2; py < 14; py++) {
-    const row = (oy + py) * ATLAS_SIZE + ox;
-    for (let px = 2; px < 14; px++) {
-      const c = atlas.composite[row + px];
-      const r = c & 0xff;
-      const g = (c >> 8) & 0xff;
-      const b = (c >> 16) & 0xff;
-      if (g > r + 8 && g > b + 6 && g > 70) {
-        return [px, py];
-      }
-    }
-  }
-  return [8, 8];
+function addFaceTri(
+  buf: MeshBuf,
+  x0: number, y0: number, z0: number, u0: number, v0: number, ao0: number, w0: number,
+  x1: number, y1: number, z1: number, u1: number, v1: number, ao1: number, w1: number,
+  x2: number, y2: number, z2: number, u2: number, v2: number, ao2: number, w2: number,
+): void {
+  const ax = x1 - x0;
+  const ay = y1 - y0;
+  const az = z1 - z0;
+  const bx = x2 - x0;
+  const by = y2 - y0;
+  const bz = z2 - z0;
+  let nx = ay * bz - az * by;
+  let ny = az * bx - ax * bz;
+  let nz = ax * by - ay * bx;
+  const len = Math.hypot(nx, ny, nz);
+  if (len <= 1e-6) return;
+  nx /= len;
+  ny /= len;
+  nz /= len;
+  buf.vert(x0, y0, z0, nx, ny, nz, u0, v0, ao0, w0);
+  buf.vert(x1, y1, z1, nx, ny, nz, u1, v1, ao1, w1);
+  buf.vert(x2, y2, z2, nx, ny, nz, u2, v2, ao2, w2);
+}
+
+function addFaceQuad(
+  buf: MeshBuf,
+  x0: number, y0: number, z0: number, u0: number, v0: number, ao0: number, w0: number,
+  x1: number, y1: number, z1: number, u1: number, v1: number, ao1: number, w1: number,
+  x2: number, y2: number, z2: number, u2: number, v2: number, ao2: number, w2: number,
+  x3: number, y3: number, z3: number, u3: number, v3: number, ao3: number, w3: number,
+): void {
+  addFaceTri(buf, x0, y0, z0, u0, v0, ao0, w0, x1, y1, z1, u1, v1, ao1, w1, x2, y2, z2, u2, v2, ao2, w2);
+  addFaceTri(buf, x0, y0, z0, u0, v0, ao0, w0, x2, y2, z2, u2, v2, ao2, w2, x3, y3, z3, u3, v3, ao3, w3);
 }
 
 function addSoftShadow(buf: MeshBuf, cx: number, y: number, cz: number, rx: number, rz: number, alpha: number): void {
@@ -788,7 +805,8 @@ function addPixelBox(
   buf.quad(x0,y1,z1,uc,vc,aoTop,windTop, x1,y1,z1,uc,vc,aoTop,windTop, x1,y1,z0,uc,vc,aoTop,windTop, x0,y1,z0,uc,vc,aoTop,windTop, 0,1,0);
 }
 
-// Builds a lush volumetric multi-tier Emerald voxel tree using the real leafy canopy metatile (e.g. 0x1d4/0x1d5)!
+// Builds an original multi-tier scalloped octagonal tree with a tapered trunk, closed undersides,
+// accurate outward face normals, continuous height-based sway, and zero duplicate/coplanar faces.
 function addHoennTree(
   solid: MeshBuf,
   shadows: MeshBuf,
@@ -801,45 +819,150 @@ function addHoennTree(
 ): void {
   const barkMt = barkSampleMt === 0x03ff ? GENERAL_TREE_ART[2][0] : barkSampleMt;
   const [bMt, bpx, bpy] = findBarkTexPixel(atlas, barkMt);
+  const [bu0, bv0, bu1, bv1] = pxUv(bMt, bpx, bpy);
+  const buc = (bu0 + bu1) * 0.5;
+  const bvc = (bv0 + bv1) * 0.5;
+
+  const defaultCrownMt = GENERAL_TREE_ART[1][0];
+  const invalidCrown =
+    crownSampleMt === 0x03ff ||
+    GENERAL_OUTDOOR_RULE.treeRootLeft.has(crownSampleMt) ||
+    GENERAL_OUTDOOR_RULE.treeRootRight.has(crownSampleMt);
   const crownMt =
-    crownSampleMt === 0x03ff || GENERAL_OUTDOOR_RULE.treeRootLeft.has(crownSampleMt) || GENERAL_OUTDOOR_RULE.treeRootRight.has(crownSampleMt)
-      ? GENERAL_TREE_ART[1][0]
+    invalidCrown ||
+    (sampleTileStats(atlas, crownSampleMt).opaqueCount === 0 &&
+      sampleTileStats(atlas, defaultCrownMt).opaqueCount > 0)
+      ? defaultCrownMt
       : crownSampleMt;
-  // Tightly crop inside the leafy Emerald canopy metatile (0x1d4/0x1d5) so corner grass pixels stay out!
+
+  // Tightly crop inside the leafy canopy metatile so corner ground pixels stay out.
   const [u0, v0, u1, v1] = mtUv(crownMt);
   const cu0 = u0 + (u1 - u0) * 0.16;
   const cv0 = v0 + (v1 - v0) * 0.16;
   const cu1 = u0 + (u1 - u0) * 0.84;
   const cv1 = v0 + (v1 - v0) * 0.84;
+  const cum = (cu0 + cu1) * 0.5;
 
-  const trunkW = 0.14 * scale;
-  const trunkH = 0.82 * scale;
-  // Soft grounded shadow under tree
+  // Deterministic per-position yaw so adjacent trees break up grid repetition.
+  const hash = Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453;
+  const baseYaw = (hash - Math.floor(hash)) * Math.PI * 2;
+
+  // Soft grounded shadow matching outer canopy lobe reach.
   addSoftShadow(shadows, cx, 0.012, cz, 0.94 * scale, 0.94 * scale, 0.30);
-  // Warm natural cedar trunk (not dark charcoal or green leaf)
-  addPixelBox(solid, cx - trunkW, 0, cz - trunkW, cx + trunkW, trunkH, cz + trunkW, bMt, bpx, bpy, 0.78, 0.96, 0);
 
-  // Stacked overlapping rounded Hoenn canopy tiers using real leafy sunlit emerald art
-  const addLeafTier = (y0: number, y1: number, rMain: number, rWing: number, aoB: number, aoT: number, w: number) => {
-    const drawBlock = (x0: number, z0: number, x1: number, z1: number) => {
-      solid.quad(x0,y0,z1,cu0,cv1,aoB,0, x1,y0,z1,cu1,cv1,aoB,0, x1,y1,z1,cu1,cv0,aoT,w, x0,y1,z1,cu0,cv0,aoT,w, 0,0,1);
-      solid.quad(x1,y0,z0,cu0,cv1,aoB,0, x0,y0,z0,cu1,cv1,aoB,0, x0,y1,z0,cu1,cv0,aoT,w, x1,y1,z0,cu0,cv0,aoT,w, 0,0,-1);
-      solid.quad(x1,y0,z1,cu0,cv1,aoB,0, x1,y0,z0,cu1,cv1,aoB,0, x1,y1,z0,cu1,cv0,aoT,w, x1,y1,z1,cu0,cv0,aoT,w, 1,0,0);
-      solid.quad(x0,y0,z0,cu0,cv1,aoB,0, x0,y0,z1,cu1,cv1,aoB,0, x0,y1,z1,cu1,cv0,aoT,w, x0,y1,z0,cu0,cv0,aoT,w, -1,0,0);
-      solid.quad(x0,y1,z1,cu0,cv1,aoT,w, x1,y1,z1,cu1,cv1,aoT,w, x1,y1,z0,cu1,cv0,aoT,w, x0,y1,z0,cu0,cv0,aoT,w, 0,1,0);
-      // Canopy underside so looking up under eaves/trees never reveals hollow holes
-      solid.quad(x0,y0,z0,cu0,cv0,aoB*0.84,0, x1,y0,z0,cu1,cv0,aoB*0.84,0, x1,y0,z1,cu1,cv1,aoB*0.84,0, x0,y0,z1,cu0,cv1,aoB*0.84,0, 0,-1,0);
-    };
-    drawBlock(cx - rMain, cz - rWing, cx + rMain, cz + rWing);
-    drawBlock(cx - rWing, cz - rMain, cx + rWing, cz + rMain);
+  // Tapered 6-sided cedar trunk seated cleanly above Tier 0's underside hub (wind = 0).
+  const trunkSides = 6;
+  const rBase = 0.18 * scale;
+  const rTrunkTop = 0.105 * scale;
+  const trunkH = 0.84 * scale;
+  for (let i = 0; i < trunkSides; i++) {
+    const a0 = baseYaw + (i / trunkSides) * Math.PI * 2;
+    const a1 = baseYaw + ((i + 1) / trunkSides) * Math.PI * 2;
+    const c0 = Math.cos(a0);
+    const s0 = Math.sin(a0);
+    const c1 = Math.cos(a1);
+    const s1 = Math.sin(a1);
+    addFaceQuad(
+      solid,
+      cx + c1 * rBase, 0, cz + s1 * rBase, buc, bvc, 0.72, 0,
+      cx + c0 * rBase, 0, cz + s0 * rBase, buc, bvc, 0.72, 0,
+      cx + c0 * rTrunkTop, trunkH, cz + s0 * rTrunkTop, buc, bvc, 0.86, 0,
+      cx + c1 * rTrunkTop, trunkH, cz + s1 * rTrunkTop, buc, bvc, 0.86, 0,
+    );
+  }
+
+  const sides = 8;
+  const anchorY = 0.70 * scale;
+  const apexY = 2.08 * scale;
+  const windAt = (y: number): number =>
+    Math.max(0, Math.min(0.34, ((y - anchorY) / Math.max(0.01, apexY - anchorY)) * 0.34));
+
+  const addCanopyTier = (
+    yHub: number,
+    yRim: number,
+    yTop: number,
+    rRim: number,
+    rTop: number,
+    lobeAmp: number,
+    droopAmp: number,
+    topLobeAmp: number,
+    rotOffset: number,
+    aoHub: number,
+    aoRimUnder: number,
+    aoBot: number,
+    aoTop: number,
+    isApex: boolean,
+  ): void => {
+    const hubY = yHub * scale;
+    const topY = yTop * scale;
+    const hubW = windAt(hubY);
+    const topW = windAt(topY);
+
+    const rimX = new Float32Array(sides);
+    const rimY = new Float32Array(sides);
+    const rimZ = new Float32Array(sides);
+    const rimW = new Float32Array(sides);
+    const shoulderX = isApex ? null : new Float32Array(sides);
+    const shoulderZ = isApex ? null : new Float32Array(sides);
+
+    for (let i = 0; i < sides; i++) {
+      const lobe = (i & 1) === 0 ? 1 : -1;
+      const a = baseYaw + rotOffset + (i / sides) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const r = (rRim + lobe * lobeAmp) * scale;
+      const y = (yRim - lobe * droopAmp) * scale;
+      rimX[i] = cx + ca * r;
+      rimY[i] = y;
+      rimZ[i] = cz + sa * r;
+      rimW[i] = windAt(y);
+      if (shoulderX && shoulderZ) {
+        const rt = (rTop + lobe * topLobeAmp) * scale;
+        shoulderX[i] = cx + ca * rt;
+        shoulderZ[i] = cz + sa * rt;
+      }
+    }
+
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      const ua = (i & 1) === 0 ? cu0 : cu1;
+      const ub = (i & 1) === 0 ? cu1 : cu0;
+
+      // Closed shaded underside sloping inward to hub (no hollow holes from below).
+      addFaceTri(
+        solid,
+        rimX[i], rimY[i], rimZ[i], ua, cv1, aoRimUnder, rimW[i],
+        rimX[j], rimY[j], rimZ[j], ub, cv1, aoRimUnder, rimW[j],
+        cx, hubY, cz, cum, cv0, aoHub, hubW,
+      );
+
+      if (isApex) {
+        // Tapered crown peak converging cleanly to the apex.
+        addFaceTri(
+          solid,
+          rimX[j], rimY[j], rimZ[j], ub, cv1, aoBot, rimW[j],
+          rimX[i], rimY[i], rimZ[i], ua, cv1, aoBot, rimW[i],
+          cx, topY, cz, cum, cv0, aoTop, topW,
+        );
+      } else if (shoulderX && shoulderZ) {
+        // Pitched outer bough slope tapering inward inside the next tier above.
+        addFaceQuad(
+          solid,
+          rimX[j], rimY[j], rimZ[j], ub, cv1, aoBot, rimW[j],
+          rimX[i], rimY[i], rimZ[i], ua, cv1, aoBot, rimW[i],
+          shoulderX[i], topY, shoulderZ[i], ua, cv0, aoTop, topW,
+          shoulderX[j], topY, shoulderZ[j], ub, cv0, aoTop, topW,
+        );
+      }
+    }
   };
 
-  addLeafTier(0.66 * scale, 1.12 * scale, 0.88 * scale, 0.62 * scale, 0.78, 0.94, 0.12);
-  addLeafTier(1.06 * scale, 1.54 * scale, 0.78 * scale, 0.56 * scale, 0.86, 1.02, 0.20);
-  addLeafTier(1.48 * scale, 1.90 * scale, 0.58 * scale, 0.42 * scale, 0.94, 1.08, 0.28);
-  addLeafTier(1.84 * scale, 2.12 * scale, 0.34 * scale, 0.24 * scale, 1.00, 1.12, 0.34);
-
-  void sampleLeafTexPixel(atlas, crownMt);
+  // Staggered 4-tier convex canopy with alternating 22.5° lobe rotation so every upper rim clears
+  // the lower slope while every lower upper-ring tucks strictly inside the tier above.
+  addCanopyTier(0.70, 0.68, 1.18, 0.88, 0.60, 0.065, 0.048, 0.025, 0, 0.66, 0.78, 0.80, 0.95, false);
+  addCanopyTier(1.04, 1.02, 1.50, 0.80, 0.52, 0.060, 0.044, 0.020, Math.PI / 8, 0.70, 0.82, 0.85, 1.00, false);
+  addCanopyTier(1.40, 1.38, 1.80, 0.68, 0.33, 0.048, 0.036, 0.015, 0, 0.74, 0.86, 0.90, 1.05, false);
+  addCanopyTier(1.72, 1.70, 2.08, 0.51, 0.00, 0.032, 0.026, 0.000, Math.PI / 8, 0.78, 0.90, 0.95, 1.12, true);
 }
 
 export function buildVoxelScene(

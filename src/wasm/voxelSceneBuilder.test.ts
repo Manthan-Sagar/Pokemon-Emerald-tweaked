@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest';
+import { ATLAS_COLS, ATLAS_SIZE, type DecodedAtlas, type TilesetInfo } from './voxelAtlas';
+import { GENERAL_OUTDOOR_RULE, GENERAL_TREE_ART } from './emeraldTilesetRules';
+import type { WasmMemoryViews } from './types';
+import { buildVoxelScene, VERTEX_FLOATS } from './voxelSceneBuilder';
+
+function rgba(r: number, g: number, b: number, a = 255): number {
+  return ((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);
+}
+
+function fillTile(atlas: DecodedAtlas, mt: number, color: number, useOver = false): void {
+  const safe = mt & 0x3ff;
+  const ox = (safe & (ATLAS_COLS - 1)) * 16;
+  const oy = (safe >> 5) * 16;
+  const dst = useOver ? atlas.over : atlas.composite;
+  for (let py = 0; py < 16; py++) {
+    const row = (oy + py) * ATLAS_SIZE + ox;
+    for (let px = 0; px < 16; px++) {
+      dst[row + px] = color;
+    }
+  }
+}
+
+function makeSyntheticAtlas(): DecodedAtlas {
+  const size = ATLAS_SIZE * ATLAS_SIZE;
+  const atlas: DecodedAtlas = {
+    composite: new Uint32Array(size),
+    cutout: new Uint32Array(size),
+    base: new Uint32Array(size),
+    over: new Uint32Array(size),
+    bgPalette: new Uint32Array(256),
+    objPalette: new Uint32Array(256),
+    signature: 1,
+  };
+  // Floor tile
+  fillTile(atlas, GENERAL_OUTDOOR_RULE.floor, rgba(112, 168, 86));
+  // Canopy tiles (leafy emerald greens)
+  fillTile(atlas, GENERAL_TREE_ART[1][0], rgba(56, 138, 62));
+  fillTile(atlas, GENERAL_TREE_ART[1][1], rgba(64, 150, 68));
+  fillTile(atlas, GENERAL_TREE_ART[0][0], rgba(74, 162, 74));
+  // Trunk bark tiles (warm cedar brown)
+  fillTile(atlas, GENERAL_TREE_ART[2][0], rgba(132, 86, 48));
+  fillTile(atlas, GENERAL_TREE_ART[2][1], rgba(118, 76, 42));
+  return atlas;
+}
+
+function makeSyntheticTileset(): TilesetInfo {
+  return {
+    primaryPtr: 0,
+    secondaryPtr: 0,
+    primaryMetatiles: 512,
+    secondaryMetatiles: 512,
+    primaryAttrs: 0,
+    secondaryAttrs: 0,
+    primaryKey: 'general',
+    secondaryKey: 'test',
+    outdoorRule: null,
+    interiorRule: null,
+  };
+}
+
+function makeMap(
+  w: number,
+  h: number,
+  entries: Array<{ x: number; z: number; mt: number; col?: number }>,
+): { views: WasmMemoryViews; mapPtr: number } {
+  const buf = new ArrayBuffer(1024);
+  const views: WasmMemoryViews = {
+    u8: new Uint8Array(buf),
+    u16: new Uint16Array(buf),
+    u32: new Uint32Array(buf),
+  };
+  const mapPtr = 64;
+  const baseIdx = mapPtr >>> 1;
+  for (let i = 0; i < w * h; i++) {
+    views.u16[baseIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+  }
+  for (const e of entries) {
+    const col = e.col ?? 1;
+    views.u16[baseIdx + e.z * w + e.x] = (col << 10) | (e.mt & 0x03ff);
+  }
+  return { views, mapPtr };
+}
+
+interface Tri {
+  p0: [number, number, number];
+  p1: [number, number, number];
+  p2: [number, number, number];
+  n: [number, number, number];
+  uv: Array<[number, number]>;
+  ao: [number, number, number];
+  wind: [number, number, number];
+}
+
+function extractTriangles(buf: Float32Array, count: number): Tri[] {
+  const tris: Tri[] = [];
+  for (let i = 0; i < count; i += 3) {
+    const o0 = i * VERTEX_FLOATS;
+    const o1 = (i + 1) * VERTEX_FLOATS;
+    const o2 = (i + 2) * VERTEX_FLOATS;
+    tris.push({
+      p0: [buf[o0], buf[o0 + 1], buf[o0 + 2]],
+      p1: [buf[o1], buf[o1 + 1], buf[o1 + 2]],
+      p2: [buf[o2], buf[o2 + 1], buf[o2 + 2]],
+      n: [buf[o0 + 3], buf[o0 + 4], buf[o0 + 5]],
+      uv: [
+        [buf[o0 + 6], buf[o0 + 7]],
+        [buf[o1 + 6], buf[o1 + 7]],
+        [buf[o2 + 6], buf[o2 + 7]],
+      ],
+      ao: [buf[o0 + 8], buf[o1 + 8], buf[o2 + 8]],
+      wind: [buf[o0 + 9], buf[o1 + 9], buf[o2 + 9]],
+    });
+  }
+  return tris;
+}
+
+function extractTreeTriangles(buf: Float32Array, count: number): Tri[] {
+  return extractTriangles(buf, count).filter(
+    (t) => !(t.p0[1] === 0 && t.p1[1] === 0 && t.p2[1] === 0 && t.n[1] > 0.999),
+  );
+}
+
+function mtBounds(mt: number): [number, number, number, number] {
+  const safe = mt & 0x3ff;
+  const col = safe & (ATLAS_COLS - 1);
+  const row = safe >> 5;
+  const step = 16 / ATLAS_SIZE;
+  return [col * step, row * step, (col + 1) * step, (row + 1) * step];
+}
+
+function vertKey(p: [number, number, number]): string {
+  return `${Math.round(p[0] * 10000)},${Math.round(p[1] * 10000)},${Math.round(p[2] * 10000)}`;
+}
+
+describe('procedural tree geometry', () => {
+  it('builds a paired tree with tapered scalloped tiers, valid outward normals, and no duplicate faces', () => {
+    const w = 5;
+    const h = 5;
+    const atlas = makeSyntheticAtlas();
+    const tileset = makeSyntheticTileset();
+    const crownMt = GENERAL_TREE_ART[1][0];
+    const barkMt = GENERAL_TREE_ART[2][0];
+    const { views, mapPtr } = makeMap(w, h, [
+      { x: 1, z: 1, mt: crownMt, col: 1 },
+      { x: 2, z: 1, mt: GENERAL_TREE_ART[1][1], col: 1 },
+      { x: 1, z: 2, mt: barkMt, col: 1 },
+      { x: 2, z: 2, mt: GENERAL_TREE_ART[2][1], col: 1 },
+    ]);
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+    const groundVerts = w * h * 6;
+    const treeVerts = scene.solidCount - groundVerts;
+    // 6-sided trunk (36) + 3 frustum tiers (72 * 3) + 1 apex tier (48) = 300 verts (below old 318).
+    expect(treeVerts).toBe(300);
+    expect(scene.shadowsCount).toBe(6);
+
+    const treeTris = extractTreeTriangles(scene.solid, scene.solidCount);
+    expect(treeTris).toHaveLength(100);
+
+    // Zero duplicate triangles
+    const seen = new Set<string>();
+    for (const t of treeTris) {
+      const key = [vertKey(t.p0), vertKey(t.p1), vertKey(t.p2)].sort().join('|');
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+    }
+
+    // All normals are finite unit vectors agreeing with geometric CCW winding.
+    const cx = 2.0; // pairRight centers at x + 1.0
+    const cz = 2.5; // z + 0.5
+    const scale = 1.18;
+    const [cu0, cv0, cu1, cv1] = mtBounds(crownMt);
+    const [bu0, bv0, bu1, bv1] = mtBounds(barkMt);
+
+    const windByPos = new Map<string, number>();
+    let slopedUpperCount = 0;
+    let undersideCount = 0;
+    let flatShelfCount = 0;
+    let trunkVertsAtGround = 0;
+    let maxTrunkY = 0;
+    let maxCanopyY = 0;
+    let minLowerRadius = Infinity;
+    let maxLowerRadius = 0;
+    let maxUpperRadius = 0;
+
+    for (const t of treeTris) {
+      const ax = t.p1[0] - t.p0[0];
+      const ay = t.p1[1] - t.p0[1];
+      const az = t.p1[2] - t.p0[2];
+      const bx = t.p2[0] - t.p0[0];
+      const by = t.p2[1] - t.p0[1];
+      const bz = t.p2[2] - t.p0[2];
+      const gx = ay * bz - az * by;
+      const gy = az * bx - ax * bz;
+      const gz = ax * by - ay * bx;
+      const glen = Math.hypot(gx, gy, gz);
+      expect(glen).toBeGreaterThan(1e-5);
+
+      const nlen = Math.hypot(t.n[0], t.n[1], t.n[2]);
+      expect(nlen).toBeCloseTo(1, 4);
+      const dot = (t.n[0] * gx + t.n[1] * gy + t.n[2] * gz) / glen;
+      expect(dot).toBeGreaterThan(0.999);
+
+      const avgY = (t.p0[1] + t.p1[1] + t.p2[1]) / 3;
+      const isTrunk = Math.abs(t.n[1]) < 0.15;
+      const pts = [t.p0, t.p1, t.p2];
+
+      for (let k = 0; k < 3; k++) {
+        const p = pts[k];
+        const uv = t.uv[k];
+        const wv = t.wind[k];
+        expect(Number.isFinite(wv)).toBe(true);
+        const pk = vertKey(p);
+        if (windByPos.has(pk)) {
+          expect(wv).toBeCloseTo(windByPos.get(pk)!, 5);
+        } else {
+          windByPos.set(pk, wv);
+        }
+
+        if (isTrunk) {
+          expect(wv).toBe(0);
+          expect(uv[0]).toBeGreaterThan(bu0);
+          expect(uv[0]).toBeLessThan(bu1);
+          expect(uv[1]).toBeGreaterThan(bv0);
+          expect(uv[1]).toBeLessThan(bv1);
+          if (p[1] === 0) trunkVertsAtGround++;
+          if (p[1] > maxTrunkY) maxTrunkY = p[1];
+        } else {
+          expect(uv[0]).toBeGreaterThan(cu0);
+          expect(uv[0]).toBeLessThan(cu1);
+          expect(uv[1]).toBeGreaterThan(cv0);
+          expect(uv[1]).toBeLessThan(cv1);
+          const r = Math.hypot(p[0] - cx, p[2] - cz);
+          if (p[1] > maxCanopyY) maxCanopyY = p[1];
+          if (p[1] < 0.9 * scale && r > 0.05) {
+            minLowerRadius = Math.min(minLowerRadius, r);
+            maxLowerRadius = Math.max(maxLowerRadius, r);
+          }
+          if (p[1] > 1.75 * scale) {
+            maxUpperRadius = Math.max(maxUpperRadius, r);
+          }
+        }
+      }
+
+      if (!isTrunk) {
+        if (Math.abs(t.n[1]) > 0.999) flatShelfCount++;
+        if (t.n[1] > 0.2 && t.n[1] < 0.9) slopedUpperCount++;
+        if (t.n[1] < -0.5) undersideCount++;
+        // Check horizontal direction of outward face normals matches vector from trunk axis.
+        if (avgY > 0.6 * scale && t.n[1] > 0) {
+          const midX = (t.p0[0] + t.p1[0] + t.p2[0]) / 3 - cx;
+          const midZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3 - cz;
+          expect(t.n[0] * midX + t.n[2] * midZ).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    expect(trunkVertsAtGround).toBeGreaterThanOrEqual(12);
+    // Trunk extends inside Tier 0's underside hub (0.70 * scale) so no gap shows from below.
+    expect(maxTrunkY).toBeGreaterThan(0.75 * scale);
+    expect(maxCanopyY).toBeCloseTo(2.08 * scale, 2);
+    // Non-rectangular silhouette: zero flat horizontal shelf quads, rich sloped + underside facets.
+    expect(flatShelfCount).toBe(0);
+    expect(slopedUpperCount).toBeGreaterThanOrEqual(48);
+    expect(undersideCount).toBe(32);
+    // Scalloped lower rim + tapered crown profile
+    expect(maxLowerRadius - minLowerRadius).toBeGreaterThan(0.08 * scale);
+    expect(maxUpperRadius).toBeLessThan(maxLowerRadius * 0.6);
+  });
+
+  it('builds valid single-tile trees and falls back safely when the crown metatile is empty', () => {
+    const w = 4;
+    const h = 4;
+    const atlas = makeSyntheticAtlas();
+    const tileset = makeSyntheticTileset();
+    // Place an empty crown tile (0x1d6 has no painted pixels in atlas) above a single trunk.
+    const emptyCrownMt = 0x1d6;
+    const barkMt = GENERAL_TREE_ART[2][0];
+    const defaultCrownMt = GENERAL_TREE_ART[1][0];
+    const { views, mapPtr } = makeMap(w, h, [
+      { x: 1, z: 1, mt: emptyCrownMt, col: 1 },
+      { x: 1, z: 2, mt: barkMt, col: 1 },
+    ]);
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+    const treeTris = extractTreeTriangles(scene.solid, scene.solidCount);
+    expect(treeTris.length).toBe(100);
+
+    const [cu0, cv0, cu1, cv1] = mtBounds(defaultCrownMt);
+    const canopyTris = treeTris.filter((t) => Math.abs(t.n[1]) >= 0.15);
+    expect(canopyTris.length).toBe(88);
+    for (const t of canopyTris) {
+      for (const [u, v] of t.uv) {
+        expect(u).toBeGreaterThan(cu0);
+        expect(u).toBeLessThan(cu1);
+        expect(v).toBeGreaterThan(cv0);
+        expect(v).toBeLessThan(cv1);
+      }
+    }
+  });
+
+  it('keeps distinct deterministic yaw orientations across adjacent trees', () => {
+    const w = 6;
+    const h = 4;
+    const atlas = makeSyntheticAtlas();
+    const tileset = makeSyntheticTileset();
+    const barkMt = GENERAL_TREE_ART[2][0];
+    const { views, mapPtr } = makeMap(w, h, [
+      { x: 1, z: 1, mt: barkMt, col: 1 },
+      { x: 4, z: 1, mt: barkMt, col: 1 },
+    ]);
+
+    const s1 = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+    const s2 = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+    expect(s1.solid).toEqual(s2.solid);
+
+    const treeTris = extractTreeTriangles(s1.solid, s1.solidCount);
+    const treeA = treeTris.slice(0, 100).filter((t) => t.n[1] > 0.2);
+    const treeB = treeTris.slice(100, 200).filter((t) => t.n[1] > 0.2);
+    const relAnglesA = treeA.map((t) => Math.atan2(t.n[2], t.n[0])).sort((a, b) => a - b);
+    const relAnglesB = treeB.map((t) => Math.atan2(t.n[2], t.n[0])).sort((a, b) => a - b);
+    const maxDiff = Math.max(...relAnglesA.map((a, i) => Math.abs(a - relAnglesB[i])));
+    expect(maxDiff).toBeGreaterThan(0.05);
+  });
+});
