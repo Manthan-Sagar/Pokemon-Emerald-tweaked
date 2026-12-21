@@ -28,6 +28,7 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
   const shellEl = document.querySelector<HTMLElement>('.gba-shell');
   const fullscreenBtn = document.getElementById('fullscreen');
   const soundBtn = document.getElementById('toggle-sound');
+  const viewBtn = document.getElementById('toggle-view');
   const downloadBtn = document.getElementById('download-save');
   const uploadInput = document.getElementById('upload-save');
   const resetBtn = document.getElementById('reset-save');
@@ -83,9 +84,22 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
         btn.classList.toggle('is-active', isOne || isUnlim || isMatched);
       }
     },
+    onViewModeChange: (mode) => {
+      if (!viewBtn) return;
+      const isFp = mode === 'fp';
+      viewBtn.textContent = isFp ? 'View: 3D' : 'View: 2D';
+      viewBtn.setAttribute('aria-pressed', isFp ? 'true' : 'false');
+      viewBtn.classList.toggle('is-active', isFp);
+    },
   });
 
   const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get('view');
+  if (viewParam === '3d' || viewParam === 'fp') {
+    host.setViewMode('fp');
+  } else if (viewParam === '2d') {
+    host.setViewMode('2d');
+  }
   const speedParam = params.get('speed');
   if (speedParam === '0' || speedParam === 'unlimited') {
     host.setSpeed(Infinity);
@@ -149,6 +163,20 @@ export function mountEmeraldWasmApp(): EmeraldWasmHost | null {
       updateSoundLabel();
     });
     updateSoundLabel();
+  }
+
+  if (viewBtn) {
+    const updateViewLabel = (): void => {
+      const isFp = host.getViewMode() === 'fp';
+      viewBtn.textContent = isFp ? 'View: 3D' : 'View: 2D';
+      viewBtn.setAttribute('aria-pressed', isFp ? 'true' : 'false');
+      viewBtn.classList.toggle('is-active', isFp);
+    };
+    viewBtn.addEventListener('click', () => {
+      host.toggleViewMode();
+      updateViewLabel();
+    });
+    updateViewLabel();
   }
 
   downloadBtn?.addEventListener('click', () => {

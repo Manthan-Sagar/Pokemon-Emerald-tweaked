@@ -13,17 +13,17 @@
 
 | Item | Value |
 |---|---|
-| Branch | `main` (commit `cd6b1a9` + Wave 18 `RenderTiled` BG priority fix) |
+| Branch | `main` (commit `58b0113` + Wave 19 1-button first-person GBA-style mode) |
 | Archived branch | `origin/option-a-mgba-rom` (`bc8da6d`, `@thenick775/mgba-wasm` evaluation) |
 | Typecheck | `npx tsc --noEmit` → **0 errors** |
-| Tests | **136 / 136 passing** across 12 Vitest suites |
+| Tests | **139 / 139 passing** across 13 Vitest suites |
 | Production build | `npm run build` → **clean** (`vite build`) |
-| Gameplay coverage | Complete vanilla `pret/pokeemerald` compiled to `public/pokeemerald.wasm` (`12,305,579` B), Contests (`contest_ai_scripts.s` + `BG3→BG0` draw order), DirectSound/PSG/MIDI/cry audio (`610` songs / `388` cries / `156` samples / `195` voicegroups), real cry ducking, Timer1/RNG microsecond entropy, HBlank/VCount/32-bit DMA/`OBJWIN`/Mosaic/Mode 5 PPU, `RtcReset`, `RegisterRamReset`, `CpuFastSet` rounding, 128 KiB Flash `.sav` (sector 4 `0x0f08`), `A+B+Start+Select` SoftReset, sticky error alerts, and hybrid mobile touch + D-pad thumb-sliding |
-| E2E verification | `scripts/cdp_wasm_verify.mjs` + `tkt11_e2e_verify.mjs` → **all checks passed** (`0` console errors / `0` failed requests) |
+| Gameplay coverage | Complete vanilla `pret/pokeemerald` compiled to `public/pokeemerald.wasm` (`12,305,579` B) + **1-button 240×160 first-person GBA-style renderer** (`FirstPersonRenderer.ts`, `#toggle-view` / `V` key) reading live VRAM/PLTT tilesets, map connections, billboarded NPC sprites, minimap, and `BG0` dialogue/Start menu overlay with automatic 2D battle/intro/fade fallback |
+| E2E verification | `scripts/cdp_wasm_verify.mjs`, `tkt11_e2e_verify.mjs`, and `fp_outdoor_verify.mjs` → **all checks passed** (`0` console errors / `0` failed requests) |
 
 > ⚠️ **Do not run `git reset`, `git checkout -- .`, or `git clean` on this repo.** Treat uncommitted files as active work.
 
-### Test breakdown (12 files, 136 tests)
+### Test breakdown (13 files, 139 tests)
 
 | Suite | Tests |
 |---|---|
@@ -39,6 +39,7 @@
 | `src/wasm/EmeraldWasmHost.test.ts` | 17 |
 | `src/wasm/WasmAudioEngine.test.ts` | 6 |
 | `src/wasm/biosAndSave.test.ts` | 6 |
+| `src/wasm/FirstPersonRenderer.test.ts` | 3 |
 
 ---
 
@@ -286,12 +287,19 @@ Key render entry points: `emeraldAssets.ts` (asset registry/preload), `overworld
   - Shell/Mobile: invalid `.sav` & `QuotaExceededError` persisted in `#wasm-error`, focus-aware `Space` toggled mute without pressing `A`, D-pad thumb-slide (`right → up → release`) worked, mobile portrait (`390×844`) and landscape (`844×390`) had zero overflow and `0` button overlaps, `0` console/HTTP errors.
 - **Notes for next agent:** Ready to implement the **1-button first-person GBA-style mode** directly on top of `pokeemerald/` + `src/wasm/EmeraldWasmHost.ts` (reading live exported symbols like `gSaveBlock1Ptr`, `gMapHeader`, `gObjectEvents`, tilesets, and palettes directly from WASM memory).
 
+### Wave 19 — 1-Button First-Person GBA-Style Mode (2026-12-21)
+- **Commit(s):** Uncommitted on `main` on top of `58b0113`
+- **Changed:** `src/wasm/FirstPersonRenderer.ts`, `src/wasm/FirstPersonRenderer.test.ts`, `src/wasm/EmeraldWasmHost.ts`, `src/main.ts`, `index.html`, `README.md`, `PROGRESS_LOG.md`.
+- **Why:** Built the requested 1-button toggle between standard 2D vanilla Pokémon Emerald and a crisp `240×160` GBA-style first-person 3D mode reading live metatile grids (`gBackupMapLayout` incl. route connections), VRAM tiles (`0x06000000`), live faded palettes (`0x05000000`), animated OBJ sprites (`gObjectEvents` + `gSprites` + `0x06010000`), top-right minimap, and real `BG0` UI (`0x06008000` / `0x0600F800` dialogue boxes & START menu) directly from `public/pokeemerald.wasm` with zero C rebuild required.
+- **Verification:** `npx tsc --noEmit` 0 errors / `npm test` **139 / 139 passing** (13 suites) / `npm run build` clean / headless Chrome E2E verified Littleroot Town 3D outdoor sky/clouds/houses/signs/NPCs, `MOM:` & `"There are no items."` `BG0` dialogue overlays, `START` menu overlay in Moving Truck, and automatic 2D fallback on title screen & Mudkip vs Zigzagoon battle (`0` console/HTTP errors).
+- **Notes for next agent:** Next great polish upgrades: 1) vertical multi-tile facade stacking for 2-story houses/trees outdoors, 2) mouse/touch swipe look or optional strafing on `Q`/`E`, and 3) Route 101 battle arena backdrop tinting if desired in 3D mode.
+
 ---
 
 ## 5. Known Gaps / Good Next Tasks
 
-1. **1-Button First-Person Mode (GBA style)** — Build the single-button toggle between standard 2D Pokémon Emerald and a 240×160 GBA-style first-person renderer reading live map/metatile/tileset/object-event data straight from `public/pokeemerald.wasm` exports (`gSaveBlock1Ptr`, `gMapHeader`, `gObjectEvents`, `gPlayerAvatar`).
-2. **Optional commit of Wave 18 fix** — Commit the 3 updated files (`pokeemerald/src/wasm_display.c`, `public/pokeemerald.wasm`, `PROGRESS_LOG.md`) cleanly on `main`.
+1. **First-Person Visual Upgrades (Optional):** Multi-tile stacked house facades/trees outdoors, smooth mouse-drag/touch-swipe turning, and dedicated first-person `L`/`R` strafing option.
+2. **Optional commit of Wave 19** — Commit the clean Wave 19 files on `main`.
 
 ---
 
