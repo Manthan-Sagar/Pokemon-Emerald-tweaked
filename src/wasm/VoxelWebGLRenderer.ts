@@ -147,7 +147,7 @@ void main() {
 
   float dist = length(vWorldPos - uCamPos);
   float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
-  fogT = fogT * fogT * (uIsCutout > 0.5 ? 0.55 : 1.0);
+  fogT *= fogT;
   vec3 finalCol = mix(lit, uFogColor, fogT);
 
   fragColor = vec4(finalCol, 1.0);
@@ -284,22 +284,23 @@ void main() {
     float drift1 = floor(uTime * 0.35) * 0.03;
     float drift2 = floor(uTime * 0.20) * 0.025;
 
-    // Pixel grid snapped in cloud plane (hard blocky voxel silhouettes, zero blurry edges)
-    vec2 p1 = floor((cloudUv * 1.15 + vec2(drift1, 0.0)) * 7.0) / 7.0;
-    float c1 = vnoise(p1 * 1.0) * 0.62 + vnoise(p1 * 2.0 + 3.7) * 0.38;
-    float c1Lit = vnoise((p1 + vec2(0.0, 0.14)) * 1.0) * 0.62 + vnoise((p1 + vec2(0.0, 0.14)) * 2.0 + 3.7) * 0.38;
+    // Sample the cloud silhouette on a fine grid and shade its underside separately.
+    vec2 p1 = floor((cloudUv * 1.15 + vec2(drift1, 0.0)) * 16.0) / 16.0;
+    float c1 = vnoise(p1) * 0.62 + vnoise(p1 * 2.0 + 3.7) * 0.38;
+    vec2 sunward = p1 + vec2(0.05, 0.12);
+    float c1Lit = vnoise(sunward) * 0.62 + vnoise(sunward * 2.0 + 3.7) * 0.38;
 
     float yMask1 = step(0.06, dir.y) * step(dir.y, 0.86);
-    float cloudBody1 = step(0.61, c1) * yMask1;
+    float cloudBody1 = step(0.64, c1) * yMask1;
     float cloudShadow1 = cloudBody1 * (1.0 - step(0.64, c1Lit));
 
     // Distant smaller secondary pixel-stepped clouds
-    vec2 p2 = floor((cloudUv * 0.70 + vec2(drift2, 2.3)) * 10.0) / 10.0;
+    vec2 p2 = floor((cloudUv * 0.70 + vec2(drift2, 2.3)) * 18.0) / 18.0;
     float c2 = vnoise(p2 + 11.4) * 0.68 + vnoise(p2 * 2.0 + 4.2) * 0.32;
     float cloudBody2 = step(0.67, c2) * step(0.08, dir.y) * step(dir.y, 0.78);
 
     col = mix(col, vec3(0.88, 0.94, 1.0), cloudBody2 * 0.92);
-    vec3 mainCloudCol = mix(vec3(0.98, 0.99, 1.0), vec3(0.80, 0.89, 0.96), cloudShadow1);
+    vec3 mainCloudCol = mix(vec3(0.96, 0.97, 0.99), vec3(0.80, 0.87, 0.95), cloudShadow1);
     col = mix(col, mainCloudCol, cloudBody1);
   }
 
@@ -363,11 +364,11 @@ out vec4 fragColor;
 void main() {
   vec3 scene = texture(uScene, vUv).rgb;
   vec3 bloom = texture(uBloom, vUv).rgb;
-  vec3 col = scene + bloom * 0.15;
+  vec3 col = scene + bloom * 0.08;
 
   // Mild HD-2D warmth & crisp saturation
   float l = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(l), col, 1.08);
+  col = mix(vec3(l), col, 1.04);
   col = mix(col * vec3(0.97, 0.99, 1.03), col * vec3(1.03, 1.01, 0.96), smoothstep(0.35, 0.75, l));
 
   // Subtle corner vignette
@@ -950,13 +951,13 @@ export class VoxelWebGLRenderer {
     const isSand = params.weather === 8;
 
     let skyTop: [number, number, number] = [0.22, 0.56, 0.94];
-    let skyMid: [number, number, number] = [0.48, 0.78, 0.98];
-    let skyBot: [number, number, number] = [0.82, 0.94, 1.0];
-    let fogColor: [number, number, number] = [0.78, 0.91, 0.97];
+    let skyMid: [number, number, number] = [0.38, 0.69, 0.91];
+    let skyBot: [number, number, number] = [0.70, 0.85, 0.91];
+    let fogColor = skyBot;
     let sunColor: [number, number, number] = [1.0, 0.94, 0.80];
-    let ambientColor: [number, number, number] = [0.70, 0.74, 0.76];
-    let fogStart = 14.0;
-    let fogEnd = 34.0;
+    let ambientColor: [number, number, number] = [0.73, 0.74, 0.71];
+    let fogStart = 16.0;
+    let fogEnd = 40.0;
 
     if (meta.isUnderwater) {
       skyTop = [0.05, 0.22, 0.36]; skyMid = [0.09, 0.36, 0.50]; skyBot = [0.16, 0.50, 0.62];

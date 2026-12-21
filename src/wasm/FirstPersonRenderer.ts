@@ -415,7 +415,7 @@ export class FirstPersonRenderer {
     }
     this.webgl?.dispose();
     try {
-      this.webgl = new VoxelWebGLRenderer(canvas, 960, 640);
+      this.webgl = new VoxelWebGLRenderer(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2);
       this.webglFailed = false;
       this.lastSceneKey = '';
       this.lastAtlasSig = 0;
