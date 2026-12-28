@@ -391,6 +391,12 @@ export class FirstPersonRenderer {
   private backendKind: 'three-hybrid' | 'webgl2-voxel' | 'none' = 'none';
   private pendingCanvas: HTMLCanvasElement | null = null;
   private hybridLoadPromise: Promise<void> | null = null;
+  private hybridCtor: (new (
+    canvas: HTMLCanvasElement,
+    width?: number,
+    height?: number,
+    options?: { onAssetsUpdated?: () => void },
+  ) => VoxelBackend) | null = null;
   private lastAssetRoleCount = -1;
   private hybridMode = false;
   private readonly tilesetRegistry = new TilesetRegistry();
@@ -495,9 +501,27 @@ export class FirstPersonRenderer {
     this.lastSpriteHash = 0;
     this.lastBg0Hash = 0;
 
+    if (this.hybridCtor) {
+      try {
+        this.webgl = new this.hybridCtor(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2, {
+          onAssetsUpdated: () => {
+            this.lastSceneKey = '';
+            this.lastAssetRoleCount = -1;
+          },
+        });
+        this.backendKind = 'three-hybrid';
+        this.webglFailed = false;
+        return true;
+      } catch (err) {
+        console.warn('ThreeHybridRenderer rebuild failed, falling back to WebGL2 voxel renderer:', err);
+        return this.attachWebGLCanvas(canvas);
+      }
+    }
+
     if (!this.hybridLoadPromise) {
       this.hybridLoadPromise = import('./ThreeHybridRenderer')
         .then(({ ThreeHybridRenderer }) => {
+          this.hybridCtor = ThreeHybridRenderer;
           if (this.pendingCanvas !== canvas || !this.hybridMode) return;
           this.webgl = new ThreeHybridRenderer(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2, {
             onAssetsUpdated: () => {

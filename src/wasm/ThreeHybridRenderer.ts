@@ -44,28 +44,28 @@ interface PropAssetSpec {
 }
 
 const PROP_ASSET_SPECS: Readonly<Record<HybridPropRole, PropAssetSpec>> = {
-  treeOak: { url: '/assets/3d/tree_oak.glb', targetHeight: 2.55, castShadow: true, receiveShadow: true },
-  treeDetailed: { url: '/assets/3d/tree_detailed.glb', targetHeight: 2.75, castShadow: true, receiveShadow: true },
-  treePine: { url: '/assets/3d/tree_pineRoundA.glb', targetHeight: 2.65, castShadow: true, receiveShadow: true },
-  treePalm: { url: '/assets/3d/tree_palm.glb', targetHeight: 2.95, castShadow: true, receiveShadow: true },
-  bush: { url: '/assets/3d/plant_bushDetailed.glb', targetHeight: 0.76, castShadow: true, receiveShadow: true },
-  hedge: { url: '/assets/3d/hedge.glb', targetHeight: 0.92, targetWidth: 1.0, castShadow: true, receiveShadow: true },
-  grass: { url: '/assets/3d/grass_large.glb', targetHeight: 0.42, castShadow: false, receiveShadow: true },
-  flowerRed: { url: '/assets/3d/flower_redA.glb', targetHeight: 0.36, castShadow: false, receiveShadow: true },
-  flowerYellow: { url: '/assets/3d/flower_yellowA.glb', targetHeight: 0.36, castShadow: false, receiveShadow: true },
-  rock: { url: '/assets/3d/rock_largeA.glb', targetHeight: 0.72, castShadow: true, receiveShadow: true },
-  cactus: { url: '/assets/3d/cactus_tall.glb', targetHeight: 1.25, castShadow: true, receiveShadow: true },
-  sign: { url: '/assets/3d/sign.glb', targetHeight: 0.96, castShadow: true, receiveShadow: true },
+  treeOak: { url: '/assets/3d/tree_oak.glb', targetHeight: 2.35, targetWidth: 1.75, castShadow: true, receiveShadow: true },
+  treeDetailed: { url: '/assets/3d/tree_detailed.glb', targetHeight: 2.55, targetWidth: 1.85, castShadow: true, receiveShadow: true },
+  treePine: { url: '/assets/3d/tree_pineRoundA.glb', targetHeight: 2.55, targetWidth: 1.65, castShadow: true, receiveShadow: true },
+  treePalm: { url: '/assets/3d/tree_palm.glb', targetHeight: 2.85, targetWidth: 1.95, castShadow: true, receiveShadow: true },
+  bush: { url: '/assets/3d/plant_bushDetailed.glb', targetHeight: 0.72, targetWidth: 0.92, castShadow: true, receiveShadow: true },
+  hedge: { url: '/assets/3d/hedge.glb', targetHeight: 0.90, targetWidth: 1.0, castShadow: true, receiveShadow: true },
+  grass: { url: '/assets/3d/grass_large.glb', targetHeight: 0.38, targetWidth: 0.88, castShadow: false, receiveShadow: true },
+  flowerRed: { url: '/assets/3d/flower_redA.glb', targetHeight: 0.34, targetWidth: 0.56, castShadow: false, receiveShadow: true },
+  flowerYellow: { url: '/assets/3d/flower_yellowA.glb', targetHeight: 0.34, targetWidth: 0.56, castShadow: false, receiveShadow: true },
+  rock: { url: '/assets/3d/rock_largeA.glb', targetHeight: 0.68, targetWidth: 0.88, castShadow: true, receiveShadow: true },
+  cactus: { url: '/assets/3d/cactus_tall.glb', targetHeight: 1.18, targetWidth: 0.76, castShadow: true, receiveShadow: true },
+  sign: { url: '/assets/3d/sign.glb', targetHeight: 0.94, targetWidth: 0.76, castShadow: true, receiveShadow: true },
   fence: { url: '/assets/3d/fence.glb', targetHeight: 0.78, targetWidth: 1.02, castShadow: true, receiveShadow: true },
-  lantern: { url: '/assets/3d/lantern.glb', targetHeight: 1.48, castShadow: true, receiveShadow: false },
-  bookshelf: { url: '/assets/3d/bookcaseOpen.glb', targetHeight: 1.22, castShadow: true, receiveShadow: true },
-  pc: { url: '/assets/3d/desk.glb', targetHeight: 0.62, castShadow: true, receiveShadow: true },
-  tv: { url: '/assets/3d/televisionVintage.glb', targetHeight: 0.86, castShadow: true, receiveShadow: true },
+  lantern: { url: '/assets/3d/lantern.glb', targetHeight: 1.48, targetWidth: 0.48, castShadow: true, receiveShadow: false },
+  bookshelf: { url: '/assets/3d/bookcaseOpen.glb', targetHeight: 1.20, targetWidth: 0.94, castShadow: true, receiveShadow: true },
+  pc: { url: '/assets/3d/desk.glb', targetHeight: 0.62, targetWidth: 0.94, castShadow: true, receiveShadow: true },
+  tv: { url: '/assets/3d/televisionVintage.glb', targetHeight: 0.84, targetWidth: 0.84, castShadow: true, receiveShadow: true },
   counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.58, targetWidth: 1.0, castShadow: true, receiveShadow: true },
-  vase: { url: '/assets/3d/pot_large.glb', targetHeight: 0.62, castShadow: true, receiveShadow: true },
-  trashCan: { url: '/assets/3d/trashcan.glb', targetHeight: 0.58, castShadow: true, receiveShadow: true },
-  crate: { url: '/assets/3d/cardboardBoxClosed.glb', targetHeight: 0.64, castShadow: true, receiveShadow: true },
-  pottedPlant: { url: '/assets/3d/pottedPlant.glb', targetHeight: 0.96, castShadow: true, receiveShadow: true },
+  vase: { url: '/assets/3d/pot_large.glb', targetHeight: 0.60, targetWidth: 0.56, castShadow: true, receiveShadow: true },
+  trashCan: { url: '/assets/3d/trashcan.glb', targetHeight: 0.56, targetWidth: 0.52, castShadow: true, receiveShadow: true },
+  crate: { url: '/assets/3d/cardboardBoxClosed.glb', targetHeight: 0.62, targetWidth: 0.86, castShadow: true, receiveShadow: true },
+  pottedPlant: { url: '/assets/3d/pottedPlant.glb', targetHeight: 0.94, targetWidth: 0.68, castShadow: true, receiveShadow: true },
 };
 
 interface PropPartTemplate {
@@ -283,7 +283,11 @@ function makeShadowBlobTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function normalizeLoadedModel(root: THREE.Object3D, spec: PropAssetSpec): PropPartTemplate[] {
+function normalizeLoadedModel(
+  root: THREE.Object3D,
+  spec: PropAssetSpec,
+  role: HybridPropRole,
+): PropPartTemplate[] {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -294,7 +298,8 @@ function normalizeLoadedModel(root: THREE.Object3D, spec: PropAssetSpec): PropPa
   const safeH = Math.max(0.001, size.y);
   const safeW = Math.max(0.001, Math.max(size.x, size.z));
   const scaleY = spec.targetHeight / safeH;
-  const scale = spec.targetWidth ? Math.min(spec.targetWidth / safeW, scaleY * 1.15) : scaleY;
+  // Clamp horizontal footprint strictly inside targetWidth so wide rocks/trees never balloon across neighboring tiles.
+  const scale = spec.targetWidth ? Math.min(spec.targetWidth / safeW, scaleY) : scaleY;
   const yOffset = spec.yOffset ?? 0;
 
   const bakeMat = new THREE.Matrix4()
@@ -316,6 +321,16 @@ function normalizeLoadedModel(root: THREE.Object3D, spec: PropAssetSpec): PropPa
       m.roughness = 0.88;
       m.metalness = 0.04;
       m.envMapIntensity = 0.35;
+      // Harmonize Kenney Nature Kit mint/tan palette closer to Hoenn's emerald greens and slate boulders.
+      if (role === 'rock') {
+        m.color.setRGB(0.66, 0.69, 0.72);
+      } else if (
+        (role === 'treeOak' || role === 'treeDetailed' || role === 'treePine' || role === 'bush' || role === 'grass') &&
+        m.color.g > m.color.r * 1.1 &&
+        m.color.g > m.color.b * 0.9
+      ) {
+        m.color.multiply(new THREE.Color(0.76, 1.16, 0.56));
+      }
       if (m.map) {
         m.map.colorSpace = THREE.SRGBColorSpace;
         m.map.magFilter = THREE.LinearFilter;
@@ -474,7 +489,7 @@ export class ThreeHybridRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.autoClear = false;
 
     canvas.addEventListener('webglcontextlost', this.onContextLost, false);
@@ -696,7 +711,7 @@ export class ThreeHybridRenderer {
             finishOne();
             return;
           }
-          const parts = normalizeLoadedModel(gltf.scene, spec);
+          const parts = normalizeLoadedModel(gltf.scene, spec, role);
           if (parts.length > 0) {
             this.assetTemplates.set(role, { spec, parts });
             this.loadedRoles.add(role);
