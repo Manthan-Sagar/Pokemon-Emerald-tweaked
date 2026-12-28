@@ -122,10 +122,11 @@ export class TilesetRegistry {
   private readonly addrToKey = new Map<number, string>();
   private lastExports: EmeraldWasmExports | null = null;
 
-  resolve(
+  resolveByPtr(
     exports: EmeraldWasmExports,
     views: WasmMemoryViews,
-    mapLayoutPtr: number,
+    primaryPtr: number,
+    secondaryPtr: number,
   ): TilesetInfo {
     if (exports !== this.lastExports) {
       this.lastExports = exports;
@@ -140,8 +141,6 @@ export class TilesetRegistry {
     }
 
     const { u16 } = views;
-    const primaryPtr = readU32(u16, mapLayoutPtr + 0x10);
-    const secondaryPtr = readU32(u16, mapLayoutPtr + 0x14);
     const primaryMetatiles = primaryPtr ? readU32(u16, primaryPtr + 0x0c) : 0;
     const primaryAttrs = primaryPtr ? readU32(u16, primaryPtr + 0x10) : 0;
     const secondaryMetatiles = secondaryPtr ? readU32(u16, secondaryPtr + 0x0c) : 0;
@@ -161,6 +160,17 @@ export class TilesetRegistry {
       outdoorRule: OUTDOOR_TILESET_RULES[secondaryKey] ?? null,
       interiorRule: INTERIOR_TILESET_RULES[secondaryKey] ?? null,
     };
+  }
+
+  resolve(
+    exports: EmeraldWasmExports,
+    views: WasmMemoryViews,
+    mapLayoutPtr: number,
+  ): TilesetInfo {
+    const { u16 } = views;
+    const primaryPtr = readU32(u16, mapLayoutPtr + 0x10);
+    const secondaryPtr = readU32(u16, mapLayoutPtr + 0x14);
+    return this.resolveByPtr(exports, views, primaryPtr, secondaryPtr);
   }
 }
 

@@ -16,6 +16,7 @@ import {
 } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE } from './emeraldTilesetRules';
 import { buildVoxelScene } from './voxelSceneBuilder';
+import { resolveActiveConnectionStrips, type SeamTilesetStrip } from './voxelConnections';
 import { resolveSurfaceY } from './voxelProps';
 import { VoxelWebGLRenderer } from './VoxelWebGLRenderer';
 import {
@@ -672,6 +673,20 @@ export class FirstPersonRenderer {
         mapBlocks.some((block, index) => block !== this.lastMapBlocks[index])
       ) {
         const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
+        const curMapW = readS16(views.u16, mapLayoutPtr);
+        const curMapH = readS16(views.u16, mapLayoutPtr + 4);
+        const connectionStrips: SeamTilesetStrip[] | null = isOutdoor
+          ? resolveActiveConnectionStrips(exports, views, curMapW, curMapH, width, height).map((s) => {
+              const ts = this.tilesetRegistry.resolveByPtr(exports, views, s.primaryPtr, s.secondaryPtr);
+              return {
+                ...s,
+                primaryKey: ts.primaryKey,
+                secondaryKey: ts.secondaryKey,
+                outdoorRule: ts.outdoorRule,
+                interiorRule: ts.interiorRule,
+              };
+            })
+          : null;
         const built = buildVoxelScene(
           views,
           mapPtr,
@@ -681,6 +696,7 @@ export class FirstPersonRenderer {
           tileset,
           this.atlas,
           borderBlocks,
+          connectionStrips,
         );
         this.webgl.uploadScene(built);
         this.lastSceneKey = sceneKey;

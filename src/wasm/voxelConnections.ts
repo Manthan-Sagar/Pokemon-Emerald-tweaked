@@ -1,5 +1,6 @@
 import { readS16, readU32 } from './gbaBios';
 import { globalAddr } from './voxelAtlas';
+import type { InteriorTilesetRule, OutdoorTilesetRule } from './emeraldTilesetRules';
 import type { EmeraldWasmExports, WasmMemoryViews } from './types';
 
 // Exact constants from pokeemerald/include/constants/global.h & pokeemerald/src/fieldmap.c
@@ -30,6 +31,26 @@ export interface ConnectionStripRect extends RawStripRect {
   secondaryMetatiles: number;
   primaryAttrs: number;
   secondaryAttrs: number;
+}
+
+export interface SeamTilesetStrip extends ConnectionStripRect {
+  primaryKey: string;
+  secondaryKey: string;
+  outdoorRule: OutdoorTilesetRule | null;
+  interiorRule: InteriorTilesetRule | null;
+}
+
+export function isForeignAtlasMetatile(
+  strip: ConnectionStripRect,
+  metatileId: number,
+  currentPrimaryPtr: number,
+  currentSecondaryPtr: number,
+): boolean {
+  if (metatileId === 0x03ff) return false;
+  if (metatileId < NUM_METATILES_IN_PRIMARY) {
+    return strip.primaryPtr !== currentPrimaryPtr;
+  }
+  return strip.secondaryPtr !== currentSecondaryPtr;
 }
 
 function readI32(u8: Uint8Array, addr: number): number {
@@ -201,13 +222,13 @@ export function resolveConnectionStrips(
  * Returns the last-written connection strip owning backup cell (x, z) when its tileset
  * differs from the active map's primary or secondary tileset; otherwise returns null.
  */
-export function findMismatchedConnectionStripAt(
-  strips: readonly ConnectionStripRect[],
+export function findMismatchedConnectionStripAt<T extends ConnectionStripRect>(
+  strips: readonly T[],
   x: number,
   z: number,
   currentPrimaryPtr: number,
   currentSecondaryPtr: number,
-): ConnectionStripRect | null {
+): T | null {
   for (let i = strips.length - 1; i >= 0; i--) {
     const s = strips[i];
     if (x >= s.x0 && x < s.x1 && z >= s.y0 && z < s.y1) {

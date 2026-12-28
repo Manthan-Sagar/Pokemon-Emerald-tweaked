@@ -19,6 +19,11 @@ import {
   resolveSurfaceY,
   type VoxelPropKind,
 } from './voxelProps';
+import {
+  findMismatchedConnectionStripAt,
+  isForeignAtlasMetatile,
+  type SeamTilesetStrip,
+} from './voxelConnections';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -1227,6 +1232,7 @@ export function buildVoxelScene(
   tileset: TilesetInfo,
   atlas: DecodedAtlas,
   borderBlocks?: readonly [number, number, number, number] | null,
+  connectionStrips?: readonly SeamTilesetStrip[] | null,
 ): BuiltVoxelScene {
   const isUnderwater = mapType === 5;
   const isCave = mapType === 4 || isUnderwater;
@@ -1268,6 +1274,8 @@ export function buildVoxelScene(
     return s;
   };
   const explicitWallFlags = new Uint8Array(w * h);
+  const isForeignTile = new Uint8Array(w * h);
+  const hasSeamStrips = isOutdoor && Boolean(connectionStrips && connectionStrips.length > 0);
 
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -1299,7 +1307,25 @@ export function buildVoxelScene(
         }
       }
 
-      const attr = mt === 0x03ff ? 0 : getMetatileAttr(views, mt, tileset.primaryAttrs, tileset.secondaryAttrs);
+      const seamStrip =
+        hasSeamStrips && mt !== 0x03ff
+          ? findMismatchedConnectionStripAt(
+              connectionStrips!,
+              x,
+              z,
+              tileset.primaryPtr,
+              tileset.secondaryPtr,
+            )
+          : null;
+      const cellPrimaryAttrs = seamStrip ? seamStrip.primaryAttrs : tileset.primaryAttrs;
+      const cellSecondaryAttrs = seamStrip ? seamStrip.secondaryAttrs : tileset.secondaryAttrs;
+      const cellOutRule = seamStrip ? seamStrip.outdoorRule : outRule;
+      const cellIsForeign =
+        seamStrip !== null &&
+        isForeignAtlasMetatile(seamStrip, mt, tileset.primaryPtr, tileset.secondaryPtr);
+      if (cellIsForeign) isForeignTile[z * w + x] = 1;
+
+      const attr = mt === 0x03ff ? 0 : getMetatileAttr(views, mt, cellPrimaryAttrs, cellSecondaryAttrs);
       const beh = mt === 0x03ff ? MB_SECRET_BASE_WALL : attr & 0xff;
       const isWater = isWaterBeh(beh);
       const isDoor = isDoorBeh(beh);
@@ -1330,19 +1356,19 @@ export function buildVoxelScene(
       ) {
         kind = 'ledge';
       } else if (isOutdoor) {
-        const isFlower = GENERAL_OUTDOOR_RULE.flowers.has(mt) || Boolean(outRule?.flowers.has(mt));
+        const isFlower = GENERAL_OUTDOOR_RULE.flowers.has(mt) || Boolean(cellOutRule?.flowers.has(mt));
         const isSign = GENERAL_SIGNS.has(mt);
-        const isFence = GENERAL_OUTDOOR_RULE.fence.has(mt) || Boolean(outRule?.fence.has(mt));
-        const isHedge = Boolean(outRule?.hedge.has(mt));
-        const isShrub = GENERAL_OUTDOOR_RULE.shrub.has(mt) || Boolean(outRule?.shrub.has(mt));
-        const isTreeTop = GENERAL_OUTDOOR_RULE.treeTop.has(mt) || Boolean(outRule?.treeTop.has(mt));
-        const isTreeRL = GENERAL_OUTDOOR_RULE.treeRootLeft.has(mt) || Boolean(outRule?.treeRootLeft.has(mt));
-        const isTreeRR = GENERAL_OUTDOOR_RULE.treeRootRight.has(mt) || Boolean(outRule?.treeRootRight.has(mt));
-        const isRoof = GENERAL_OUTDOOR_RULE.roof.has(mt) || Boolean(outRule?.roof.has(mt));
-        const isWall = GENERAL_OUTDOOR_RULE.wall.has(mt) || Boolean(outRule?.wall.has(mt));
-        const isCliff = GENERAL_OUTDOOR_RULE.cliff.has(mt) || Boolean(outRule?.cliff.has(mt));
-        const isRock = GENERAL_OUTDOOR_RULE.rock.has(mt) || Boolean(outRule?.rock.has(mt));
-        const isOverhang = GENERAL_OUTDOOR_RULE.treeOverhang.has(mt) || Boolean(outRule?.treeOverhang.has(mt));
+        const isFence = GENERAL_OUTDOOR_RULE.fence.has(mt) || Boolean(cellOutRule?.fence.has(mt));
+        const isHedge = Boolean(cellOutRule?.hedge.has(mt));
+        const isShrub = GENERAL_OUTDOOR_RULE.shrub.has(mt) || Boolean(cellOutRule?.shrub.has(mt));
+        const isTreeTop = GENERAL_OUTDOOR_RULE.treeTop.has(mt) || Boolean(cellOutRule?.treeTop.has(mt));
+        const isTreeRL = GENERAL_OUTDOOR_RULE.treeRootLeft.has(mt) || Boolean(cellOutRule?.treeRootLeft.has(mt));
+        const isTreeRR = GENERAL_OUTDOOR_RULE.treeRootRight.has(mt) || Boolean(cellOutRule?.treeRootRight.has(mt));
+        const isRoof = GENERAL_OUTDOOR_RULE.roof.has(mt) || Boolean(cellOutRule?.roof.has(mt));
+        const isWall = GENERAL_OUTDOOR_RULE.wall.has(mt) || Boolean(cellOutRule?.wall.has(mt));
+        const isCliff = GENERAL_OUTDOOR_RULE.cliff.has(mt) || Boolean(cellOutRule?.cliff.has(mt));
+        const isRock = GENERAL_OUTDOOR_RULE.rock.has(mt) || Boolean(cellOutRule?.rock.has(mt));
+        const isOverhang = GENERAL_OUTDOOR_RULE.treeOverhang.has(mt) || Boolean(cellOutRule?.treeOverhang.has(mt));
         const isSurface = GENERAL_SURFACE.has(mt);
 
         if (isFlower) {
@@ -1373,12 +1399,14 @@ export function buildVoxelScene(
         } else if (isRock && col !== 0) {
           kind = 'rock';
         } else if (col !== 0 && !isSurface) {
-          // Smart fallback for any unknown outdoor tileset metatile
-          const st = getStats(mt);
-          if (GENERAL_NARROW_TREES.has(mt) || st.greenness > 10) {
+          // Smart fallback for any unknown outdoor tileset metatile (skip wrong-atlas stats for foreign seam tiles)
+          if (GENERAL_NARROW_TREES.has(mt)) {
             kind = 'tree';
-          } else {
+          } else if (cellIsForeign) {
             kind = 'wall';
+          } else {
+            const st = getStats(mt);
+            kind = st.greenness > 10 ? 'tree' : 'wall';
           }
         }
       } else {
@@ -1442,7 +1470,15 @@ export function buildVoxelScene(
         }
       }
 
-      if (col === 0 && mt !== 0x03ff && !isWater && kind !== 'grass' && kind !== 'longGrass' && kind !== 'roof') {
+      if (
+        isForeignTile[z * w + x] === 0 &&
+        col === 0 &&
+        mt !== 0x03ff &&
+        !isWater &&
+        kind !== 'grass' &&
+        kind !== 'longGrass' &&
+        kind !== 'roof'
+      ) {
         floorCounts.set(mt, (floorCounts.get(mt) ?? 0) + 1);
       }
 
@@ -1496,7 +1532,7 @@ export function buildVoxelScene(
     };
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
-      if (c.isWater && c.mt !== 0x03ff) {
+      if (isForeignTile[i] === 0 && c.isWater && c.mt !== 0x03ff) {
         const wm = getWaterMetrics(c.mt);
         if (wm.bluePx >= 220) {
           waterCounts.set(c.mt, (waterCounts.get(c.mt) ?? 0) + 1);
@@ -1517,7 +1553,7 @@ export function buildVoxelScene(
         for (let x = 0; x < w; x++) {
           const idx = z * w + x;
           const c = cells[idx];
-          if (c.isWater || c.mt === 0x03ff || explicitWallFlags[idx] === 1) continue;
+          if (c.isWater || c.mt === 0x03ff || explicitWallFlags[idx] === 1 || isForeignTile[idx] === 1) continue;
           if (c.kind !== 'cliff' && c.kind !== 'rock' && c.kind !== 'wall') continue;
 
           let touchesWater = false;
@@ -1579,8 +1615,9 @@ export function buildVoxelScene(
             const nx = x + dx;
             const nz = z + dz;
             if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
-            const nc = cells[nz * w + nx];
-            if (nc.col === 0 && !nc.isWater && nc.kind === 'floor' && nc.mt !== 0x03ff) {
+            const nIdx = nz * w + nx;
+            const nc = cells[nIdx];
+            if (isForeignTile[nIdx] === 0 && nc.col === 0 && !nc.isWater && nc.kind === 'floor' && nc.mt !== 0x03ff) {
               found = nc.mt;
               break outer;
             }
@@ -1588,6 +1625,43 @@ export function buildVoxelScene(
         }
       }
       c.floorMt = found;
+    }
+  }
+
+  // Remap foreign-tileset seam cells to safe metatiles present in the active atlas after
+  // classification has already used the neighbor's real attributes and tileset rules.
+  if (hasSeamStrips) {
+    let seamGrassMt = -1;
+    let seamGrassCount = -1;
+    const gCounts = new Map<number, number>();
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (isForeignTile[i] === 0 && (c.kind === 'grass' || c.kind === 'longGrass')) {
+        const cnt = (gCounts.get(c.mt) ?? 0) + 1;
+        gCounts.set(c.mt, cnt);
+        if (cnt > seamGrassCount) {
+          seamGrassCount = cnt;
+          seamGrassMt = c.mt;
+        }
+      }
+    }
+    const useGeneralPrimary = tileset.primaryKey === '' || tileset.primaryKey === 'general';
+    for (let i = 0; i < cells.length; i++) {
+      if (isForeignTile[i] === 0) continue;
+      const c = cells[i];
+      if (c.kind === 'water') {
+        c.mt = defaultWaterMt >= 0 ? defaultWaterMt : defaultFloor;
+      } else if (c.kind === 'grass' || c.kind === 'longGrass') {
+        c.mt = seamGrassMt >= 0 ? seamGrassMt : defaultFloor;
+      } else if (c.kind === 'tree' || c.kind === 'fence' || c.kind === 'sign') {
+        c.mt = useGeneralPrimary ? GENERAL_TREE_ART[2][0] : defaultFloor;
+      } else if (c.kind === 'treePart' || c.kind === 'shrub' || c.kind === 'hedge') {
+        c.mt = useGeneralPrimary ? GENERAL_TREE_ART[1][0] : defaultFloor;
+      } else if (c.kind === 'cliff' || c.kind === 'rock') {
+        c.mt = useGeneralPrimary ? 0x68 : defaultFloor;
+      } else {
+        c.mt = defaultFloor;
+      }
     }
   }
 

@@ -3,6 +3,7 @@ import { ATLAS_COLS, ATLAS_SIZE, type DecodedAtlas, type TilesetInfo } from './v
 import { GENERAL_OUTDOOR_RULE, GENERAL_TREE_ART } from './emeraldTilesetRules';
 import type { WasmMemoryViews } from './types';
 import { buildVoxelScene, VERTEX_FLOATS } from './voxelSceneBuilder';
+import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
 
 function rgba(r: number, g: number, b: number, a = 255): number {
   return ((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);
@@ -445,6 +446,92 @@ describe('waterfall geometry', () => {
     expect(pondTris).toHaveLength(2);
     for (const t of pondTris) {
       expect(t.n[1]).toBeCloseTo(1, 4);
+    }
+  });
+});
+
+describe('cross-tileset connection seams', () => {
+  it('classifies mismatched neighbor secondary tiles with neighbor attrs and remaps away from foreign atlas UVs', () => {
+    const w = 10;
+    const h = 4;
+    const buf = new ArrayBuffer(4096);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 512;
+    const curSecondaryAttrs = 1600;
+    const neighborSecondaryAttrs = 2700;
+    const mapIdx = mapPtr >>> 1;
+    const foreignMt = 0x240;
+
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+    }
+    // Cell (1, 1) sits in the west neighbor strip with secondary ID 0x240.
+    // Current map thinks 0x240 is solid floor/wall; neighbor says 0x240 is MB_POND_WATER (0x10).
+    views.u16[mapIdx + 1 * w + 1] = foreignMt;
+    views.u16[(curSecondaryAttrs >>> 1) + (foreignMt - 0x200)] = 0x00;
+    views.u16[(neighborSecondaryAttrs >>> 1) + (foreignMt - 0x200)] = 0x10;
+    // Active-map water tile provides defaultWaterMt.
+    views.u16[mapIdx + 2 * w + 8] = 0x100;
+    views.u16[(primaryAttrs >>> 1) + 0x100] = 0x10;
+
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, 0x100, rgba(40, 120, 220));
+    fillTile(atlas, foreignMt, rgba(255, 0, 255)); // wrong secondary art in active atlas
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      primaryPtr: 0x1000,
+      secondaryPtr: 0x2000,
+      primaryAttrs,
+      secondaryAttrs: curSecondaryAttrs,
+    };
+
+    const strips: SeamTilesetStrip[] = [
+      {
+        x0: 0,
+        y0: 0,
+        x1: 3,
+        y1: h,
+        direction: CONNECTION_WEST,
+        mapGroup: 0,
+        mapNum: 18,
+        primaryPtr: 0x1000,
+        secondaryPtr: 0x3000,
+        primaryMetatiles: 0,
+        secondaryMetatiles: 0,
+        primaryAttrs,
+        secondaryAttrs: neighborSecondaryAttrs,
+        primaryKey: 'general',
+        secondaryKey: 'petalburg',
+        outdoorRule: null,
+        interiorRule: null,
+      },
+    ];
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas, null, strips);
+    // Minimap cell (1,1) must be water (2) from neighbor attrs, not floor (0).
+    expect(scene.minimap[1 * w + 1]).toBe(2);
+
+    // Water quad at (1,1) must sample the active atlas's safe water tile (0x100), not foreignMt (0x240).
+    const [wu0, wv0, wu1, wv1] = mtBounds(0x100);
+    const seamWaterTris = extractTriangles(scene.water, scene.waterCount).filter((t) => {
+      const avgX = (t.p0[0] + t.p1[0] + t.p2[0]) / 3;
+      const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+      return avgX >= 1 && avgX < 2 && avgZ >= 1 && avgZ < 2;
+    });
+    expect(seamWaterTris).toHaveLength(2);
+    for (const t of seamWaterTris) {
+      for (const [u, v] of t.uv) {
+        expect(u).toBeGreaterThan(wu0);
+        expect(u).toBeLessThan(wu1);
+        expect(v).toBeGreaterThan(wv0);
+        expect(v).toBeLessThan(wv1);
+      }
     }
   });
 });
