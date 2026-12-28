@@ -16,6 +16,12 @@ export const REG_DISPCNT = 0x04000000;
 export const REG_BG0CNT = 0x04000008;
 export const REG_BG0HOFS = 0x04000010;
 export const REG_BG0VOFS = 0x04000012;
+const REG_WIN0H = 0x04000040;
+const REG_WIN1H = 0x04000042;
+const REG_WIN0V = 0x04000044;
+const REG_WIN1V = 0x04000046;
+const REG_WININ = 0x04000048;
+const REG_WINOUT = 0x0400004a;
 
 export const NUM_METATILES_IN_PRIMARY = 512;
 export const NUM_METATILES_TOTAL = 1024;
@@ -566,6 +572,15 @@ export function decodeLiveObjectSprites(
   return { entries, dirty: entries.length > 0 };
 }
 
+function inWindowRange(coordinate: number, range: number): boolean {
+  const start = range >>> 8;
+  const end = range & 0xff;
+  // Equal endpoints describe an empty range, including Emerald's closed windows.
+  return start > end
+    ? coordinate >= start || coordinate < end
+    : coordinate >= start && coordinate < end;
+}
+
 export function decodeBg0Overlay(
   views: WasmMemoryViews,
   bgPalette: Uint32Array,
@@ -602,13 +617,40 @@ export function decodeBg0Overlay(
   const hofs = u16[REG_BG0HOFS >>> 1] & 0x1ff;
   const vofs = u16[REG_BG0VOFS >>> 1] & 0x1ff;
 
+  const win0Enabled = (dispcnt & 0x2000) !== 0;
+  const win1Enabled = (dispcnt & 0x4000) !== 0;
+  const rectangularWindowsEnabled = win0Enabled || win1Enabled;
+  const win0H = u16[REG_WIN0H >>> 1];
+  const win1H = u16[REG_WIN1H >>> 1];
+  const win0V = u16[REG_WIN0V >>> 1];
+  const win1V = u16[REG_WIN1V >>> 1];
+  const winIn = u16[REG_WININ >>> 1];
+  const showInWin0 = (winIn & 0x0001) !== 0;
+  const showInWin1 = (winIn & 0x0100) !== 0;
+  // This overlay decoder has no OBJ window coverage. Use WINOUT beyond the
+  // rectangular windows and draw BG0 unmasked when only OBJWIN is enabled.
+  const showOutside = (u16[REG_WINOUT >>> 1] & 0x0001) !== 0;
+
   let anyOpaque = false;
   for (let sy = 0; sy < GBA_HEIGHT; sy++) {
+    const win0OnRow = win0Enabled && inWindowRange(sy, win0V);
+    const win1OnRow = win1Enabled && inWindowRange(sy, win1V);
     const wy = (sy + vofs) % (mapH * 8);
     const tileY = wy >> 3;
     const inY = wy & 7;
     const rowOut = sy * GBA_WIDTH;
     for (let sx = 0; sx < GBA_WIDTH; sx++) {
+      if (rectangularWindowsEnabled) {
+        const showBg0 = win0OnRow && inWindowRange(sx, win0H)
+          ? showInWin0
+          : win1OnRow && inWindowRange(sx, win1H)
+            ? showInWin1
+            : showOutside;
+        if (!showBg0) {
+          outPixels[rowOut + sx] = 0;
+          continue;
+        }
+      }
       const wx = (sx + hofs) % (mapW * 8);
       const tileX = wx >> 3;
       const inX = wx & 7;
