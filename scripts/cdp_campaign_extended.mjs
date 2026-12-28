@@ -35,6 +35,7 @@ const MAP = {
   brineyHouse: [17, 0],
   dewford: [0, 11],
   dewfordCenter: [3, 1],
+  dewfordGym: [3, 3],
   route106: [0, 21],
   graniteCave1F: [24, 7],
   graniteCaveB1F: [24, 8],
@@ -53,6 +54,7 @@ function installCampaign(map, hasSceneDetail) {
   const host = window.__EMERALD_WASM__;
   const e = window.pokeemerald.instance.exports;
   const border = 7;
+  const gymTargetLevel = 24;
   const directions = { up: [0, -1], left: [-1, 0], right: [1, 0], down: [0, 1] };
   const ledges = { right: 0x38, left: 0x39, up: 0x3a, down: 0x3b };
   const arrowWarps = { 0x62: 'right', 0x63: 'left', 0x64: 'up', 0x65: 'down' };
@@ -231,12 +233,18 @@ function installCampaign(map, hasSceneDetail) {
     const battleCmd = () => ((u32(addr('gBattleControllerExecFlags')) & 1) !== 0 ? u8(addr('gBattleBufferA')) : -1);
     for (let i = 0; i < 900 && inBattle(); i++) {
       const cmd = battleCmd();
+      // Keep the lead attack when prompted to forget a move for a status move.
+      const instr = u32(addr('gBattlescriptCurrInstr'));
+      if (instr && u8(instr) === 0x5a && [117, 193, 300].includes(u16(addr('gMoveToLearn')))) {
+        tap('b', 2, 16);
+        continue;
+      }
       if (cmd === 18) {
         host.runFrames(18);
         if (shotName && !battleShots.some(({ meta }) => meta.name === shotName)) {
           battleShots.push(capture(shotName));
         }
-        const wantRun = wild && (!tryWildVictory || party().hp <= 12 || i > 120);
+        const wantRun = wild && (!tryWildVictory || party().hp <= 12 || i > 260);
         moveCursorTo(actionCursor, wantRun ? 3 : 0);
       } else if (cmd === 20) {
         host.runFrames(12);
@@ -412,7 +420,8 @@ function installCampaign(map, hasSceneDetail) {
     const blocked = new Set();
     let retries = 0;
     for (let i = 0; i < limit; i++) {
-      const reason = resolve();
+      const reason = resolve({ tryWildVictory: (at(map.graniteCave1F) && party().level < gymTargetLevel)
+        || (at(map.woods) && party().level < 15 && party().hp >= 25) });
       if (reason) return reason;
       const cur = state();
       if (target && at(target, cur)) {
@@ -475,6 +484,24 @@ function installCampaign(map, hasSceneDetail) {
     if (!locked()) return 'captain_not_reached';
     const result = resolve();
     return result ?? (at(map.dewford) ? null : 'dewford_arrival_unverified');
+  }
+
+  function trainInCave() {
+    for (let n = 0; n < 100 && party().level < gymTargetLevel; n++) {
+      const p = party();
+      const attacks = p.moves.reduce((total, move, i) => total + ([341, 55].includes(move) ? p.pp[i] : 0), 0);
+      if (p.hp < p.maxHP / 2 || attacks < 4) {
+        const err = navigate(map.route106, { tiles: [[37, 12]], door: true })
+          ?? navigate(map.dewford, { edge: 'down' })
+          ?? healAtCenter(map.dewfordCenter, [[2, 10]], map.dewford, [[7, 8], [6, 8]], true)
+          ?? navigate(map.route106, { edge: 'up' })
+          ?? navigate(map.graniteCave1F, { tiles: [[48, 16]], door: true });
+        if (err) return err;
+      }
+      const err = navigate(null, { tiles: n % 2 ? [[37, 11]] : [[17, 9]] });
+      if (err) return err;
+    }
+    return party().level >= gymTargetLevel ? null : 'training_budget_exhausted';
   }
 
   function healAtCenter(centerMap, doorTiles, exitMap, exitTiles, force = false) {
@@ -580,6 +607,7 @@ function installCampaign(map, hasSceneDetail) {
             at(map.brineyHouse, s) ||
             at(map.dewford, s) ||
             at(map.dewfordCenter, s) ||
+            at(map.dewfordGym, s) ||
             at(map.route106, s) ||
             at(map.graniteCave1F, s) ||
             at(map.graniteCaveB1F, s) ||
@@ -634,6 +662,8 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   function saveGame() {
+    // A doorway can briefly unlock before its automatic step starts.
+    for (let i = 0; i < 6 && locked() && !inBattle(); i++) host.runFrames(16);
     const cur = snapshot();
     if (cur.fieldLocked || cur.inBattle) return { reason: 'field_locked', state: cur };
     const before = u32(addr('gSaveCounter'));
@@ -662,7 +692,7 @@ function installCampaign(map, hasSceneDetail) {
   window.__CAMPAIGN_EXT__ = {
     opening, continueFromSave, navigate, resolve, interact, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
-    snapshot, step, tap, at, flag, party, stats, boardFerry, drainShots: () => battleShots.splice(0),
+    snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel, drainShots: () => battleShots.splice(0),
   };
 }
 
@@ -932,7 +962,7 @@ async function runCampaign(events, resuming = false) {
         const p = h.party();
         const waterIdx = p.moves.indexOf(55);
         const lowPp = waterIdx >= 0 && p.pp[waterIdx] <= 2;
-        if (!lowPp && p.hp >= Math.ceil(p.maxHP * 0.72)) return null;
+        if (!lowPp && p.hp === p.maxHP) return null;
         return h.navigate(map.rustboro, { tiles: [[5, 19], [6, 19]], door: true })
           ?? h.healRustboro(lowPp)
           ?? h.navigate(map.rustboroGym, { tiles: [[27, 19]], door: true });
@@ -1017,13 +1047,13 @@ async function runCampaign(events, resuming = false) {
   if (await campaign('h.at(map.brineyHouse)')) {
     await runStage('sail_to_dewford', 'h.boardFerry()', { save: true, optional: true });
   }
-  if (await campaign('h.at(map.dewford)')) {
+  if (await campaign('h.at(map.dewford) && !h.flag("deliveredLetter")')) {
     await runStage('route_106', 'h.navigate(map.route106, { edge: "up" })', { save: false, optional: true });
   }
-  if (await campaign('h.at(map.route106)')) {
+  if (await campaign('h.at(map.route106) && !h.flag("deliveredLetter")')) {
     await runStage('granite_cave_1f', 'h.navigate(map.graniteCave1F, { tiles: [[48, 16]], door: true })', { save: true, optional: true });
   }
-  if (await campaign('h.at(map.graniteCave1F) && h.snapshot().y > 5')) {
+  if (await campaign('h.at(map.graniteCave1F) && !h.flag("deliveredLetter") && h.snapshot().y > 5')) {
     if (!await runStage('granite_cave_b1f', 'h.navigate(map.graniteCaveB1F, { tiles: [[17, 11]], door: true })', { save: true })) return;
   }
   if (await campaign('h.at(map.graniteCaveB1F) && h.snapshot().y > 15')) {
@@ -1035,11 +1065,42 @@ async function runCampaign(events, resuming = false) {
   if (await campaign('h.at(map.graniteCaveB1F)')) {
     if (!await runStage('granite_cave_upper_floor', 'h.navigate(map.graniteCave1F, { tiles: [[25, 13]], door: true })', { save: true })) return;
   }
-  if (await campaign('h.at(map.graniteCave1F)')) {
+  if (await campaign('h.at(map.graniteCave1F) && !h.flag("deliveredLetter")')) {
     if (!await runStage('steven_room', 'h.navigate(map.stevenRoom, { tiles: [[5, 10]], door: true })', { save: true })) return;
   }
   if (await campaign('h.at(map.stevenRoom) && !h.flag("deliveredLetter")')) {
     await runStage('letter_delivered', 'h.interact(7, 8) ?? (h.flag("deliveredLetter") ? null : "letter_not_delivered")', { save: true });
+  }
+  if (!await campaign('h.flag("deliveredLetter")')) return;
+  if (await campaign('h.at(map.stevenRoom)')) {
+    if (!await runStage('cave_return', 'h.navigate(map.graniteCave1F, { tiles: [[7, 3]], door: true })', { save: true })) return;
+  }
+  if (await campaign('h.at(map.graniteCave1F)')) {
+    if (await campaign('h.party().level < h.gymTargetLevel')) {
+      if (!await runStage('cave_training', 'h.trainInCave()', { save: true })) return;
+    }
+    if (!await runStage('cave_exit', 'h.navigate(map.route106, { tiles: [[37, 12]], door: true })', { save: true })) return;
+  }
+  if (await campaign('h.at(map.route106)')) {
+    if (!await runStage('dewford_return', 'h.navigate(map.dewford, { edge: "down" })', { save: true })) return;
+  }
+  if (await campaign('h.at(map.dewford) && !h.flag("badge2")')) {
+    if (!await runStage('dewford_gym', `h.healAtCenter(map.dewfordCenter, [[2, 10]], map.dewford, [[7, 8], [6, 8]], true)
+      ?? h.navigate(map.dewfordGym, { tiles: [[8, 17]], door: true })`, { save: true })) return;
+  }
+  if (await campaign('h.at(map.dewfordGym)')) {
+    await runStage('knuckle_badge', `(() => {
+      if (h.flag('badge2')) return null;
+      const err = h.navigate(null, { tiles: [[4, 4]] });
+      if (err) return err;
+      if (h.party().hp < h.party().maxHP) {
+        const heal = h.navigate(map.dewford, { tiles: [[5, 27], [6, 27]], door: true })
+          ?? h.healAtCenter(map.dewfordCenter, [[2, 10]], map.dewford, [[7, 8], [6, 8]], true)
+          ?? h.navigate(map.dewfordGym, { tiles: [[8, 17]], door: true });
+        if (heal) return heal;
+      }
+      return h.interact(4, 3) ?? (h.flag('badge2') ? null : 'knuckle_badge_unverified');
+    })()`, { save: true });
   }
 }
 

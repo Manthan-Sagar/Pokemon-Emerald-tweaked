@@ -280,7 +280,9 @@ try {
     const { gMain, gBattleOutcome, memory } = window.pokeemerald.instance.exports;
     const bytes = new Uint8Array(memory.buffer);
     const inBattle = () => (bytes[Number(gMain.value) + 0x439] & 0x02) !== 0;
-    for (let tap = 0; tap < 240 && inBattle(); tap++) {
+    // Misses and debuffs can push a winning fight past 6,240 frames.
+    // Stop on the actual battle exit, before the lab dialogue starts.
+    for (let tap = 0; tap < 600 && inBattle(); tap++) {
       host.setButton('a', true);
       host.runFrames(2);
       host.setButton('a', false);
