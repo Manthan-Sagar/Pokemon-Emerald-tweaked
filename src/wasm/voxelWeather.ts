@@ -247,17 +247,18 @@ const PROFILE_SANDSTORM: WeatherProfile = {
 };
 
 const PROFILE_SHADE: WeatherProfile = {
-  skyTop: [0.32, 0.44, 0.58],
-  skyMid: [0.46, 0.56, 0.66],
-  skyBot: [0.60, 0.68, 0.74],
-  fogColor: [0.56, 0.64, 0.70],
-  sunColor: [0.76, 0.80, 0.82],
-  ambientColor: [0.62, 0.66, 0.68],
-  fogStart: 11.0,
-  fogEnd: 28.0,
+  // Emerald's live BG palette already dims tiles under WEATHER_SHADE; keep lighting bright so woods stay readable.
+  skyTop: [0.24, 0.44, 0.40],
+  skyMid: [0.36, 0.56, 0.48],
+  skyBot: [0.50, 0.64, 0.56],
+  fogColor: [0.46, 0.58, 0.50],
+  sunColor: [0.96, 1.0, 0.88],
+  ambientColor: [0.94, 0.98, 0.92],
+  fogStart: 12.0,
+  fogEnd: 30.0,
   breeze: 0.75,
   particleKind: 'none',
-  particleColor: [0.85, 0.88, 0.90, 0.0],
+  particleColor: [0.88, 0.96, 0.78, 0.0],
   particleCount: 0,
   hasLightning: false,
 };

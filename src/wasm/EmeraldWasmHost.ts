@@ -140,7 +140,7 @@ export class EmeraldWasmHost {
     ctx.imageSmoothingEnabled = false;
     this.ctx = ctx;
     if (this.canvas3d) {
-      this.firstPerson.attachWebGLCanvas(this.canvas3d);
+      this.firstPerson.attachHybridCanvas(this.canvas3d);
     }
     this.wasmUrl = options.wasmUrl ?? './pokeemerald.wasm';
     this.storage =
@@ -228,6 +228,18 @@ export class EmeraldWasmHost {
 
   isFirstPersonActive(): boolean {
     return this.fpActive;
+  }
+
+  getRendererBackend(): 'three-hybrid' | 'webgl2-voxel' | 'none' {
+    return this.firstPerson.getBackendKind();
+  }
+
+  getLoaded3dAssetCount(): number {
+    return this.firstPerson.getLoadedAssetCount();
+  }
+
+  waitFor3dBackend(): Promise<boolean> {
+    return this.firstPerson.waitForBackend();
   }
 
   private syncCanvasVisibility(show3d: boolean): void {
@@ -583,6 +595,9 @@ export class EmeraldWasmHost {
         toggleViewMode: () => this.toggleViewMode(),
         isFirstPersonActive: () => this.isFirstPersonActive(),
         isWebGLActive: () => this.firstPerson.hasActiveWebGL(),
+        getRendererBackend: () => this.getRendererBackend(),
+        getLoaded3dAssetCount: () => this.getLoaded3dAssetCount(),
+        waitFor3dBackend: () => this.waitFor3dBackend(),
       };
       this.globalDebugHandle = debugHandle;
       (window as unknown as Record<string, unknown>).__EMERALD_WASM__ = this;

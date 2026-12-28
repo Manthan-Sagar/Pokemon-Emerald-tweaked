@@ -1,0 +1,1135 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  ATLAS_SIZE,
+  SPRITE_ATLAS_H,
+  SPRITE_ATLAS_W,
+  type SpriteAtlasEntry,
+} from './voxelAtlas';
+import {
+  MAX_WEATHER_PARTICLES,
+  WEATHER_FLOATS_PER_PARTICLE,
+  computeLightningFlash,
+  fillWeatherVertices,
+  getWeatherProfile,
+} from './voxelWeather';
+import {
+  VERTEX_FLOATS,
+  type BuiltVoxelScene,
+  type HybridPropRole,
+  type PropPlacement,
+} from './voxelSceneBuilder';
+import { resolveSurfaceY } from './voxelProps';
+import type { VoxelFrameParams } from './VoxelWebGLRenderer';
+import { GBA_HEIGHT, GBA_WIDTH } from './types';
+
+const MINIMAP_SIZE = 19;
+const MAX_FLASH_LEVEL = 8;
+const MAX_FLASH_DARKNESS = 0.92;
+const SPRITE_PX_SCALE = 0.036;
+const MAX_BILLBOARD_SPRITES = 32;
+
+function computeBillboardScale(dist: number): number {
+  if (dist >= 1.8) return 1;
+  return Math.max(0.76, Math.min(1, 0.72 + dist * 0.16));
+}
+
+interface PropAssetSpec {
+  url: string;
+  targetHeight: number;
+  targetWidth?: number;
+  castShadow: boolean;
+  receiveShadow: boolean;
+  yOffset?: number;
+}
+
+const PROP_ASSET_SPECS: Readonly<Record<HybridPropRole, PropAssetSpec>> = {
+  treeOak: { url: '/assets/3d/tree_oak.glb', targetHeight: 2.55, castShadow: true, receiveShadow: true },
+  treeDetailed: { url: '/assets/3d/tree_detailed.glb', targetHeight: 2.75, castShadow: true, receiveShadow: true },
+  treePine: { url: '/assets/3d/tree_pineRoundA.glb', targetHeight: 2.65, castShadow: true, receiveShadow: true },
+  treePalm: { url: '/assets/3d/tree_palm.glb', targetHeight: 2.95, castShadow: true, receiveShadow: true },
+  bush: { url: '/assets/3d/plant_bushDetailed.glb', targetHeight: 0.76, castShadow: true, receiveShadow: true },
+  hedge: { url: '/assets/3d/hedge.glb', targetHeight: 0.92, targetWidth: 1.0, castShadow: true, receiveShadow: true },
+  grass: { url: '/assets/3d/grass_large.glb', targetHeight: 0.42, castShadow: false, receiveShadow: true },
+  flowerRed: { url: '/assets/3d/flower_redA.glb', targetHeight: 0.36, castShadow: false, receiveShadow: true },
+  flowerYellow: { url: '/assets/3d/flower_yellowA.glb', targetHeight: 0.36, castShadow: false, receiveShadow: true },
+  rock: { url: '/assets/3d/rock_largeA.glb', targetHeight: 0.72, castShadow: true, receiveShadow: true },
+  cactus: { url: '/assets/3d/cactus_tall.glb', targetHeight: 1.25, castShadow: true, receiveShadow: true },
+  sign: { url: '/assets/3d/sign.glb', targetHeight: 0.96, castShadow: true, receiveShadow: true },
+  fence: { url: '/assets/3d/fence.glb', targetHeight: 0.78, targetWidth: 1.02, castShadow: true, receiveShadow: true },
+  lantern: { url: '/assets/3d/lantern.glb', targetHeight: 1.48, castShadow: true, receiveShadow: false },
+  bookshelf: { url: '/assets/3d/bookcaseOpen.glb', targetHeight: 1.22, castShadow: true, receiveShadow: true },
+  pc: { url: '/assets/3d/desk.glb', targetHeight: 0.62, castShadow: true, receiveShadow: true },
+  tv: { url: '/assets/3d/televisionVintage.glb', targetHeight: 0.86, castShadow: true, receiveShadow: true },
+  counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.58, targetWidth: 1.0, castShadow: true, receiveShadow: true },
+  vase: { url: '/assets/3d/pot_large.glb', targetHeight: 0.62, castShadow: true, receiveShadow: true },
+  trashCan: { url: '/assets/3d/trashcan.glb', targetHeight: 0.58, castShadow: true, receiveShadow: true },
+  crate: { url: '/assets/3d/cardboardBoxClosed.glb', targetHeight: 0.64, castShadow: true, receiveShadow: true },
+  pottedPlant: { url: '/assets/3d/pottedPlant.glb', targetHeight: 0.96, castShadow: true, receiveShadow: true },
+};
+
+interface PropPartTemplate {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}
+
+interface PropAssetTemplate {
+  spec: PropAssetSpec;
+  parts: PropPartTemplate[];
+}
+
+interface SceneMeta {
+  width: number;
+  height: number;
+  minimap: Uint8Array;
+  ceilColor: [number, number, number];
+  isOutdoor: boolean;
+  isCave: boolean;
+  isUnderwater: boolean;
+}
+
+const SKY_DOME_VS = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const SKY_DOME_FS = /* glsl */ `
+uniform vec3 uSkyTop;
+uniform vec3 uSkyMid;
+uniform vec3 uSkyBot;
+uniform float uTime;
+uniform float uIsOutdoor;
+varying vec3 vDir;
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+    mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  float h = clamp(d.y * 1.45, 0.0, 1.0);
+  vec3 col = h < 0.35
+    ? mix(uSkyBot, uSkyMid, h / 0.35)
+    : mix(uSkyMid, uSkyTop, (h - 0.35) / 0.65);
+
+  if (uIsOutdoor > 0.5 && d.y > 0.04) {
+    vec2 cloudUv = d.xz / (d.y + 0.24) * 1.65 + vec2(uTime * 0.014, uTime * 0.006);
+    float c = noise2(cloudUv) * 0.65 + noise2(cloudUv * 2.2) * 0.35;
+    float cloudMask = smoothstep(0.56, 0.78, c) * smoothstep(0.04, 0.22, d.y);
+    col = mix(col, vec3(0.97, 0.98, 1.0), cloudMask * 0.68);
+  }
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const WATER_VS = /* glsl */ `
+attribute float aAo;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying float vAo;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  vAo = aAo;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const WATER_FS = /* glsl */ `
+uniform sampler2D uAtlas;
+uniform vec3 uSkyHorizon;
+uniform vec3 uSkyZenith;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
+uniform float uTime;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying float vAo;
+
+void main() {
+  vec4 tex = texture2D(uAtlas, vUv);
+  vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 baseN = normalize(vNormal);
+  vec3 col;
+  float dist = length(vWorldPos - cameraPosition);
+
+  if (abs(baseN.y) < 0.5) {
+    // Waterfall vertical curtain + flowing foam bands
+    float streak = sin(vWorldPos.x * 16.0) * 0.5 + 0.5;
+    float flow = sin(vWorldPos.y * 12.0 + uTime * 11.0 + streak * 3.1) * 0.5 + 0.5;
+    vec3 waterCol = mix(tex.rgb * vec3(0.86, 0.98, 1.08), vec3(0.90, 0.97, 1.0), smoothstep(0.58, 0.92, flow) * 0.55);
+    col = vAo > 1.15 ? mix(waterCol, vec3(0.95, 0.99, 1.0), 0.58) : waterCol;
+  } else {
+    float w1 = sin(vWorldPos.x * 5.2 + uTime * 2.1 + vWorldPos.z * 2.0);
+    float w2 = cos(vWorldPos.z * 4.4 - uTime * 1.6 + vWorldPos.x * 1.5);
+    vec3 N = normalize(vec3(w1 * 0.08, 1.0, w2 * 0.08));
+    float fresnel = clamp(0.24 + pow(1.0 - max(dot(N, V), 0.0), 2.2) * 0.55, 0.22, 0.78);
+    vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.4, 0.0, 1.0));
+    float crest = smoothstep(0.55, 0.98, (w1 + w2) * 0.5) * 0.14;
+    col = mix(tex.rgb * 0.94, refl, fresnel * 0.58) + vec3(0.85, 0.95, 1.0) * crest;
+    if (vAo > 1.15) col = mix(col, vec3(0.94, 0.99, 1.0), 0.52);
+  }
+
+  float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFogColor, fogT * fogT), 0.88);
+}
+`;
+
+const OVERLAY_VIGNETTE_FS = /* glsl */ `
+uniform float uFlashDarkness;
+uniform float uFadeAmount;
+uniform vec3 uFadeColor;
+varying vec2 vUv;
+void main() {
+  vec4 outCol = vec4(0.0);
+  if (uFlashDarkness > 0.005) {
+    vec2 p = (vUv - 0.5) * vec2(1.5, 1.0);
+    float r = length(p);
+    float radius = mix(0.62, 0.16, uFlashDarkness);
+    float dark = smoothstep(radius, radius + 0.24, r) * uFlashDarkness;
+    outCol = vec4(0.0, 0.0, 0.0, dark);
+  }
+  if (uFadeAmount > 0.002) {
+    outCol.rgb = mix(outCol.rgb, uFadeColor, uFadeAmount);
+    outCol.a = max(outCol.a, uFadeAmount);
+  }
+  if (outCol.a < 0.004) discard;
+  gl_FragColor = outCol;
+}
+`;
+
+const OVERLAY_PASSTHROUGH_VS = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+function buildBufferGeometryFromInterleaved(
+  interleaved: Float32Array,
+  vertCount: number,
+  clampAo = true,
+): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(vertCount * 3);
+  const norm = new Float32Array(vertCount * 3);
+  const uv = new Float32Array(vertCount * 2);
+  const col = new Float32Array(vertCount * 3);
+  const aoAttr = new Float32Array(vertCount);
+
+  for (let i = 0; i < vertCount; i++) {
+    const o = i * VERTEX_FLOATS;
+    pos[i * 3] = interleaved[o];
+    pos[i * 3 + 1] = interleaved[o + 1];
+    pos[i * 3 + 2] = interleaved[o + 2];
+    norm[i * 3] = interleaved[o + 3];
+    norm[i * 3 + 1] = interleaved[o + 4];
+    norm[i * 3 + 2] = interleaved[o + 5];
+    uv[i * 2] = interleaved[o + 6];
+    uv[i * 2 + 1] = interleaved[o + 7];
+    const ao = interleaved[o + 8];
+    aoAttr[i] = ao;
+    const shade = clampAo ? Math.max(0.45, Math.min(1.06, ao)) : ao;
+    col[i * 3] = shade;
+    col[i * 3 + 1] = shade;
+    col[i * 3 + 2] = shade;
+  }
+
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aAo', new THREE.BufferAttribute(aoAttr, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function makeShadowBlobTexture(): THREE.CanvasTexture {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(12, 20, 26, 0.55)');
+    g.addColorStop(0.55, 'rgba(12, 20, 26, 0.25)');
+    g.addColorStop(1, 'rgba(12, 20, 26, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function normalizeLoadedModel(root: THREE.Object3D, spec: PropAssetSpec): PropPartTemplate[] {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const safeH = Math.max(0.001, size.y);
+  const safeW = Math.max(0.001, Math.max(size.x, size.z));
+  const scaleY = spec.targetHeight / safeH;
+  const scale = spec.targetWidth ? Math.min(spec.targetWidth / safeW, scaleY * 1.15) : scaleY;
+  const yOffset = spec.yOffset ?? 0;
+
+  const bakeMat = new THREE.Matrix4()
+    .makeTranslation(0, yOffset, 0)
+    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
+    .multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
+
+  const parts: PropPartTemplate[] = [];
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
+    const geo = obj.geometry.clone();
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(bakeMat, obj.matrixWorld));
+    geo.computeBoundingSphere();
+
+    const srcMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    let mat: THREE.Material;
+    if (srcMat instanceof THREE.MeshStandardMaterial) {
+      const m = srcMat.clone();
+      m.roughness = 0.88;
+      m.metalness = 0.04;
+      m.envMapIntensity = 0.35;
+      if (m.map) {
+        m.map.colorSpace = THREE.SRGBColorSpace;
+        m.map.magFilter = THREE.LinearFilter;
+        m.map.minFilter = THREE.LinearMipmapLinearFilter;
+      }
+      mat = m;
+    } else if (srcMat) {
+      mat = srcMat.clone();
+    } else {
+      mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.04 });
+    }
+    parts.push({ geometry: geo, material: mat });
+  });
+  return parts;
+}
+
+function makePixelDataTexture(width: number, height: number): {
+  tex: THREE.DataTexture;
+  bytes: Uint8Array;
+} {
+  const bytes = new Uint8Array(width * height * 4);
+  const tex = new THREE.DataTexture(bytes, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.flipY = false;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return { tex, bytes };
+}
+
+function makeTopDownFlippedPlane(w: number, h: number): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(w, h);
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setY(i, 1 - uv.getY(i));
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+export interface ThreeHybridRendererOptions {
+  onAssetsUpdated?: () => void;
+}
+
+export class ThreeHybridRenderer {
+  readonly canvas: HTMLCanvasElement;
+  readonly width: number;
+  readonly height: number;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly overlayScene = new THREE.Scene();
+  private readonly overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+
+  private readonly worldGroup = new THREE.Group();
+  private readonly propGroup = new THREE.Group();
+  private readonly spriteGroup = new THREE.Group();
+
+  private readonly skyUniforms: {
+    uSkyTop: { value: THREE.Color };
+    uSkyMid: { value: THREE.Color };
+    uSkyBot: { value: THREE.Color };
+    uTime: { value: number };
+    uIsOutdoor: { value: number };
+  };
+  private readonly skyMesh: THREE.Mesh;
+
+  private readonly hemiLight = new THREE.HemisphereLight(0xdbefff, 0x7a8a68, 1.05);
+  private readonly sunLight = new THREE.DirectionalLight(0xfff1d0, 1.35);
+  private readonly caveLight = new THREE.PointLight(0xffd699, 0, 9.0, 1.6);
+  private readonly fog = new THREE.Fog(0x94bfd8, 16, 40);
+
+  private readonly atlasTex: THREE.DataTexture;
+  private readonly atlasBytes: Uint8Array;
+  private readonly cutoutTex: THREE.DataTexture;
+  private readonly cutoutBytes: Uint8Array;
+  private readonly spriteTex: THREE.DataTexture;
+  private readonly spriteBytes: Uint8Array;
+  private readonly bg0Tex: THREE.DataTexture;
+  private readonly bg0Bytes: Uint8Array;
+  private readonly minimapTex: THREE.DataTexture;
+  private readonly minimapBytes: Uint8Array;
+  private readonly shadowBlobTex: THREE.CanvasTexture;
+
+  private readonly solidMat: THREE.MeshStandardMaterial;
+  private readonly cutoutMat: THREE.MeshStandardMaterial;
+  private readonly waterMat: THREE.ShaderMaterial;
+  private readonly shadowMat: THREE.MeshBasicMaterial;
+  private readonly spriteMat: THREE.MeshBasicMaterial;
+  private readonly bg0Mesh: THREE.Mesh;
+  private readonly minimapMesh: THREE.Mesh;
+  private readonly vignetteMat: THREE.ShaderMaterial;
+
+  private readonly weatherScratch = new Float32Array(MAX_WEATHER_PARTICLES * WEATHER_FLOATS_PER_PARTICLE);
+  private readonly weatherPos = new Float32Array(MAX_WEATHER_PARTICLES * 6 * 3);
+  private readonly weatherGeo = new THREE.BufferGeometry();
+  private readonly weatherMat: THREE.MeshBasicMaterial;
+  private readonly weatherMesh: THREE.Mesh;
+
+  private readonly billboardGeo = new THREE.BufferGeometry();
+  private readonly billboardPos = new Float32Array(MAX_BILLBOARD_SPRITES * 6 * 3);
+  private readonly billboardUv = new Float32Array(MAX_BILLBOARD_SPRITES * 6 * 2);
+  private readonly billboardMesh: THREE.Mesh;
+  private readonly dynShadowGeo = new THREE.BufferGeometry();
+  private readonly dynShadowPos = new Float32Array(MAX_BILLBOARD_SPRITES * 6 * 3);
+  private readonly dynShadowUv = new Float32Array(MAX_BILLBOARD_SPRITES * 6 * 2);
+  private readonly dynShadowMesh: THREE.Mesh;
+
+  private readonly assetTemplates = new Map<HybridPropRole, PropAssetTemplate>();
+  private readonly loadedRoles = new Set<HybridPropRole>();
+  private readonly instDummy = new THREE.Object3D();
+
+  private solidMesh: THREE.Mesh | null = null;
+  private cutoutMesh: THREE.Mesh | null = null;
+  private waterMesh: THREE.Mesh | null = null;
+  private staticShadowMesh: THREE.Mesh | null = null;
+  private sceneMeta: SceneMeta | null = null;
+
+  private contextLost = false;
+  private contextNeedsRebuild = false;
+  private disposed = false;
+  private assetLoadStarted = false;
+  private assetsReadyPromise: Promise<void> = Promise.resolve();
+  private readonly onAssetsUpdated?: () => void;
+
+  private readonly onContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+  };
+  private readonly onContextRestored = (): void => {
+    this.contextLost = false;
+    this.contextNeedsRebuild = true;
+  };
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    width = GBA_WIDTH * 2,
+    height = GBA_HEIGHT * 2,
+    options: ThreeHybridRendererOptions = {},
+  ) {
+    this.canvas = canvas;
+    this.width = width;
+    this.height = height;
+    this.onAssetsUpdated = options.onAssetsUpdated;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.autoClear = false;
+
+    canvas.addEventListener('webglcontextlost', this.onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
+
+    // Horizontal FOV ~67° at 3:2 GBA aspect matches VoxelWebGLRenderer tanHalfFovX=0.66
+    const aspect = width / height;
+    const vFovDeg = (2 * Math.atan(0.66 / aspect) * 180) / Math.PI;
+    this.camera = new THREE.PerspectiveCamera(vFovDeg, aspect, 0.12, 48.0);
+    this.camera.rotation.order = 'YXZ';
+
+    this.scene.fog = this.fog;
+
+    // Sky dome centered on player camera
+    this.skyUniforms = {
+      uSkyTop: { value: new THREE.Color(0.16, 0.42, 0.78) },
+      uSkyMid: { value: new THREE.Color(0.32, 0.60, 0.86) },
+      uSkyBot: { value: new THREE.Color(0.58, 0.75, 0.86) },
+      uTime: { value: 0 },
+      uIsOutdoor: { value: 1 },
+    };
+    this.skyMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(40, 20, 14),
+      new THREE.ShaderMaterial({
+        uniforms: this.skyUniforms,
+        vertexShader: SKY_DOME_VS,
+        fragmentShader: SKY_DOME_FS,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    this.scene.add(this.skyMesh);
+
+    // Lighting rig with snapping directional shadow frustum
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.near = 1;
+    this.sunLight.shadow.camera.far = 42;
+    this.sunLight.shadow.camera.left = -15;
+    this.sunLight.shadow.camera.right = 15;
+    this.sunLight.shadow.camera.top = 15;
+    this.sunLight.shadow.camera.bottom = -15;
+    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.normalBias = 0.03;
+    this.scene.add(this.hemiLight);
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+    this.scene.add(this.caveLight);
+
+    // Pixel-crisp DataTextures for Emerald's live ROM assets
+    const atlas = makePixelDataTexture(ATLAS_SIZE, ATLAS_SIZE);
+    this.atlasTex = atlas.tex;
+    this.atlasBytes = atlas.bytes;
+    const cutout = makePixelDataTexture(ATLAS_SIZE, ATLAS_SIZE);
+    this.cutoutTex = cutout.tex;
+    this.cutoutBytes = cutout.bytes;
+    const sprite = makePixelDataTexture(SPRITE_ATLAS_W, SPRITE_ATLAS_H);
+    this.spriteTex = sprite.tex;
+    this.spriteBytes = sprite.bytes;
+    const bg0 = makePixelDataTexture(GBA_WIDTH, GBA_HEIGHT);
+    this.bg0Tex = bg0.tex;
+    this.bg0Bytes = bg0.bytes;
+    const minimap = makePixelDataTexture(MINIMAP_SIZE, MINIMAP_SIZE);
+    this.minimapTex = minimap.tex;
+    this.minimapBytes = minimap.bytes;
+    this.shadowBlobTex = makeShadowBlobTexture();
+
+    this.solidMat = new THREE.MeshStandardMaterial({
+      map: this.atlasTex,
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0.0,
+      side: THREE.FrontSide,
+    });
+    this.cutoutMat = new THREE.MeshStandardMaterial({
+      map: this.cutoutTex,
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.0,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+    });
+    this.waterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAtlas: { value: this.atlasTex },
+        uSkyHorizon: { value: new THREE.Color(0.58, 0.75, 0.86) },
+        uSkyZenith: { value: new THREE.Color(0.16, 0.42, 0.78) },
+        uFogColor: { value: new THREE.Color(0.58, 0.75, 0.86) },
+        uFogStart: { value: 16 },
+        uFogEnd: { value: 40 },
+        uTime: { value: 0 },
+      },
+      vertexShader: WATER_VS,
+      fragmentShader: WATER_FS,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+    });
+    this.shadowMat = new THREE.MeshBasicMaterial({
+      map: this.shadowBlobTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.65,
+    });
+    this.spriteMat = new THREE.MeshBasicMaterial({
+      map: this.spriteTex,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+    });
+
+    this.scene.add(this.worldGroup);
+    this.scene.add(this.propGroup);
+    this.scene.add(this.spriteGroup);
+
+    // Dynamic NPC billboards + grounded shadow ovals
+    this.billboardGeo.setAttribute('position', new THREE.BufferAttribute(this.billboardPos, 3));
+    this.billboardGeo.setAttribute('uv', new THREE.BufferAttribute(this.billboardUv, 2));
+    this.billboardGeo.setDrawRange(0, 0);
+    this.billboardMesh = new THREE.Mesh(this.billboardGeo, this.spriteMat);
+    this.billboardMesh.frustumCulled = false;
+    this.spriteGroup.add(this.billboardMesh);
+
+    this.dynShadowGeo.setAttribute('position', new THREE.BufferAttribute(this.dynShadowPos, 3));
+    this.dynShadowGeo.setAttribute('uv', new THREE.BufferAttribute(this.dynShadowUv, 2));
+    this.dynShadowGeo.setDrawRange(0, 0);
+    this.dynShadowMesh = new THREE.Mesh(this.dynShadowGeo, this.shadowMat);
+    this.dynShadowMesh.frustumCulled = false;
+    this.spriteGroup.add(this.dynShadowMesh);
+
+    // Dynamic weather particle buffer
+    this.weatherGeo.setAttribute('position', new THREE.BufferAttribute(this.weatherPos, 3));
+    this.weatherGeo.setDrawRange(0, 0);
+    this.weatherMat = new THREE.MeshBasicMaterial({
+      color: 0xd0e8ff,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.weatherMesh = new THREE.Mesh(this.weatherGeo, this.weatherMat);
+    this.weatherMesh.frustumCulled = false;
+    this.scene.add(this.weatherMesh);
+
+    // Orthographic overlay scene: Flash vignette/fade -> BG0 UI -> corner minimap
+    this.vignetteMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uFlashDarkness: { value: 0 },
+        uFadeAmount: { value: 0 },
+        uFadeColor: { value: new THREE.Color(0, 0, 0) },
+      },
+      vertexShader: OVERLAY_PASSTHROUGH_VS,
+      fragmentShader: OVERLAY_VIGNETTE_FS,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const vignetteMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.vignetteMat);
+    vignetteMesh.position.z = -3;
+    this.overlayScene.add(vignetteMesh);
+
+    this.bg0Mesh = new THREE.Mesh(
+      makeTopDownFlippedPlane(2, 2),
+      new THREE.MeshBasicMaterial({
+        map: this.bg0Tex,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.bg0Mesh.position.z = -2;
+    this.bg0Mesh.visible = false;
+    this.overlayScene.add(this.bg0Mesh);
+
+    const mmW = 0.25;
+    const mmH = mmW * aspect;
+    this.minimapMesh = new THREE.Mesh(
+      makeTopDownFlippedPlane(mmW, mmH),
+      new THREE.MeshBasicMaterial({
+        map: this.minimapTex,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.minimapMesh.position.set(1 - mmW * 0.5 - 0.03, 1 - mmH * 0.5 - 0.04, -1);
+    this.overlayScene.add(this.minimapMesh);
+
+    this.loadPropAssets();
+  }
+
+  private loadPropAssets(): void {
+    if (this.assetLoadStarted || this.disposed) return;
+    this.assetLoadStarted = true;
+    const loader = new GLTFLoader();
+    const entries = Object.entries(PROP_ASSET_SPECS) as Array<[HybridPropRole, PropAssetSpec]>;
+    let pending = entries.length;
+    let loadedAny = false;
+    let resolveReady: (() => void) | null = null;
+    this.assetsReadyPromise = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+
+    const finishOne = (): void => {
+      pending--;
+      if (pending === 0) {
+        if (loadedAny && !this.disposed) {
+          this.onAssetsUpdated?.();
+        }
+        resolveReady?.();
+      }
+    };
+
+    for (const [role, spec] of entries) {
+      loader.load(
+        spec.url,
+        (gltf) => {
+          if (this.disposed) {
+            finishOne();
+            return;
+          }
+          const parts = normalizeLoadedModel(gltf.scene, spec);
+          if (parts.length > 0) {
+            this.assetTemplates.set(role, { spec, parts });
+            this.loadedRoles.add(role);
+            loadedAny = true;
+          }
+          finishOne();
+        },
+        undefined,
+        () => {
+          // Keep procedural voxel fallback silently for any missing GLB.
+          finishOne();
+        },
+      );
+    }
+  }
+
+  whenAssetsReady(): Promise<void> {
+    return this.assetsReadyPromise;
+  }
+
+  getLoadedPropRoles(): ReadonlySet<HybridPropRole> {
+    return this.loadedRoles;
+  }
+
+  getLoadedAssetCount(): number {
+    return this.loadedRoles.size;
+  }
+
+  isContextLost(): boolean {
+    return this.contextLost;
+  }
+
+  needsRebuild(): boolean {
+    return this.contextNeedsRebuild;
+  }
+
+  uploadAtlas(composite: Uint32Array, cutout: Uint32Array): void {
+    if (this.disposed || this.contextLost) return;
+    this.atlasBytes.set(new Uint8Array(composite.buffer, composite.byteOffset, composite.byteLength));
+    this.atlasTex.needsUpdate = true;
+    this.cutoutBytes.set(new Uint8Array(cutout.buffer, cutout.byteOffset, cutout.byteLength));
+    this.cutoutTex.needsUpdate = true;
+  }
+
+  private clearGroupMeshes(group: THREE.Group, disposeMaterials = false): void {
+    while (group.children.length > 0) {
+      const child = group.children.pop()!;
+      if (child instanceof THREE.Mesh) {
+        if (disposeMaterials && child.material instanceof THREE.Material) {
+          child.material.dispose();
+        }
+        if (!(child instanceof THREE.InstancedMesh)) {
+          child.geometry?.dispose();
+        } else {
+          child.dispose();
+        }
+      }
+    }
+  }
+
+  private rebuildPropInstances(placements: readonly PropPlacement[]): void {
+    this.clearGroupMeshes(this.propGroup, false);
+    if (placements.length === 0 || this.loadedRoles.size === 0) return;
+
+    const byRole = new Map<HybridPropRole, PropPlacement[]>();
+    for (const p of placements) {
+      if (!this.assetTemplates.has(p.role)) continue;
+      let list = byRole.get(p.role);
+      if (!list) {
+        list = [];
+        byRole.set(p.role, list);
+      }
+      list.push(p);
+    }
+
+    for (const [role, list] of byRole) {
+      const tpl = this.assetTemplates.get(role)!;
+      for (const part of tpl.parts) {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+        inst.castShadow = tpl.spec.castShadow;
+        inst.receiveShadow = tpl.spec.receiveShadow;
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          this.instDummy.position.set(p.x, p.y, p.z);
+          this.instDummy.rotation.set(0, p.yaw, 0);
+          this.instDummy.scale.setScalar(p.scale);
+          this.instDummy.updateMatrix();
+          inst.setMatrixAt(i, this.instDummy.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
+        this.propGroup.add(inst);
+      }
+    }
+  }
+
+  uploadScene(scene: BuiltVoxelScene): void {
+    if (this.disposed || this.contextLost) return;
+    this.clearGroupMeshes(this.worldGroup, false);
+    this.solidMesh = null;
+    this.cutoutMesh = null;
+    this.waterMesh = null;
+    this.staticShadowMesh = null;
+
+    if (scene.solidCount > 0) {
+      this.solidMesh = new THREE.Mesh(
+        buildBufferGeometryFromInterleaved(scene.solid, scene.solidCount, true),
+        this.solidMat,
+      );
+      this.solidMesh.castShadow = true;
+      this.solidMesh.receiveShadow = true;
+      this.worldGroup.add(this.solidMesh);
+    }
+    if (scene.cutoutCount > 0) {
+      this.cutoutMesh = new THREE.Mesh(
+        buildBufferGeometryFromInterleaved(scene.cutout, scene.cutoutCount, true),
+        this.cutoutMat,
+      );
+      this.cutoutMesh.castShadow = false;
+      this.cutoutMesh.receiveShadow = true;
+      this.worldGroup.add(this.cutoutMesh);
+    }
+    if (scene.waterCount > 0) {
+      this.waterMesh = new THREE.Mesh(
+        buildBufferGeometryFromInterleaved(scene.water, scene.waterCount, false),
+        this.waterMat,
+      );
+      this.waterMesh.receiveShadow = true;
+      this.worldGroup.add(this.waterMesh);
+    }
+    if (scene.shadowsCount > 0) {
+      this.staticShadowMesh = new THREE.Mesh(
+        buildBufferGeometryFromInterleaved(scene.shadows, scene.shadowsCount, true),
+        this.shadowMat,
+      );
+      this.worldGroup.add(this.staticShadowMesh);
+    }
+
+    this.rebuildPropInstances(scene.propPlacements ?? []);
+
+    this.sceneMeta = {
+      width: scene.width,
+      height: scene.height,
+      minimap: scene.minimap,
+      ceilColor: scene.ceilColor,
+      isOutdoor: scene.isOutdoor,
+      isCave: scene.isCave,
+      isUnderwater: scene.isUnderwater,
+    };
+  }
+
+  uploadSprites(pixels: Uint32Array): void {
+    if (this.disposed || this.contextLost) return;
+    this.spriteBytes.set(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
+    this.spriteTex.needsUpdate = true;
+  }
+
+  uploadBg0(pixels: Uint32Array): void {
+    if (this.disposed || this.contextLost) return;
+    this.bg0Bytes.set(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
+    this.bg0Tex.needsUpdate = true;
+  }
+
+  private updateMinimap(playerX: number, playerZ: number, facingDir: number): void {
+    if (!this.sceneMeta) return;
+    const { width, height, minimap } = this.sceneMeta;
+    const half = MINIMAP_SIZE >> 1;
+    const out = this.minimapBytes;
+
+    for (let dy = -half; dy <= half; dy++) {
+      for (let dx = -half; dx <= half; dx++) {
+        const mx = playerX + dx;
+        const mz = playerZ + dy;
+        const idx = ((dy + half) * MINIMAP_SIZE + (dx + half)) * 4;
+        if (mx < 0 || mz < 0 || mx >= width || mz >= height) {
+          out[idx] = 18; out[idx + 1] = 28; out[idx + 2] = 34; out[idx + 3] = 175;
+          continue;
+        }
+        const k = minimap[mz * width + mx];
+        if (k === 2) { out[idx] = 48; out[idx + 1] = 148; out[idx + 2] = 228; out[idx + 3] = 225; }
+        else if (k === 3) { out[idx] = 38; out[idx + 1] = 108; out[idx + 2] = 52; out[idx + 3] = 235; }
+        else if (k === 4) { out[idx] = 196; out[idx + 1] = 88; out[idx + 2] = 74; out[idx + 3] = 240; }
+        else if (k === 5) { out[idx] = 250; out[idx + 1] = 212; out[idx + 2] = 74; out[idx + 3] = 255; }
+        else if (k === 6) { out[idx] = 68; out[idx + 1] = 158; out[idx + 2] = 72; out[idx + 3] = 225; }
+        else if (k === 1) { out[idx] = 112; out[idx + 1] = 114; out[idx + 2] = 122; out[idx + 3] = 235; }
+        else { out[idx] = 156; out[idx + 1] = 210; out[idx + 2] = 136; out[idx + 3] = 210; }
+      }
+    }
+    const cx = half;
+    const cy = half;
+    const pIdx = (cy * MINIMAP_SIZE + cx) * 4;
+    out[pIdx] = 255; out[pIdx + 1] = 255; out[pIdx + 2] = 255; out[pIdx + 3] = 255;
+    const fx = facingDir === 4 ? 1 : facingDir === 3 ? -1 : 0;
+    const fy = facingDir === 1 ? 1 : facingDir === 2 ? -1 : 0;
+    const fIdx = ((cy + fy) * MINIMAP_SIZE + (cx + fx)) * 4;
+    out[fIdx] = 255; out[fIdx + 1] = 86; out[fIdx + 2] = 64; out[fIdx + 3] = 255;
+    this.minimapTex.needsUpdate = true;
+  }
+
+  render(params: VoxelFrameParams, sprites: readonly SpriteAtlasEntry[]): void {
+    if (this.disposed || this.contextLost || !this.sceneMeta) return;
+    const meta = this.sceneMeta;
+    const flashDarkness = params.isFlashCave && meta.isCave && !meta.isOutdoor && !meta.isUnderwater
+      ? (Math.max(0, Math.min(params.flashLevel ?? 0, MAX_FLASH_LEVEL)) / MAX_FLASH_LEVEL) * MAX_FLASH_DARKNESS
+      : 0;
+
+    // Match VoxelWebGLRenderer camera basis: yaw 0=+X east, PI/2=+Z south, -PI/2=-Z north
+    const fx = Math.cos(params.camYaw);
+    const fy = -0.07;
+    const fz = Math.sin(params.camYaw);
+    const rLen = Math.hypot(-fz, fx) || 1;
+    const rnx = -fz / rLen;
+    const rnz = fx / rLen;
+    this.camera.position.set(params.camX, params.camY, params.camZ);
+    this.camera.lookAt(params.camX + fx, params.camY + fy, params.camZ + fz);
+
+    // Weather & Atmosphere profile
+    const wp = getWeatherProfile(params.weather, meta.isOutdoor, meta.isCave, meta.isUnderwater);
+    const lightning = computeLightningFlash(params.weather, params.timeSec);
+    const boost = (c: [number, number, number], k: number): [number, number, number] =>
+      lightning > 0
+        ? [
+            Math.min(1, c[0] + (0.9 - c[0]) * lightning * k),
+            Math.min(1, c[1] + (0.94 - c[1]) * lightning * k),
+            Math.min(1, c[2] + (1 - c[2]) * lightning * k),
+          ]
+        : c;
+
+    let skyTop = boost(wp.skyTop, 0.72);
+    let skyMid = boost(wp.skyMid, 0.65);
+    let skyBot = boost(wp.skyBot, 0.58);
+    let fogColor = boost(wp.fogColor, 0.52);
+    const sunColor = boost(wp.sunColor, 0.85);
+    const ambientColor = boost(wp.ambientColor, 0.60);
+
+    if (!meta.isOutdoor && !meta.isCave && !meta.isUnderwater) {
+      skyTop = meta.ceilColor;
+      skyMid = meta.ceilColor;
+      skyBot = meta.ceilColor;
+      fogColor = [meta.ceilColor[0] * 0.88, meta.ceilColor[1] * 0.85, meta.ceilColor[2] * 0.80];
+    }
+
+    this.skyMesh.position.set(params.camX, params.camY, params.camZ);
+    this.skyUniforms.uSkyTop.value.setRGB(skyTop[0], skyTop[1], skyTop[2]);
+    this.skyUniforms.uSkyMid.value.setRGB(skyMid[0], skyMid[1], skyMid[2]);
+    this.skyUniforms.uSkyBot.value.setRGB(skyBot[0], skyBot[1], skyBot[2]);
+    this.skyUniforms.uTime.value = params.timeSec;
+    this.skyUniforms.uIsOutdoor.value = meta.isOutdoor ? 1 : 0;
+
+    this.fog.color.setRGB(fogColor[0], fogColor[1], fogColor[2]);
+    this.fog.near = wp.fogStart;
+    this.fog.far = wp.fogEnd;
+
+    const ambScale = 1 - flashDarkness * 0.76;
+    this.hemiLight.color.setRGB(
+      ambientColor[0] * 1.15 * ambScale,
+      ambientColor[1] * 1.15 * ambScale,
+      ambientColor[2] * 1.12 * ambScale,
+    );
+    this.hemiLight.groundColor.setRGB(
+      ambientColor[0] * 0.72 * ambScale,
+      ambientColor[1] * 0.70 * ambScale,
+      ambientColor[2] * 0.65 * ambScale,
+    );
+    this.hemiLight.intensity = meta.isOutdoor ? 1.15 : 1.05;
+
+    // Snap directional shadow camera to integer grid to stop shadow shimmer while walking
+    const snapX = Math.round(params.camX);
+    const snapZ = Math.round(params.camZ);
+    this.sunLight.target.position.set(snapX, 0, snapZ);
+    this.sunLight.position.set(snapX + 9, 15, snapZ - 9);
+    this.sunLight.color.setRGB(sunColor[0], sunColor[1], sunColor[2]);
+    this.sunLight.intensity = meta.isOutdoor ? 1.45 : meta.isCave ? 0.35 * ambScale : 0.75;
+    this.sunLight.castShadow = meta.isOutdoor;
+
+    if (meta.isCave && !meta.isUnderwater) {
+      this.caveLight.position.set(params.camX, params.camY + 0.1, params.camZ);
+      this.caveLight.intensity = 2.6;
+      this.caveLight.distance = 12 - flashDarkness * 7;
+    } else {
+      this.caveLight.intensity = 0;
+    }
+
+    this.waterMat.uniforms.uTime.value = params.timeSec;
+    this.waterMat.uniforms.uSkyHorizon.value.setRGB(skyBot[0], skyBot[1], skyBot[2]);
+    this.waterMat.uniforms.uSkyZenith.value.setRGB(skyTop[0], skyTop[1], skyTop[2]);
+    this.waterMat.uniforms.uFogColor.value.setRGB(fogColor[0], fogColor[1], fogColor[2]);
+    this.waterMat.uniforms.uFogStart.value = wp.fogStart;
+    this.waterMat.uniforms.uFogEnd.value = wp.fogEnd;
+
+    // NPC/Pokémon sprite billboards + dynamic shadow ovals
+    const spriteCount = Math.min(sprites.length, MAX_BILLBOARD_SPRITES);
+    let spVert = 0;
+    let shVert = 0;
+    const spTint = Math.max(0.28, 1 - flashDarkness * 0.68);
+    this.spriteMat.color.setRGB(spTint, spTint, spTint);
+
+    for (let i = 0; i < spriteCount; i++) {
+      const sp = sprites[i];
+      const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);
+      const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
+      const spScale = computeBillboardScale(spDist);
+      const halfW = sp.width * SPRITE_PX_SCALE * 0.5 * spScale;
+      const hWorld = sp.height * SPRITE_PX_SCALE * spScale;
+      const lx = sp.wx - rnx * halfW;
+      const lz = sp.wz - rnz * halfW;
+      const rx = sp.wx + rnx * halfW;
+      const rz = sp.wz + rnz * halfW;
+
+      const bp = this.billboardPos;
+      const bu = this.billboardUv;
+      const pushV = (x: number, y: number, z: number, u: number, v: number) => {
+        bp[spVert * 3] = x; bp[spVert * 3 + 1] = y; bp[spVert * 3 + 2] = z;
+        bu[spVert * 2] = u; bu[spVert * 2 + 1] = v;
+        spVert++;
+      };
+      pushV(lx, spY, lz, sp.u0, sp.v1);
+      pushV(rx, spY, rz, sp.u1, sp.v1);
+      pushV(rx, spY + hWorld, rz, sp.u1, sp.v0);
+      pushV(lx, spY, lz, sp.u0, sp.v1);
+      pushV(rx, spY + hWorld, rz, sp.u1, sp.v0);
+      pushV(lx, spY + hWorld, lz, sp.u0, sp.v0);
+
+      if (sp.hasShadow) {
+        const srx = 0.24 * (sp.width / 16) * spScale;
+        const srz = srx * 0.85;
+        const dp = this.dynShadowPos;
+        const du = this.dynShadowUv;
+        const pushS = (x: number, z: number, u: number, v: number) => {
+          dp[shVert * 3] = x; dp[shVert * 3 + 1] = spY + 0.016; dp[shVert * 3 + 2] = z;
+          du[shVert * 2] = u; du[shVert * 2 + 1] = v;
+          shVert++;
+        };
+        pushS(sp.wx - srx, sp.wz + srz, 0, 1);
+        pushS(sp.wx + srx, sp.wz + srz, 1, 1);
+        pushS(sp.wx + srx, sp.wz - srz, 1, 0);
+        pushS(sp.wx - srx, sp.wz + srz, 0, 1);
+        pushS(sp.wx + srx, sp.wz - srz, 1, 0);
+        pushS(sp.wx - srx, sp.wz - srz, 0, 0);
+      }
+    }
+    this.billboardGeo.setDrawRange(0, spVert);
+    (this.billboardGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    (this.billboardGeo.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true;
+    this.dynShadowGeo.setDrawRange(0, shVert);
+    (this.dynShadowGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    (this.dynShadowGeo.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true;
+
+    // Weather particles
+    if (wp.particleKind !== 'none' && wp.particleCount > 0) {
+      const verts = fillWeatherVertices(
+        this.weatherScratch,
+        wp.particleKind,
+        params.camX,
+        params.camY,
+        params.camZ,
+        rnx,
+        rnz,
+        params.timeSec,
+        wp.particleCount,
+      );
+      for (let i = 0; i < verts; i++) {
+        const o = i * VERTEX_FLOATS;
+        this.weatherPos[i * 3] = this.weatherScratch[o];
+        this.weatherPos[i * 3 + 1] = this.weatherScratch[o + 1];
+        this.weatherPos[i * 3 + 2] = this.weatherScratch[o + 2];
+      }
+      this.weatherMat.color.setRGB(wp.particleColor[0], wp.particleColor[1], wp.particleColor[2]);
+      this.weatherMat.opacity = wp.particleColor[3];
+      this.weatherGeo.setDrawRange(0, verts);
+      (this.weatherGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+      this.weatherMesh.visible = verts > 0;
+    } else {
+      this.weatherMesh.visible = false;
+    }
+
+    // Overlay pass: Flash vignette + fade + BG0 UI + minimap
+    this.vignetteMat.uniforms.uFlashDarkness.value = flashDarkness;
+    this.vignetteMat.uniforms.uFadeAmount.value = params.fadeAmount;
+    this.vignetteMat.uniforms.uFadeColor.value.setRGB(
+      params.fadeColor[0],
+      params.fadeColor[1],
+      params.fadeColor[2],
+    );
+    this.bg0Mesh.visible = params.hasBg0;
+    this.updateMinimap(params.playerGridX, params.playerGridZ, params.facingDir);
+
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.clearDepth();
+    this.renderer.render(this.overlayScene, this.overlayCam);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored, false);
+
+    this.clearGroupMeshes(this.worldGroup, false);
+    this.clearGroupMeshes(this.propGroup, false);
+
+    for (const tpl of this.assetTemplates.values()) {
+      for (const part of tpl.parts) {
+        part.geometry.dispose();
+        part.material.dispose();
+      }
+    }
+    this.assetTemplates.clear();
+    this.loadedRoles.clear();
+
+    this.skyMesh.geometry.dispose();
+    (this.skyMesh.material as THREE.Material).dispose();
+    this.solidMat.dispose();
+    this.cutoutMat.dispose();
+    this.waterMat.dispose();
+    this.shadowMat.dispose();
+    this.spriteMat.dispose();
+    this.weatherGeo.dispose();
+    this.weatherMat.dispose();
+    this.billboardGeo.dispose();
+    this.dynShadowGeo.dispose();
+    this.vignetteMat.dispose();
+    this.bg0Mesh.geometry.dispose();
+    (this.bg0Mesh.material as THREE.Material).dispose();
+    this.minimapMesh.geometry.dispose();
+    (this.minimapMesh.material as THREE.Material).dispose();
+
+    this.atlasTex.dispose();
+    this.cutoutTex.dispose();
+    this.spriteTex.dispose();
+    this.bg0Tex.dispose();
+    this.minimapTex.dispose();
+    this.shadowBlobTex.dispose();
+    this.renderer.dispose();
+  }
+}

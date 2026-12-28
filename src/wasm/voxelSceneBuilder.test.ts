@@ -535,3 +535,49 @@ describe('cross-tileset connection seams', () => {
     }
   });
 });
+
+describe('hybrid prop placements and fence orientation', () => {
+  it('orients vertical N-S fences along X, corners along both axes, and skips voxel geometry for loaded GLB roles', () => {
+    const w = 6;
+    const h = 6;
+    const atlas = makeSyntheticAtlas();
+    const tileset = makeSyntheticTileset();
+    const fenceMt = 0x132;
+    fillTile(atlas, fenceMt, rgba(80, 90, 120));
+    // Vertical N-S run at x=1 (z=1..3), corner at (1,3) branching east to (2,3)
+    const { views, mapPtr } = makeMap(w, h, [
+      { x: 1, z: 1, mt: fenceMt, col: 1 },
+      { x: 1, z: 2, mt: fenceMt, col: 1 },
+      { x: 1, z: 3, mt: fenceMt, col: 1 },
+      { x: 2, z: 3, mt: fenceMt, col: 1 },
+    ]);
+
+    const fullScene = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+    const fenceProps = (fullScene.propPlacements ?? []).filter((p) => p.role === 'fence');
+    // (1,1), (1,2) -> N-S only (1 each); (1,3) -> corner (2); (2,3) -> E-W only (1) => 5
+    expect(fenceProps).toHaveLength(5);
+    expect(fenceProps.filter((p) => p.cellX === 1 && p.cellZ === 2).map((p) => p.yaw)).toEqual([Math.PI / 2]);
+    expect(fenceProps.filter((p) => p.cellX === 2 && p.cellZ === 3).map((p) => p.yaw)).toEqual([0]);
+    expect(fenceProps.filter((p) => p.cellX === 1 && p.cellZ === 3).map((p) => p.yaw)).toEqual([0, Math.PI / 2]);
+
+    const cutoutTris = extractTriangles(fullScene.cutout, fullScene.cutoutCount);
+    expect(cutoutTris.some((t) => Math.abs(t.n[0]) > 0.9)).toBe(true); // N-S face present
+    expect(cutoutTris.some((t) => Math.abs(t.n[2]) > 0.9)).toBe(true); // E-W face present
+
+    // When fence GLB is loaded, voxel cutout fence quads are skipped while placements remain
+    const hybridScene = buildVoxelScene(
+      views,
+      mapPtr,
+      w,
+      h,
+      0,
+      tileset,
+      atlas,
+      null,
+      null,
+      new Set(['fence']),
+    );
+    expect(hybridScene.cutoutCount).toBe(0);
+    expect((hybridScene.propPlacements ?? []).filter((p) => p.role === 'fence')).toHaveLength(5);
+  });
+});

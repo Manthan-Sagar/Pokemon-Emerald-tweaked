@@ -108,6 +108,42 @@ export interface SceneCell {
   isBridgeDeck: boolean;
 }
 
+export type HybridPropRole =
+  | 'treeOak'
+  | 'treeDetailed'
+  | 'treePine'
+  | 'treePalm'
+  | 'bush'
+  | 'hedge'
+  | 'grass'
+  | 'flowerRed'
+  | 'flowerYellow'
+  | 'rock'
+  | 'cactus'
+  | 'sign'
+  | 'fence'
+  | 'lantern'
+  | 'bookshelf'
+  | 'pc'
+  | 'tv'
+  | 'counter'
+  | 'vase'
+  | 'trashCan'
+  | 'crate'
+  | 'pottedPlant';
+
+export interface PropPlacement {
+  role: HybridPropRole;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scale: number;
+  height: number;
+  cellX: number;
+  cellZ: number;
+}
+
 export interface BuiltVoxelScene {
   solid: Float32Array;
   solidCount: number;
@@ -124,6 +160,7 @@ export interface BuiltVoxelScene {
   isOutdoor: boolean;
   isCave: boolean;
   isUnderwater: boolean;
+  propPlacements?: PropPlacement[];
 }
 
 class MeshBuf {
@@ -1009,6 +1046,58 @@ function addTexturedBox(
   }
 }
 
+function findPropEdgePixel(atlas: DecodedAtlas, mt: number): [number, number] {
+  const safe = mt & 0x3ff;
+  const ox = (safe & (ATLAS_COLS - 1)) * 16;
+  const oy = (safe >> 5) * 16;
+  let bestX = 8;
+  let bestY = 8;
+  let bestLuma = -1;
+  // Prefer a clean mid-tone interior-edge pixel so side/back cabinet faces avoid dark 1px black outlines.
+  const coords: Array<[number, number]> = [
+    [2, 4], [13, 4], [2, 11], [13, 11],
+    [4, 2], [11, 2], [4, 13], [11, 13],
+    [8, 8], [3, 8], [12, 8],
+  ];
+  for (const [px, py] of coords) {
+    const c = atlas.composite[(oy + py) * ATLAS_SIZE + (ox + px)];
+    if (((c >>> 24) & 0xff) < 128) continue;
+    const r = c & 0xff;
+    const g = (c >> 8) & 0xff;
+    const b = (c >> 16) & 0xff;
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (luma >= 65 && luma > bestLuma) {
+      bestLuma = luma;
+      bestX = px;
+      bestY = py;
+    }
+  }
+  return [bestX, bestY];
+}
+
+function addFrontDecalBox(
+  buf: MeshBuf,
+  atlas: DecodedAtlas,
+  x0: number, y0: number, z0: number,
+  x1: number, y1: number, z1: number,
+  mt: number,
+  aoBot = 0.78,
+  aoTop = 1.0,
+): void {
+  const [u0, v0, u1, v1] = mtUv(mt);
+  const [spx, spy] = findPropEdgePixel(atlas, mt);
+  const [su0, sv0, su1, sv1] = pxUv(mt, spx, spy);
+  const suc = (su0 + su1) * 0.5;
+  const svc = (sv0 + sv1) * 0.5;
+  // South (+Z) shows the authentic GBA metatile graphic.
+  buf.quad(x0, y0, z1, u0, v1, aoBot, 0, x1, y0, z1, u1, v1, aoBot, 0, x1, y1, z1, u1, v0, aoTop, 0, x0, y1, z1, u0, v0, aoTop, 0, 0, 0, 1);
+  // North, East, West, and Top use the clean sampled edge color so decals never clone across 4 sides.
+  buf.quad(x1, y0, z0, suc, svc, aoBot * 0.9, 0, x0, y0, z0, suc, svc, aoBot * 0.9, 0, x0, y1, z0, suc, svc, aoTop * 0.92, 0, x1, y1, z0, suc, svc, aoTop * 0.92, 0, 0, 0, -1);
+  buf.quad(x1, y0, z1, suc, svc, aoBot * 0.92, 0, x1, y0, z0, suc, svc, aoBot * 0.92, 0, x1, y1, z0, suc, svc, aoTop * 0.94, 0, x1, y1, z1, suc, svc, aoTop * 0.94, 0, 1, 0, 0);
+  buf.quad(x0, y0, z0, suc, svc, aoBot * 0.92, 0, x0, y0, z1, suc, svc, aoBot * 0.92, 0, x0, y1, z1, suc, svc, aoTop * 0.94, 0, x0, y1, z0, suc, svc, aoTop * 0.94, 0, -1, 0, 0);
+  buf.quad(x0, y1, z1, suc, svc, aoTop, 0, x1, y1, z1, suc, svc, aoTop, 0, x1, y1, z0, suc, svc, aoTop, 0, x0, y1, z0, suc, svc, aoTop, 0, 0, 1, 0);
+}
+
 function addCrossTuft(
   buf: MeshBuf,
   cx: number,
@@ -1233,6 +1322,7 @@ export function buildVoxelScene(
   atlas: DecodedAtlas,
   borderBlocks?: readonly [number, number, number, number] | null,
   connectionStrips?: readonly SeamTilesetStrip[] | null,
+  skipPropRoles?: ReadonlySet<HybridPropRole> | null,
 ): BuiltVoxelScene {
   const isUnderwater = mapType === 5;
   const isCave = mapType === 4 || isUnderwater;
@@ -1771,6 +1861,29 @@ export function buildVoxelScene(
   const water = new MeshBuf(2048);
   const shadows = new MeshBuf(512);
   const minimap = new Uint8Array(w * h);
+  const propPlacements: PropPlacement[] = [];
+  const shouldSkipRole = (role: HybridPropRole): boolean => Boolean(skipPropRoles?.has(role));
+  const secKey = tileset.secondaryKey;
+  const isCoastalBiome =
+    secKey === 'dewford' ||
+    secKey === 'slateport' ||
+    secKey === 'lilycove' ||
+    secKey === 'mossdeep' ||
+    secKey === 'pacifidlog' ||
+    secKey === 'sootopolis';
+  const isDesertBiome = secKey === 'lavaridge' || secKey === 'fallarbor';
+  const isPineBiome = secKey === 'fortree' || secKey === 'rustboro' || mapType === 2;
+  const tileHash = (gx: number, gz: number): number => {
+    let n = Math.imul(gx, 374761393) + Math.imul(gz, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const pickTreeRole = (gx: number, gz: number): HybridPropRole => {
+    const hVal = tileHash(gx, gz);
+    if (isCoastalBiome && hVal < 0.45) return 'treePalm';
+    if (isPineBiome && hVal < 0.42) return 'treePine';
+    return hVal < 0.5 ? 'treeOak' : 'treeDetailed';
+  };
 
   const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
   let ceilSumR = 0;
@@ -1882,14 +1995,27 @@ export function buildVoxelScene(
         );
         const wm = analyzeWaterTilePixels(atlas, c.mt);
         const rockRatio = wm.rockPx / Math.max(1, wm.rockPx + wm.bluePx);
-        const [rMt, rpx, rpy] = findRockTexPixel(atlas, c.mt);
-        if (rockRatio < 0.36) {
-          // Narrow coastal bank / rocky rim peeking over water
-          addPixelBox(solid, x + 0.08, -0.12, z + 0.08, x + 0.92, 0.22, z + 0.92, rMt, rpx, rpy, 0.72, 0.94);
-        } else {
-          // Stepped natural coastal boulder sitting cleanly in water
-          addPixelBox(solid, x + 0.06, -0.12, z + 0.06, x + 0.94, 0.30, z + 0.94, rMt, rpx, rpy, 0.70, 0.92);
-          addPixelBox(solid, x + 0.16, 0.28, z + 0.16, x + 0.84, 0.52, z + 0.84, rMt, rpx, rpy, 0.82, 1.02);
+        propPlacements.push({
+          role: 'rock',
+          x: x + 0.5,
+          y: -0.09,
+          z: z + 0.5,
+          yaw: tileHash(x, z) * Math.PI * 2,
+          scale: rockRatio < 0.36 ? 0.65 : 0.92,
+          height: rockRatio < 0.36 ? 0.36 : 0.62,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole('rock')) {
+          const [rMt, rpx, rpy] = findRockTexPixel(atlas, c.mt);
+          if (rockRatio < 0.36) {
+            // Narrow coastal bank / rocky rim peeking over water
+            addPixelBox(solid, x + 0.08, -0.12, z + 0.08, x + 0.92, 0.22, z + 0.92, rMt, rpx, rpy, 0.72, 0.94);
+          } else {
+            // Stepped natural coastal boulder sitting cleanly in water
+            addPixelBox(solid, x + 0.06, -0.12, z + 0.06, x + 0.94, 0.30, z + 0.94, rMt, rpx, rpy, 0.70, 0.92);
+            addPixelBox(solid, x + 0.16, 0.28, z + 0.16, x + 0.84, 0.52, z + 0.84, rMt, rpx, rpy, 0.82, 1.02);
+          }
         }
         continue;
       }
@@ -1977,53 +2103,159 @@ export function buildVoxelScene(
         else if (c.beh === MB_NORTH_ARROW_WARP && isEdge(x, z - 1)) addExitAperture(solid, x, ySurf, z, wallH, 'north', glowUv, trimUv);
       }
 
-      // Lush animated cutout vegetation
+      // Lush animated cutout vegetation (replaced by instanced CC0 GLB clumps when available)
       if (c.kind === 'grass' || c.kind === 'longGrass') {
         const hBlade = c.kind === 'longGrass' ? 0.42 : 0.38;
-        const wAmp = c.kind === 'longGrass' ? 0.20 : 0.15;
-        const ov = countOverOpaque(c.mt);
-        const bladeMt = ov > 0 && ov < 48 && grassBladeMt >= 0 ? grassBladeMt : c.mt;
-        addCrossTuft(cutout, x + 0.28, z + 0.30, 0.34, hBlade, bladeMt, wAmp, ySurf - 0.02);
-        addCrossTuft(cutout, x + 0.72, z + 0.70, 0.34, hBlade * 0.94, bladeMt, wAmp * 0.9, ySurf - 0.02);
-        addCrossTuft(cutout, x + 0.50, z + 0.50, 0.28, hBlade * 0.88, bladeMt, wAmp, ySurf - 0.02);
+        propPlacements.push({
+          role: 'grass',
+          x: x + 0.5,
+          y: ySurf - 0.02,
+          z: z + 0.5,
+          yaw: tileHash(x, z) * Math.PI * 2,
+          scale: c.kind === 'longGrass' ? 1.02 : 0.82,
+          height: hBlade,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole('grass')) {
+          const wAmp = c.kind === 'longGrass' ? 0.20 : 0.15;
+          const ov = countOverOpaque(c.mt);
+          const bladeMt = ov > 0 && ov < 48 && grassBladeMt >= 0 ? grassBladeMt : c.mt;
+          addCrossTuft(cutout, x + 0.28, z + 0.30, 0.34, hBlade, bladeMt, wAmp, ySurf - 0.02);
+          addCrossTuft(cutout, x + 0.72, z + 0.70, 0.34, hBlade * 0.94, bladeMt, wAmp * 0.9, ySurf - 0.02);
+          addCrossTuft(cutout, x + 0.50, z + 0.50, 0.28, hBlade * 0.88, bladeMt, wAmp, ySurf - 0.02);
+        }
       } else if (c.kind === 'flower') {
-        addCrossTuft(cutout, x + 0.5, z + 0.5, 0.30, 0.30, c.mt, 0.14, ySurf - 0.01);
+        const fRole: HybridPropRole = tileHash(x, z) < 0.5 ? 'flowerRed' : 'flowerYellow';
+        propPlacements.push({
+          role: fRole,
+          x: x + 0.5,
+          y: ySurf,
+          z: z + 0.5,
+          yaw: tileHash(x + 7, z + 3) * Math.PI * 2,
+          scale: 0.9,
+          height: 0.34,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole(fRole)) {
+          addCrossTuft(cutout, x + 0.5, z + 0.5, 0.30, 0.30, c.mt, 0.14, ySurf - 0.01);
+        }
       } else if (c.kind === 'tree') {
         // Place full Hoenn voxel tree centered slightly right when part of a 2-tile trunk pair
         const pairRight = x + 1 < w && cells[z * w + x + 1].kind === 'treePart';
         const tx = pairRight ? x + 1.0 : x + 0.5;
         const tz = z + 0.5;
         const scale = pairRight ? 1.18 : 0.92;
-        const northCell = z > 0 ? cells[(z - 1) * w + x] : null;
-        const crownMt =
-          northCell && (northCell.kind === 'treePart' || GENERAL_OUTDOOR_RULE.treeTop.has(northCell.mt))
-            ? northCell.mt
-            : GENERAL_TREE_ART[1][0];
-        addHoennTree(solid, shadows, atlas, tx, tz, scale, crownMt, c.mt);
+        const treeRole = pickTreeRole(x, z);
+        propPlacements.push({
+          role: treeRole,
+          x: tx,
+          y: ySurf,
+          z: tz,
+          yaw: tileHash(x, z) * Math.PI * 2,
+          scale,
+          height: 2.3 * scale,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole(treeRole)) {
+          const northCell = z > 0 ? cells[(z - 1) * w + x] : null;
+          const crownMt =
+            northCell && (northCell.kind === 'treePart' || GENERAL_OUTDOOR_RULE.treeTop.has(northCell.mt))
+              ? northCell.mt
+              : GENERAL_TREE_ART[1][0];
+          addHoennTree(solid, shadows, atlas, tx, tz, scale, crownMt, c.mt);
+        }
       } else if (c.kind === 'treePart') {
         // Standalone tree part whose left root wasn't seen (e.g. map border)
         const hasLeft = x > 0 && (cells[z * w + x - 1].kind === 'tree' || cells[z * w + x - 1].kind === 'treePart');
         const hasSouth = z + 1 < h && (cells[(z + 1) * w + x].kind === 'tree' || cells[(z + 1) * w + x].kind === 'treePart');
         if (!hasLeft && !hasSouth) {
-          addHoennTree(solid, shadows, atlas, x + 0.5, z + 0.5, 0.88, c.mt, GENERAL_TREE_ART[2][0]);
+          const treeRole = pickTreeRole(x, z);
+          propPlacements.push({
+            role: treeRole,
+            x: x + 0.5,
+            y: ySurf,
+            z: z + 0.5,
+            yaw: tileHash(x, z) * Math.PI * 2,
+            scale: 0.88,
+            height: 2.0,
+            cellX: x,
+            cellZ: z,
+          });
+          if (!shouldSkipRole(treeRole)) {
+            addHoennTree(solid, shadows, atlas, x + 0.5, z + 0.5, 0.88, c.mt, GENERAL_TREE_ART[2][0]);
+          }
         }
       } else if (c.kind === 'shrub' || c.kind === 'hedge') {
         const hh = c.kind === 'hedge' ? 0.92 : 0.68;
-        addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.56, 0.56, 0.28);
-        addTexturedBox(solid, x + 0.04, 0, z + 0.04, x + 0.96, hh, z + 0.96, c.mt, 0.68, 1.0, true, 0.06);
+        const sRole: HybridPropRole = c.kind === 'hedge' ? 'hedge' : isDesertBiome ? 'cactus' : 'bush';
+        propPlacements.push({
+          role: sRole,
+          x: x + 0.5,
+          y: ySurf,
+          z: z + 0.5,
+          yaw: c.kind === 'hedge' ? 0 : tileHash(x, z) * Math.PI * 2,
+          scale: 1,
+          height: sRole === 'cactus' ? 1.15 : hh,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole(sRole)) {
+          addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.56, 0.56, 0.28);
+          addTexturedBox(solid, x + 0.04, 0, z + 0.04, x + 0.96, hh, z + 0.96, c.mt, 0.68, 1.0, true, 0.06);
+        }
       } else if (c.kind === 'fence') {
-        const [fu0, fv0, fu1, fv1] = mtUv(c.mt);
-        // Double-sided crisp wooden/metal rail panel
-        cutout.quad(x, 0, z + 0.54, fu0, fv1, 0.78, 0, x + 1, 0, z + 0.54, fu1, fv1, 0.78, 0, x + 1, 0.72, z + 0.54, fu1, fv0, 1, 0, x, 0.72, z + 0.54, fu0, fv0, 1, 0, 0, 0, 1);
-        cutout.quad(x + 1, 0, z + 0.46, fu0, fv1, 0.78, 0, x, 0, z + 0.46, fu1, fv1, 0.78, 0, x, 0.72, z + 0.46, fu1, fv0, 1, 0, x + 1, 0.72, z + 0.46, fu0, fv0, 1, 0, 0, 0, -1);
+        const hasN = z > 0 && cells[(z - 1) * w + x].kind === 'fence';
+        const hasS = z + 1 < h && cells[(z + 1) * w + x].kind === 'fence';
+        const hasE = x + 1 < w && cells[z * w + x + 1].kind === 'fence';
+        const hasW = x > 0 && cells[z * w + x - 1].kind === 'fence';
+        const ns = hasN || hasS;
+        const ew = hasE || hasW;
+        const emitEW = ew || !ns;
+        const emitNS = ns;
+        if (emitEW) {
+          propPlacements.push({ role: 'fence', x: x + 0.5, y: ySurf, z: z + 0.5, yaw: 0, scale: 1, height: 0.72, cellX: x, cellZ: z });
+        }
+        if (emitNS) {
+          propPlacements.push({ role: 'fence', x: x + 0.5, y: ySurf, z: z + 0.5, yaw: Math.PI / 2, scale: 1, height: 0.72, cellX: x, cellZ: z });
+        }
+        if (!shouldSkipRole('fence')) {
+          const [fu0, fv0, fu1, fv1] = mtUv(c.mt);
+          if (emitEW) {
+            cutout.quad(x, ySurf, z + 0.54, fu0, fv1, 0.78, 0, x + 1, ySurf, z + 0.54, fu1, fv1, 0.78, 0, x + 1, ySurf + 0.72, z + 0.54, fu1, fv0, 1, 0, x, ySurf + 0.72, z + 0.54, fu0, fv0, 1, 0, 0, 0, 1);
+            cutout.quad(x + 1, ySurf, z + 0.46, fu0, fv1, 0.78, 0, x, ySurf, z + 0.46, fu1, fv1, 0.78, 0, x, ySurf + 0.72, z + 0.46, fu1, fv0, 1, 0, x + 1, ySurf + 0.72, z + 0.46, fu0, fv0, 1, 0, 0, 0, -1);
+          }
+          if (emitNS) {
+            cutout.quad(x + 0.54, ySurf, z + 1, fu0, fv1, 0.78, 0, x + 0.54, ySurf, z, fu1, fv1, 0.78, 0, x + 0.54, ySurf + 0.72, z, fu1, fv0, 1, 0, x + 0.54, ySurf + 0.72, z + 1, fu0, fv0, 1, 0, 1, 0, 0);
+            cutout.quad(x + 0.46, ySurf, z, fu0, fv1, 0.78, 0, x + 0.46, ySurf, z + 1, fu1, fv1, 0.78, 0, x + 0.46, ySurf + 0.72, z + 1, fu1, fv0, 1, 0, x + 0.46, ySurf + 0.72, z, fu0, fv0, 1, 0, -1, 0, 0);
+          }
+        }
       } else if (c.kind === 'sign') {
-        addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.42, 0.34, 0.26);
-        const wood = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
-        emitVoxelProp(solid, 'sign', x, ySurf, z, c.mt, 0.96, PROP_UV_HELPER, { wood, trim: wood });
+        propPlacements.push({ role: 'sign', x: x + 0.5, y: ySurf, z: z + 0.5, yaw: 0, scale: 1, height: 0.96, cellX: x, cellZ: z });
+        if (!shouldSkipRole('sign')) {
+          addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.42, 0.34, 0.26);
+          const wood = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
+          emitVoxelProp(solid, 'sign', x, ySurf, z, c.mt, 0.96, PROP_UV_HELPER, { wood, trim: wood });
+        }
       } else if (c.kind === 'rock') {
-        addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.52, 0.52, 0.28);
-        addTexturedBox(solid, x + 0.08, 0, z + 0.08, x + 0.92, 0.50, z + 0.92, c.mt, 0.68, 0.94);
-        addTexturedBox(solid, x + 0.18, 0.48, z + 0.18, x + 0.82, 0.74, z + 0.82, c.mt, 0.82, 1.02);
+        propPlacements.push({
+          role: 'rock',
+          x: x + 0.5,
+          y: ySurf,
+          z: z + 0.5,
+          yaw: tileHash(x, z) * Math.PI * 2,
+          scale: 1,
+          height: 0.74,
+          cellX: x,
+          cellZ: z,
+        });
+        if (!shouldSkipRole('rock')) {
+          addSoftShadow(shadows, x + 0.5, 0.01, z + 0.5, 0.52, 0.52, 0.28);
+          addTexturedBox(solid, x + 0.08, 0, z + 0.08, x + 0.92, 0.50, z + 0.92, c.mt, 0.68, 0.94);
+          addTexturedBox(solid, x + 0.18, 0.48, z + 0.18, x + 0.82, 0.74, z + 0.82, c.mt, 0.82, 1.02);
+        }
       } else if (c.kind === 'cliff') {
         // 45-degree sloped rock embankment facing open neighbor or south!
         const [ru0, rv0, ru1, rv1] = mtUv(c.mt);
@@ -2104,11 +2336,42 @@ export function buildVoxelScene(
       } else if (c.kind === 'prop') {
         addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.54, 0.54, 0.24);
         const resolvedProp = c.propKind ?? classifyPropBehavior(c.beh);
-        if (resolvedProp) {
+        const hybridRole: HybridPropRole | null =
+          resolvedProp === 'bookshelf'
+            ? 'bookshelf'
+            : resolvedProp === 'pc'
+              ? 'pc'
+              : resolvedProp === 'tv'
+                ? 'tv'
+                : resolvedProp === 'counter'
+                  ? 'counter'
+                  : resolvedProp === 'vase'
+                    ? 'vase'
+                    : resolvedProp === 'trashCan'
+                      ? 'trashCan'
+                      : resolvedProp === 'crate'
+                        ? 'crate'
+                        : null;
+        if (hybridRole) {
+          propPlacements.push({
+            role: hybridRole,
+            x: x + 0.5,
+            y: ySurf,
+            z: z + 0.5,
+            yaw: 0,
+            scale: 1,
+            height: c.propHeight,
+            cellX: x,
+            cellZ: z,
+          });
+        }
+        if (hybridRole && shouldSkipRole(hybridRole)) {
+          // Replaced by instanced CC0 GLB in ThreeHybridRenderer.
+        } else if (resolvedProp) {
           emitVoxelProp(solid, resolvedProp, x, ySurf, z, c.mt, c.propHeight, PROP_UV_HELPER, indoorSiding ? { wood: indoorSiding.siding, trim: indoorSiding.trim } : undefined);
         } else {
           const pad = c.propHeight < 0.7 ? 0.06 : 0.02;
-          addTexturedBox(solid, x + pad, ySurf, z + pad, x + 1 - pad, ySurf + c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
+          addFrontDecalBox(solid, atlas, x + pad, ySurf, z + pad, x + 1 - pad, ySurf + c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
         }
       } else if (c.kind === 'indoorWall') {
         // Real Emerald indoor/cave wall face only where exposed to open room!
@@ -2401,5 +2664,6 @@ export function buildVoxelScene(
     isOutdoor,
     isCave,
     isUnderwater,
+    propPlacements,
   };
 }

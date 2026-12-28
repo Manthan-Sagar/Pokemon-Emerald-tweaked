@@ -15,10 +15,11 @@ import {
   type DecodedAtlas,
 } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE } from './emeraldTilesetRules';
-import { buildVoxelScene } from './voxelSceneBuilder';
+import { buildVoxelScene, type BuiltVoxelScene, type HybridPropRole } from './voxelSceneBuilder';
 import { resolveActiveConnectionStrips, type SeamTilesetStrip } from './voxelConnections';
 import { resolveSurfaceY } from './voxelProps';
-import { VoxelWebGLRenderer } from './VoxelWebGLRenderer';
+import { VoxelWebGLRenderer, type VoxelFrameParams } from './VoxelWebGLRenderer';
+import type { SpriteAtlasEntry } from './voxelAtlas';
 import {
   GBA_HEIGHT,
   GBA_WIDTH,
@@ -370,9 +371,28 @@ function getCb2OverworldIndex(exports: EmeraldWasmExports): number {
   return -1;
 }
 
+interface VoxelBackend {
+  readonly canvas: HTMLCanvasElement;
+  isContextLost(): boolean;
+  needsRebuild(): boolean;
+  uploadAtlas(composite: Uint32Array, cutout: Uint32Array): void;
+  uploadScene(scene: BuiltVoxelScene): void;
+  uploadSprites(pixels: Uint32Array): void;
+  uploadBg0(pixels: Uint32Array): void;
+  render(params: VoxelFrameParams, sprites: readonly SpriteAtlasEntry[]): void;
+  dispose(): void;
+  getLoadedPropRoles?: () => ReadonlySet<HybridPropRole>;
+  whenAssetsReady?: () => Promise<void>;
+}
+
 export class FirstPersonRenderer {
-  private webgl: VoxelWebGLRenderer | null = null;
+  private webgl: VoxelBackend | null = null;
   private webglFailed = false;
+  private backendKind: 'three-hybrid' | 'webgl2-voxel' | 'none' = 'none';
+  private pendingCanvas: HTMLCanvasElement | null = null;
+  private hybridLoadPromise: Promise<void> | null = null;
+  private lastAssetRoleCount = -1;
+  private hybridMode = false;
   private readonly tilesetRegistry = new TilesetRegistry();
 
   private readonly atlas: DecodedAtlas = {
@@ -413,18 +433,29 @@ export class FirstPersonRenderer {
 
   attachWebGLCanvas(canvas: HTMLCanvasElement | null): boolean {
     if (!canvas) {
+      this.pendingCanvas = null;
+      this.hybridMode = false;
       this.webgl?.dispose();
       this.webgl = null;
+      this.backendKind = 'none';
+      this.hybridLoadPromise = null;
       return false;
     }
     if (this.webgl?.canvas === canvas && !this.webgl.isContextLost() && !this.webgl.needsRebuild()) {
       return true;
     }
+    this.pendingCanvas = canvas;
+    this.hybridMode = false;
+    this.hybridLoadPromise = null;
     this.webgl?.dispose();
+    this.webgl = null;
+    this.backendKind = 'none';
     try {
       this.webgl = new VoxelWebGLRenderer(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2);
+      this.backendKind = 'webgl2-voxel';
       this.webglFailed = false;
       this.lastSceneKey = '';
+      this.lastAssetRoleCount = -1;
       this.lastAtlasSig = 0;
       this.lastSpriteHash = 0;
       this.lastBg0Hash = 0;
@@ -432,9 +463,76 @@ export class FirstPersonRenderer {
     } catch (err) {
       console.warn('WebGL2 voxel renderer unavailable, falling back to 2D:', err);
       this.webgl = null;
+      this.backendKind = 'none';
       this.webglFailed = true;
       return false;
     }
+  }
+
+  attachHybridCanvas(canvas: HTMLCanvasElement | null): boolean {
+    if (!canvas) {
+      return this.attachWebGLCanvas(null);
+    }
+    if (
+      this.hybridMode &&
+      this.webgl?.canvas === canvas &&
+      !this.webgl.isContextLost() &&
+      !this.webgl.needsRebuild()
+    ) {
+      return true;
+    }
+    this.pendingCanvas = canvas;
+    this.hybridMode = true;
+    if (this.webgl) {
+      this.webgl.dispose();
+      this.webgl = null;
+      this.backendKind = 'none';
+    }
+    this.webglFailed = false;
+    this.lastSceneKey = '';
+    this.lastAssetRoleCount = -1;
+    this.lastAtlasSig = 0;
+    this.lastSpriteHash = 0;
+    this.lastBg0Hash = 0;
+
+    if (!this.hybridLoadPromise) {
+      this.hybridLoadPromise = import('./ThreeHybridRenderer')
+        .then(({ ThreeHybridRenderer }) => {
+          if (this.pendingCanvas !== canvas || !this.hybridMode) return;
+          this.webgl = new ThreeHybridRenderer(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2, {
+            onAssetsUpdated: () => {
+              this.lastSceneKey = '';
+              this.lastAssetRoleCount = -1;
+            },
+          });
+          this.backendKind = 'three-hybrid';
+          this.webglFailed = false;
+        })
+        .catch((err) => {
+          if (this.pendingCanvas !== canvas || !this.hybridMode) return;
+          console.warn('ThreeHybridRenderer unavailable, falling back to WebGL2 voxel renderer:', err);
+          this.attachWebGLCanvas(canvas);
+        });
+    }
+    return true;
+  }
+
+  getBackendKind(): 'three-hybrid' | 'webgl2-voxel' | 'none' {
+    return this.backendKind;
+  }
+
+  getLoadedAssetCount(): number {
+    return this.webgl?.getLoadedPropRoles?.().size ?? 0;
+  }
+
+  async waitForBackend(): Promise<boolean> {
+    if (this.hybridLoadPromise) {
+      await this.hybridLoadPromise;
+    }
+    if (this.webgl?.whenAssetsReady) {
+      await this.webgl.whenAssetsReady();
+    }
+    return this.hasActiveWebGL();
   }
 
   hasActiveWebGL(): boolean {
@@ -445,8 +543,11 @@ export class FirstPersonRenderer {
   }
 
   dispose(): void {
+    this.pendingCanvas = null;
+    this.hybridLoadPromise = null;
     this.webgl?.dispose();
     this.webgl = null;
+    this.backendKind = 'none';
     this.resetCamera();
   }
 
@@ -471,6 +572,7 @@ export class FirstPersonRenderer {
     this.camYaw = dirToYaw(DIR_SOUTH);
     this.lastMapKey = -1;
     this.lastSceneKey = '';
+    this.lastAssetRoleCount = -1;
     this.lastAtlasSig = 0;
     this.lastSpriteHash = 0;
     this.lastBg0Hash = 0;
@@ -617,7 +719,10 @@ export class FirstPersonRenderer {
     }
 
     if (this.webgl?.needsRebuild()) {
-      this.attachWebGLCanvas(this.webgl.canvas);
+      const canvas = this.webgl.canvas;
+      this.hybridLoadPromise = null;
+      if (this.hybridMode) this.attachHybridCanvas(canvas);
+      else this.attachWebGLCanvas(canvas);
     }
     if (!this.webgl || !this.hasActiveWebGL()) {
       this.lastCameraTimeMs = null;
@@ -668,8 +773,11 @@ export class FirstPersonRenderer {
         this.lastAtlasSig = this.atlas.signature;
       }
 
+      const skipRoles = this.webgl.getLoadedPropRoles?.() ?? null;
+      const assetRoleCount = skipRoles ? skipRoles.size : 0;
       if (
         sceneKey !== this.lastSceneKey ||
+        assetRoleCount !== this.lastAssetRoleCount ||
         mapBlocks.some((block, index) => block !== this.lastMapBlocks[index])
       ) {
         const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
@@ -697,9 +805,11 @@ export class FirstPersonRenderer {
           this.atlas,
           borderBlocks,
           connectionStrips,
+          skipRoles,
         );
         this.webgl.uploadScene(built);
         this.lastSceneKey = sceneKey;
+        this.lastAssetRoleCount = assetRoleCount;
         this.lastMapBlocks = mapBlocks.slice();
       }
 
