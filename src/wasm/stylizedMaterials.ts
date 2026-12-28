@@ -104,6 +104,7 @@ function configureRepeatTexture(canvas: HTMLCanvasElement, isColor: boolean): TH
   tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 4;
   tex.generateMipmaps = true;
   if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -174,6 +175,29 @@ function buildSoftParticleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Each cell owns one little fan of tapered strokes. Keep the tips inside
+// the cell so wrapping and mip generation never cut a blade in half.
+export function sampleMeadow(u: number, v: number): [number, number, number, number] {
+  const broad = fbmTileable(u, v, 3, 11);
+  const fine = valueNoiseTileable(u, v, 28, 47);
+  const patch = smoothstep01(0.36, 0.68, fbmTileable(u + 0.3, v + 0.2, 6, 61));
+  const cols = 8;
+  const cx = Math.floor(u * cols), cy = Math.floor(v * cols);
+  const seed = hash2((cx % cols + cols) % cols, (cy % cols + cols) % cols, 92);
+  const x = u * cols - cx - 0.39 - seed * 0.22;
+  const y = (0.66 + (seed * 7 % 1) * 0.21 - (v * cols - cy)) / (0.42 + seed * 0.17);
+  let blade = 0;
+  if (y > 0 && y < 1 && seed > 0.26) {
+    const mid = x - (seed - 0.5) * y * 0.18;
+    const side = Math.abs(mid) - y * 0.33;
+    const dist = Math.min(Math.abs(mid), y < 0.67 ? Math.abs(side) : 1);
+    blade = (1 - smoothstep01(0.01, 0.10 * (1 - y) + 0.035, dist)) * (y - 0.32);
+  }
+  const l = 0.72 + broad * 0.22 + patch * 0.10 + (fine - 0.5) * 0.06;
+  return [l * 0.84 + blade * 0.42, l * 1.02 + blade * 0.16,
+    l * 0.74 - patch * 0.045 + blade * 0.07, broad * 0.4 + fine * 0.08 + blade * 0.11];
+}
+
 export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
   const allTextures: THREE.Texture[] = [];
   const register = (built: { mat: THREE.MeshStandardMaterial; textures: THREE.Texture[] }) => {
@@ -185,18 +209,8 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
   const grass = register(
     buildSurfaceTexture(
       size,
-      (u, v) => {
-        const broad = fbmTileable(u, v, 3, 11);
-        const tuft = valueNoiseTileable(u, v, 14, 29);
-        const fine = valueNoiseTileable(u, v, 28, 47);
-        const bladeWave = Math.sin(u * Math.PI * 18 + tuft * 3.6) * Math.sin(v * Math.PI * 16 + fine * 2.8);
-        const blade = Math.max(0, bladeWave) * 0.22;
-        const patch = smoothstep01(0.45, 0.78, fbmTileable(u + 0.3, v + 0.2, 6, 61));
-        const h = broad * 0.38 + tuft * 0.34 + blade * 0.95;
-        const l = 0.78 + broad * 0.22 + blade * 0.56 + patch * 0.08 - (1 - fine) * 0.06;
-        return [l * 0.84, l * 1.14, l * 0.76, h];
-      },
-      4.8,
+      sampleMeadow,
+      3.0,
       0.90,
       0.55,
     ),
@@ -210,9 +224,9 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
         const broad = fbmTileable(u, v, 4, 71);
         const ripple = Math.sin((v * 10 + broad * 1.6) * Math.PI * 2) * 0.5 + 0.5;
         const grit = valueNoiseTileable(u, v, 32, 89);
-        const pebble = grit > 0.86 ? 1 : 0;
-        const l = 0.88 + ripple * 0.08 + broad * 0.09 - pebble * 0.10;
-        const h = broad * 0.3 + ripple * 0.35 + pebble * 0.35;
+        const pebble = smoothstep01(0.76, 0.95, grit);
+        const l = 0.85 + ripple * 0.045 + broad * 0.14 - pebble * 0.11;
+        const h = broad * 0.3 + ripple * 0.18 + pebble * 0.13;
         return [l * 1.02, l * 0.99, l * 0.93, h];
       },
       3.2,
