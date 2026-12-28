@@ -1,0 +1,191 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { hasSceneDetail } from './frameQuality.mjs';
+
+// Isolated renderer QA only. Warp in a disposable browser profile, never
+// modify the input save, and never report a directly loaded scene as progress.
+function fieldTargets(pattern) {
+  const read = file => fs.readFileSync(path.join('pokeemerald', file));
+  const groups = JSON.parse(read('data/maps/map_groups.json'));
+  const { layouts } = JSON.parse(read('data/layouts/layouts.json'));
+  const filter = new RegExp(pattern || '.', 'i');
+  return groups.group_order.flatMap((group, mapGroup) => groups[group].flatMap((name, mapNum) => {
+    if (!filter.test(name)) return [];
+    const map = JSON.parse(read('data/maps/' + name + '/map.json'));
+    const layout = layouts.find(item => item.id === map.layout);
+    const { width, height } = layout;
+    const blocks = read(layout.blockdata_filepath);
+    const occupied = new Set([map.object_events, map.warp_events, map.coord_events].filter(Array.isArray).flat()
+      .map(p => p.y * width + p.x));
+    const open = (x, y) => {
+      const index = y * width + x;
+      return x >= 0 && y >= 0 && x < width && y < height && !occupied.has(index)
+        && !(blocks.readUInt16LE(index * 2) & 0xc00);
+    };
+    let best = -Infinity, x = 0, y = 0;
+    for (let j = 0; j < Math.min(height, 128); j++) {
+      for (let i = 0; i < Math.min(width, 128); i++) {
+        if (!open(i, j)) continue;
+        const clear = [open(i + 1, j), open(i - 1, j), open(i, j + 1), open(i, j - 1)].filter(Boolean).length;
+        const score = clear - Math.hypot(i / width - 0.5, j / height - 0.5);
+        if (score > best) { best = score; x = i; y = j; }
+      }
+    }
+    return [{ name, mapGroup, mapNum, x, y, open: Number.isFinite(best) }];
+  }));
+}
+
+async function installSurvey(hasDetail) {
+  const host = window.__EMERALD_WASM__;
+  const canvas = document.getElementById('game-canvas-3d');
+  const gl = canvas.getContext('webgl2');
+  const baseline = host.getFlashBytes().slice();
+  let reload = false;
+  if (!await host.waitFor3dBackend()) throw new Error('Missing WebGL backend');
+  host.runFrames(100);
+  const initialError = gl.getError();
+  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+  function tryStep(e, before) {
+    const facing = [null, [0, 1], [0, -1], [-1, 0], [1, 0]][e.GetPlayerFacingDirection()];
+    if (!facing) return 'no-facing';
+    const [fx, fy] = facing;
+    const { objectX, objectY } = before;
+    const sides = [['ArrowLeft', fy, -fx], ['ArrowRight', -fy, fx]].filter(([, dx, dy]) =>
+      !e.MapGridGetCollisionAt(objectX + dx, objectY + dy) &&
+      !e.MapGridGetMetatileBehaviorAt(objectX + dx, objectY + dy));
+    if (!sides.length) return 'no-clear-side';
+    // Terrain collision omits NPCs. Moving actors reserve their previous
+    // square until the step finishes, so check both sets of coordinates.
+    const occupied = (x, y) => {
+      const ram = new DataView(e.memory.buffer);
+      for (let i = 0; i < 16; i++) {
+        const obj = Number(e.gObjectEvents.value) + i * 0x24;
+        if (i === before.objectEventId || !(ram.getUint8(obj) & 1)) continue;
+        for (const off of [0x10, 0x14]) {
+          if (ram.getInt16(obj + off, true) === x && ram.getInt16(obj + off + 2, true) === y) return true;
+        }
+      }
+      return false;
+    };
+    const step = sides.find(([, dx, dy]) => !occupied(objectX + dx, objectY + dy));
+    if (!step) return 'occupied';
+    const [code, dx, dy] = step;
+    key('keydown', code);
+    key('keyup', code);
+    host.runFrames(8);
+    host.renderFrame();
+    const turned = host.getState();
+    if (turned.objectX !== objectX || turned.objectY !== objectY) return 'turn-moved';
+    if (e.GetPlayerFacingDirection() !== (dy > 0 ? 1 : dy < 0 ? 2 : dx < 0 ? 3 : 4)) return 'wrong-direction';
+    key('keydown', 'ArrowUp');
+    try { host.runFrames(16); } finally { key('keyup', 'ArrowUp'); }
+    host.runFrames(12);
+    host.renderFrame();
+    const after = host.getState();
+    if (after.mapGroup !== before.mapGroup || after.mapNum !== before.mapNum) return 'transition';
+    if (after.objectX === objectX && after.objectY === objectY) return 'blocked';
+    return after.objectX === objectX + dx && after.objectY === objectY + dy ? 'walked' : 'wrong-direction';
+  }
+  window.prepareField = async () => {
+    if (reload) {
+      const { ok } = await host.uploadSave(baseline);
+      if (!ok) throw new Error('Baseline reload failed');
+      host.runFrames(620);
+      host.setButton('start', true);
+      host.runFrames(2);
+      host.setButton('start', false);
+      host.runFrames(60);
+      for (let i = 0; i < 45; i++) {
+        const e = window.pokeemerald.instance.exports;
+        if (host.firstPerson.isInOverworld(e, host.views)) break;
+        host.setButton('a', true);
+        host.runFrames(2);
+        host.setButton('a', false);
+        host.runFrames(36);
+      }
+      host.runFrames(100);
+      if (!host.firstPerson.isInOverworld(window.pokeemerald.instance.exports, host.views)) {
+        throw new Error('Failed to continue the survey checkpoint');
+      }
+    }
+  };
+  // Keep native calls synchronous so the CDP execution timeout covers them
+  // even on the first map after an asynchronous save reload.
+  window.inspectField = ({ mapGroup, mapNum, x, y }) => {
+    reload = true;
+    const e = window.pokeemerald.instance.exports;
+    e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
+    e.DoWarp();
+    host.runFrames(150);
+    const current = host.getState();
+    if (current.mapGroup !== mapGroup || current.mapNum !== mapNum) {
+      return { failure: 'redirect', destination: [current.mapGroup, current.mapNum] };
+    }
+    host.setViewMode('fp', false);
+    host.renderFrame();
+    const backend = host.getRendererBackend();
+    if (!host.isFirstPersonActive() || backend !== 'three-hybrid') return { failure: 'inactive', backend };
+    const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const visible = hasDetail(pixels, canvas.width, canvas.height);
+    const locked = !host.firstPerson.isFreeOverworldControl(e, host.views);
+    const png = canvas.toDataURL('image/png').split(',')[1];
+    const movement = locked ? 'locked' : tryStep(e, current);
+    const error = gl.getError();
+    reload = !host.firstPerson.isFreeOverworldControl(e, host.views) || Boolean(error) || !visible;
+    return {
+      backend, locked, visible, error, movement, assets: host.getLoaded3dAssetCount(),
+      failure: error ? 'gl_error' : visible ? null : 'blank',
+      png,
+    };
+  };
+  return initialError;
+}
+
+export async function runFieldSurvey(evalJs, output, pattern) {
+  const targets = fieldTargets(pattern);
+  if (!targets.length) throw new Error('No matching maps');
+  const directory = fs.mkdtempSync(path.join(output, 'field-'));
+  const report = path.join(directory, 'scenes.jsonl');
+  console.error('Survey report', report);
+  const initialError = await evalJs('(' + installSurvey.toString() + ')(' + hasSceneDetail.toString() + ')');
+  const movements = {};
+  const failures = [];
+  const unavailable = [];
+  let rendered = 0, attempted = 0;
+  for (const target of targets) {
+    // These on-entry scripts require a live link or a generated challenge.
+    // A direct warp from an ordinary save stalls the WASM loop. Preserve
+    // the missing coverage in both reports, and allow explicit repros.
+    const session = {
+      UnionRoom: 'multiplayer link',
+      BattleFrontier_BattlePikeRoomNormal: 'active Pike challenge',
+    }[target.name];
+    if (session && !pattern) {
+      const reason = 'requires ' + session;
+      unavailable.push({ name: target.name, reason });
+      fs.appendFileSync(report, JSON.stringify({ ...target, unavailable: reason }) + '\n');
+      continue;
+    }
+    let sample;
+    attempted++;
+    try {
+      await evalJs('window.prepareField()', 15000);
+      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ')', 15000);
+    } catch (err) {
+      sample = { failure: err.message };
+    }
+    const { png, ...metrics } = sample;
+    if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
+    if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));
+    if (metrics.visible && !metrics.error) rendered++;
+    if (['wrong-direction', 'turn-moved'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
+    if (metrics.failure) failures.push({ name: target.name, reason: metrics.failure });
+    fs.appendFileSync(report, JSON.stringify({ ...target, ...metrics }) + '\n');
+    if (metrics.failure || attempted % 25 === 0) {
+      console.error(target.name, metrics.failure || rendered + ' rendered');
+    }
+  }
+  return { report, initialError, total: targets.length, attempted,
+    rendered, movements, unavailable, failures };
+}

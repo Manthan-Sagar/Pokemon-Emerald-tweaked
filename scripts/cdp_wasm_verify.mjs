@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const requireWebGL = process.argv.includes('--webgl');
+const survey = process.argv.includes('--survey');
 const checkpointFlag = process.argv.indexOf('--checkpoint');
 const checkpointFile = checkpointFlag === -1 ? null : process.argv[checkpointFlag + 1];
 if (checkpointFlag !== -1 && (!checkpointFile || checkpointFile.startsWith('--'))) {
@@ -13,6 +14,7 @@ if (checkpointFlag !== -1 && (!checkpointFile || checkpointFile.startsWith('--')
 if (checkpointFile && fs.statSync(checkpointFile).size !== 0x20000) {
   throw new Error('The checkpoint must be a 128 KiB Flash save');
 }
+if (survey && (!requireWebGL || !checkpointFile)) throw new Error('Use --survey with --webgl --checkpoint <local.sav>');
 const SHOT_DIR = path.join(os.tmpdir(), requireWebGL ? 'emerald_wasm_webgl_shots' : 'emerald_wasm_shots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -22,7 +24,8 @@ function sleep(ms) {
 
 const previewProc = spawn(
   process.execPath,
-  ['node_modules/vite/bin/vite.js', 'preview', '--port', '4174', '--strictPort', '--host', '127.0.0.1'],
+  ['node_modules/vite/bin/vite.js', 'preview', '--port', '4174', '--strictPort', '--host', '127.0.0.1',
+    ...(process.env.SURVEY_DIST ? ['--outDir', process.env.SURVEY_DIST] : [])],
   { cwd: process.cwd(), stdio: 'ignore' },
 );
 
@@ -118,9 +121,10 @@ try {
   }
   closeBrowser = () => Promise.race([send('Browser.close'), sleep(1500)]).catch(() => {});
 
-  async function evalJs(expression) {
+  async function evalJs(expression, timeout) {
     const res = await send('Runtime.evaluate', {
       expression,
+      timeout,
       awaitPromise: true,
       returnByValue: true,
     });
@@ -145,6 +149,20 @@ try {
   // The replay advances exact emulated frame counts, so pause the display loop.
   await evalJs('window.requestAnimationFrame = () => 0');
 
+  // The opening seeds its RNG from WasmGetMicros. Match the campaign replay's
+  // emulated clock so slower GPUs do not change NPC paths between button presses.
+  const replayOpening = expression => evalJs(`(async () => {
+    const clock = Object.getOwnPropertyDescriptor(performance, 'now');
+    Object.defineProperty(performance, 'now', {
+      configurable: true, value: () => (window.__EMERALD_WASM__.getState()?.frame ?? 0) * 1000 / 60,
+    });
+    try { return await ${expression}; }
+    finally {
+      if (clock) Object.defineProperty(performance, 'now', clock);
+      else delete performance.now;
+    }
+  })()`);
+
   // Parse full mudkip_starter.txt replay through Mudkip battle (frame 27228)
   const replayEvents = fs
     .readFileSync(path.join(process.cwd(), 'pokeemerald/tools/wasm_replays/mudkip_starter.txt'), 'utf8')
@@ -153,7 +171,9 @@ try {
     .filter(Boolean)
     .map((l) => l.split(/\s+/))
     .map((f) => ({ frame: Number(f[0]), type: f[1], arg1: f[2], arg2: f[3] }))
-    .sort((a, b) => a.frame - b.frame || (a.type === 'button' ? -1 : 1));
+    // Preserve file order on ties. A capture swaps view modes, which clears
+    // held directions, so keep it before the next movement on the same frame.
+    .sort((a, b) => a.frame - b.frame);
 
   const titleCheck = await evalJs(`(async () => {
     const host = window.__EMERALD_WASM__;
@@ -185,7 +205,7 @@ try {
   fs.writeFileSync(path.join(SHOT_DIR, '01_title.png'), Buffer.from(shot1.data, 'base64'));
 
   // Reset cleanly and replay full mudkip_starter.txt through Birch rescue & Mudkip battle
-  const replayState = await evalJs(`(async () => {
+  const replayState = await replayOpening(`(async () => {
     const host = window.__EMERALD_WASM__;
     await host.resetSave();
     host.setViewMode('2d', false);
@@ -216,7 +236,9 @@ try {
         const activeCanvas = canvas3d.hidden ? canvas2d : canvas3d;
         overworldPng = activeCanvas.toDataURL('image/png').split(',')[1];
         if (${requireWebGL}) {
-          const loseContext = canvas3d.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+          const gl = canvas3d.getContext('webgl2');
+          const beforeLoss = gl.getError();
+          const loseContext = gl.getExtension('WEBGL_lose_context');
           if (!loseContext) throw new Error('Cannot verify WebGL context recovery');
           const waitFor = (type) => new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(type + ' timed out')), 8000);
@@ -233,6 +255,7 @@ try {
           await restored;
           host.renderFrame();
           contextRecovery = {
+            beforeLoss, afterRestore: gl.getError(),
             fellBack,
             resumed: host.isFirstPersonActive() && canvas2d.hidden && !canvas3d.hidden,
             webglAvailable: window.pokeemerald.isWebGLActive(),
@@ -304,7 +327,7 @@ try {
     };
     const inLab = (state) => state?.mapGroup === 1 && state.mapNum === 4;
     const fieldReady = () => !ArePlayerFieldControlsLocked() && !ScriptContext_IsEnabled();
-    const isOverworld = () => host.firstPerson.isInOverworld(exports, host.views);
+    const isOverworld = () => host.firstPerson.isInOverworld(window.pokeemerald.instance.exports, host.views);
     host.setViewMode('2d', false);
     for (let i = 0; i < 100 && !inLab(host.getState()); i++) tap('a', 32);
     if (!inLab(host.getState())) return { stage: 'lab arrival', state: host.getState() };
@@ -394,7 +417,7 @@ try {
   if (requireWebGL) {
     const branchFrames = [20574, 20652, 20756, 20886, 23126, 23152];
     const checkpointButtons = replayEvents.filter((ev) => ev.type === 'button' && ev.frame < branchFrames.at(-1));
-    firstPersonMovement = await evalJs(`(async () => {
+    firstPersonMovement = await replayOpening(`(async () => {
       const host = window.__EMERALD_WASM__;
       const keys = ${JSON.stringify(checkpointButtons)};
       await host.resetSave();
@@ -469,10 +492,10 @@ try {
     const encoded = fs.readFileSync(checkpointFile).toString('base64');
     importedCheckpoint = await evalJs(`(async () => {
       const host = window.__EMERALD_WASM__;
-      const exports = window.pokeemerald.instance.exports;
       const save = Uint8Array.from(atob(${JSON.stringify(encoded)}), byte => byte.charCodeAt(0));
       const result = await host.uploadSave(save);
       if (!result.ok) return { passed: false, stage: 'import', error: result.error };
+      const exports = window.pokeemerald.instance.exports;
 
       const tap = (button) => {
         host.setButton(button, true);
@@ -498,6 +521,11 @@ try {
     fs.writeFileSync(path.join(SHOT_DIR, '07_imported_checkpoint.png'), Buffer.from(checkpointShot.data, 'base64'));
   }
 
+  let fieldSurvey;
+  if (survey && importedCheckpoint?.passed) {
+    const { runFieldSurvey } = await import('./fieldSurvey.mjs');
+    fieldSurvey = await runFieldSurvey(evalJs, SHOT_DIR, process.argv.find(arg => arg.startsWith('--maps='))?.slice(7));
+  }
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   const mobileLayouts = [];
   for (const [width, height] of [[390, 844], [844, 390]]) {
@@ -519,6 +547,7 @@ try {
     softResetState,
     firstPersonMovement,
     importedCheckpoint,
+    fieldSurvey,
     mobileLayouts,
     consoleErrors,
     consoleWarnings,
@@ -536,7 +565,7 @@ try {
     throw new Error(`RTC appears frozen: rtcMinutes=${titleCheck.rtcMinutes}`);
   }
   if (!replayState?.inBattle || !replayState.battle2d || replayState.mudkipBattle?.starterMon !== 2) {
-    throw new Error(`Expected Mudkip starter battle (starterMon=2), got ${JSON.stringify(replayState)}`);
+    throw new Error(`Expected Mudkip starter battle (starterMon=2), got ${JSON.stringify(replaySummary)}`);
   }
   if (!firstVictory.finished || firstVictory.outcome !== 1) {
     throw new Error(`The first battle did not end in a win: ${JSON.stringify(firstVictory)}`);
@@ -547,7 +576,8 @@ try {
   if (overworld.active3d !== requireWebGL || overworld.visible3d !== requireWebGL || overworld.visible2d === requireWebGL) {
     throw new Error(`Unexpected overworld render mode: ${JSON.stringify(overworld)}`);
   }
-  if (requireWebGL && (!replayState.contextRecovery?.fellBack || !replayState.contextRecovery.resumed)) {
+  if (requireWebGL && (!replayState.contextRecovery?.fellBack || !replayState.contextRecovery.resumed ||
+      replayState.contextRecovery.beforeLoss || replayState.contextRecovery.afterRestore)) {
     throw new Error(`Unexpected WebGL recovery: ${JSON.stringify(replayState.contextRecovery)}`);
   }
   if (requireWebGL && !firstPersonMovement?.passed) {
@@ -556,6 +586,8 @@ try {
   if (checkpointFile && !importedCheckpoint?.passed) {
     throw new Error(`Checkpoint check failed: ${JSON.stringify(importedCheckpoint)}`);
   }
+  if (fieldSurvey?.initialError) throw new Error('GL error before survey: ' + fieldSurvey.initialError);
+  if (fieldSurvey?.failures.length) throw new Error('Scene failures recorded in ' + fieldSurvey.report);
   if (!softResetState.rebooted || softResetState.afterSoftResetFrame !== 0 || softResetState.nonZero < 1000) {
     throw new Error(`SoftReset failed to return to intro: ${JSON.stringify(softResetState)}`);
   }
