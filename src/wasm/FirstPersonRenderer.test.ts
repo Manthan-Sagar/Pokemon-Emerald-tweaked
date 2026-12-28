@@ -174,6 +174,20 @@ describe('FirstPersonRenderer', () => {
     expect(classifyMetatile(3, 0x00, false).kind).toBe('wall');
   });
 
+  it.each(['missing', 'denied'])('keeps the 2D backend when WebGL2 is %s', async mode => {
+    const renderer = new FirstPersonRenderer();
+    const canvas = document.createElement('canvas');
+    const request = vi.spyOn(canvas, 'getContext').mockImplementation(() => {
+      if (mode === 'denied') throw new Error('denied');
+      return null;
+    });
+    expect(renderer.attachHybridCanvas(canvas)).toBe(false);
+    expect(await renderer.waitForBackend()).toBe(false);
+    expect(renderer.getBackendKind()).toBe('none');
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockRestore();
+  });
+
   it('uses 2D rendering and controls without a working WebGL context', () => {
     const { exports, views, mainAddr } = makeSyntheticOverworld();
     const renderer = new FirstPersonRenderer();

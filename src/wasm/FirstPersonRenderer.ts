@@ -488,6 +488,17 @@ export class FirstPersonRenderer {
     ) {
       return true;
     }
+    // Three logs errors before throwing on unsupported devices. Check the
+    // actual game canvas first, using the attributes needed by its renderer.
+    let context: WebGL2RenderingContext | null = null;
+    try {
+      context = canvas.getContext('webgl2', {
+        antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance',
+      });
+    } catch {
+      // Browsers can deny context creation as well as returning null.
+    }
+    if (!context) return this.attachWebGLCanvas(null);
     this.pendingCanvas = canvas;
     this.hybridMode = true;
     if (this.webgl) {
