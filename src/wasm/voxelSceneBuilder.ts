@@ -271,6 +271,41 @@ class StyledBuf {
   }
 }
 
+// Preserve the tile perimeter so adjacent faces still meet at bends. The
+// inset's uneven corners break up long flat runs without narrowing the lane
+// by more than 15 cm on either side.
+function emitRockFace(
+  buf: StyledBuf, x0: number, z0: number, x1: number, z1: number,
+  nx: number, nz: number, height: number, tint: [number, number, number],
+): void {
+  const dx = x1 - x0, dz = z1 - z0;
+  const seed = Math.sin(x0 * 24.37 + z0 * 53.11 + nx * 5 + nz * 7) * 43758.5453;
+  const t = seed - Math.floor(seed);
+  const depth = 0.075 + t * 0.075;
+  const [r, g, b] = tint;
+  type Corner = [number, number, number, number];
+  const point = (along: number, y: number, d: number, ao: number): Corner =>
+    [x0 + dx * along + nx * d, height * y, z0 + dz * along + nz * d, ao];
+  const a = point(0, 0, 0, 0.48), b0 = point(1, 0, 0, 0.48);
+  const c = point(1, 1, 0, 0.58), d = point(0, 1, 0, 0.58);
+  const p = point(0.14 + t * 0.12, 0.09 + t * 0.11, depth, 0.91);
+  const q = point(0.76 + t * 0.1, 0.18 - t * 0.1, depth, 0.91);
+  const s = point(0.84 - t * 0.1, 0.71 + t * 0.19, depth, 1.08);
+  const u = point(0.12 + t * 0.09, 0.87 - t * 0.12, depth, 1.08);
+  const face = (v0: Corner, v1: Corner, v2: Corner, v3: Corner) => {
+    const ax = v1[0] - v0[0], ay = v1[1] - v0[1], az = v1[2] - v0[2];
+    const bx = v3[0] - v0[0], by = v3[1] - v0[1], bz = v3[2] - v0[2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+    const len = Math.hypot(x, y, z);
+    buf.quad(...v0, ...v1, ...v2, ...v3, x / len, y / len, z / len, r, g, b, 0.52);
+  };
+  face(a, b0, q, p);
+  face(b0, c, s, q);
+  face(c, d, u, s);
+  face(d, a, p, u);
+  face(p, q, s, u);
+}
+
 class MeshBuf {
   data: Float32Array;
   len = 0;
@@ -2004,12 +2039,19 @@ export function buildVoxelScene(
     ];
   };
   const classifyGroundStyle = (mt: number): StylizedSurfaceKey => {
+    if (isCave && !isUnderwater) return 'sand';
     if (isCave) return 'cliff';
     if (!isOutdoor) return 'interiorFloor';
     const st = getStats(mt);
     if (st.greenness > 6) return 'grass';
     if (st.r > st.b + 24 && st.g > st.b + 10) return 'sand';
     return 'stone';
+  };
+  // Retain a little local rock color, with distinct value ranges for the
+  // packed dirt trail, cool stone walls and unlit ceiling.
+  const caveTint = (mt: number, base: [number, number, number]): [number, number, number] => {
+    const [r, g, b] = sampleLinTint(mt);
+    return [base[0] + r * 0.18, base[1] + g * 0.14, base[2] + b * 0.18];
   };
   const shouldSkipRole = (role: HybridPropRole): boolean => Boolean(skipPropRoles?.has(role));
   const secKey = tileset.secondaryKey;
@@ -2199,7 +2241,8 @@ export function buildVoxelScene(
       const ao11 = cornerAo(x + 1, z + 1);
       const ao01 = cornerAo(x, z + 1);
       const groundStyleKey = styled ? classifyGroundStyle(gMt) : null;
-      const groundTint = styled ? sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08) : null;
+      const groundTint = !styled ? null : isCave && !isUnderwater
+        ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
       if (styled && groundStyleKey && groundTint) {
         styled[groundStyleKey].quad(
           x, ySurf, z + 1, ao01,
@@ -2258,7 +2301,7 @@ export function buildVoxelScene(
         if (styled) {
           const ceilKey: StylizedSurfaceKey = isCave ? 'cliff' : 'interiorFloor';
           const [cr, cg, cb] = isCave
-            ? sampleLinTint(c.floorMt, 0.72)
+            ? caveTint(c.floorMt, [0.115, 0.105, 0.15])
             : [srgbToLinear(234), srgbToLinear(232), srgbToLinear(225)];
           styled[ceilKey].quad(
             x, ySurf + wallH, z, cAo,
@@ -2669,6 +2712,11 @@ export function buildVoxelScene(
         const aoTop = 0.98;
         const aoBot = 0.82;
         const emitIndoorFace = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => {
+          if (styled && isCave && !isUnderwater) {
+            emitRockFace(styled.cliff, x0, z0, x1, z1, nx, nz, wallH,
+              caveTint(c.mt === 0x03ff ? defaultFloor : c.mt, [0.225, 0.205, 0.295]));
+            return;
+          }
           if (styled && (isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym' || c.mt === 0x03ff)) {
             const wKey: StylizedSurfaceKey =
               isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATLAS_COLS, ATLAS_SIZE, type DecodedAtlas, type TilesetInfo } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE, GENERAL_TREE_ART } from './emeraldTilesetRules';
 import type { WasmMemoryViews } from './types';
-import { buildVoxelScene, VERTEX_FLOATS } from './voxelSceneBuilder';
+import { buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } from './voxelSceneBuilder';
 import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
 
 function rgba(r: number, g: number, b: number, a = 255): number {
@@ -82,6 +82,28 @@ function makeMap(
   }
   return { views, mapPtr };
 }
+
+it('separates cave trails from faceted walls and keeps the walking lane clear', () => {
+  const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 12 }]);
+  const atlas = makeSyntheticAtlas();
+  fillTile(atlas, 12, rgba(32, 130, 40));
+  const scene = buildVoxelScene(views, mapPtr, 3, 3, 4, makeSyntheticTileset(), atlas, null, null, null, true);
+  const { buffers, counts } = scene.stylized!;
+  expect(counts.sand).toBeGreaterThanOrEqual(8 * 6);
+  expect(buffers.sand[8]).toBeGreaterThan(buffers.sand[10]);
+  const rock = buffers.cliff;
+  let facets = 0;
+  for (let i = 0; i < rock.length; i += STYLED_FLOATS) {
+    const [x, y, z, nx, ny, nz] = rock.subarray(i, i + 6);
+    if (Math.abs(ny) > 0.99) continue;
+    expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 5);
+    expect((x - 1.5) * nx + (z - 1.5) * nz).toBeGreaterThan(0);
+    const extent = Math.max(Math.abs(x - 1.5), Math.abs(z - 1.5));
+    expect(extent).toBeLessThanOrEqual(0.651);
+    if (extent > 0.51 && y > 0) facets++;
+  }
+  expect(facets).toBeGreaterThan(0);
+});
 
 interface Tri {
   p0: [number, number, number];

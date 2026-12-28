@@ -586,7 +586,8 @@ export class ThreeHybridRenderer {
 
     // Horizontal FOV ~67° at 3:2 GBA aspect matches VoxelWebGLRenderer tanHalfFovX=0.66
     const aspect = width / height;
-    const vFovDeg = (2 * Math.atan(0.66 / aspect) * 180) / Math.PI;
+    // Frame an adjacent actor from head to ground at the standard 3:2 aspect.
+    const vFovDeg = (2 * Math.atan(0.88 / aspect) * 180) / Math.PI;
     this.camera = new THREE.PerspectiveCamera(vFovDeg, aspect, 0.12, 48.0);
     this.camera.rotation.order = 'YXZ';
 
@@ -1038,7 +1039,7 @@ export class ThreeHybridRenderer {
 
     // Match VoxelWebGLRenderer camera basis: yaw 0=+X east, PI/2=+Z south, -PI/2=-Z north
     const fx = Math.cos(params.camYaw);
-    const fy = -0.07;
+    const fy = -0.145;
     const fz = Math.sin(params.camYaw);
     const rLen = Math.hypot(-fz, fx) || 1;
     const rnx = -fz / rLen;
