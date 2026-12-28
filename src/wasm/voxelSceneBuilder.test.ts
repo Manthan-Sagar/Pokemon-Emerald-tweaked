@@ -110,6 +110,17 @@ it('finishes empty room boundaries on all exposed sides without covering painted
   expect(build().stylized!.counts.wall).toBe(0);
 });
 
+it('wraps a freestanding sandstone block in masonry without changing the floor', () => {
+  const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 0x265 }]);
+  const atlas = makeSyntheticAtlas();
+  fillTile(atlas, 0x265, rgba(190, 160, 80));
+  const tiles = { ...makeSyntheticTileset(), secondaryKey: 'battle_pyramid' };
+  const scene = buildVoxelScene(views, mapPtr, 3, 3, 8, tiles, atlas, null, null, null, true);
+  expect(scene.stylized!.counts.cliff).toBe(5 * 6);
+  expect(scene.stylized!.counts.wall).toBe(0);
+  expect(scene.stylized!.counts.interiorFloor).toBeGreaterThanOrEqual(8 * 6);
+});
+
 it('separates cave trails from faceted walls and keeps the walking lane clear', () => {
   const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 12 }]);
   const atlas = makeSyntheticAtlas();

@@ -2734,7 +2734,10 @@ export function buildVoxelScene(
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
         const upCell = z > 0 ? cells[(z - 1) * w + x] : null;
         const upperArt = upCell?.kind === 'indoorWall' && upCell.mt !== 0x03ff && !plainWall(upCell.mt);
-        const panel = plainWall(c.mt) && !upperArt;
+        // Freestanding sandstone blocks have a flat painted face at eye
+        // level. Keep their footprint and apply the masonry material.
+        const masonry = tileset.secondaryKey === 'battle_pyramid' && c.mt === 0x265;
+        const panel = !masonry && plainWall(c.mt) && !upperArt;
         if ((c.mt === 0x03ff || panel) && !hasOpenNeighbor) continue;
         if (styled && panel) {
           const tint = panelTint(c.mt);
@@ -2775,9 +2778,9 @@ export function buildVoxelScene(
               caveTint(c.mt === 0x03ff ? defaultFloor : c.mt, [0.225, 0.205, 0.295]));
             return;
           }
-          if (styled && (isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym' || c.mt === 0x03ff)) {
+          if (styled && (masonry || isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym' || c.mt === 0x03ff)) {
             const wKey: StylizedSurfaceKey =
-              isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
+              masonry || isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
             const [wr, wg, wb] = sampleLinTint(c.mt === 0x03ff ? defaultFloor : c.mt, 1.04);
             styled[wKey].quad(x0, 0, z0, aoBot, x1, 0, z1, aoBot, x1, wallH, z1, aoTop, x0, wallH, z0, aoTop, nx, 0, nz, wr, wg, wb, 0.45);
             return;
@@ -2796,9 +2799,9 @@ export function buildVoxelScene(
         if (open(x, z - 1)) emitIndoorFace(x + 1, z, x, z, 0, -1);
         if (open(x + 1, z)) emitIndoorFace(x + 1, z + 1, x + 1, z, 1, 0);
         if (open(x - 1, z)) emitIndoorFace(x, z, x, z + 1, -1, 0);
-        if (styled && (isCave || tileset.secondaryKey === 'rustboro_gym' || c.mt === 0x03ff)) {
+        if (styled && (masonry || isCave || tileset.secondaryKey === 'rustboro_gym' || c.mt === 0x03ff)) {
           const wKey: StylizedSurfaceKey =
-            isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
+            masonry || isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
           const [wr, wg, wb] = sampleLinTint(c.mt === 0x03ff ? defaultFloor : c.mt, 1.04);
           styled[wKey].quad(x, wallH, z + 1, 0.9, x + 1, wallH, z + 1, 0.9, x + 1, wallH, z, 0.9, x, wallH, z, 0.9, 0, 1, 0, wr, wg, wb, 0.45);
         } else {
