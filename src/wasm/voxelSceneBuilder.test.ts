@@ -324,3 +324,127 @@ describe('procedural tree geometry', () => {
     expect(maxDiff).toBeGreaterThan(0.05);
   });
 });
+
+function makeWaterfallScene(
+  w: number,
+  h: number,
+  entries: Array<{ x: number; z: number; mt: number; beh: number; col?: number; elev?: number }>,
+) {
+  const buf = new ArrayBuffer(4096);
+  const views: WasmMemoryViews = {
+    u8: new Uint8Array(buf),
+    u16: new Uint16Array(buf),
+    u32: new Uint32Array(buf),
+  };
+  const mapPtr = 64;
+  const primaryAttrs = 512;
+  const mapIdx = mapPtr >>> 1;
+  const attrIdx = primaryAttrs >>> 1;
+  for (let i = 0; i < w * h; i++) {
+    views.u16[mapIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+  }
+
+  const atlas = makeSyntheticAtlas();
+  for (const e of entries) {
+    const col = e.col ?? 0;
+    const elev = e.elev ?? 3;
+    const mt = e.mt & 0x03ff;
+    views.u16[mapIdx + e.z * w + e.x] = ((elev & 0xf) << 12) | ((col & 0x3) << 10) | mt;
+    views.u16[attrIdx + mt] = e.beh;
+    fillTile(atlas, mt, rgba(48, 128, 224));
+  }
+
+  const tileset: TilesetInfo = {
+    ...makeSyntheticTileset(),
+    primaryAttrs,
+  };
+  return buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
+}
+
+describe('waterfall geometry', () => {
+  it('emits vertical +Z water curtain quads and bottom pool water for a single MB_WATERFALL tile', () => {
+    const waterfallMt = 0x160;
+    const scene = makeWaterfallScene(4, 4, [
+      { x: 1, z: 1, mt: waterfallMt, beh: 0x13, col: 1, elev: 3 },
+    ]);
+
+    const waterTris = extractTriangles(scene.water, scene.waterCount);
+    expect(waterTris.length).toBeGreaterThan(2);
+
+    const verticalZTris = waterTris.filter((t) => Math.abs(t.n[2]) > 0.7);
+    expect(verticalZTris.length).toBeGreaterThanOrEqual(2);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const t of verticalZTris) {
+      expect(t.n[2]).toBeGreaterThan(0.7);
+      for (const p of [t.p0, t.p1, t.p2]) {
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      }
+    }
+    expect(maxY - minY).toBeGreaterThanOrEqual(1.0);
+
+    const bottomPoolTris = waterTris.filter(
+      (t) => t.n[1] > 0.9 && Math.max(t.p0[1], t.p1[1], t.p2[1]) <= -0.08,
+    );
+    expect(bottomPoolTris.length).toBeGreaterThanOrEqual(2);
+
+    const hasCrestAo = waterTris.some((t) => t.ao.some((a) => a >= 1.28 && a <= 1.42));
+    const hasSplashAo = waterTris.some((t) => t.ao.every((a) => Math.abs(a - 1.32) < 1e-4));
+    expect(hasCrestAo).toBe(true);
+    expect(hasSplashAo).toBe(true);
+  });
+
+  it('steps multi-row north-south MB_WATERFALL cascades higher on northern rows with valid unit normals', () => {
+    const waterfallMt = 0x160;
+    const pondMt = 0x100;
+    const scene = makeWaterfallScene(4, 6, [
+      { x: 1, z: 1, mt: waterfallMt, beh: 0x13, col: 1, elev: 3 },
+      { x: 1, z: 2, mt: waterfallMt, beh: 0x13, col: 1, elev: 3 },
+      { x: 1, z: 3, mt: waterfallMt, beh: 0x13, col: 1, elev: 3 },
+      { x: 1, z: 4, mt: pondMt, beh: 0x10, col: 0, elev: 3 },
+    ]);
+
+    const waterTris = extractTriangles(scene.water, scene.waterCount);
+    expect(waterTris.length).toBeGreaterThan(6);
+
+    for (const t of waterTris) {
+      for (const p of [t.p0, t.p1, t.p2]) {
+        expect(Number.isFinite(p[0])).toBe(true);
+        expect(Number.isFinite(p[1])).toBe(true);
+        expect(Number.isFinite(p[2])).toBe(true);
+      }
+      expect(Math.hypot(t.n[0], t.n[1], t.n[2])).toBeCloseTo(1, 4);
+    }
+
+    const rowBounds = (zRow: number) => {
+      const tris = waterTris.filter((t) => {
+        if (t.n[2] <= 0.7) return false;
+        const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+        return avgZ >= zRow && avgZ < zRow + 1;
+      });
+      expect(tris.length).toBeGreaterThanOrEqual(2);
+      const ys = tris.flatMap((t) => [t.p0[1], t.p1[1], t.p2[1]]);
+      return { minY: Math.min(...ys), maxY: Math.max(...ys) };
+    };
+
+    const northRow = rowBounds(1);
+    const midRow = rowBounds(2);
+    const southRow = rowBounds(3);
+
+    expect(northRow.minY).toBeGreaterThan(midRow.minY);
+    expect(northRow.maxY).toBeGreaterThan(midRow.maxY);
+    expect(midRow.minY).toBeGreaterThan(southRow.minY);
+    expect(midRow.maxY).toBeGreaterThan(southRow.maxY);
+    expect(southRow.minY).toBeCloseTo(-0.09, 5);
+
+    const pondTris = waterTris.filter((t) => {
+      const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+      return avgZ >= 4 && avgZ < 5;
+    });
+    expect(pondTris).toHaveLength(2);
+    for (const t of pondTris) {
+      expect(t.n[1]).toBeCloseTo(1, 4);
+    }
+  });
+});

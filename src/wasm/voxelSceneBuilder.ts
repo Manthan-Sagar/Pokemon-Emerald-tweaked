@@ -735,6 +735,167 @@ function addSidingWall(
   }
 }
 
+function findWaterfallFoamPixel(atlas: DecodedAtlas, mt: number): [number, number, number] {
+  const safe = mt & 0x3ff;
+  const ox = (safe & (ATLAS_COLS - 1)) * 16;
+  const oy = (safe >> 5) * 16;
+  let bestPx = 8;
+  let bestPy = 8;
+  let bestScore = -1;
+  for (let py = 0; py < 16; py++) {
+    const row = (oy + py) * ATLAS_SIZE + ox;
+    for (let px = 0; px < 16; px++) {
+      const c = atlas.composite[row + px];
+      if ((c >>> 24) < 128) continue;
+      const r = c & 0xff;
+      const g = (c >> 8) & 0xff;
+      const b = (c >> 16) & 0xff;
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const whiteness = luma + Math.min(r, g) * 0.5;
+      if (whiteness > bestScore) {
+        bestScore = whiteness;
+        bestPx = px;
+        bestPy = py;
+      }
+    }
+  }
+  return [safe, bestPx, bestPy];
+}
+
+function emitWaterfallCell(
+  water: MeshBuf,
+  atlas: DecodedAtlas,
+  cells: readonly SceneCell[],
+  w: number,
+  h: number,
+  x: number,
+  z: number,
+  c: SceneCell,
+): void {
+  // Scan contiguous north-south MB_WATERFALL run along column x so stacked rows terrace cleanly.
+  let topZ = z;
+  while (topZ > 0 && cells[(topZ - 1) * w + x].beh === MB_WATERFALL) topZ--;
+  let botZ = z;
+  while (botZ + 1 < h && cells[(botZ + 1) * w + x].beh === MB_WATERFALL) botZ++;
+  const runLen = botZ - topZ + 1;
+  const rowIdxFromBottom = botZ - z;
+
+  const southNeighbor = botZ + 1 < h ? cells[(botZ + 1) * w + x] : null;
+  const southSurface = southNeighbor
+    ? southNeighbor.isWater
+      ? Math.min(southNeighbor.surfaceY, -0.09)
+      : southNeighbor.surfaceY
+    : -0.09;
+  const runBotY = Math.min(cells[botZ * w + x].surfaceY, southSurface, -0.09);
+
+  const northNeighbor = topZ > 0 ? cells[(topZ - 1) * w + x] : null;
+  const northSurface = northNeighbor
+    ? northNeighbor.kind === 'cliff'
+      ? Math.max(northNeighbor.surfaceY, 1.06)
+      : northNeighbor.surfaceY
+    : -0.09;
+
+  const totalTopY = Math.max(runBotY + runLen * 1.15, northSurface, cells[topZ * w + x].surfaceY);
+  const stepH = (totalTopY - runBotY) / runLen;
+  const rowBotY = runBotY + rowIdxFromBottom * stepH;
+  const rowTopY = runBotY + (rowIdxFromBottom + 1) * stepH;
+
+  const lipEndZ = z + 0.74;
+  const sheetZ = z + 0.90;
+  const lipDrop = Math.min(0.05, (rowTopY - rowBotY) * 0.045);
+  const lipY = rowTopY - lipDrop;
+
+  const [u0, v0, u1, v1] = mtUv(c.mt);
+  const [fMt, fpx, fpy] = findWaterfallFoamPixel(atlas, c.mt);
+  const [fu0, fv0, fu1, fv1] = pxUv(fMt, fpx, fpy);
+  const fuc = (fu0 + fu1) * 0.5;
+  const fvc = (fv0 + fv1) * 0.5;
+
+  // Bottom pool water quad so there are zero holes underneath
+  water.quad(
+    x, runBotY, z + 1, u0, v1, 1, 0,
+    x + 1, runBotY, z + 1, u1, v1, 1, 0,
+    x + 1, runBotY, z, u1, v0, 1, 0,
+    x, runBotY, z, u0, v0, 1, 0,
+    0, 1, 0,
+  );
+
+  // Top lip connecting north edge (z) forward toward the falling sheet
+  water.quad(
+    x, rowTopY, lipEndZ, u0, v1, 1.16, 0,
+    x + 1, rowTopY, lipEndZ, u1, v1, 1.16, 0,
+    x + 1, rowTopY, z, u1, v0, 1.0, 0,
+    x, rowTopY, z, u0, v0, 1.0, 0,
+    0, 1, 0,
+  );
+
+  // Bright crest highlight / foam bevel turning over the lip down to sheetZ
+  addFaceQuad(
+    water,
+    x, lipY, sheetZ, fuc, fvc, 1.42, 0,
+    x + 1, lipY, sheetZ, fuc, fvc, 1.42, 0,
+    x + 1, rowTopY, lipEndZ, fuc, fvc, 1.28, 0,
+    x, rowTopY, lipEndZ, fuc, fvc, 1.28, 0,
+  );
+
+  // Vertical south-facing (+Z) waterfall curtain
+  water.quad(
+    x, rowBotY, sheetZ, u0, v1, 1.04, 0,
+    x + 1, rowBotY, sheetZ, u1, v1, 1.04, 0,
+    x + 1, lipY, sheetZ, u1, v0, 1.28, 0,
+    x, lipY, sheetZ, u0, v0, 1.28, 0,
+    0, 0, 1,
+  );
+
+  // Bottom splash base foam strip (or terrace landing step on upper cascade rows)
+  const isBottomRow = z === botZ;
+  const splashBackY = isBottomRow ? rowBotY + 0.08 : rowBotY + 0.04;
+  const splashFrontY = isBottomRow ? rowBotY + 0.01 : rowBotY;
+  addFaceQuad(
+    water,
+    x, splashFrontY, z + 1, fuc, fvc, 1.32, 0,
+    x + 1, splashFrontY, z + 1, fuc, fvc, 1.32, 0,
+    x + 1, splashBackY, sheetZ, fuc, fvc, 1.32, 0,
+    x, splashBackY, sheetZ, fuc, fvc, 1.32, 0,
+  );
+
+  // Outer side water cheeks where not flanked by another MB_WATERFALL column
+  const hasWestWaterfall = x > 0 && cells[z * w + (x - 1)].beh === MB_WATERFALL;
+  const hasEastWaterfall = x + 1 < w && cells[z * w + (x + 1)].beh === MB_WATERFALL;
+  if (!hasWestWaterfall) {
+    water.quad(
+      x, runBotY, z, u0, v1, 0.90, 0,
+      x, runBotY, lipEndZ, u1, v1, 0.90, 0,
+      x, rowTopY, lipEndZ, u1, v0, 1.02, 0,
+      x, rowTopY, z, u0, v0, 1.02, 0,
+      -1, 0, 0,
+    );
+    water.quad(
+      x, runBotY, lipEndZ, u0, v1, 0.90, 0,
+      x, runBotY, sheetZ, u1, v1, 0.90, 0,
+      x, lipY, sheetZ, u1, v0, 1.02, 0,
+      x, rowTopY, lipEndZ, u0, v0, 1.02, 0,
+      -1, 0, 0,
+    );
+  }
+  if (!hasEastWaterfall) {
+    water.quad(
+      x + 1, runBotY, lipEndZ, u0, v1, 0.90, 0,
+      x + 1, runBotY, z, u1, v1, 0.90, 0,
+      x + 1, rowTopY, z, u1, v0, 1.02, 0,
+      x + 1, rowTopY, lipEndZ, u0, v0, 1.02, 0,
+      1, 0, 0,
+    );
+    water.quad(
+      x + 1, runBotY, sheetZ, u0, v1, 0.90, 0,
+      x + 1, runBotY, lipEndZ, u1, v1, 0.90, 0,
+      x + 1, rowTopY, lipEndZ, u1, v0, 1.02, 0,
+      x + 1, lipY, sheetZ, u0, v0, 1.02, 0,
+      1, 0, 0,
+    );
+  }
+}
+
 function addFaceTri(
   buf: MeshBuf,
   x0: number, y0: number, z0: number, u0: number, v0: number, ao0: number, w0: number,
@@ -1603,14 +1764,18 @@ export function buildVoxelScene(
 
       // Ground quad
       if (c.isWater) {
-        const [u0, v0, u1, v1] = mtUv(c.mt);
-        water.quad(
-          x, -0.09, z + 1, u0, v1, 1, 0,
-          x + 1, -0.09, z + 1, u1, v1, 1, 0,
-          x + 1, -0.09, z, u1, v0, 1, 0,
-          x, -0.09, z, u0, v0, 1, 0,
-          0, 1, 0,
-        );
+        if (c.beh === MB_WATERFALL) {
+          emitWaterfallCell(water, atlas, cells, w, h, x, z, c);
+        } else {
+          const [u0, v0, u1, v1] = mtUv(c.mt);
+          water.quad(
+            x, -0.09, z + 1, u0, v1, 1, 0,
+            x + 1, -0.09, z + 1, u1, v1, 1, 0,
+            x + 1, -0.09, z, u1, v0, 1, 0,
+            x, -0.09, z, u0, v0, 1, 0,
+            0, 1, 0,
+          );
+        }
         // Subtle shoreline side walls wherever water meets dry land (skip seaRock, which already sits over water)
         const bankMt = defaultFloor;
         const [bu0, bv0, bu1, bv1] = mtUv(bankMt);
