@@ -1126,14 +1126,293 @@ describe('EmeraldWasmHost lifecycle, input, speed, and Flash save persistence', 
     host.setButton('right', true, 'key');
     expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down);
 
-    // Live 2-frame pulse must survive releasing keys immediately and pressing another button ('a')
+    // Live 2-frame pulse must survive releasing keys immediately and defer A until after the turn finishes
     host.setButton('left', false, 'key');
     host.setButton('right', false, 'key');
     host.setButton('up', false, 'key');
     host.setButton('a', true, 'key');
+    host.setButton('a', false, 'key');
+    host.runFrames(4);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.down,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.down,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a,
+      GBA_KEY_MASK,
+    ]);
+
+    host.stop();
+  });
+
+  async function setupFpMockHost(initialFacing = 1) {
+    const memory = new WebAssembly.Memory({ initial: 4096, maximum: 4096 });
+    const views = createMemoryViews(memory.buffer);
+    const { u8, u16 } = views;
+    const mainAddr = 0x00100000;
+    const mapHeaderAddr = 0x00101000;
+    const mapLayoutPtr = 0x00101100;
+    const backupLayoutAddr = 0x00103000;
+    const mapGridPtr = 0x00103100;
+    const saveBlock1PtrAddr = 0x00104000;
+    const saveBlock1Addr = 0x00104100;
+    const playerAvatarAddr = 0x00105000;
+    const objectEventsAddr = 0x00105100;
+
+    writeS32(u16, saveBlock1PtrAddr, saveBlock1Addr);
+    writeS32(u16, mapHeaderAddr, mapLayoutPtr);
+    writeS32(u16, backupLayoutAddr, 20);
+    writeS32(u16, backupLayoutAddr + 4, 20);
+    writeS32(u16, backupLayoutAddr + 8, mapGridPtr);
+    u8[playerAvatarAddr + 5] = 0;
+    u8[objectEventsAddr] = 1;
+    writeS16(u16, objectEventsAddr + 0x10, 10);
+    writeS16(u16, objectEventsAddr + 0x12, 10);
+    u8[objectEventsAddr + 0x18] = initialFacing;
+
+    let controlsLocked = 0;
+    let scriptEnabled = 0;
+    let onFrameHook: ((frameIndex: number) => void) | undefined;
+    const observed: number[] = [];
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new ArrayBuffer(1024),
+      json: async () => ({ songs: [], cries: [] }),
+    } as Response);
+    vi.spyOn(WebAssembly, 'compile').mockResolvedValue({} as WebAssembly.Module);
+    vi.spyOn(WebAssembly.Module, 'imports').mockReturnValue([]);
+    vi.spyOn(WebAssembly, 'instantiate').mockImplementation((async () => ({
+      exports: {
+        memory,
+        AgbMain: vi.fn(),
+        WasmRunFrame: () => {
+          observed.push(u16[GBA_KEYINPUT_ADDR >>> 1]);
+          onFrameHook?.(observed.length - 1);
+        },
+        WasmRenderFrame: vi.fn(),
+        WasmDisplayBuffer: () => 0x02000000,
+        WasmDisplayBufferSize: () => GBA_WIDTH * GBA_HEIGHT * 4,
+        gMain: new WebAssembly.Global({ value: 'i32', mutable: false }, mainAddr),
+        gMapHeader: new WebAssembly.Global({ value: 'i32', mutable: false }, mapHeaderAddr),
+        gBackupMapLayout: new WebAssembly.Global({ value: 'i32', mutable: false }, backupLayoutAddr),
+        gSaveBlock1Ptr: new WebAssembly.Global({ value: 'i32', mutable: false }, saveBlock1PtrAddr),
+        gPlayerAvatar: new WebAssembly.Global({ value: 'i32', mutable: false }, playerAvatarAddr),
+        gObjectEvents: new WebAssembly.Global({ value: 'i32', mutable: false }, objectEventsAddr),
+        ArePlayerFieldControlsLocked: () => controlsLocked,
+        ScriptContext_IsEnabled: () => scriptEnabled,
+      },
+    })) as unknown as typeof WebAssembly.instantiate);
+
+    const canvas = {
+      width: GBA_WIDTH,
+      height: GBA_HEIGHT,
+      getContext: () => ({ imageSmoothingEnabled: true, putImageData: vi.fn() }),
+    } as unknown as HTMLCanvasElement;
+
+    const host = new EmeraldWasmHost({ canvas, storage: localStorage });
+    await host.start();
+    host.setViewMode('fp', false);
+    vi.spyOn(host['firstPerson'], 'hasActiveWebGL').mockReturnValue(true);
+
+    return {
+      host,
+      u16,
+      observed,
+      setControlsLocked: (locked: boolean) => {
+        controlsLocked = locked ? 1 : 0;
+      },
+      setScriptEnabled: (enabled: boolean) => {
+        scriptEnabled = enabled ? 1 : 0;
+      },
+      setOnFrameHook: (hook: ((frameIndex: number) => void) | undefined) => {
+        onFrameHook = hook;
+      },
+    };
+  }
+
+  it('defers A until an active FP turn pulse finishes in both press orders and avoids phantom forward steps', async () => {
+    const { host, u16, observed } = await setupFpMockHost(1); // DIR_SOUTH
+
+    // Turn left (SOUTH -> EAST = RIGHT) then immediately press A (tap)
+    host.setButton('left', true, 'key');
+    host.setButton('a', true, 'key');
+    host.setButton('up', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+    host.setButton('left', false, 'key');
+    host.setButton('a', false, 'key');
+    host.setButton('up', false, 'key');
+    host.runFrames(4);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.right,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.right,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a,
+      GBA_KEY_MASK,
+    ]);
+
+    // Reverse order: press A and UP before turning right (EAST -> SOUTH = DOWN); A waits, UP tap is dropped
+    observed.length = 0;
+    host.setButton('a', true, 'key');
+    host.setButton('up', true, 'key');
+    host.setButton('right', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down);
+    host.setButton('a', false, 'key');
+    host.setButton('up', false, 'key');
+    host.setButton('right', false, 'key');
+    host.runFrames(4);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.down,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.down,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a,
+      GBA_KEY_MASK,
+    ]);
+
+    // Holding A and turning key continuously: A waits for the 2-frame pulse, then fires on frame 3
+    observed.length = 0;
+    host.setButton('a', true, 'key');
+    host.setButton('left', true, 'key');
+    host.runFrames(3);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.right,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.right,
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.a,
+    ]);
+    host.setButton('a', false, 'key');
+    host.setButton('left', false, 'key');
+
+    host.stop();
+  });
+
+  it('drops queued FP turn pulses and blocks held directions across menu/script/view transitions', async () => {
+    const { host, u16, observed, setControlsLocked, setScriptEnabled, setOnFrameHook } =
+      await setupFpMockHost(1); // DIR_SOUTH
+
+    // Queue a turn pulse and deferred A, then lock controls mid-turn (menu/dialogue opens after frame 1)
+    host.setButton('left', true, 'key');
+    host.setButton('a', true, 'key');
+    host.setButton('left', false, 'key');
+    host.setButton('a', false, 'key');
+    setOnFrameHook((frameIndex) => {
+      if (frameIndex === 0) setControlsLocked(true);
+    });
+    host.runFrames(3);
+    expect(observed).toEqual([
+      GBA_KEY_MASK ^ WASM_BUTTON_BITS.right,
+      GBA_KEY_MASK,
+      GBA_KEY_MASK,
+    ]);
+
+    // Returning to FP while holding a menu direction blocks it until release
+    setOnFrameHook(undefined);
+    host.setButton('right', true, 'key');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+    setControlsLocked(false);
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK);
+    host.setButton('right', false, 'key');
+
+    // Held FP direction (facing EAST after the earlier left turn -> RIGHT) is blocked
+    // when a script starts until released, then works in menu/script
+    host.setButton('up', true, 'key');
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+    setScriptEnabled(true);
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK);
+    host.setButton('up', false, 'key');
+    host.setButton('up', true, 'key');
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    host.setButton('up', false, 'key');
+    setScriptEnabled(false);
+
+    // Switching FP -> 2D immediately clears an active turn pulse
+    observed.length = 0;
+    host.setButton('left', true, 'key');
+    host.setButton('left', false, 'key');
+    host.setViewMode('2d', false);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
     host.runFrames(2);
-    expect(observed[0]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down ^ WASM_BUTTON_BITS.a);
-    expect(observed[1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.down ^ WASM_BUTTON_BITS.a);
+    expect(observed).toEqual([GBA_KEY_MASK, GBA_KEY_MASK]);
+
+    // Switching back to FP clears any pending turn pulse before rendering
+    host.setViewMode('fp', false);
+    observed.length = 0;
+    host.setButton('left', true, 'key');
+    host.setButton('left', false, 'key');
+    host.setViewMode('fp', false);
+    host.runFrames(2);
+    expect(observed).toEqual([GBA_KEY_MASK, GBA_KEY_MASK]);
+
+    host.stop();
+  });
+
+  it('keeps aliased keyboard keys held until every bound code is released in 2D and FP modes', async () => {
+    document.body.innerHTML = `<button type="button" id="ui-btn">Menu</button>`;
+    const uiBtn = document.getElementById('ui-btn') as HTMLButtonElement;
+    const { host, u16, observed, setControlsLocked } = await setupFpMockHost(1); // DIR_SOUTH
+
+    const fireKey = (type: 'keydown' | 'keyup', code: string): void => {
+      window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+    };
+
+    // In 2D/menu: ArrowUp and KeyW both map to 'up' (advance 1 frame to consume the tap pulse)
+    setControlsLocked(true);
+    fireKey('keydown', 'ArrowUp');
+    fireKey('keydown', 'KeyW');
+    host.runFrames(1);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    fireKey('keyup', 'KeyW');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    fireKey('keyup', 'ArrowUp');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+
+    // Focus moves to interactive control: releasing one bound alias preserves the other,
+    // and releasing an unbound alias pressed on the control does not drop the held key
+    fireKey('keydown', 'KeyZ');
+    fireKey('keydown', 'Space');
+    host.runFrames(1);
+    uiBtn.focus();
+    fireKey('keyup', 'Space');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.a);
+    fireKey('keyup', 'Enter');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.a);
+    fireKey('keyup', 'KeyZ');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+    uiBtn.blur();
+    document.body.focus();
+
+    // In FP mode: pressing KeyA while ArrowLeft is held does not double-turn, and releasing
+    // ArrowLeft keeps 'left' held (and blocked if a menu opens) until KeyA is also released
+    setControlsLocked(false);
+    fireKey('keydown', 'ArrowLeft');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+    fireKey('keydown', 'KeyA');
+    // Still turning SOUTH -> EAST (RIGHT), not a second turn to NORTH (UP)
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.right);
+    fireKey('keyup', 'ArrowLeft');
+    // Wait out the 2-frame pulse, then enter a menu while KeyA is still held: 'left' stays blocked
+    host.runFrames(2);
+    setControlsLocked(true);
+    observed.length = 0;
+    host.runFrames(1);
+    expect(observed).toEqual([GBA_KEY_MASK]);
+    fireKey('keyup', 'KeyA');
+    fireKey('keydown', 'KeyA');
+    host.runFrames(1);
+    expect(observed[observed.length - 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.left);
+    fireKey('keyup', 'KeyA');
+
+    // Blur clears tracked key codes so fresh presses still work cleanly
+    fireKey('keydown', 'ArrowUp');
+    fireKey('keydown', 'KeyW');
+    window.dispatchEvent(new Event('blur'));
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
+    fireKey('keydown', 'ArrowUp');
+    host.runFrames(1);
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK ^ WASM_BUTTON_BITS.up);
+    fireKey('keyup', 'ArrowUp');
+    expect(u16[GBA_KEYINPUT_ADDR >>> 1]).toBe(GBA_KEY_MASK);
 
     host.stop();
   });

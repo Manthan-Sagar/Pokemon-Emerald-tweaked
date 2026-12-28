@@ -39,6 +39,7 @@ const UNLIMITED_FRAME_BATCH = 16;
 const MAX_UNLIMITED_FRAMES_PER_TICK = 512;
 const ERROR_STATUS_HOLD_MS = 5000;
 const SAVE_FLUSH_INTERVAL_MS = 1000;
+const DIRECTION_BUTTONS = ['up', 'down', 'left', 'right'] as const;
 const INTERACTIVE_CONTROL_SELECTOR =
   'button, input, select, textarea, a[href], [contenteditable=""], [contenteditable="true"]';
 
@@ -108,9 +109,12 @@ export class EmeraldWasmHost {
   private globalDebugHandle: Record<string, unknown> | null = null;
 
   private readonly keyPressed = new Set<WasmButtonKey>();
+  private readonly keyCodesPressed = new Set<string>();
   private readonly pointerPressed = new Set<WasmButtonKey>();
   private readonly pendingPresses = new Map<WasmButtonKey, number>();
-  private activeTurnPulse: WasmButtonKey | null = null;
+  private readonly blockedDirections = new Set<WasmButtonKey>();
+  private fpInputActive = false;
+  private turnPulse: { button: WasmButtonKey; frames: number } | null = null;
 
   private bootId = 0;
   private currentFrame = 0;
@@ -180,10 +184,11 @@ export class EmeraldWasmHost {
     this.audio.dispose();
     this.firstPerson.dispose();
     this.fpActive = false;
+    this.fpInputActive = false;
     this.keyPressed.clear();
+    this.keyCodesPressed.clear();
     this.pointerPressed.clear();
-    this.pendingPresses.clear();
-    this.activeTurnPulse = null;
+    this.clearPendingInput();
     if (typeof document !== 'undefined') {
       document
         .querySelectorAll('[data-gba-button].is-pressed')
@@ -261,6 +266,65 @@ export class EmeraldWasmHost {
     return this.keyPressed.has(name) || this.pointerPressed.has(name);
   }
 
+  private isDirectionButton(name: WasmButtonKey): boolean {
+    return DIRECTION_BUTTONS.some((dir) => dir === name);
+  }
+
+  private hasKeyCodeForButton(name: WasmButtonKey): boolean {
+    for (const code of this.keyCodesPressed) {
+      if (KEY_CODE_MAP[code] === name) return true;
+    }
+    return false;
+  }
+
+  private clearKeyCodesForButton(name: WasmButtonKey): void {
+    for (const code of this.keyCodesPressed) {
+      if (KEY_CODE_MAP[code] === name) {
+        this.keyCodesPressed.delete(code);
+      }
+    }
+  }
+
+  private clearPendingInput(): void {
+    this.pendingPresses.clear();
+    this.blockedDirections.clear();
+    this.turnPulse = null;
+  }
+
+  private isFpFreeControl(): boolean {
+    return (
+      this.viewMode === 'fp' &&
+      this.exports !== null &&
+      this.views !== null &&
+      this.firstPerson.isFreeOverworldControl(this.exports, this.views)
+    );
+  }
+
+  private syncInputMode(): void {
+    const nextFp = this.isFpFreeControl();
+    if (nextFp === this.fpInputActive) return;
+    this.fpInputActive = nextFp;
+    this.turnPulse = null;
+    this.pendingPresses.clear();
+    for (const dir of DIRECTION_BUTTONS) {
+      if (this.isButtonHeld(dir)) {
+        this.blockedDirections.add(dir);
+      } else {
+        this.blockedDirections.delete(dir);
+      }
+    }
+  }
+
+  private consumePendingPress(key: WasmButtonKey): void {
+    const frames = this.pendingPresses.get(key);
+    if (frames === undefined) return;
+    if (frames <= 1) {
+      this.pendingPresses.delete(key);
+    } else {
+      this.pendingPresses.set(key, frames - 1);
+    }
+  }
+
   setViewMode(mode: EmeraldViewMode, persist = true): void {
     this.viewMode = mode;
     if (mode === '2d') {
@@ -268,6 +332,9 @@ export class EmeraldWasmHost {
       this.syncCanvasVisibility(false);
     } else {
       this.firstPerson.resetCamera();
+      this.turnPulse = null;
+      this.pendingPresses.delete('up');
+      this.pendingPresses.delete('down');
     }
     if (persist) {
       try {
@@ -281,6 +348,8 @@ export class EmeraldWasmHost {
       this.ensureMemoryViews();
       this.writeKeys();
       this.renderFrame();
+    } else {
+      this.syncInputMode();
     }
   }
 
@@ -313,54 +382,42 @@ export class EmeraldWasmHost {
     isPressed: boolean,
     source: 'key' | 'pointer' = 'key',
   ): void {
+    this.ensureMemoryViews();
+    this.syncInputMode();
     const set = source === 'pointer' ? this.pointerPressed : this.keyPressed;
     const wasPressed = this.isButtonHeld(name);
     if (isPressed) {
       set.add(name);
-      this.ensureMemoryViews();
-      const fpFree =
-        this.viewMode === 'fp' &&
-        this.exports !== null &&
-        this.views !== null &&
-        this.firstPerson.isFreeOverworldControl(this.exports, this.views);
-      if (!wasPressed && fpFree && (name === 'left' || name === 'right')) {
+      if (!wasPressed && this.fpInputActive && (name === 'left' || name === 'right')) {
         const curFacing = this.firstPerson.getFacing();
         const nextFacing = name === 'left' ? turnDirLeft(curFacing) : turnDirRight(curFacing);
         this.firstPerson.setFacing(nextFacing);
-        // 2-frame tap turns Emerald's avatar cleanly in place without stepping off the tile.
-        // Drop any stale conflicting directional pulse so rapid left+right taps never cancel.
-        const turnBtn = dirToButton(nextFacing);
-        for (const dirKey of ['up', 'down', 'left', 'right'] as const) {
-          if (dirKey !== turnBtn) this.pendingPresses.delete(dirKey);
-        }
-        this.activeTurnPulse = turnBtn;
-        this.pendingPresses.set(turnBtn, Math.max(this.pendingPresses.get(turnBtn) ?? 0, 2));
-      } else if (!wasPressed && fpFree && (name === 'up' || name === 'down')) {
-        const turningNow =
-          this.isButtonHeld('left') ||
-          this.isButtonHeld('right') ||
-          (this.activeTurnPulse !== null && this.pendingPresses.has(this.activeTurnPulse));
-        if (!turningNow) {
-          const facing = this.firstPerson.getFacing();
-          const mapped = dirToButton(name === 'up' ? facing : oppositeDir(facing));
-          this.pendingPresses.set(mapped, Math.max(this.pendingPresses.get(mapped) ?? 0, 1));
-        }
+        this.pendingPresses.delete('up');
+        this.pendingPresses.delete('down');
+        this.turnPulse = { button: dirToButton(nextFacing), frames: 2 };
       } else if (!wasPressed) {
-        this.pendingPresses.set(name, Math.max(this.pendingPresses.get(name) ?? 0, 1));
+        const suppressFpDirTap =
+          this.fpInputActive &&
+          (name === 'up' || name === 'down') &&
+          (this.turnPulse !== null || this.isButtonHeld('left') || this.isButtonHeld('right'));
+        if (!suppressFpDirTap) {
+          this.pendingPresses.set(name, 1);
+        }
       }
     } else {
       set.delete(name);
+      if (source === 'key') {
+        this.clearKeyCodesForButton(name);
+      }
     }
     const stillHeld = this.isButtonHeld(name);
+    if (!stillHeld) this.blockedDirections.delete(name);
     if (typeof document !== 'undefined') {
       document
         .querySelectorAll(`[data-gba-button='${name}']`)
         .forEach((el) => el.classList.toggle('is-pressed', stillHeld));
     }
-    if (this.views) {
-      this.ensureMemoryViews();
-      this.writeKeys();
-    }
+    this.writeKeys();
   }
 
   runFrames(frameCount: number, keyMask = 0): void {
@@ -371,12 +428,11 @@ export class EmeraldWasmHost {
       if (keyMask) {
         this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ keyMask;
       } else {
-        this.writeKeys();
+        this.writeKeys(true);
       }
       this.exports.WasmRunFrame();
       this.currentFrame++;
       this.firstPerson.tickTurnGrace();
-      this.stepPendingPresses();
       this.drainAudioEvents(suppressSfx);
       if (this.softResetPending) {
         this.softResetPending = false;
@@ -449,9 +505,9 @@ export class EmeraldWasmHost {
       }
     }
     this.keyPressed.clear();
+    this.keyCodesPressed.clear();
     this.pointerPressed.clear();
-    this.pendingPresses.clear();
-    this.activeTurnPulse = null;
+    this.clearPendingInput();
     await this.boot(normalized, persisted);
     return { ok: true };
   }
@@ -465,9 +521,9 @@ export class EmeraldWasmHost {
       this.reportStorageError('save reset', err);
     }
     this.keyPressed.clear();
+    this.keyCodesPressed.clear();
     this.pointerPressed.clear();
-    this.pendingPresses.clear();
-    this.activeTurnPulse = null;
+    this.clearPendingInput();
     const blank = new Uint8Array(GBA_FLASH_SIZE).fill(0xff);
     await this.boot(blank, cleared);
   }
@@ -569,6 +625,8 @@ export class EmeraldWasmHost {
     this.views = createMemoryViews(exports.memory.buffer);
     this.refreshFrameImage();
     this.loadFlashSave(saveBytes, markSavePersisted);
+    this.fpInputActive = false;
+    this.clearPendingInput();
     this.writeKeys();
     this.syncRtc(true);
     exports.AgbMain();
@@ -745,27 +803,40 @@ export class EmeraldWasmHost {
     }
   }
 
-  private writeKeys(): void {
+  private writeKeys(advance = false): void {
     if (!this.views) return;
+    this.syncInputMode();
     let held = 0;
-    const fpFree =
-      this.viewMode === 'fp' &&
-      this.exports !== null &&
-      this.firstPerson.isFreeOverworldControl(this.exports, this.views);
-    if (fpFree) {
+
+    if (this.fpInputActive) {
+      if (this.turnPulse) {
+        held |= WASM_BUTTON_BITS[this.turnPulse.button];
+        if (advance) {
+          if (this.turnPulse.frames <= 1) {
+            this.turnPulse = null;
+          } else {
+            this.turnPulse.frames -= 1;
+          }
+        }
+        this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ held;
+        return;
+      }
+
       const facing = this.firstPerson.getFacing();
-      const turning =
-        this.isButtonHeld('left') ||
-        this.isButtonHeld('right') ||
-        (this.activeTurnPulse !== null && this.pendingPresses.has(this.activeTurnPulse));
-      for (const key of ['up', 'down', 'left', 'right', 'a', 'b', 'select', 'start', 'l', 'r'] as const) {
-        if (!this.isButtonHeld(key)) continue;
+      const turningHeld = this.isButtonHeld('left') || this.isButtonHeld('right');
+      const emittedPending: WasmButtonKey[] = [];
+
+      for (const key of Object.keys(WASM_BUTTON_BITS) as WasmButtonKey[]) {
+        const isHeld = this.isButtonHeld(key);
+        const isPending = this.pendingPresses.has(key);
+        if (!isHeld && !isPending) continue;
+        if (this.isDirectionButton(key) && this.blockedDirections.has(key)) continue;
         if (key === 'left' || key === 'right') {
-          // Turning uses the 2-frame pulse in pendingPresses so the player pivots cleanly
+          // Turning uses the 2-frame pulse in turnPulse so the player pivots cleanly
           continue;
         }
-        if ((key === 'up' || key === 'down') && turning) {
-          // Prevent stray forward/side step while pivoting
+        if ((key === 'up' || key === 'down') && turningHeld) {
+          // Prevent stray forward/back step while holding a turn key
           continue;
         }
         if (key === 'up') {
@@ -775,27 +846,33 @@ export class EmeraldWasmHost {
         } else {
           held |= WASM_BUTTON_BITS[key];
         }
+        if (isPending) emittedPending.push(key);
       }
-      for (const key of this.pendingPresses.keys()) {
-        held |= WASM_BUTTON_BITS[key];
+
+      if (advance) {
+        for (const key of emittedPending) {
+          this.consumePendingPress(key);
+        }
       }
     } else {
-      for (const key of this.keyPressed) held |= WASM_BUTTON_BITS[key];
-      for (const key of this.pointerPressed) held |= WASM_BUTTON_BITS[key];
-      for (const key of this.pendingPresses.keys()) held |= WASM_BUTTON_BITS[key];
-    }
-    this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ held;
-  }
+      const emittedPending: WasmButtonKey[] = [];
+      for (const key of Object.keys(WASM_BUTTON_BITS) as WasmButtonKey[]) {
+        const isHeld = this.isButtonHeld(key);
+        const isPending = this.pendingPresses.has(key);
+        if (!isHeld && !isPending) continue;
+        if (this.isDirectionButton(key) && this.blockedDirections.has(key)) continue;
+        held |= WASM_BUTTON_BITS[key];
+        if (isPending) emittedPending.push(key);
+      }
 
-  private stepPendingPresses(): void {
-    for (const [key, frames] of this.pendingPresses) {
-      if (frames <= 1) {
-        this.pendingPresses.delete(key);
-        if (this.activeTurnPulse === key) this.activeTurnPulse = null;
-      } else {
-        this.pendingPresses.set(key, frames - 1);
+      if (advance) {
+        for (const key of emittedPending) {
+          this.consumePendingPress(key);
+        }
       }
     }
+
+    this.views.u16[GBA_KEYINPUT_ADDR >>> 1] = GBA_KEY_MASK ^ held;
   }
 
   private runFramesForTick(elapsedMs: number): number {
@@ -923,20 +1000,25 @@ export class EmeraldWasmHost {
         return;
       }
       event.preventDefault();
+      this.keyCodesPressed.add(event.code);
       this.setButton(name, true, 'key');
     };
 
     const onKeyUp = (event: KeyboardEvent): void => {
       const name = KEY_CODE_MAP[event.code];
       if (!name) return;
+      const hadCode = this.keyCodesPressed.delete(event.code);
+      const aliasStillHeld = this.hasKeyCodeForButton(name);
       if (this.isInteractiveControlFocused(event)) {
-        if (this.keyPressed.has(name)) {
+        if (hadCode && !aliasStillHeld && this.keyPressed.has(name)) {
           this.setButton(name, false, 'key');
         }
         return;
       }
       event.preventDefault();
-      this.setButton(name, false, 'key');
+      if (!aliasStillHeld) {
+        this.setButton(name, false, 'key');
+      }
     };
 
     const pointersByButton = new Map<WasmButtonKey, Set<number>>();
@@ -951,14 +1033,15 @@ export class EmeraldWasmHost {
       for (const ids of pointersByButton.values()) {
         for (const id of ids) activePointerIds.add(id);
       }
-      this.pendingPresses.clear();
-      this.activeTurnPulse = null;
+      this.keyCodesPressed.clear();
+      this.clearPendingInput();
       for (const btn of Array.from(this.keyPressed)) {
         this.setButton(btn, false, 'key');
       }
       for (const btn of Array.from(this.pointerPressed)) {
         this.setButton(btn, false, 'pointer');
       }
+      this.clearPendingInput();
       dpadPointerButtons.clear();
       pointersByButton.clear();
       for (const pointerId of activePointerIds) {
