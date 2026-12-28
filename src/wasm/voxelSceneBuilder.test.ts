@@ -580,4 +580,19 @@ describe('hybrid prop placements and fence orientation', () => {
     expect(hybridScene.cutoutCount).toBe(0);
     expect((hybridScene.propPlacements ?? []).filter((p) => p.role === 'fence')).toHaveLength(5);
   });
+
+  it('routes ground and Rustboro streetlamps into stylized PBR buckets and lantern placements when emitStylized is true', () => {
+    const w = 5;
+    const h = 5;
+    const atlas = makeSyntheticAtlas();
+    const tileset: TilesetInfo = { ...makeSyntheticTileset(), secondaryKey: 'rustboro' };
+    const { views, mapPtr } = makeMap(w, h, [
+      { x: 2, z: 2, mt: 0x21a, col: 1 },
+    ]);
+    const scene = buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas, null, null, new Set(['lantern']), true);
+    expect(scene.stylized).toBeDefined();
+    expect(scene.stylized!.counts.grass).toBeGreaterThan(0);
+    expect((scene.propPlacements ?? []).filter((p) => p.role === 'lantern')).toHaveLength(1);
+    expect(scene.solidCount).toBe(0); // All ground routed to stylized grass, lantern routed to GLB
+  });
 });

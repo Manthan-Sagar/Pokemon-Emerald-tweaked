@@ -14,11 +14,17 @@ import {
   getWeatherProfile,
 } from './voxelWeather';
 import {
+  STYLED_FLOATS,
   VERTEX_FLOATS,
   type BuiltVoxelScene,
   type HybridPropRole,
   type PropPlacement,
 } from './voxelSceneBuilder';
+import {
+  STYLED_KEYS,
+  createStylizedMaterialSet,
+  type StylizedMaterialSet,
+} from './stylizedMaterials';
 import { resolveSurfaceY } from './voxelProps';
 import type { VoxelFrameParams } from './VoxelWebGLRenderer';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
@@ -264,6 +270,34 @@ function buildBufferGeometryFromInterleaved(
   return geo;
 }
 
+function buildStyledBufferGeometry(interleaved: Float32Array, vertCount: number): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(vertCount * 3);
+  const norm = new Float32Array(vertCount * 3);
+  const uv = new Float32Array(vertCount * 2);
+  const col = new Float32Array(vertCount * 3);
+  for (let i = 0; i < vertCount; i++) {
+    const o = i * STYLED_FLOATS;
+    pos[i * 3] = interleaved[o];
+    pos[i * 3 + 1] = interleaved[o + 1];
+    pos[i * 3 + 2] = interleaved[o + 2];
+    norm[i * 3] = interleaved[o + 3];
+    norm[i * 3 + 1] = interleaved[o + 4];
+    norm[i * 3 + 2] = interleaved[o + 5];
+    uv[i * 2] = interleaved[o + 6];
+    uv[i * 2 + 1] = interleaved[o + 7];
+    col[i * 3] = interleaved[o + 8];
+    col[i * 3 + 1] = interleaved[o + 9];
+    col[i * 3 + 2] = interleaved[o + 10];
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 function makeShadowBlobTexture(): THREE.CanvasTexture {
   const size = 64;
   const c = document.createElement('canvas');
@@ -421,6 +455,7 @@ export class ThreeHybridRenderer {
   private readonly waterMat: THREE.ShaderMaterial;
   private readonly shadowMat: THREE.MeshBasicMaterial;
   private readonly spriteMat: THREE.MeshBasicMaterial;
+  private readonly stylizedMats: StylizedMaterialSet;
   private readonly bg0Mesh: THREE.Mesh;
   private readonly minimapMesh: THREE.Mesh;
   private readonly vignetteMat: THREE.ShaderMaterial;
@@ -600,6 +635,7 @@ export class ThreeHybridRenderer {
       alphaTest: 0.45,
       side: THREE.DoubleSide,
     });
+    this.stylizedMats = createStylizedMaterialSet(192);
 
     this.scene.add(this.worldGroup);
     this.scene.add(this.propGroup);
@@ -620,10 +656,22 @@ export class ThreeHybridRenderer {
     this.dynShadowMesh.frustumCulled = false;
     this.spriteGroup.add(this.dynShadowMesh);
 
-    // Dynamic weather particle buffer
+    // Dynamic weather particle buffer (soft circular texture prevents square motes)
     this.weatherGeo.setAttribute('position', new THREE.BufferAttribute(this.weatherPos, 3));
+    const weatherUv = new Float32Array(MAX_WEATHER_PARTICLES * 6 * 2);
+    for (let i = 0; i < MAX_WEATHER_PARTICLES; i++) {
+      const b = i * 12;
+      weatherUv[b] = 0; weatherUv[b + 1] = 1;
+      weatherUv[b + 2] = 1; weatherUv[b + 3] = 1;
+      weatherUv[b + 4] = 1; weatherUv[b + 5] = 0;
+      weatherUv[b + 6] = 0; weatherUv[b + 7] = 1;
+      weatherUv[b + 8] = 1; weatherUv[b + 9] = 0;
+      weatherUv[b + 10] = 0; weatherUv[b + 11] = 0;
+    }
+    this.weatherGeo.setAttribute('uv', new THREE.BufferAttribute(weatherUv, 2));
     this.weatherGeo.setDrawRange(0, 0);
     this.weatherMat = new THREE.MeshBasicMaterial({
+      map: this.stylizedMats.particleTex,
       color: 0xd0e8ff,
       transparent: true,
       opacity: 0.65,
@@ -740,6 +788,10 @@ export class ThreeHybridRenderer {
     return this.loadedRoles.size;
   }
 
+  usesStylizedMaterials(): boolean {
+    return true;
+  }
+
   isContextLost(): boolean {
     return this.contextLost;
   }
@@ -848,6 +900,19 @@ export class ThreeHybridRenderer {
         this.shadowMat,
       );
       this.worldGroup.add(this.staticShadowMesh);
+    }
+    if (scene.stylized) {
+      for (const key of STYLED_KEYS) {
+        const count = scene.stylized.counts[key];
+        if (count <= 0) continue;
+        const mesh = new THREE.Mesh(
+          buildStyledBufferGeometry(scene.stylized.buffers[key], count),
+          this.stylizedMats.materials[key],
+        );
+        mesh.receiveShadow = true;
+        mesh.castShadow = key === 'cliff' || key === 'roof' || key === 'wall';
+        this.worldGroup.add(mesh);
+      }
     }
 
     this.rebuildPropInstances(scene.propPlacements ?? []);
@@ -1129,6 +1194,7 @@ export class ThreeHybridRenderer {
     this.waterMat.dispose();
     this.shadowMat.dispose();
     this.spriteMat.dispose();
+    this.stylizedMats.dispose();
     this.weatherGeo.dispose();
     this.weatherMat.dispose();
     this.billboardGeo.dispose();

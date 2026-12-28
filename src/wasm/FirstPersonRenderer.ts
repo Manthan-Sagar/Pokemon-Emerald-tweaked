@@ -382,6 +382,7 @@ interface VoxelBackend {
   render(params: VoxelFrameParams, sprites: readonly SpriteAtlasEntry[]): void;
   dispose(): void;
   getLoadedPropRoles?: () => ReadonlySet<HybridPropRole>;
+  usesStylizedMaterials?: () => boolean;
   whenAssetsReady?: () => Promise<void>;
 }
 
@@ -830,6 +831,7 @@ export class FirstPersonRenderer {
           borderBlocks,
           connectionStrips,
           skipRoles,
+          this.webgl.usesStylizedMaterials?.() ?? false,
         );
         this.webgl.uploadScene(built);
         this.lastSceneKey = sceneKey;

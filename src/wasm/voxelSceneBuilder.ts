@@ -24,10 +24,13 @@ import {
   isForeignAtlasMetatile,
   type SeamTilesetStrip,
 } from './voxelConnections';
+import type { StylizedSurfaceKey } from './stylizedMaterials';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
 export const VERTEX_FLOATS = 10;
+// Stylized PBR vertex format: [x, y, z, nx, ny, nz, u, v, r, g, b]
+export const STYLED_FLOATS = 11;
 
 // Metatile behaviors (include/constants/metatile_behaviors.h)
 const MB_SECRET_BASE_WALL = 0x01;
@@ -80,6 +83,7 @@ export type CellKind =
   | 'shrub'
   | 'hedge'
   | 'fence'
+  | 'lantern'
   | 'sign'
   | 'rock'
   | 'seaRock'
@@ -144,6 +148,11 @@ export interface PropPlacement {
   cellZ: number;
 }
 
+export interface StylizedSurfaceBuffers {
+  buffers: Record<StylizedSurfaceKey, Float32Array>;
+  counts: Record<StylizedSurfaceKey, number>;
+}
+
 export interface BuiltVoxelScene {
   solid: Float32Array;
   solidCount: number;
@@ -161,6 +170,105 @@ export interface BuiltVoxelScene {
   isCave: boolean;
   isUnderwater: boolean;
   propPlacements?: PropPlacement[];
+  stylized?: StylizedSurfaceBuffers;
+}
+
+const srgbToLinear = (c255: number): number => {
+  const s = Math.max(0, Math.min(1, c255 / 255));
+  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+};
+
+class StyledBuf {
+  data: Float32Array;
+  len = 0;
+
+  constructor(initialVerts = 2048) {
+    this.data = new Float32Array(initialVerts * STYLED_FLOATS);
+  }
+
+  private ensure(extraVerts: number): void {
+    const need = this.len + extraVerts * STYLED_FLOATS;
+    if (need <= this.data.length) return;
+    let cap = this.data.length;
+    while (cap < need) cap *= 2;
+    const next = new Float32Array(cap);
+    next.set(this.data);
+    this.data = next;
+  }
+
+  vert(
+    x: number, y: number, z: number,
+    nx: number, ny: number, nz: number,
+    u: number, v: number,
+    r: number, g: number, b: number,
+  ): void {
+    this.ensure(1);
+    const d = this.data;
+    let i = this.len;
+    d[i++] = x; d[i++] = y; d[i++] = z;
+    d[i++] = nx; d[i++] = ny; d[i++] = nz;
+    d[i++] = u; d[i++] = v;
+    d[i++] = r; d[i++] = g; d[i++] = b;
+    this.len = i;
+  }
+
+  quad(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    x3: number, y3: number, z3: number, ao3: number,
+    nx: number, ny: number, nz: number,
+    lr: number, lg: number, lb: number,
+    uvScale: number,
+  ): void {
+    const uvOf = (x: number, y: number, z: number): [number, number] =>
+      Math.abs(ny) > 0.6
+        ? [x * uvScale, z * uvScale]
+        : Math.abs(nz) > 0.6
+          ? [x * uvScale, y * uvScale]
+          : [z * uvScale, y * uvScale];
+    const [u0, v0] = uvOf(x0, y0, z0);
+    const [u1, v1] = uvOf(x1, y1, z1);
+    const [u2, v2] = uvOf(x2, y2, z2);
+    const [u3, v3] = uvOf(x3, y3, z3);
+    this.ensure(6);
+    this.vert(x0, y0, z0, nx, ny, nz, u0, v0, lr * ao0, lg * ao0, lb * ao0);
+    this.vert(x1, y1, z1, nx, ny, nz, u1, v1, lr * ao1, lg * ao1, lb * ao1);
+    this.vert(x2, y2, z2, nx, ny, nz, u2, v2, lr * ao2, lg * ao2, lb * ao2);
+    this.vert(x0, y0, z0, nx, ny, nz, u0, v0, lr * ao0, lg * ao0, lb * ao0);
+    this.vert(x2, y2, z2, nx, ny, nz, u2, v2, lr * ao2, lg * ao2, lb * ao2);
+    this.vert(x3, y3, z3, nx, ny, nz, u3, v3, lr * ao3, lg * ao3, lb * ao3);
+  }
+
+  tri(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    nx: number, ny: number, nz: number,
+    lr: number, lg: number, lb: number,
+    uvScale: number,
+  ): void {
+    const uvOf = (x: number, y: number, z: number): [number, number] =>
+      Math.abs(ny) > 0.6
+        ? [x * uvScale, z * uvScale]
+        : Math.abs(nz) > 0.6
+          ? [x * uvScale, y * uvScale]
+          : [z * uvScale, y * uvScale];
+    const [u0, v0] = uvOf(x0, y0, z0);
+    const [u1, v1] = uvOf(x1, y1, z1);
+    const [u2, v2] = uvOf(x2, y2, z2);
+    this.ensure(3);
+    this.vert(x0, y0, z0, nx, ny, nz, u0, v0, lr * ao0, lg * ao0, lb * ao0);
+    this.vert(x1, y1, z1, nx, ny, nz, u1, v1, lr * ao1, lg * ao1, lb * ao1);
+    this.vert(x2, y2, z2, nx, ny, nz, u2, v2, lr * ao2, lg * ao2, lb * ao2);
+  }
+
+  finish(): { buf: Float32Array; count: number } {
+    return {
+      buf: this.data.subarray(0, this.len),
+      count: this.len / STYLED_FLOATS,
+    };
+  }
 }
 
 class MeshBuf {
@@ -1323,6 +1431,7 @@ export function buildVoxelScene(
   borderBlocks?: readonly [number, number, number, number] | null,
   connectionStrips?: readonly SeamTilesetStrip[] | null,
   skipPropRoles?: ReadonlySet<HybridPropRole> | null,
+  emitStylized = false,
 ): BuiltVoxelScene {
   const isUnderwater = mapType === 5;
   const isCave = mapType === 4 || isUnderwater;
@@ -1473,6 +1582,8 @@ export function buildVoxelScene(
           kind = 'floor';
         } else if (isSign && col !== 0) {
           kind = 'sign';
+        } else if (!cellIsForeign && tileset.secondaryKey === 'rustboro' && mt === 0x21a && col !== 0) {
+          kind = 'lantern';
         } else if (isFence && col !== 0) {
           kind = 'fence';
         } else if (isHedge && col !== 0) {
@@ -1862,6 +1973,44 @@ export function buildVoxelScene(
   const shadows = new MeshBuf(512);
   const minimap = new Uint8Array(w * h);
   const propPlacements: PropPlacement[] = [];
+  const styled: Record<StylizedSurfaceKey, StyledBuf> | null = emitStylized
+    ? {
+        grass: new StyledBuf(4096),
+        sand: new StyledBuf(2048),
+        stone: new StyledBuf(2048),
+        cliff: new StyledBuf(2048),
+        roof: new StyledBuf(2048),
+        wall: new StyledBuf(2048),
+        interiorFloor: new StyledBuf(2048),
+      }
+    : null;
+  const sampleLinTint = (mt: number, boost = 1.04): [number, number, number] => {
+    const st = getStats(mt);
+    return [
+      Math.min(1, srgbToLinear(st.r) * boost),
+      Math.min(1, srgbToLinear(st.g) * boost),
+      Math.min(1, srgbToLinear(st.b) * boost),
+    ];
+  };
+  const samplePxLin = (pxSpec: [number, number, number], boost = 1.02): [number, number, number] => {
+    const safe = pxSpec[0] & 0x3ff;
+    const ox = (safe & (ATLAS_COLS - 1)) * 16;
+    const oy = (safe >> 5) * 16;
+    const rgba = atlas.composite[(oy + pxSpec[2]) * ATLAS_SIZE + (ox + pxSpec[1])];
+    return [
+      Math.min(1, srgbToLinear(rgba & 0xff) * boost),
+      Math.min(1, srgbToLinear((rgba >> 8) & 0xff) * boost),
+      Math.min(1, srgbToLinear((rgba >> 16) & 0xff) * boost),
+    ];
+  };
+  const classifyGroundStyle = (mt: number): StylizedSurfaceKey => {
+    if (isCave) return 'cliff';
+    if (!isOutdoor) return 'interiorFloor';
+    const st = getStats(mt);
+    if (st.greenness > 6) return 'grass';
+    if (st.r > st.b + 24 && st.g > st.b + 10) return 'sand';
+    return 'stone';
+  };
   const shouldSkipRole = (role: HybridPropRole): boolean => Boolean(skipPropRoles?.has(role));
   const secKey = tileset.secondaryKey;
   const isCoastalBiome =
@@ -1967,17 +2116,34 @@ export function buildVoxelScene(
         const bankMt = defaultFloor;
         const [bu0, bv0, bu1, bv1] = mtUv(bankMt);
         const needsBank = (nc: SceneCell) => !nc.isWater && nc.kind !== 'seaRock';
-        if (z > 0 && needsBank(cells[(z - 1) * w + x])) {
-          solid.quad(x, -0.18, z, bu0, bv1, 0.55, 0, x + 1, -0.18, z, bu1, bv1, 0.55, 0, x + 1, 0, z, bu1, bv0, 0.85, 0, x, 0, z, bu0, bv0, 0.85, 0, 0, 0, 1);
-        }
-        if (z + 1 < h && needsBank(cells[(z + 1) * w + x])) {
-          solid.quad(x + 1, -0.18, z + 1, bu0, bv1, 0.55, 0, x, -0.18, z + 1, bu1, bv1, 0.55, 0, x, 0, z + 1, bu1, bv0, 0.85, 0, x + 1, 0, z + 1, bu0, bv0, 0.85, 0, 0, 0, -1);
-        }
-        if (x > 0 && needsBank(cells[z * w + (x - 1)])) {
-          solid.quad(x, -0.18, z + 1, bu0, bv1, 0.55, 0, x, -0.18, z, bu1, bv1, 0.55, 0, x, 0, z, bu1, bv0, 0.85, 0, x, 0, z + 1, bu0, bv0, 0.85, 0, 1, 0, 0);
-        }
-        if (x + 1 < w && needsBank(cells[z * w + (x + 1)])) {
-          solid.quad(x + 1, -0.18, z, bu0, bv1, 0.55, 0, x + 1, -0.18, z + 1, bu1, bv1, 0.55, 0, x + 1, 0, z + 1, bu1, bv0, 0.85, 0, x + 1, 0, z, bu0, bv0, 0.85, 0, -1, 0, 0);
+        if (styled) {
+          const bankKey: StylizedSurfaceKey = isCave ? 'cliff' : 'sand';
+          const [br, bg, bb] = sampleLinTint(bankMt, 0.96);
+          if (z > 0 && needsBank(cells[(z - 1) * w + x])) {
+            styled[bankKey].quad(x, -0.18, z, 0.58, x + 1, -0.18, z, 0.58, x + 1, 0, z, 0.9, x, 0, z, 0.9, 0, 0, 1, br, bg, bb, 0.45);
+          }
+          if (z + 1 < h && needsBank(cells[(z + 1) * w + x])) {
+            styled[bankKey].quad(x + 1, -0.18, z + 1, 0.58, x, -0.18, z + 1, 0.58, x, 0, z + 1, 0.9, x + 1, 0, z + 1, 0.9, 0, 0, -1, br, bg, bb, 0.45);
+          }
+          if (x > 0 && needsBank(cells[z * w + (x - 1)])) {
+            styled[bankKey].quad(x, -0.18, z + 1, 0.58, x, -0.18, z, 0.58, x, 0, z, 0.9, x, 0, z + 1, 0.9, 1, 0, 0, br, bg, bb, 0.45);
+          }
+          if (x + 1 < w && needsBank(cells[z * w + (x + 1)])) {
+            styled[bankKey].quad(x + 1, -0.18, z, 0.58, x + 1, -0.18, z + 1, 0.58, x + 1, 0, z + 1, 0.9, x + 1, 0, z, 0.9, -1, 0, 0, br, bg, bb, 0.45);
+          }
+        } else {
+          if (z > 0 && needsBank(cells[(z - 1) * w + x])) {
+            solid.quad(x, -0.18, z, bu0, bv1, 0.55, 0, x + 1, -0.18, z, bu1, bv1, 0.55, 0, x + 1, 0, z, bu1, bv0, 0.85, 0, x, 0, z, bu0, bv0, 0.85, 0, 0, 0, 1);
+          }
+          if (z + 1 < h && needsBank(cells[(z + 1) * w + x])) {
+            solid.quad(x + 1, -0.18, z + 1, bu0, bv1, 0.55, 0, x, -0.18, z + 1, bu1, bv1, 0.55, 0, x, 0, z + 1, bu1, bv0, 0.85, 0, x + 1, 0, z + 1, bu0, bv0, 0.85, 0, 0, 0, -1);
+          }
+          if (x > 0 && needsBank(cells[z * w + (x - 1)])) {
+            solid.quad(x, -0.18, z + 1, bu0, bv1, 0.55, 0, x, -0.18, z, bu1, bv1, 0.55, 0, x, 0, z, bu1, bv0, 0.85, 0, x, 0, z + 1, bu0, bv0, 0.85, 0, 1, 0, 0);
+          }
+          if (x + 1 < w && needsBank(cells[z * w + (x + 1)])) {
+            solid.quad(x + 1, -0.18, z, bu0, bv1, 0.55, 0, x + 1, -0.18, z + 1, bu1, bv1, 0.55, 0, x + 1, 0, z + 1, bu1, bv0, 0.85, 0, x + 1, 0, z, bu0, bv0, 0.85, 0, -1, 0, 0);
+          }
         }
         continue;
       }
@@ -2032,13 +2198,27 @@ export function buildVoxelScene(
       const ao10 = cornerAo(x + 1, z);
       const ao11 = cornerAo(x + 1, z + 1);
       const ao01 = cornerAo(x, z + 1);
-      solid.quad(
-        x, ySurf, z + 1, gu0, gv1, ao01, 0,
-        x + 1, ySurf, z + 1, gu1, gv1, ao11, 0,
-        x + 1, ySurf, z, gu1, gv0, ao10, 0,
-        x, ySurf, z, gu0, gv0, ao00, 0,
-        0, 1, 0,
-      );
+      const groundStyleKey = styled ? classifyGroundStyle(gMt) : null;
+      const groundTint = styled ? sampleLinTint(gMt, isOutdoor ? 1.08 : 1.02) : null;
+      if (styled && groundStyleKey && groundTint) {
+        styled[groundStyleKey].quad(
+          x, ySurf, z + 1, ao01,
+          x + 1, ySurf, z + 1, ao11,
+          x + 1, ySurf, z, ao10,
+          x, ySurf, z, ao00,
+          0, 1, 0,
+          groundTint[0], groundTint[1], groundTint[2],
+          groundStyleKey === 'interiorFloor' ? 0.5 : 0.36,
+        );
+      } else {
+        solid.quad(
+          x, ySurf, z + 1, gu0, gv1, ao01, 0,
+          x + 1, ySurf, z + 1, gu1, gv1, ao11, 0,
+          x + 1, ySurf, z, gu1, gv0, ao10, 0,
+          x, ySurf, z, gu0, gv0, ao00, 0,
+          0, 1, 0,
+        );
+      }
 
       // Vertical riser skirts wherever elevated ground/bridges step above lower neighbors
       if (ySurf > -0.08) {
@@ -2046,13 +2226,18 @@ export function buildVoxelScene(
           const nc = nx >= 0 && nz >= 0 && nx < w && nz < h ? cells[nz * w + nx] : null;
           const nY = nc ? nc.surfaceY : (c.isBridgeDeck ? -0.09 : 0);
           if (ySurf - nY > 0.04) {
-            solid.quad(
-              x0, nY, z0, gu0, gv1, 0.66, 0,
-              x1, nY, z1, gu1, gv1, 0.66, 0,
-              x1, ySurf, z1, gu1, gv0, 0.90, 0,
-              x0, ySurf, z0, gu0, gv0, 0.90, 0,
-              rnx, 0, rnz,
-            );
+            if (styled && groundTint) {
+              const rKey: StylizedSurfaceKey = c.isBridgeDeck ? 'wall' : 'cliff';
+              styled[rKey].quad(x0, nY, z0, 0.68, x1, nY, z1, 0.68, x1, ySurf, z1, 0.92, x0, ySurf, z0, 0.92, rnx, 0, rnz, groundTint[0], groundTint[1], groundTint[2], 0.45);
+            } else {
+              solid.quad(
+                x0, nY, z0, gu0, gv1, 0.66, 0,
+                x1, nY, z1, gu1, gv1, 0.66, 0,
+                x1, ySurf, z1, gu1, gv0, 0.90, 0,
+                x0, ySurf, z0, gu0, gv0, 0.90, 0,
+                rnx, 0, rnz,
+              );
+            }
           }
         };
         emitRiser(x, z + 1, x, z + 1, x + 1, z + 1, 0, 1);
@@ -2070,13 +2255,29 @@ export function buildVoxelScene(
         ceilSumG += st.g;
         ceilSumB += st.b;
         ceilSamples++;
-        solid.quad(
-          x, ySurf + wallH, z, cu0, cv0, cAo, 0,
-          x + 1, ySurf + wallH, z, cu1, cv0, cAo, 0,
-          x + 1, ySurf + wallH, z + 1, cu1, cv1, cAo, 0,
-          x, ySurf + wallH, z + 1, cu0, cv1, cAo, 0,
-          0, -1, 0,
-        );
+        if (styled) {
+          const ceilKey: StylizedSurfaceKey = isCave ? 'cliff' : 'wall';
+          const [cr, cg, cb] = isCave
+            ? sampleLinTint(c.floorMt, 0.65)
+            : [srgbToLinear(215), srgbToLinear(208), srgbToLinear(198)];
+          styled[ceilKey].quad(
+            x, ySurf + wallH, z, cAo,
+            x + 1, ySurf + wallH, z, cAo,
+            x + 1, ySurf + wallH, z + 1, cAo,
+            x, ySurf + wallH, z + 1, cAo,
+            0, -1, 0,
+            cr, cg, cb,
+            0.4,
+          );
+        } else {
+          solid.quad(
+            x, ySurf + wallH, z, cu0, cv0, cAo, 0,
+            x + 1, ySurf + wallH, z, cu1, cv0, cAo, 0,
+            x + 1, ySurf + wallH, z + 1, cu1, cv1, cAo, 0,
+            x, ySurf + wallH, z + 1, cu0, cv1, cAo, 0,
+            0, -1, 0,
+          );
+        }
       }
 
       // Underwater swaying seaweed/kelp tufts
@@ -2232,6 +2433,11 @@ export function buildVoxelScene(
             cutout.quad(x + 0.46, ySurf, z, fu0, fv1, 0.78, 0, x + 0.46, ySurf, z + 1, fu1, fv1, 0.78, 0, x + 0.46, ySurf + 0.72, z + 1, fu1, fv0, 1, 0, x + 0.46, ySurf + 0.72, z, fu0, fv0, 1, 0, -1, 0, 0);
           }
         }
+      } else if (c.kind === 'lantern') {
+        propPlacements.push({ role: 'lantern', x: x + 0.5, y: ySurf, z: z + 0.5, yaw: 0, scale: 1, height: 1.48, cellX: x, cellZ: z });
+        if (!shouldSkipRole('lantern')) {
+          addTexturedBox(solid, x + 0.36, ySurf, z + 0.36, x + 0.64, ySurf + 1.38, z + 0.64, c.mt, 0.72, 1.0);
+        }
       } else if (c.kind === 'sign') {
         propPlacements.push({ role: 'sign', x: x + 0.5, y: ySurf, z: z + 0.5, yaw: 0, scale: 1, height: 0.96, cellX: x, cellZ: z });
         if (!shouldSkipRole('sign')) {
@@ -2261,7 +2467,22 @@ export function buildVoxelScene(
         const [ru0, rv0, ru1, rv1] = mtUv(c.mt);
         const openS = z + 1 >= h || cells[(z + 1) * w + x].kind !== 'cliff';
         const hCliff = 1.06;
-        if (openS) {
+        if (styled) {
+          const [cr, cg, cb] = sampleLinTint(c.mt, 1.05);
+          if (openS) {
+            styled.cliff.quad(x, 0, z + 1, 0.7, x + 1, 0, z + 1, 0.7, x + 1, hCliff, z + 0.15, 1, x, hCliff, z + 0.15, 1, 0, 0.65, 0.76, cr, cg, cb, 0.45);
+            styled.cliff.quad(x, hCliff, z + 0.15, 1, x + 1, hCliff, z + 0.15, 1, x + 1, hCliff, z, 1, x, hCliff, z, 1, 0, 1, 0, cr, cg, cb, 0.45);
+            styled.cliff.quad(x + 1, 0, z, 0.65, x, 0, z, 0.65, x, hCliff, z, 0.94, x + 1, hCliff, z, 0.94, 0, 0, -1, cr, cg, cb, 0.45);
+            styled.cliff.quad(x, 0, z, 0.68, x, 0, z + 1, 0.68, x, hCliff, z + 0.15, 0.94, x, hCliff, z, 0.94, -1, 0, 0, cr, cg, cb, 0.45);
+            styled.cliff.quad(x + 1, 0, z + 1, 0.68, x + 1, 0, z, 0.68, x + 1, hCliff, z, 0.94, x + 1, hCliff, z + 0.15, 0.94, 1, 0, 0, cr, cg, cb, 0.45);
+          } else {
+            styled.cliff.quad(x, 0, z + 1, 0.7, x + 1, 0, z + 1, 0.7, x + 1, hCliff, z + 1, 1, x, hCliff, z + 1, 1, 0, 0, 1, cr, cg, cb, 0.45);
+            styled.cliff.quad(x + 1, 0, z, 0.68, x, 0, z, 0.68, x, hCliff, z, 0.96, x + 1, hCliff, z, 0.96, 0, 0, -1, cr, cg, cb, 0.45);
+            styled.cliff.quad(x + 1, 0, z + 1, 0.7, x + 1, 0, z, 0.7, x + 1, hCliff, z, 0.98, x + 1, hCliff, z + 1, 0.98, 1, 0, 0, cr, cg, cb, 0.45);
+            styled.cliff.quad(x, 0, z, 0.7, x, 0, z + 1, 0.7, x, hCliff, z + 1, 0.98, x, hCliff, z, 0.98, -1, 0, 0, cr, cg, cb, 0.45);
+            styled.cliff.quad(x, hCliff, z + 1, 1, x + 1, hCliff, z + 1, 1, x + 1, hCliff, z, 1, x, hCliff, z, 1, 0, 1, 0, cr, cg, cb, 0.45);
+          }
+        } else if (openS) {
           solid.quad(
             x, 0, z + 1, ru0, rv1, 0.66, 0,
             x + 1, 0, z + 1, ru1, rv1, 0.66, 0,
@@ -2522,29 +2743,44 @@ export function buildVoxelScene(
         }
         // Exposed NORTH back wall (clapboard siding with corner trim, no cloned pillars!)
         if (!hasCell(x, z - 1)) {
-          addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
-            clapboard: true,
-            cornerLeft: !hasCell(x + 1, z),
-            cornerRight: !hasCell(x - 1, z),
-          });
+          if (styled) {
+            const [wr, wg, wb] = samplePxLin(siding, 1.02);
+            styled.wall.quad(x + 1, 0, z, 0.84, x, 0, z, 0.84, x, wallTop, z, 0.98, x + 1, wallTop, z, 0.98, 0, 0, -1, wr, wg, wb, 0.45);
+          } else {
+            addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
+              clapboard: true,
+              cornerLeft: !hasCell(x + 1, z),
+              cornerRight: !hasCell(x - 1, z),
+            });
+          }
         }
         // Exposed EAST wall
         if (!hasCell(x + 1, z)) {
-          addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
-            clapboard: true,
-            cornerLeft: !hasCell(x, z + 1),
-            cornerRight: !hasCell(x, z - 1),
-            windowGlass: z === sideWindowZ ? windowGlass : null,
-          });
+          if (styled) {
+            const [wr, wg, wb] = samplePxLin(siding, 1.02);
+            styled.wall.quad(x + 1, 0, z + 1, 0.86, x + 1, 0, z, 0.86, x + 1, wallTop, z, 1.0, x + 1, wallTop, z + 1, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
+          } else {
+            addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
+              clapboard: true,
+              cornerLeft: !hasCell(x, z + 1),
+              cornerRight: !hasCell(x, z - 1),
+              windowGlass: z === sideWindowZ ? windowGlass : null,
+            });
+          }
         }
         // Exposed WEST wall
         if (!hasCell(x - 1, z)) {
-          addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
-            clapboard: true,
-            cornerLeft: !hasCell(x, z - 1),
-            cornerRight: !hasCell(x, z + 1),
-            windowGlass: z === sideWindowZ ? windowGlass : null,
-          });
+          if (styled) {
+            const [wr, wg, wb] = samplePxLin(siding, 1.02);
+            styled.wall.quad(x, 0, z, 0.86, x, 0, z + 1, 0.86, x, wallTop, z + 1, 1.0, x, wallTop, z, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
+          } else {
+            addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
+              clapboard: true,
+              cornerLeft: !hasCell(x, z - 1),
+              cornerRight: !hasCell(x, z + 1),
+              windowGlass: z === sideWindowZ ? windowGlass : null,
+            });
+          }
         }
       }
     }
@@ -2587,23 +2823,31 @@ export function buildVoxelScene(
         const y1s = yRidge + (yEave - yRidge) * t1;
         const ao0s = 1.04 - t0 * 0.12;
         const ao1s = 1.04 - t1 * 0.12;
-        solid.quad(
-          x0, y1s, z1s, ru0, rv1, ao1s, 0,
-          x1, y1s, z1s, ru1, rv1, ao1s, 0,
-          x1, y0s, z0s, ru1, rv0, ao0s, 0,
-          x0, y0s, z0s, ru0, rv0, ao0s, 0,
-          0, nySlope, nzSlope,
-        );
-        // Mirror back (north) slope cleanly
-        const zb0 = midZ + (zStart - midZ) * t0;
-        const zb1 = midZ + (zStart - midZ) * t1;
-        solid.quad(
-          x1, y1s, zb1, ru0, rv1, ao1s * 0.94, 0,
-          x0, y1s, zb1, ru1, rv1, ao1s * 0.94, 0,
-          x0, y0s, zb0, ru1, rv0, ao0s * 0.94, 0,
-          x1, y0s, zb0, ru0, rv0, ao0s * 0.94, 0,
-          0, nySlope, -nzSlope,
-        );
+        if (styled) {
+          const [rr, rg, rb] = sampleLinTint(rMt, 1.08);
+          styled.roof.quad(x0, y1s, z1s, ao1s, x1, y1s, z1s, ao1s, x1, y0s, z0s, ao0s, x0, y0s, z0s, ao0s, 0, nySlope, nzSlope, rr, rg, rb, 0.52);
+          const zb0 = midZ + (zStart - midZ) * t0;
+          const zb1 = midZ + (zStart - midZ) * t1;
+          styled.roof.quad(x1, y1s, zb1, ao1s * 0.94, x0, y1s, zb1, ao1s * 0.94, x0, y0s, zb0, ao0s * 0.94, x1, y0s, zb0, ao0s * 0.94, 0, nySlope, -nzSlope, rr, rg, rb, 0.52);
+        } else {
+          solid.quad(
+            x0, y1s, z1s, ru0, rv1, ao1s, 0,
+            x1, y1s, z1s, ru1, rv1, ao1s, 0,
+            x1, y0s, z0s, ru1, rv0, ao0s, 0,
+            x0, y0s, z0s, ru0, rv0, ao0s, 0,
+            0, nySlope, nzSlope,
+          );
+          // Mirror back (north) slope cleanly
+          const zb0 = midZ + (zStart - midZ) * t0;
+          const zb1 = midZ + (zStart - midZ) * t1;
+          solid.quad(
+            x1, y1s, zb1, ru0, rv1, ao1s * 0.94, 0,
+            x0, y1s, zb1, ru1, rv1, ao1s * 0.94, 0,
+            x0, y0s, zb0, ru1, rv0, ao0s * 0.94, 0,
+            x1, y0s, zb0, ru0, rv0, ao0s * 0.94, 0,
+            0, nySlope, -nzSlope,
+          );
+        }
       }
       // Crisp ridge cap along roof peak
       addPixelBox(solid, x0, yRidge - 0.03, midZ - 0.08, x1, yRidge + 0.05, midZ + 0.08, sampleRoofMt, rtx, rty, 0.92, 1.08, 0);
@@ -2619,12 +2863,22 @@ export function buildVoxelScene(
 
       // Left / Right triangular gables with clean siding + flush roof fascia trim (no stray ridge tabs!)
       if (x === b.minX) {
-        addGableSiding(solid, x, wallTop, yRidge, zStart + eave, zEnd - eave, guc, gvc, -1);
+        if (styled) {
+          const [wr, wg, wb] = samplePxLin(siding, 1.02);
+          styled.wall.tri(x, wallTop, zStart + eave, 0.9, x, wallTop, zEnd - eave, 0.9, x, yRidge, midZ, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
+        } else {
+          addGableSiding(solid, x, wallTop, yRidge, zStart + eave, zEnd - eave, guc, gvc, -1);
+        }
         solid.quad(x0, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.96, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.02, 0, x0, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, -1, 0, 0);
         solid.quad(x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x0, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x0, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, -1, 0, 0);
       }
       if (x === b.maxX) {
-        addGableSiding(solid, x + 1, wallTop, yRidge, zEnd - eave, zStart + eave, guc, gvc, 1);
+        if (styled) {
+          const [wr, wg, wb] = samplePxLin(siding, 1.02);
+          styled.wall.tri(x + 1, wallTop, zEnd - eave, 0.9, x + 1, wallTop, zStart + eave, 0.9, x + 1, yRidge, midZ, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
+        } else {
+          addGableSiding(solid, x + 1, wallTop, yRidge, zEnd - eave, zStart + eave, guc, gvc, 1);
+        }
         solid.quad(x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, 1, 0, 0);
         solid.quad(x1, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 0.98, 0, x1, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
       }
@@ -2648,6 +2902,21 @@ export function buildVoxelScene(
           ]
         : [0.88, 0.84, 0.78];
 
+  let stylizedOut: StylizedSurfaceBuffers | undefined;
+  if (styled) {
+    const g = styled.grass.finish();
+    const s = styled.sand.finish();
+    const st = styled.stone.finish();
+    const cl = styled.cliff.finish();
+    const rf = styled.roof.finish();
+    const wl = styled.wall.finish();
+    const fl = styled.interiorFloor.finish();
+    stylizedOut = {
+      buffers: { grass: g.buf, sand: s.buf, stone: st.buf, cliff: cl.buf, roof: rf.buf, wall: wl.buf, interiorFloor: fl.buf },
+      counts: { grass: g.count, sand: s.count, stone: st.count, cliff: cl.count, roof: rf.count, wall: wl.count, interiorFloor: fl.count },
+    };
+  }
+
   return {
     solid: sOut.buf,
     solidCount: sOut.count,
@@ -2665,5 +2934,6 @@ export function buildVoxelScene(
     isCave,
     isUnderwater,
     propPlacements,
+    stylized: stylizedOut,
   };
 }
