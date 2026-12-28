@@ -83,6 +83,33 @@ function makeMap(
   return { views, mapPtr };
 }
 
+it('finishes empty room boundaries on all exposed sides without covering painted walls', () => {
+  const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 12 }]);
+  const atlas = makeSyntheticAtlas();
+  const build = () => buildVoxelScene(views, mapPtr, 3, 3, 8, makeSyntheticTileset(), atlas, null, null, null, true);
+  for (const color of [rgba(0, 0, 0), rgba(0, 0, 0, 0), rgba(146, 122, 89)]) {
+    fillTile(atlas, 12, color);
+    const walls = build().stylized!.buffers.wall;
+    const normals = new Set<string>();
+    const shades = new Set<number>();
+    for (let i = 0; i < walls.length; i += STYLED_FLOATS) {
+      const [x, , z, nx, ny, nz, , , r, g, b] = walls.subarray(i, i + STYLED_FLOATS);
+      expect(ny).toBe(0);
+      expect((x - 1.5) * nx + (z - 1.5) * nz).toBeCloseTo(0.5);
+      expect(Math.min(r, g, b)).toBeGreaterThan(0);
+      normals.add([nx, nz].join(','));
+      shades.add(r);
+    }
+    expect(normals.size).toBe(4);
+    expect(shades.size).toBeGreaterThan(4);
+  }
+  for (let row = 0; row < 8; row++) {
+    const start = row * ATLAS_SIZE + 12 * 16;
+    atlas.composite.fill(rgba(40, 100, 200), start, start + 16);
+  }
+  expect(build().stylized!.counts.wall).toBe(0);
+});
+
 it('separates cave trails from faceted walls and keeps the walking lane clear', () => {
   const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 12 }]);
   const atlas = makeSyntheticAtlas();

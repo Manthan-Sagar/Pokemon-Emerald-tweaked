@@ -271,6 +271,28 @@ class StyledBuf {
   }
 }
 
+// Empty space between rooms often uses a black tile. Give the exposed side
+// a skirting board, wainscot and picture rail, all inside the wall footprint.
+function emitPanelWall(
+  buf: StyledBuf, x0: number, z0: number, x1: number, z1: number,
+  nx: number, nz: number, height: number, plaster: [number, number, number],
+): void {
+  const band = (bottom: number, top: number, low: number, high: number, wood = false) => {
+    const [r, g, b] = plaster;
+    buf.quad(
+      x0, bottom * height, z0, low, x1, bottom * height, z1, low,
+      x1, top * height, z1, high, x0, top * height, z0, high,
+      nx, 0, nz, r, g * (wood ? 0.75 : 1), b * (wood ? 0.58 : 1), 0.4,
+    );
+  };
+  band(0, 0.065, 0.12, 0.29, true);
+  band(0.065, 0.35, 0.39, 0.56, true);
+  band(0.35, 0.38, 0.22, 0.42, true);
+  band(0.38, 0.39, 0.73, 0.9, true);
+  band(0.39, 0.94, 1, 0.78);
+  band(0.94, 1, 0.6, 0.33, true);
+}
+
 // Preserve the tile perimeter so adjacent faces still meet at bends. The
 // inset's uneven corners break up long flat runs without narrowing the lane
 // by more than 15 cm on either side.
@@ -407,7 +429,7 @@ function sampleTileStats(
   atlas: DecodedAtlas,
   mt: number,
   useOver = false,
-): { r: number; g: number; b: number; greenness: number; blueness: number; opaqueCount: number } {
+): { r: number; g: number; b: number; greenness: number; blueness: number; opaqueCount: number; flat: boolean } {
   const src = useOver ? atlas.over : atlas.composite;
   const safe = mt & 0x3ff;
   const ox = (safe & (ATLAS_COLS - 1)) * 16;
@@ -416,19 +438,22 @@ function sampleTileStats(
   let sg = 0;
   let sb = 0;
   let n = 0;
+  const center = src[(oy + 8) * ATLAS_SIZE + ox + 8];
+  let centerCount = 0;
   for (let py = 0; py < 16; py++) {
     const row = (oy + py) * ATLAS_SIZE + ox;
     for (let px = 0; px < 16; px++) {
       const c = src[row + px];
       const a = (c >>> 24) & 0xff;
       if (a < 128) continue;
+      if (c === center) centerCount++;
       sr += c & 0xff;
       sg += (c >> 8) & 0xff;
       sb += (c >> 16) & 0xff;
       n++;
     }
   }
-  if (n === 0) return { r: 100, g: 160, b: 90, greenness: 0, blueness: 0, opaqueCount: 0 };
+  if (n === 0) return { r: 100, g: 160, b: 90, greenness: 0, blueness: 0, opaqueCount: 0, flat: true };
   const r = sr / n;
   const g = sg / n;
   const b = sb / n;
@@ -439,6 +464,7 @@ function sampleTileStats(
     greenness: g - Math.max(r, b),
     blueness: b - Math.max(r, g * 0.85),
     opaqueCount: n,
+    flat: centerCount >= 224,
   };
 }
 
@@ -2135,6 +2161,18 @@ export function buildVoxelScene(
     return findBuildingSiding(atlas, candidates);
   })();
 
+  const plainWall = (mt: number) => {
+    if (isOutdoor || isCave) return false;
+    const st = getStats(mt);
+    return st.flat || Math.max(st.r, st.g, st.b) < 18;
+  };
+  const panelTint = (mt: number): [number, number, number] => {
+    const st = getStats(mt);
+    const color = st.opaqueCount && Math.max(st.r, st.g, st.b) > 48 ? st : getStats(defaultFloor);
+    return [0.56 + srgbToLinear(color.r) * 0.32,
+      0.51 + srgbToLinear(color.g) * 0.32, 0.43 + srgbToLinear(color.b) * 0.32];
+  };
+
   // 1) Build terrain floor, water banks, grass tufts, flowers, ceilings & non-building props
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -2694,8 +2732,19 @@ export function buildVoxelScene(
         const open = (nx: number, nz: number) =>
           nx >= 0 && nz >= 0 && nx < w && nz < h && cells[nz * w + nx].kind !== 'indoorWall';
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
-        if (c.mt === 0x03ff && !hasOpenNeighbor) continue;
-        if ((c.mt === 0x03ff || (tileset.secondaryKey === 'inside_of_truck' && c.mt >= 0x220 && c.mt <= 0x224)) && indoorSiding) {
+        const upCell = z > 0 ? cells[(z - 1) * w + x] : null;
+        const upperArt = upCell?.kind === 'indoorWall' && upCell.mt !== 0x03ff && !plainWall(upCell.mt);
+        const panel = plainWall(c.mt) && !upperArt;
+        if ((c.mt === 0x03ff || panel) && !hasOpenNeighbor) continue;
+        if (styled && panel) {
+          const tint = panelTint(c.mt);
+          if (open(x, z + 1)) emitPanelWall(styled.wall, x, z + 1, x + 1, z + 1, 0, 1, wallH, tint);
+          if (open(x, z - 1)) emitPanelWall(styled.wall, x + 1, z, x, z, 0, -1, wallH, tint);
+          if (open(x + 1, z)) emitPanelWall(styled.wall, x + 1, z + 1, x + 1, z, 1, 0, wallH, tint);
+          if (open(x - 1, z)) emitPanelWall(styled.wall, x, z, x, z + 1, -1, 0, wallH, tint);
+          continue;
+        }
+        if ((panel || c.mt === 0x03ff || (tileset.secondaryKey === 'inside_of_truck' && c.mt >= 0x220 && c.mt <= 0x224)) && indoorSiding) {
           // Clean warm plaster / cargo wall enclosure with crisp baseboard + crown molding (no black void bands)
           const [tu0, tv0, tu1, tv1] = pxUv(indoorSiding.trim[0], indoorSiding.trim[1], indoorSiding.trim[2]);
           const trimUv: [number, number] = [(tu0 + tu1) * 0.5, (tv0 + tv1) * 0.5];
@@ -2733,13 +2782,7 @@ export function buildVoxelScene(
             styled[wKey].quad(x0, 0, z0, aoBot, x1, 0, z1, aoBot, x1, wallH, z1, aoTop, x0, wallH, z0, aoTop, nx, 0, nz, wr, wg, wb, 0.45);
             return;
           }
-          const upCell = z > 0 ? cells[(z - 1) * w + x] : null;
-          const canStack =
-            !isCave &&
-            c.mt !== 0x03ff &&
-            upCell !== null &&
-            upCell.kind === 'indoorWall' &&
-            upCell.mt !== 0x03ff;
+          const canStack = !isCave && c.mt !== 0x03ff && upperArt;
           if (canStack && upCell) {
             const halfH = wallH * 0.5;
             const [uu0, uv0, uu1, uv1] = mtUv(upCell.mt);
