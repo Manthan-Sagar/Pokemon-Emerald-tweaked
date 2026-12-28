@@ -425,7 +425,7 @@ function releaseLoadedScenes(scenes: readonly THREE.Object3D[], textures: Set<TH
   }
 }
 
-function disposePropTextures(textures: ReadonlySet<THREE.Texture>): void {
+function disposePropTextures(textures: ReadonlySet<THREE.Texture>, disposeTextures = true): void {
   const bitmaps = new Set<ImageBitmap>();
   for (const texture of textures) {
     const image = texture.image;
@@ -433,7 +433,7 @@ function disposePropTextures(textures: ReadonlySet<THREE.Texture>): void {
     if (!THREE.Cache.enabled && typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) {
       bitmaps.add(image);
     }
-    texture.dispose();
+    if (disposeTextures) texture.dispose();
   }
   for (const bitmap of bitmaps) bitmap.close();
 }
@@ -853,7 +853,12 @@ export class ThreeHybridRenderer {
   }
 
   isContextLost(): boolean {
-    return this.contextLost;
+    const gl = typeof this.renderer.getContext === 'function' ? this.renderer.getContext() : null;
+    return this.contextLost || Boolean(gl && typeof gl.isContextLost === 'function' && gl.isContextLost());
+  }
+
+  private isContextInvalidated(): boolean {
+    return this.contextNeedsRebuild || this.isContextLost();
   }
 
   needsRebuild(): boolean {
@@ -868,9 +873,13 @@ export class ThreeHybridRenderer {
     this.cutoutTex.needsUpdate = true;
   }
 
-  private clearGroupMeshes(group: THREE.Group): void {
+  private clearGroupMeshes(
+    group: THREE.Group,
+    disposeGpuResources = !this.isContextInvalidated(),
+  ): void {
     for (const child of [...group.children]) {
       group.remove(child);
+      if (!disposeGpuResources) continue;
       if (child instanceof THREE.InstancedMesh) {
         // Each prop instance owns its buffers and shares its template geometry and material.
         child.dispose();
@@ -1033,7 +1042,7 @@ export class ThreeHybridRenderer {
   }
 
   render(params: VoxelFrameParams, sprites: readonly SpriteAtlasEntry[]): void {
-    if (this.disposed || this.contextLost || !this.sceneMeta) return;
+    if (this.disposed || this.isContextInvalidated() || !this.sceneMeta) return;
     const meta = this.sceneMeta;
     const flashDarkness = params.isFlashCave && meta.isCave && !meta.isOutdoor && !meta.isUnderwater
       ? (Math.max(0, Math.min(params.flashLevel ?? 0, MAX_FLASH_LEVEL)) / MAX_FLASH_LEVEL) * MAX_FLASH_DARKNESS
@@ -1236,48 +1245,53 @@ export class ThreeHybridRenderer {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost, false);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored, false);
 
-    this.clearGroupMeshes(this.worldGroup);
-    this.clearGroupMeshes(this.propGroup);
+    // Three keeps pre-loss handles behind dispose listeners after context restore.
+    const disposeGpuResources = !this.isContextInvalidated();
+    this.clearGroupMeshes(this.worldGroup, disposeGpuResources);
+    this.clearGroupMeshes(this.propGroup, disposeGpuResources);
     this.propPlacements = [];
     this.sceneMeta = null;
 
     for (const tpl of this.assetTemplates.values()) {
+      if (!disposeGpuResources) continue;
       for (const part of tpl.parts) {
         part.geometry.dispose();
         part.material.dispose();
       }
     }
     this.assetTemplates.clear();
-    disposePropTextures(this.propTextures);
+    disposePropTextures(this.propTextures, disposeGpuResources);
     this.propTextures.clear();
     this.loadedRoles.clear();
 
-    this.skyMesh.geometry.dispose();
-    (this.skyMesh.material as THREE.Material).dispose();
-    this.solidMat.dispose();
-    this.cutoutMat.dispose();
-    this.waterMat.dispose();
-    this.shadowMat.dispose();
-    this.spriteMat.dispose();
-    this.stylizedMats.dispose();
-    this.weatherGeo.dispose();
-    this.weatherMat.dispose();
-    this.billboardGeo.dispose();
-    this.dynShadowGeo.dispose();
-    this.vignetteMesh.geometry.dispose();
-    this.vignetteMesh.material.dispose();
-    this.bg0Mesh.geometry.dispose();
-    (this.bg0Mesh.material as THREE.Material).dispose();
-    this.minimapMesh.geometry.dispose();
-    (this.minimapMesh.material as THREE.Material).dispose();
+    if (disposeGpuResources) {
+      this.skyMesh.geometry.dispose();
+      (this.skyMesh.material as THREE.Material).dispose();
+      this.solidMat.dispose();
+      this.cutoutMat.dispose();
+      this.waterMat.dispose();
+      this.shadowMat.dispose();
+      this.spriteMat.dispose();
+      this.stylizedMats.dispose();
+      this.weatherGeo.dispose();
+      this.weatherMat.dispose();
+      this.billboardGeo.dispose();
+      this.dynShadowGeo.dispose();
+      this.vignetteMesh.geometry.dispose();
+      this.vignetteMesh.material.dispose();
+      this.bg0Mesh.geometry.dispose();
+      (this.bg0Mesh.material as THREE.Material).dispose();
+      this.minimapMesh.geometry.dispose();
+      (this.minimapMesh.material as THREE.Material).dispose();
 
-    this.atlasTex.dispose();
-    this.cutoutTex.dispose();
-    this.spriteTex.dispose();
-    this.bg0Tex.dispose();
-    this.minimapTex.dispose();
-    this.shadowBlobTex.dispose();
-    this.sunLight.shadow.dispose();
+      this.atlasTex.dispose();
+      this.cutoutTex.dispose();
+      this.spriteTex.dispose();
+      this.bg0Tex.dispose();
+      this.minimapTex.dispose();
+      this.shadowBlobTex.dispose();
+      this.sunLight.shadow.dispose();
+    }
     this.sunLight.shadow.map = null;
     this.sunLight.shadow.mapPass = null;
     this.renderer.dispose();

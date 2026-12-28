@@ -4,6 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThreeHybridRenderer } from './ThreeHybridRenderer';
 import { VERTEX_FLOATS, type BuiltVoxelScene } from './voxelSceneBuilder';
 
+const rendererMocks = vi.hoisted(() => ({
+  getContext: () => null as { isContextLost: () => boolean } | null,
+  clear: vi.fn(),
+  clearDepth: vi.fn(),
+  render: vi.fn(),
+  dispose: vi.fn(),
+  stylizedDispose: vi.fn(),
+}));
+
 vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof THREE>();
   return {
@@ -12,14 +21,28 @@ vi.mock('three', async (importOriginal) => {
       shadowMap = {};
       setPixelRatio() {}
       setSize() {}
-      dispose() {}
+      getContext() {
+        return rendererMocks.getContext();
+      }
+      clear() {
+        rendererMocks.clear();
+      }
+      clearDepth() {
+        rendererMocks.clearDepth();
+      }
+      render() {
+        rendererMocks.render();
+      }
+      dispose() {
+        rendererMocks.dispose();
+      }
     },
   };
 });
 
 vi.mock('./stylizedMaterials', () => ({
   STYLED_KEYS: [],
-  createStylizedMaterialSet: () => ({ particleTex: null, dispose() {} }),
+  createStylizedMaterialSet: () => ({ particleTex: null, dispose: rendererMocks.stylizedDispose }),
 }));
 
 interface ModelRequest {
@@ -81,6 +104,12 @@ describe('ThreeHybridRenderer resource cleanup', () => {
 
   beforeEach(() => {
     requests = [];
+    rendererMocks.getContext = () => null;
+    rendererMocks.clear.mockClear();
+    rendererMocks.clearDepth.mockClear();
+    rendererMocks.render.mockClear();
+    rendererMocks.dispose.mockClear();
+    rendererMocks.stylizedDispose.mockClear();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     vi.stubGlobal('ImageBitmap', class {
       close = vi.fn();
@@ -223,5 +252,170 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(model.bitmap.close).toHaveBeenCalledTimes(1);
     expect(onAssetsUpdated).toHaveBeenCalledTimes(0);
     expect(renderer.getLoadedAssetCount()).toBe(0);
+    expect(rendererMocks.stylizedDispose).toHaveBeenCalledTimes(1);
+    expect(rendererMocks.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  function makeTrackedGl() {
+    let generation = 0;
+    let lost = false;
+    let queuedError = 0;
+    const handles = new WeakMap<object, number>();
+    const allocate = () => {
+      const handle = {};
+      handles.set(handle, generation);
+      return handle;
+    };
+    const deleteHandle = vi.fn((handle: object) => {
+      if (handles.get(handle) !== generation) {
+        queuedError = 1282; // GL_INVALID_OPERATION
+      }
+    });
+    return {
+      allocate,
+      deleteHandle,
+      isContextLost: vi.fn(() => lost),
+      setLost(next: boolean) {
+        lost = next;
+      },
+      restore() {
+        lost = false;
+        generation++;
+      },
+      getError() {
+        const error = queuedError;
+        queuedError = 0;
+        return error;
+      },
+    };
+  }
+
+  function attachStaleDisposeListeners(
+    target: ThreeHybridRenderer,
+    model: ReturnType<typeof makeModel>,
+    gl: ReturnType<typeof makeTrackedGl>,
+  ) {
+    const bind = (obj: { addEventListener(type: 'dispose', listener: () => void): void }) => {
+      const handle = gl.allocate();
+      obj.addEventListener('dispose', () => gl.deleteHandle(handle));
+    };
+    const worldMesh = target['worldGroup'].children[0] as THREE.Mesh;
+    const propInstance = target['propGroup'].children[0] as THREE.InstancedMesh;
+    const shadowMap = new THREE.WebGLRenderTarget();
+    const shadowMapPass = new THREE.WebGLRenderTarget();
+    target['sunLight'].shadow.map = shadowMap;
+    target['sunLight'].shadow.mapPass = shadowMapPass;
+
+    // Mimic Three.js listeners that remain attached to pre-loss allocations after initGLContext().
+    bind(worldMesh.geometry);
+    bind(propInstance);
+    bind(propInstance.geometry);
+    bind(propInstance.material as THREE.Material);
+    bind(model.texture);
+    bind(model.secondTexture);
+    bind(target['atlasTex']);
+    bind(target['cutoutTex']);
+    bind(target['spriteTex']);
+    bind(target['bg0Tex']);
+    bind(target['minimapTex']);
+    bind(target['shadowBlobTex']);
+    bind(target['skyMesh'].geometry);
+    bind(target['weatherGeo']);
+    bind(target['billboardGeo']);
+    bind(target['dynShadowGeo']);
+    bind(target['vignetteMesh'].geometry);
+    bind(target['bg0Mesh'].geometry);
+    bind(target['minimapMesh'].geometry);
+    bind(target['solidMat']);
+    bind(shadowMap);
+    bind(shadowMapPass);
+  }
+
+  const idleFrame = {
+    camX: 0,
+    camY: 0.72,
+    camZ: 0,
+    camYaw: 0,
+    timeSec: 0,
+    weather: 0,
+    fadeAmount: 0,
+    fadeColor: [0, 0, 0] as [number, number, number],
+    hasBg0: false,
+    playerGridX: 0,
+    playerGridZ: 0,
+    facingDir: 1,
+  };
+
+  it('skips stale GPU disposes and rendering after context restore', () => {
+    const gl = makeTrackedGl();
+    rendererMocks.getContext = () => gl;
+    const canvas = document.createElement('canvas');
+    const removeListener = vi.spyOn(canvas, 'removeEventListener');
+    renderer = new ThreeHybridRenderer(canvas);
+    const model = makeModel();
+    finishLoads(model.gltf);
+    renderer.uploadScene(makeScene(2));
+    attachStaleDisposeListeners(renderer, model, gl);
+
+    const lostEvent = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    expect(lostEvent.defaultPrevented).toBe(true);
+    gl.setLost(true);
+
+    gl.restore();
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+
+    expect(renderer.isContextLost()).toBe(false);
+    expect(renderer.needsRebuild()).toBe(true);
+
+    renderer.render(idleFrame, []);
+    expect(rendererMocks.clear).not.toHaveBeenCalled();
+    expect(rendererMocks.render).not.toHaveBeenCalled();
+
+    renderer.uploadScene(makeScene(7));
+    expect(gl.deleteHandle).not.toHaveBeenCalled();
+    expect(gl.getError()).toBe(0);
+
+    renderer.dispose();
+    expect(gl.deleteHandle).not.toHaveBeenCalled();
+    expect(gl.getError()).toBe(0);
+    expect(rendererMocks.stylizedDispose).not.toHaveBeenCalled();
+    expect(model.bitmap.close).toHaveBeenCalledTimes(1);
+    expect(renderer['worldGroup'].children).toHaveLength(0);
+    expect(renderer['propGroup'].children).toHaveLength(0);
+    expect(renderer['assetTemplates'].size).toBe(0);
+    expect(renderer['propTextures'].size).toBe(0);
+    expect(renderer.getLoadedAssetCount()).toBe(0);
+    expect(renderer['sunLight'].shadow.map).toBeNull();
+    expect(renderer['sunLight'].shadow.mapPass).toBeNull();
+    expect(rendererMocks.dispose).toHaveBeenCalledTimes(1);
+    expect(removeListener).toHaveBeenCalledWith('webglcontextlost', expect.any(Function), false);
+    expect(removeListener).toHaveBeenCalledWith('webglcontextrestored', expect.any(Function), false);
+  });
+
+  it('skips GPU disposes when disposed while the WebGL context is lost', () => {
+    const gl = makeTrackedGl();
+    rendererMocks.getContext = () => gl;
+    const canvas = document.createElement('canvas');
+    renderer = new ThreeHybridRenderer(canvas);
+    const model = makeModel();
+    finishLoads(model.gltf);
+    renderer.uploadScene(makeScene(2));
+    attachStaleDisposeListeners(renderer, model, gl);
+
+    // Simulate context loss reported directly by the GL context before any DOM event.
+    gl.setLost(true);
+    expect(renderer.isContextLost()).toBe(true);
+
+    renderer.render(idleFrame, []);
+    expect(rendererMocks.clear).not.toHaveBeenCalled();
+    expect(rendererMocks.render).not.toHaveBeenCalled();
+
+    renderer.dispose();
+    expect(gl.deleteHandle).not.toHaveBeenCalled();
+    expect(gl.getError()).toBe(0);
+    expect(rendererMocks.stylizedDispose).not.toHaveBeenCalled();
+    expect(model.bitmap.close).toHaveBeenCalledTimes(1);
+    expect(rendererMocks.dispose).toHaveBeenCalledTimes(1);
   });
 });
