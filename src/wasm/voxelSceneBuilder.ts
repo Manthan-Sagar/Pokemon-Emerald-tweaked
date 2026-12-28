@@ -1641,12 +1641,12 @@ export function buildVoxelScene(
           propHeight = 0.62;
         } else if (
           tileset.secondaryKey === 'pokemon_center' &&
-          (mt === 0x22a || mt === 0x22b || mt === 0x250 || mt === 0x251 || mt === 0x258 || mt === 0x259 || mt === 0x25b) &&
+          (mt === 0x221 || mt === 0x22a || mt === 0x22b || mt === 0x250 || mt === 0x251 || mt === 0x258 || mt === 0x259 || mt === 0x25b) &&
           col !== 0
         ) {
           kind = 'prop';
           propKind = 'counter';
-          propHeight = 0.56;
+          propHeight = 0.36;
         } else if (isCave || isUnderwater) {
           if (outRule?.caveWall.has(mt) && col !== 0) {
             kind = 'indoorWall';
@@ -2770,11 +2770,20 @@ export function buildVoxelScene(
             solid.quad(x + 1, 0, zFace, tuc, tvc, 0.65, 0, x + 1, 0, z + 1, tuc, tvc, 0.65, 0, x + 1, wallTop, z + 1, tuc, tvc, 0.78, 0, x + 1, wallTop, zFace, tuc, tvc, 0.78, 0, -1, 0, 0);
           }
         }
-        // Exposed NORTH back wall (clapboard siding with corner trim, no cloned pillars!)
+        // Exposed NORTH back wall (clapboard siding with recessed window on center bay)
         if (!hasCell(x, z - 1)) {
           if (styled) {
             const [wr, wg, wb] = samplePxLin(siding, 1.02);
             styled.wall.quad(x + 1, 0, z, 0.84, x, 0, z, 0.84, x, wallTop, z, 0.98, x + 1, wallTop, z, 0.98, 0, 0, -1, wr, wg, wb, 0.45);
+            if (b.maxX - b.minX >= 2 && (x === b.minX + 1 || x === b.maxX - 1)) {
+              const wOff = z - 0.015;
+              const fOff = z - 0.025;
+              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
+              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
+              // Clean dark window frame + sunlit sky-tinted pane
+              styled.wall.quad(x + 0.78, 0.52, wOff, 0.9, x + 0.22, 0.52, wOff, 0.9, x + 0.22, 1.12, wOff, 1.0, x + 0.78, 1.12, wOff, 1.0, 0, 0, -1, fr, fg, fb, 0.5);
+              styled.interiorFloor.quad(x + 0.72, 0.58, fOff, 0.92, x + 0.28, 0.58, fOff, 0.92, x + 0.28, 1.06, fOff, 1.08, x + 0.72, 1.06, fOff, 1.08, 0, 0, -1, gr, gg, gb, 0.5);
+            }
           } else {
             addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
               clapboard: true,

@@ -67,7 +67,7 @@ const PROP_ASSET_SPECS: Readonly<Record<HybridPropRole, PropAssetSpec>> = {
   bookshelf: { url: '/assets/3d/bookcaseOpen.glb', targetHeight: 1.20, targetWidth: 0.94, castShadow: true, receiveShadow: true },
   pc: { url: '/assets/3d/desk.glb', targetHeight: 0.62, targetWidth: 0.94, castShadow: true, receiveShadow: true },
   tv: { url: '/assets/3d/televisionVintage.glb', targetHeight: 0.84, targetWidth: 0.84, castShadow: true, receiveShadow: true },
-  counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.44, targetWidth: 1.02, castShadow: true, receiveShadow: true },
+  counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.36, targetWidth: 1.02, castShadow: true, receiveShadow: true },
   vase: { url: '/assets/3d/pot_large.glb', targetHeight: 0.60, targetWidth: 0.56, castShadow: true, receiveShadow: true },
   trashCan: { url: '/assets/3d/trashcan.glb', targetHeight: 0.56, targetWidth: 0.52, castShadow: true, receiveShadow: true },
   crate: { url: '/assets/3d/cardboardBoxClosed.glb', targetHeight: 0.62, targetWidth: 0.86, castShadow: true, receiveShadow: true },
