@@ -1625,7 +1625,12 @@ export function buildVoxelScene(
           kind = 'hedge';
         } else if (isShrub && col !== 0) {
           kind = 'shrub';
-        } else if (isRoof && (col !== 0 || !isSurface)) {
+        } else if (isRoof && col === 0 && !isSurface) {
+          // Top-down eaves can cover a walkable approach from the north.
+          // Keep that lane outside the enclosed building footprint.
+          mt = cellOutRule?.floor ?? GENERAL_OUTDOOR_RULE.floor;
+          kind = 'floor';
+        } else if (isRoof && col !== 0) {
           kind = 'roof';
         } else if (isWall && col !== 0) {
           kind = 'wall';
@@ -1648,10 +1653,14 @@ export function buildVoxelScene(
       } else {
         // Interior / Cave / Underwater (also falls back cleanly to outRule for caveWall/inside_of_truck/inside_ship/bike_shop)
         const behaviorProp = classifyPropBehavior(beh);
-        if (behaviorProp === 'counter') {
+        // The modular desk spans several tiles. A solid collision flag here
+        // blocks movement, but the person seated across it must remain visible.
+        const officeDesk = tileset.secondaryKey === 'facility' && col !== 0 &&
+          ((mt >= 0x3b8 && mt <= 0x3bd) || (mt >= 0x3c0 && mt <= 0x3c5));
+        if (officeDesk || behaviorProp === 'counter') {
           kind = 'prop';
           propKind = 'counter';
-          propHeight = 0.56;
+          propHeight = officeDesk ? 0.37 : 0.56;
         } else if (behaviorProp === 'bookshelf') {
           kind = 'prop';
           propKind = 'bookshelf';

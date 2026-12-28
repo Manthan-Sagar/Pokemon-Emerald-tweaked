@@ -105,6 +105,30 @@ it('separates cave trails from faceted walls and keeps the walking lane clear', 
   expect(facets).toBeGreaterThan(0);
 });
 
+it('keeps solid office desks below eye height without extending onto walkable tiles', () => {
+  const { views, mapPtr } = makeMap(3, 3, [
+    { x: 1, z: 0, mt: 0x3b8, col: 0 },
+    { x: 1, z: 1, mt: 0x3c0 },
+    { x: 1, z: 2, mt: 0x3bb },
+  ]);
+  const tileset = { ...makeSyntheticTileset(), secondaryKey: 'facility' };
+  const scene = buildVoxelScene(views, mapPtr, 3, 3, 8, tileset, makeSyntheticAtlas());
+  const desks = scene.propPlacements!.filter(p => p.role === 'counter');
+  expect(desks.map(p => p.cellZ)).toEqual([1, 2]);
+  for (const desk of desks) expect(desk.height).toBeLessThan(0.5);
+});
+
+it('keeps a passable roof overhang outside the solid building footprint', () => {
+  const { views, mapPtr } = makeMap(5, 3, [
+    { x: 2, z: 0, mt: 0x20c, col: 0 },
+    ...[1, 2, 3].map(x => ({ x, z: 1, mt: 0x20c })),
+  ]);
+  const tileset = { ...makeSyntheticTileset(), outdoorRule: { ...GENERAL_OUTDOOR_RULE, roof: new Set([0x20c]) } };
+  const scene = buildVoxelScene(views, mapPtr, 5, 3, 1, tileset, makeSyntheticAtlas());
+  expect(scene.minimap[2]).toBe(0);
+  expect(scene.minimap[7]).toBe(4);
+});
+
 interface Tri {
   p0: [number, number, number];
   p1: [number, number, number];
