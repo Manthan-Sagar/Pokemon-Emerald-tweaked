@@ -187,6 +187,44 @@ it('faces the shaded window panes outwards on back and side walls', () => {
   expect(panes).toEqual(new Set(['0,-1', '-1,0', '1,0']));
 });
 
+it('marks a porch at the real entrance and keeps its trim clear of the next walking tile', () => {
+  const { views, mapPtr } = makeMap(5, 5, [
+    ...[1, 2, 3].map(x => ({ x, z: 1, mt: 0x20c })),
+    { x: 2, z: 2, mt: 12, col: 0 },
+  ]);
+  const tiles = { ...makeSyntheticTileset(), primaryAttrs: 256,
+    outdoorRule: { ...GENERAL_OUTDOOR_RULE, roof: new Set([0x20c]) } };
+  views.u16[128 + 12] = 0x69;
+  const scene = buildVoxelScene(views, mapPtr, 5, 5, 1, tiles, makeSyntheticAtlas(), null, null, null, true);
+  expect(scene.minimap[12]).toBe(5);
+  expect(scene.minimap[17]).toBe(0);
+  const wall = scene.stylized!.buffers.wall;
+  let threshold = false;
+  for (let i = 0; i < wall.length; i += STYLED_FLOATS) {
+    const [x, y, z] = wall.subarray(i, i + 3);
+    expect(z).toBeLessThan(3.3);
+    if (z > 3.285 && y < 0.05 && x > 2 && x < 3) threshold = true;
+  }
+  expect(threshold).toBe(true);
+});
+
+it('adds a narrow verge only on the shared grass and sand boundary', () => {
+  const { views, mapPtr } = makeMap(2, 1, [{ x: 1, z: 0, mt: 12, col: 0 }]);
+  const atlas = makeSyntheticAtlas();
+  fillTile(atlas, 12, rgba(232, 190, 113));
+  const build = () => buildVoxelScene(views, mapPtr, 2, 1, 1, makeSyntheticTileset(), atlas, null, null, null, true);
+  const grass = build().stylized!.buffers.grass;
+  let tips = 0;
+  for (let i = 0; i < grass.length; i += STYLED_FLOATS) {
+    if (grass[i] > 1 && Math.abs(grass[i + 1] - 0.003) < 1e-5) {
+      expect(grass[i]).toBeLessThan(1.101);
+      tips++;
+    }
+  }
+  expect(tips).toBe(8);
+  expect(build().stylized!.buffers.grass).toEqual(grass);
+});
+
 interface Tri {
   p0: [number, number, number];
   p1: [number, number, number];

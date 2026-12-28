@@ -271,6 +271,89 @@ class StyledBuf {
   }
 }
 
+type Paint = [number, number, number];
+type FacadePoint = [number, number, number];
+
+// Project a box from the plane of a facade. Its rear face is buried in the
+// building, so it has five visible faces regardless of the wall orientation.
+function facadeBox(buf: StyledBuf, cx: number, cz: number, nx: number, nz: number,
+  left: number, right: number, y0: number, y1: number, depth: number, tint: Paint): void {
+  const p = (u: number, y: number, d: number): FacadePoint => [cx + nz * u + nx * d, y, cz - nx * u + nz * d];
+  const a = p(left, y0, depth), b = p(right, y0, depth), c = p(right, y1, depth), d = p(left, y1, depth);
+  const e = p(left, y0, 0), f = p(right, y0, 0), g = p(right, y1, 0), h = p(left, y1, 0);
+  buf.quad(...a, 0.72, ...b, 0.72, ...c, 1, ...d, 1, nx, 0, nz, ...tint, 0);
+  buf.quad(...d, 1, ...c, 1, ...g, 0.76, ...h, 0.76, 0, 1, 0, ...tint, 0);
+  buf.quad(...e, 0.45, ...f, 0.45, ...b, 0.65, ...a, 0.65, 0, -1, 0, ...tint, 0);
+  buf.quad(...e, 0.56, ...a, 0.77, ...d, 0.88, ...h, 0.72, -nz, 0, nx, ...tint, 0);
+  buf.quad(...b, 0.77, ...f, 0.56, ...g, 0.72, ...c, 0.88, nz, 0, -nx, ...tint, 0);
+}
+
+function emitFlowerBox(buf: StyledBuf, cx: number, cz: number, nx: number, nz: number): void {
+  facadeBox(buf, cx, cz, nx, nz, -0.32, 0.32, 0.31, 0.45, 0.155, [0.58, 0.20, 0.085]);
+  facadeBox(buf, cx, cz, nx, nz, -0.345, 0.345, 0.425, 0.47, 0.18, [0.92, 0.4, 0.16]);
+  const p = (u: number, y: number, d: number): FacadePoint => [cx + nz * u + nx * d, y, cz - nx * u + nz * d];
+  for (let i = -4; i <= 4; i++) {
+    const u = i * 0.068;
+    const y = 0.55 + 0.045 * Math.cos(i * 2.3);
+    const d = 0.14 + 0.028 * Math.sin(i * 2);
+    for (const side of [-1, 1]) {
+      const leaf = u + side * 0.078;
+      buf.quad(...p(u, 0.465, d), 0.38, ...p(u + 0.047, 0.508, d + 0.025), 0.78,
+        ...p(leaf, y + 0.005, d + 0.055), 1.1, ...p(u - 0.047, 0.508, d + 0.025), 0.74,
+        nx, 0, nz, 0.24, 0.69, 0.07, 0);
+    }
+    if (i % 2) continue;
+    const petal: Paint = i === 0 ? [1, 0.78, 0.14] : i % 4 ? [1, 0.95, 0.78] : [1, 0.11, 0.22];
+    for (let j = 0; j < 5; j++) {
+      const a = j * Math.PI * 0.4;
+      const x = u + Math.cos(a) * 0.029, h = y + Math.sin(a) * 0.029;
+      const z = d + 0.063 + j * 0.001;
+      buf.quad(...p(x, h - 0.029, z), 0.8, ...p(x + 0.026, h, z), 1,
+        ...p(x, h + 0.029, z), 1.15, ...p(x - 0.026, h, z), 1, nx, 0, nz, ...petal, 0);
+    }
+    buf.quad(...p(u, y - 0.021, d + 0.072), 1, ...p(u + 0.022, y, d + 0.072), 1,
+      ...p(u, y + 0.021, d + 0.072), 1, ...p(u - 0.022, y, d + 0.072), 1, nx, 0, nz, 1, 0.53, 0.05, 0);
+  }
+}
+
+// A handful of folded blades keeps ground cover readable at walking height.
+// Each side has its own winding since the terrain material culls back faces.
+function emitMeadowTuft(buf: StyledBuf, x: number, y: number, z: number, scale: number, angle: number): void {
+  for (let i = 0; i < 4; i++) {
+    const a = angle + i * 2.4;
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const h = scale * (0.062 + i * 0.015), width = scale * 0.023;
+    const cx = x + dx * width, cz = z + dz * width;
+    const tip = 0.11 * scale - h * 0.4;
+    const tx = cx + dx * tip, tz = cz + dz * tip;
+    for (const side of [-1, 1]) {
+      const rx = dz * width * side, rz = -dx * width * side;
+      buf.tri(cx + rx, y, cz + rz, 0.43, cx - rx, y, cz - rz, 0.43, tx, y + h, tz, 1.3,
+        -side * dx * 0.6, 0.8, -side * dz * 0.6, 0.28, 0.76, 0.081, 0.36);
+    }
+  }
+}
+
+function emitPorch(buf: StyledBuf, cx: number, z: number, paint: Paint): void {
+  const box = (l: number, r: number, y: number, top: number, depth: number, color: Paint) =>
+    facadeBox(buf, cx, z, 0, 1, l, r, y, top, depth, color);
+  const beam: Paint = [0.31, 0.14, 0.07];
+  const cream: Paint = [1, 0.91, 0.68];
+  box(-0.41, 0.41, 0, 1.26, 0.025, beam);
+  box(-0.335, 0.335, 0, 1.19, 0.038, [0.60, 0.29, 0.10]);
+  for (const x of [-0.26, 0, 0.26]) {
+    box(x - 0.012, x + 0.012, 0.05, 0.55, 0.048, beam);
+  }
+  box(-0.30, 0.30, 0.56, 1.12, 0.05, beam);
+  box(-0.265, 0.265, 0.60, 1.08, 0.06, [0.19, 0.62, 0.86]);
+  box(-0.015, 0.015, 0.58, 1.09, 0.068, cream);
+  box(-0.28, 0.28, 0.85, 0.88, 0.07, cream);
+  box(0.225, 0.29, 0.44, 0.505, 0.105, [1, 0.68, 0.12]);
+  box(-0.48, 0.48, 0, 0.045, 0.29, [0.58, 0.51, 0.41]);
+  box(-0.53, 0.53, 1.24, 1.31, 0.25, cream);
+  box(-0.55, 0.55, 1.31, 1.395, 0.28, paint);
+}
+
 // Build in facade coordinates. A fixed UV keeps siding seams off the glass.
 function emitBayWindow(buf: StyledBuf, cx: number, cz: number, nx: number, nz: number): void {
   type Tint = [number, number, number];
@@ -302,6 +385,7 @@ function emitBayWindow(buf: StyledBuf, cx: number, cz: number, nx: number, nz: n
       ...point(u, 0.55, far), 0.75, ...point(u, 0.55, near), 0.75,
       sign * nz, 0, -sign * nx, ...ivory, 0);
   }
+  emitFlowerBox(buf, cx, cz, nx, nz);
 }
 
 // Empty space between rooms often uses a black tile. Give the exposed side
@@ -2333,6 +2417,33 @@ export function buildVoxelScene(
           groundTint[0], groundTint[1], groundTint[2],
           groundStyleKey === 'interiorFloor' ? 0.5 : 0.36,
         );
+        if (isOutdoor && c.kind === 'floor' && groundStyleKey === 'grass' && c.mt !== 0x03ff) {
+          const seed = tileHash(x, z);
+          if (seed < 0.32) {
+            emitMeadowTuft(styled.grass, x + 0.15 + seed * 2.2, ySurf,
+              z + 0.15 + tileHash(x + 9, z) * 0.7, 0.65 + seed, seed * 21);
+          }
+          // Only the grass side owns a verge. Leave stairs, water, doorways
+          // and changes of elevation untouched.
+          for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+            const xx = x + dx, zz = z + dz;
+            if (xx < 0 || xx >= w || zz < 0 || zz >= h) continue;
+            const other = cells[zz * w + xx];
+            if (other.kind !== 'floor' || other.surfaceY !== ySurf || classifyGroundStyle(other.mt) !== 'sand') continue;
+            const ex = x + 0.5 + dx * 0.5, ez = z + 0.5 + dz * 0.5;
+            const sy = ySurf + 0.003;
+            for (let i = 0; i < 8; i++) {
+              const t = (i + 0.5) / 8 - 0.5;
+              const px = ex + dz * t, pz = ez - dx * t;
+              const jitter = tileHash(x * 8 + i + dx, z * 8 - i + dz);
+              const spread = 0.018 + jitter * 0.082;
+              styled.grass.tri(px - 0.0625 * dz, sy, pz + 0.0625 * dx, 0.98,
+                px + spread * dx, sy, pz + spread * dz, 1.14,
+                px + 0.0625 * dz, sy, pz - 0.0625 * dx, 0.98, 0, 1, 0, ...groundTint, 0.36);
+              if (jitter > 0.68) emitMeadowTuft(styled.grass, px, ySurf, pz, jitter, 8 * jitter);
+            }
+          }
+        }
       } else {
         solid.quad(
           x, ySurf, z + 1, gu0, gv1, ao01, 0,
@@ -2862,10 +2973,11 @@ export function buildVoxelScene(
   for (let bId = 0; bId < buildings.length; bId++) {
     const b = buildings[bId];
     const wallTop = 1.56;
-    const ridgeRise = Math.min(1.08, Math.max(0.72, b.roofRows * 0.36));
+    const ridgeRise = styled ? Math.min(1.36, 0.77 + b.roofRows * 0.18)
+      : Math.min(1.08, Math.max(0.72, b.roofRows * 0.36));
     const midZ = (b.minZ + b.maxZ + 1) * 0.5;
     const halfD = Math.max(0.5, (b.maxZ + 1 - b.minZ) * 0.5);
-    const eave = 0.16;
+    const eave = styled ? 0.225 : 0.16;
 
     // Collect non-door wall metatiles for this building and derive clean painted siding + trim colors
     let sampleRoofMt = -1;
@@ -2902,11 +3014,58 @@ export function buildVoxelScene(
     const hasCell = (gx: number, gz: number) =>
       gx >= b.minX && gx <= b.maxX && gz >= b.minZ && gz <= b.maxZ && cells[gz * w + gx].buildingId === bId;
 
-    // Front wall uses authentic Emerald wall/window/door tiles; side & back walls use matched clean siding!
+    // Use one glaze across the whole roof. Per-tile averaging otherwise turns
+    // highlight and outline pixels into unrelated panels of muddy paint.
+    const roofColor = getStats(sampleRoofMt);
+    const glaze: Paint = roofColor.b > roofColor.r + 12 ? [0.09, 0.46, 0.72]
+      : roofColor.g > roofColor.r + 18 ? [0.09, 0.51, 0.38]
+      : roofColor.g > roofColor.b + 35 && roofColor.r - roofColor.g < 50
+        ? [0.98, 0.49, 0.07] : [0.9, 0.19, 0.085];
+    const base = samplePxLin(siding);
+    const paint: Paint = [0.55 + base[0] * 0.45, 0.46 + base[1] * 0.49, 0.32 + base[2] * 0.51];
+    const entrance = b.tiles.some(t => cells[t.z * w + t.x].isDoor);
+    const facade = (cx: number, cz: number, nx: number, nz: number, door: boolean,
+      window: boolean, left: boolean, right: boolean) => {
+      if (!styled) return;
+      const wall = styled.wall;
+      const x0 = cx - nz * 0.5, x1 = cx + nz * 0.5, z0 = cz + nx * 0.5, z1 = cz - nx * 0.5;
+      wall.quad(x0, 0, z0, 0.62, x1, 0, z1, 0.62, x1, 1.17, z1, 1, x0, 1.17, z0, 1,
+        nx, 0, nz, ...paint, 0.68);
+      wall.quad(x0, 1.17, z0, 1, x1, 1.17, z1, 1, x1, wallTop, z1, 0.49, x0, wallTop, z0, 0.49,
+        nx, 0, nz, ...paint, 0.68);
+      const beam: Paint = [0.41, 0.24, 0.14];
+      const ivory: Paint = [1, 0.9, 0.67];
+      const molding = (l: number, r: number, y: number, top: number, depth: number, color: Paint) =>
+        facadeBox(wall, cx, cz, nx, nz, l, r, y, top, depth, color);
+      molding(-0.5, 0.5, 1.396, 1.49, 0.075, beam);
+      if (left) molding(-0.5, -0.405, 0.16, 1.396, 0.041, beam);
+      if (right) molding(0.405, 0.5, 0.16, 1.396, 0.041, beam);
+      if (door) {
+        emitPorch(wall, cx, cz, glaze);
+      } else {
+        styled.stone.quad(x0 + nx * 0.02, 0, z0 + nz * 0.02, 0.49, x1 + nx * 0.02, 0, z1 + nz * 0.02, 0.49,
+          x1 + nx * 0.02, 0.175, z1 + nz * 0.02, 0.86, x0 + nx * 0.02, 0.175, z0 + nz * 0.02, 0.86,
+          nx, 0, nz, 0.46, 0.39, 0.31, 0.68);
+        molding(-0.5, 0.5, 0.16, 0.205, 0.052, ivory);
+        if (window) emitBayWindow(wall, cx, cz, nx, nz);
+      }
+    };
+
     for (let z = b.minZ; z <= b.maxZ; z++) {
       for (let x = b.minX; x <= b.maxX; x++) {
         if (!hasCell(x, z)) continue;
         const cc = cells[z * w + x];
+
+        if (styled) {
+          const front = !hasCell(x, z + 1), back = !hasCell(x, z - 1);
+          const west = !hasCell(x - 1, z), east = !hasCell(x + 1, z);
+          const bay = b.maxX - b.minX >= 2 && (x === b.minX + 1 || x === b.maxX - 1);
+          if (front) facade(x + 0.5, z + 1, 0, 1, cc.isDoor, entrance && (bay || west || east), west, east);
+          if (back) facade(x + 0.5, z, 0, -1, false, bay, east, west);
+          if (east) facade(x + 1, z + 0.5, 1, 0, false, z === sideWindowZ, front, back);
+          if (west) facade(x, z + 0.5, -1, 0, false, z === sideWindowZ, back, front);
+          continue;
+        }
 
         // Exposed SOUTH front wall — stack upper wall/window row (z-1) cleanly OVER lower wall/door row (z)!
         if (!hasCell(x, z + 1)) {
@@ -2935,62 +3094,29 @@ export function buildVoxelScene(
         }
         // Exposed NORTH back wall (clapboard siding with recessed window on center bay)
         if (!hasCell(x, z - 1)) {
-          if (styled) {
-            const [wr, wg, wb] = samplePxLin(siding, 1.02);
-            styled.wall.quad(x + 1, 0, z, 0.84, x, 0, z, 0.84, x, wallTop, z, 0.98, x + 1, wallTop, z, 0.98, 0, 0, -1, wr, wg, wb, 0.45);
-            if (b.maxX - b.minX >= 2 && (x === b.minX + 1 || x === b.maxX - 1)) {
-              emitBayWindow(styled.wall, x + 0.5, z, 0, -1);
-            }
-          } else {
-            addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
-              clapboard: true,
-              cornerLeft: !hasCell(x + 1, z),
-              cornerRight: !hasCell(x - 1, z),
-            });
-          }
+          addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
+            clapboard: true,
+            cornerLeft: !hasCell(x + 1, z),
+            cornerRight: !hasCell(x - 1, z),
+          });
         }
         // Exposed EAST wall
         if (!hasCell(x + 1, z)) {
-          if (styled) {
-            const [wr, wg, wb] = samplePxLin(siding, 1.02);
-            const [tr, tg, tb] = samplePxLin(trim, 0.86);
-            styled.wall.quad(x + 1, 0, z + 1, 0.86, x + 1, 0, z, 0.86, x + 1, wallTop, z, 1.0, x + 1, wallTop, z + 1, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
-            // Grounding stone baseboard + optional outer corner pilaster
-            styled.stone.quad(x + 1.012, 0, z + 1, 0.84, x + 1.012, 0, z, 0.84, x + 1.012, 0.16, z, 0.94, x + 1.012, 0.16, z + 1, 0.94, 1, 0, 0, tr, tg, tb, 0.6);
-            if (!hasCell(x, z - 1)) styled.wall.quad(x + 1.014, 0, z + 0.11, 0.88, x + 1.014, 0, z, 0.88, x + 1.014, wallTop, z, 0.98, x + 1.014, wallTop, z + 0.11, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
-            if (!hasCell(x, z + 1)) styled.wall.quad(x + 1.014, 0, z + 1, 0.88, x + 1.014, 0, z + 0.89, 0.88, x + 1.014, wallTop, z + 0.89, 0.98, x + 1.014, wallTop, z + 1, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
-            if (z === sideWindowZ) {
-              emitBayWindow(styled.wall, x + 1, z + 0.5, 1, 0);
-            }
-          } else {
-            addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
-              clapboard: true,
-              cornerLeft: !hasCell(x, z + 1),
-              cornerRight: !hasCell(x, z - 1),
-              windowGlass: z === sideWindowZ ? windowGlass : null,
-            });
-          }
+          addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
+            clapboard: true,
+            cornerLeft: !hasCell(x, z + 1),
+            cornerRight: !hasCell(x, z - 1),
+            windowGlass: z === sideWindowZ ? windowGlass : null,
+          });
         }
         // Exposed WEST wall
         if (!hasCell(x - 1, z)) {
-          if (styled) {
-            const [wr, wg, wb] = samplePxLin(siding, 1.02);
-            const [tr, tg, tb] = samplePxLin(trim, 0.86);
-            styled.wall.quad(x, 0, z, 0.86, x, 0, z + 1, 0.86, x, wallTop, z + 1, 1.0, x, wallTop, z, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
-            styled.stone.quad(x - 0.012, 0, z, 0.84, x - 0.012, 0, z + 1, 0.84, x - 0.012, 0.16, z + 1, 0.94, x - 0.012, 0.16, z, 0.94, -1, 0, 0, tr, tg, tb, 0.6);
-            if (!hasCell(x, z - 1)) styled.wall.quad(x - 0.014, 0, z, 0.88, x - 0.014, 0, z + 0.11, 0.88, x - 0.014, wallTop, z + 0.11, 0.98, x - 0.014, wallTop, z, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
-            if (!hasCell(x, z + 1)) styled.wall.quad(x - 0.014, 0, z + 0.89, 0.88, x - 0.014, 0, z + 1, 0.88, x - 0.014, wallTop, z + 1, 0.98, x - 0.014, wallTop, z + 0.89, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
-            if (z === sideWindowZ) {
-              emitBayWindow(styled.wall, x, z + 0.5, -1, 0);
-            }
-          } else {
-            addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
-              clapboard: true,
-              cornerLeft: !hasCell(x, z - 1),
-              cornerRight: !hasCell(x, z + 1),
-              windowGlass: z === sideWindowZ ? windowGlass : null,
-            });
-          }
+          addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
+            clapboard: true,
+            cornerLeft: !hasCell(x, z - 1),
+            cornerRight: !hasCell(x, z + 1),
+            windowGlass: z === sideWindowZ ? windowGlass : null,
+          });
         }
       }
     }
@@ -3034,7 +3160,7 @@ export function buildVoxelScene(
         const ao0s = 1.04 - t0 * 0.12;
         const ao1s = 1.04 - t1 * 0.12;
         if (styled) {
-          const [rr, rg, rb] = sampleLinTint(rMt, 1.22);
+          const [rr, rg, rb] = glaze;
           styled.roof.quad(x0, y1s, z1s, ao1s, x1, y1s, z1s, ao1s, x1, y0s, z0s, ao0s, x0, y0s, z0s, ao0s, 0, nySlope, nzSlope, rr, rg, rb, 0.52);
           const zb0 = midZ + (zStart - midZ) * t0;
           const zb1 = midZ + (zStart - midZ) * t1;
@@ -3059,8 +3185,16 @@ export function buildVoxelScene(
           );
         }
       }
-      // Crisp ridge cap along roof peak
-      addPixelBox(solid, x0, yRidge - 0.03, midZ - 0.08, x1, yRidge + 0.05, midZ + 0.08, sampleRoofMt, rtx, rty, 0.92, 1.08, 0);
+      if (styled) {
+        const span = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+        for (const sign of [-1, 1]) {
+          const edge = sign === 1 ? zEnd : zStart;
+          facadeBox(styled.roof, cx, midZ, 0, sign, -span, span, yRidge - 0.03, yRidge + 0.065, 0.095, glaze);
+          facadeBox(styled.roof, cx, edge - sign * 0.08, 0, sign, -span, span, yEave - 0.085, yEave + 0.028, 0.092, glaze);
+        }
+      } else {
+        addPixelBox(solid, x0, yRidge - 0.03, midZ - 0.08, x1, yRidge + 0.05, midZ + 0.08, sampleRoofMt, rtx, rty, 0.92, 1.08, 0);
+      }
 
       // Darkened eave soffit underside so overhanging roof casts authentic shadow lip
       solid.quad(
@@ -3074,7 +3208,7 @@ export function buildVoxelScene(
       // Left / Right triangular gables with clean siding + flush roof fascia trim (no stray ridge tabs!)
       if (x === b.minX) {
         if (styled) {
-          const [wr, wg, wb] = samplePxLin(siding, 1.02);
+          const [wr, wg, wb] = paint;
           styled.wall.tri(x, wallTop, zStart + eave, 0.9, x, wallTop, zEnd - eave, 0.9, x, yRidge, midZ, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
         } else {
           addGableSiding(solid, x, wallTop, yRidge, zStart + eave, zEnd - eave, guc, gvc, -1);
@@ -3084,7 +3218,7 @@ export function buildVoxelScene(
       }
       if (x === b.maxX) {
         if (styled) {
-          const [wr, wg, wb] = samplePxLin(siding, 1.02);
+          const [wr, wg, wb] = paint;
           styled.wall.tri(x + 1, wallTop, zEnd - eave, 0.9, x + 1, wallTop, zStart + eave, 0.9, x + 1, yRidge, midZ, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
         } else {
           addGableSiding(solid, x + 1, wallTop, yRidge, zEnd - eave, zStart + eave, guc, gvc, 1);
