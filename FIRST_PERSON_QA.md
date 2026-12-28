@@ -31,18 +31,33 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/checkpoint.sav
 
 An imported scene checks that the build can load and render that checkpoint. Progression between checkpoints still needs continuous play.
 
+## Live map survey
+
+Run the following against a local test save. The survey uses direct map loads inside a disposable Chrome profile. It checks the active renderer, GL errors and contrast in the center of the frame. When a clear side tile is available it sends a keyboard turn and a forward step, then checks the facing and player coordinates. A blank center can also mean a nearby featureless wall. Inspect the PNG before diagnosing a failed frame.
+
+```sh
+node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey
+node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey "--maps=^(PetalburgCity|Route119)$"
+```
+
+The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line records a map's outcome. The full survey reports two unavailable maps separately. Direct entry into Union Room and the normal Battle Pike challenge room stalled without a link or challenge session. A matching `--maps` filter explicitly retries those cases. Use `SURVEY_DIST` to point the test at a separate production build.
+
+The three-badge checkpoint run rendered 516 of 518 maps. It verified 281 keyboard turns followed by forward steps. The other captures included 82 control locks, 152 positions without a safe lateral step, and one blocked step in Oldale Town House 1. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
+
 ## Extended campaign
 
-A continuous Chromium run from a new game reached the second gym badge. It produced 40 paired captures, including repeated visits, with 22 model roles loaded. The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. Neither run establishes continuous first-person play through the campaign.
+A continuous Chromium run from a new game reached the second gym badge. A separate run resumed that save, delivered the goods and earned badge three. The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. Neither run establishes continuous first-person play through the campaign.
 
 ~~~sh
 node --test scripts/frameQuality.test.mjs
 node scripts/cdp_campaign_extended.mjs
+node scripts/cdp_campaign_extended.mjs --two-badges
+node scripts/cdp_campaign_extended.mjs --resume path/to/knuckle_badge.sav
 node scripts/cdp_campaign_extended.mjs --resume path/to/letter_delivered.sav
 npm run test:scenes
 ~~~
 
-The extended runner uses a 60 Hz test clock for the recorded opening inputs. Later render samples use the browser clock. It checks both badge flags, delivery of the letter, and a complete 128 KiB Flash save with the expected location. It reports individual battle outcomes, including losses. The driver can retry after a loss on Route 102 or at either gym. A failed stage, blank capture, missing hybrid backend or incomplete final save fails the command.
+The extended runner uses a 60 Hz test clock for the recorded opening inputs. Later render samples use the browser clock. It checks the badge flags, deliveries, and a complete 128 KiB Flash save with the expected location. It reports individual battle outcomes, including losses. A failed stage, blank capture, missing hybrid backend or incomplete final save fails the command.
 
 The JSON output lists the temporary screenshots directory. It contains paired PNGs and a save named after each successful save stage. Copy any checkpoint you need to retain outside that directory before another run. Use a generated checkpoint from Route 102 onward to resume a segment. A resumed run checks only the route from that save.
 
@@ -54,7 +69,7 @@ The scene audit read 518 map headers referencing 406 distinct layouts. It exerci
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | Continuous replay ends at badge two. | Check badges three through eight, the League, credits and postgame with real inputs and save/Continue checks. |
+| Progression and saves | Continuous replay ends at badge two, with a verified resume through badge three. | Check later badges, the League, credits and postgame with real inputs and save/Continue checks. |
 | Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
 | Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
