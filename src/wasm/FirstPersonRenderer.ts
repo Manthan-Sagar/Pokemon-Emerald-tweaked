@@ -633,7 +633,9 @@ export class FirstPersonRenderer {
     const mapHeaderAddr = globalAddr(exports.gMapHeader);
     const mapLayoutPtr = readU32(views.u16, mapHeaderAddr);
     const mapType = views.u8[mapHeaderAddr + 0x17];
+    const isFlashCave = mapType === 4 && views.u8[mapHeaderAddr + 0x15] !== 0;
     const saveBlock1 = readU32(views.u16, globalAddr(exports.gSaveBlock1Ptr));
+    const flashLevel = saveBlock1 ? views.u8[saveBlock1 + 0x30] : 0;
     const saveWeather = saveBlock1 ? views.u8[saveBlock1 + 0x2e] : 0;
     const weather = saveWeather !== 0 ? saveWeather : views.u8[mapHeaderAddr + 0x16];
     const layoutAddr = globalAddr(exports.gBackupMapLayout);
@@ -772,6 +774,8 @@ export class FirstPersonRenderer {
           camYaw: this.camYaw,
           timeSec,
           weather,
+          isFlashCave,
+          flashLevel,
           fadeAmount: fade.amount,
           fadeColor: fade.color,
           hasBg0,

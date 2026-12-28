@@ -23,6 +23,8 @@ export interface VoxelFrameParams {
   camYaw: number;
   timeSec: number;
   weather: number;
+  flashLevel?: number;
+  isFlashCave?: boolean;
   fadeAmount: number; // 0..1
   fadeColor: [number, number, number];
   hasBg0: boolean;
@@ -30,6 +32,9 @@ export interface VoxelFrameParams {
   playerGridZ: number;
   facingDir: number; // 1=S,2=N,3=W,4=E
 }
+
+const MAX_FLASH_LEVEL = 8; // Emerald's scanline radius table covers levels 0 through 8.
+const MAX_FLASH_DARKNESS = 0.92;
 
 const WORLD_VS = /* glsl */ `#version 300 es
 precision highp float;
@@ -86,6 +91,7 @@ uniform float uIsSprite;
 uniform float uIsOutdoor;
 uniform float uIsCave;
 uniform float uIsUnderwater;
+uniform float uFlashDarkness;
 uniform float uWallHeight;
 uniform vec3 uCeilColor;
 uniform float uTime;
@@ -122,13 +128,13 @@ void main() {
   float hemi = N.y * 0.5 + 0.5;
   vec3 coolAmbient = uAmbientColor * vec3(0.84, 0.88, 0.95);
   vec3 warmAmbient = uAmbientColor * vec3(1.05, 1.04, 1.00);
-  vec3 skyBounce = mix(coolAmbient, warmAmbient, hemi);
+  vec3 skyBounce = mix(coolAmbient, warmAmbient, hemi) * mix(1.0, 0.22, uFlashDarkness);
   vec3 keyLight = uSunColor * mix(ndl, ndlWrap, 0.35) * (uIsOutdoor > 0.5 ? 0.42 : 0.22);
   vec3 light = skyBounce + keyLight;
 
   // Cave lantern warmth near player camera
   if (uIsCave > 0.5 && uIsUnderwater < 0.5) {
-    float lantern = exp(-dist * 0.20) * 0.82;
+    float lantern = exp(-dist * mix(0.20, 0.56, uFlashDarkness)) * 0.82;
     light += vec3(1.0, 0.84, 0.58) * lantern;
   } else if (uIsOutdoor < 0.5 && uIsUnderwater < 0.5) {
     float roomFill = exp(-dist * 0.28) * 0.08;
@@ -464,6 +470,7 @@ uniform sampler2D uBg0;
 uniform sampler2D uMinimap;
 uniform float uHasBg0;
 uniform float uShowMinimap;
+uniform float uFlashDarkness;
 uniform float uFadeAmount;
 uniform vec3 uFadeColor;
 uniform vec2 uResolution;
@@ -487,6 +494,12 @@ void main() {
   vec2 centered = vUv * 2.0 - 1.0;
   float vig = 1.0 - dot(centered * vec2(0.75, 0.85), centered * vec2(0.75, 0.85)) * 0.14;
   col *= clamp(vig, 0.78, 1.0);
+
+  if (uFlashDarkness > 0.0) {
+    // Measure the lantern radius in screen pixels for a circular falloff.
+    float radius = length(centered * vec2(uResolution.x / uResolution.y, 1.0));
+    col *= 1.0 - smoothstep(0.30, 1.30, radius) * uFlashDarkness * 0.42;
+  }
 
   // Smooth GBA palette fade (black/white transitions during warps/battles)
   col = mix(col, uFadeColor, clamp(uFadeAmount, 0.0, 1.0));
@@ -1072,6 +1085,9 @@ export class VoxelWebGLRenderer {
     ) return;
     const gl = this.gl;
     const meta = this.sceneMeta;
+    const flashDarkness = params.isFlashCave && meta.isCave && !meta.isOutdoor && !meta.isUnderwater
+      ? (Math.max(0, Math.min(params.flashLevel ?? 0, MAX_FLASH_LEVEL)) / MAX_FLASH_LEVEL) * MAX_FLASH_DARKNESS
+      : 0;
     const skyProg = this.skyProg;
     const worldProg = this.worldProg;
     const waterProg = this.waterProg;
@@ -1185,6 +1201,7 @@ export class VoxelWebGLRenderer {
         gl.uniform1f(this.loc(prog, 'uIsOutdoor'), meta.isOutdoor ? 1 : 0);
         gl.uniform1f(this.loc(prog, 'uIsCave'), meta.isCave ? 1 : 0);
         gl.uniform1f(this.loc(prog, 'uIsUnderwater'), meta.isUnderwater ? 1 : 0);
+        gl.uniform1f(this.loc(prog, 'uFlashDarkness'), flashDarkness);
         gl.uniform1f(this.loc(prog, 'uWallHeight'), wallHeight);
         gl.uniform3fv(this.loc(prog, 'uCeilColor'), meta.ceilColor);
       }
@@ -1390,6 +1407,7 @@ export class VoxelWebGLRenderer {
 
     gl.uniform1f(this.loc(compositeProg, 'uHasBg0'), params.hasBg0 ? 1 : 0);
     gl.uniform1f(this.loc(compositeProg, 'uShowMinimap'), showMinimap ? 1 : 0);
+    gl.uniform1f(this.loc(compositeProg, 'uFlashDarkness'), flashDarkness);
     gl.uniform1f(this.loc(compositeProg, 'uFadeAmount'), params.fadeAmount);
     gl.uniform3fv(this.loc(compositeProg, 'uFadeColor'), params.fadeColor);
     gl.uniform2f(this.loc(compositeProg, 'uResolution'), this.width, this.height);

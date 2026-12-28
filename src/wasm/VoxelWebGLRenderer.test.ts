@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FirstPersonRenderer } from './FirstPersonRenderer';
-import { SPRITE_PX_SCALE, VoxelWebGLRenderer, computeBillboardScale } from './VoxelWebGLRenderer';
-import { VERTEX_FLOATS } from './voxelSceneBuilder';
+import { SPRITE_PX_SCALE, VoxelWebGLRenderer, computeBillboardScale, type VoxelFrameParams } from './VoxelWebGLRenderer';
+import { VERTEX_FLOATS, type BuiltVoxelScene } from './voxelSceneBuilder';
 
 function makeCanvas() {
   const live = new Set<object>();
@@ -285,10 +285,76 @@ function makeRenderCanvas() {
     addEventListener: noop,
     removeEventListener: noop,
   };
-  return { element: canvas as unknown as HTMLCanvasElement, bufferUploads, passRecords };
+  return { element: canvas as unknown as HTMLCanvasElement, bufferUploads, passRecords, gl };
 }
 
 describe('VoxelWebGLRenderer visual quality helpers', () => {
+  it('passes bounded Flash darkness to the world and composite shaders only for Flash caves', () => {
+    const { element, gl } = makeRenderCanvas();
+    const renderer = new VoxelWebGLRenderer(element, 480, 320);
+    const cave: BuiltVoxelScene = {
+      solid: new Float32Array(6 * VERTEX_FLOATS),
+      solidCount: 6,
+      cutout: new Float32Array(0),
+      cutoutCount: 0,
+      water: new Float32Array(0),
+      waterCount: 0,
+      shadows: new Float32Array(0),
+      shadowsCount: 0,
+      minimap: new Uint8Array(1),
+      width: 1,
+      height: 1,
+      ceilColor: [0.55, 0.5, 0.45],
+      isOutdoor: false,
+      isCave: true,
+      isUnderwater: false,
+    };
+    const frame: VoxelFrameParams = {
+      camX: 0,
+      camY: 0.62,
+      camZ: 0,
+      camYaw: 0,
+      timeSec: 0,
+      weather: 0,
+      fadeAmount: 0,
+      fadeColor: [0, 0, 0],
+      hasBg0: false,
+      playerGridX: 0,
+      playerGridZ: 0,
+      facingDir: 4,
+    };
+    const renderDarkness = (params: Partial<VoxelFrameParams>): number => {
+      gl.uniform1f.mockClear();
+      renderer.render({ ...frame, ...params }, []);
+      const writes = gl.uniform1f.mock.calls.filter(([loc]) => loc?.name === 'uFlashDarkness');
+      expect(writes).toHaveLength(2);
+      const [[worldLoc, worldDarkness], [compositeLoc, compositeDarkness]] = writes;
+      expect(worldLoc).not.toBe(compositeLoc);
+      expect(compositeDarkness).toBe(worldDarkness);
+      return worldDarkness;
+    };
+
+    renderer.uploadScene(cave);
+    expect(renderDarkness({ flashLevel: 7 })).toBe(0);
+    expect(renderDarkness({ isFlashCave: true })).toBe(0);
+
+    let previous = renderDarkness({ isFlashCave: true, flashLevel: 0 });
+    expect(previous).toBe(0);
+    for (let flashLevel = 1; flashLevel <= 8; flashLevel++) {
+      const darkness = renderDarkness({ isFlashCave: true, flashLevel });
+      expect(darkness).toBeGreaterThan(previous);
+      expect(darkness).toBeLessThan(1);
+      previous = darkness;
+    }
+    expect(previous).toBeCloseTo(0.92);
+    expect(renderDarkness({ isFlashCave: true, flashLevel: 255 })).toBe(previous);
+    expect(renderDarkness({ isFlashCave: true, flashLevel: 0 })).toBe(0);
+
+    renderer.uploadScene({ ...cave, isOutdoor: true, isCave: false });
+    expect(renderDarkness({ isFlashCave: true, flashLevel: 7 })).toBe(0);
+    renderer.dispose();
+  });
+
   it('smoothly scales close billboards while keeping mid/far actors full size', () => {
     expect(computeBillboardScale(-1)).toBeCloseTo(0.66, 5);
     expect(computeBillboardScale(0.55)).toBeCloseTo(0.66, 5);
