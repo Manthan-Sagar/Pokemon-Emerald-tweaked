@@ -349,9 +349,11 @@ function normalizeLoadedModel(
   const scale = spec.targetWidth ? Math.min(spec.targetWidth / safeW, scaleY) : scaleY;
   const yOffset = spec.yOffset ?? 0;
 
+  // Counter bays can join along either axis, including two-deep office desks.
+  const scaleZ = role === 'counter' ? 1 / Math.max(0.001, size.z) : scale;
   const bakeMat = new THREE.Matrix4()
     .makeTranslation(0, yOffset, 0)
-    .multiply(new THREE.Matrix4().makeScale(scaleXZ || scale, scaleY, role === 'counter' ? Math.max(scale, 0.72 / Math.max(0.001, size.z)) : scale))
+    .multiply(new THREE.Matrix4().makeScale(scaleXZ || scale, scaleY, scaleZ))
     .multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
 
   const parts: PropPartTemplate[] = [];

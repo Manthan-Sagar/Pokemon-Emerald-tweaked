@@ -103,6 +103,22 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     }
   }
 
+  it('joins counter bays front to back without raising the worktop', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const scene = makeScene(0);
+    scene.propPlacements![0].role = 'counter';
+    renderer.uploadScene(scene);
+    for (const request of requests) {
+      if (request.url.endsWith('/kitchenCabinet.glb')) request.load(makeModel().gltf);
+      else request.fail(new Error('Missing test asset'));
+    }
+    const mesh = renderer['propGroup'].children[0] as THREE.InstancedMesh;
+    mesh.geometry.computeBoundingBox();
+    const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3());
+    expect(size.z).toBeCloseTo(1);
+    expect(size.y).toBeCloseTo(0.36);
+  });
+
   it('refreshes props for the latest map when assets finish loading', async () => {
     renderer = new ThreeHybridRenderer(document.createElement('canvas'));
     renderer.uploadScene(makeScene(2));
