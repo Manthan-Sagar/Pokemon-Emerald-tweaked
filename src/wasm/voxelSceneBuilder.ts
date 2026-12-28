@@ -2256,10 +2256,10 @@ export function buildVoxelScene(
         ceilSumB += st.b;
         ceilSamples++;
         if (styled) {
-          const ceilKey: StylizedSurfaceKey = isCave ? 'cliff' : 'wall';
+          const ceilKey: StylizedSurfaceKey = isCave ? 'cliff' : 'interiorFloor';
           const [cr, cg, cb] = isCave
-            ? sampleLinTint(c.floorMt, 0.65)
-            : [srgbToLinear(215), srgbToLinear(208), srgbToLinear(198)];
+            ? sampleLinTint(c.floorMt, 0.72)
+            : [srgbToLinear(234), srgbToLinear(232), srgbToLinear(225)];
           styled[ceilKey].quad(
             x, ySurf + wallH, z, cAo,
             x + 1, ySurf + wallH, z, cAo,
@@ -2267,7 +2267,7 @@ export function buildVoxelScene(
             x, ySurf + wallH, z + 1, cAo,
             0, -1, 0,
             cr, cg, cb,
-            0.4,
+            isCave ? 0.42 : 0.28,
           );
         } else {
           solid.quad(
@@ -2501,7 +2501,34 @@ export function buildVoxelScene(
         // Closed, outward-wound one-way jump ledge ramps for south, east, and west edges
         const [lu0, lv0, lu1, lv1] = mtUv(c.mt);
         const hLedge = 0.42;
-        if (c.beh === MB_JUMP_SOUTH) {
+        if (styled) {
+          const [tr, tg, tb] = sampleLinTint(c.floorMt, 1.08);
+          const [dr, dg, db] = sampleLinTint(c.mt, 0.92);
+          if (c.beh === MB_JUMP_SOUTH) {
+            styled.grass.quad(x + 1, 0, z, 0.94, x, 0, z, 0.94, x, hLedge, z + 0.78, 1.0, x + 1, hLedge, z + 0.78, 1.0, 0, 0.88, -0.47, tr, tg, tb, 0.45);
+            styled.cliff.quad(x, 0, z + 1, 0.78, x + 1, 0, z + 1, 0.78, x + 1, hLedge, z + 0.78, 0.96, x, hLedge, z + 0.78, 0.96, 0, 0.46, 0.89, dr, dg, db, 0.55);
+            styled.cliff.tri(x, 0, z, 0.82, x, 0, z + 1, 0.82, x, hLedge, z + 0.78, 0.94, -1, 0, 0, dr, dg, db, 0.55);
+            styled.cliff.tri(x + 1, 0, z + 1, 0.82, x + 1, 0, z, 0.82, x + 1, hLedge, z + 0.78, 0.94, 1, 0, 0, dr, dg, db, 0.55);
+          } else if (c.beh === MB_JUMP_WEST) {
+            styled.grass.quad(x + 1, 0, z + 1, 0.94, x + 1, 0, z, 0.94, x + 0.22, hLedge, z, 1.0, x + 0.22, hLedge, z + 1, 1.0, 0.47, 0.88, 0, tr, tg, tb, 0.45);
+            styled.cliff.quad(x, 0, z, 0.78, x, 0, z + 1, 0.78, x + 0.22, hLedge, z + 1, 0.96, x + 0.22, hLedge, z, 0.96, -0.89, 0.46, 0, dr, dg, db, 0.55);
+            styled.cliff.tri(x + 1, 0, z, 0.82, x, 0, z, 0.82, x + 0.22, hLedge, z, 0.94, 0, 0, -1, dr, dg, db, 0.55);
+            styled.cliff.tri(x, 0, z + 1, 0.82, x + 1, 0, z + 1, 0.82, x + 0.22, hLedge, z + 1, 0.94, 0, 0, 1, dr, dg, db, 0.55);
+          } else if (c.beh === MB_JUMP_EAST) {
+            styled.grass.quad(x, 0, z, 0.94, x, 0, z + 1, 0.94, x + 0.78, hLedge, z + 1, 1.0, x + 0.78, hLedge, z, 1.0, -0.47, 0.88, 0, tr, tg, tb, 0.45);
+            styled.cliff.quad(x + 1, 0, z + 1, 0.78, x + 1, 0, z, 0.78, x + 0.78, hLedge, z, 0.96, x + 0.78, hLedge, z + 1, 0.96, 0.89, 0.46, 0, dr, dg, db, 0.55);
+            styled.cliff.tri(x + 1, 0, z, 0.82, x, 0, z, 0.82, x + 0.78, hLedge, z, 0.94, 0, 0, -1, dr, dg, db, 0.55);
+            styled.cliff.tri(x, 0, z + 1, 0.82, x + 1, 0, z + 1, 0.82, x + 0.78, hLedge, z + 1, 0.94, 0, 0, 1, dr, dg, db, 0.55);
+          } else if (c.beh === MB_JUMP_NORTH) {
+            styled.grass.quad(x, 0, z + 1, 0.94, x + 1, 0, z + 1, 0.94, x + 1, hLedge, z + 0.22, 1.0, x, hLedge, z + 0.22, 1.0, 0, 0.88, 0.47, tr, tg, tb, 0.45);
+            styled.cliff.quad(x + 1, 0, z, 0.78, x, 0, z, 0.78, x, hLedge, z + 0.22, 0.96, x + 1, hLedge, z + 0.22, 0.96, 0, 0.46, -0.89, dr, dg, db, 0.55);
+            styled.cliff.tri(x, 0, z, 0.82, x, 0, z + 1, 0.82, x, hLedge, z + 0.22, 0.94, -1, 0, 0, dr, dg, db, 0.55);
+            styled.cliff.tri(x + 1, 0, z + 1, 0.82, x + 1, 0, z, 0.82, x + 1, hLedge, z + 0.22, 0.94, 1, 0, 0, dr, dg, db, 0.55);
+          } else {
+            styled.cliff.quad(x, 0, z + 1, 0.8, x + 1, 0, z + 1, 0.8, x + 1, hLedge, z + 1, 0.96, x, hLedge, z + 1, 0.96, 0, 0, 1, dr, dg, db, 0.55);
+            styled.grass.quad(x, hLedge, z + 1, 1.0, x + 1, hLedge, z + 1, 1.0, x + 1, hLedge, z, 1.0, x, hLedge, z, 1.0, 0, 1, 0, tr, tg, tb, 0.45);
+          }
+        } else if (c.beh === MB_JUMP_SOUTH) {
           // Back (north) ramp (+Y, -Z)
           solid.quad(x + 1, 0, z, lu1, lv0, 0.92, 0, x, 0, z, lu0, lv0, 0.92, 0, x, hLedge, z + 0.78, lu0, lv1, 1, 0, x + 1, hLedge, z + 0.78, lu1, lv1, 1, 0, 0, 0.88, -0.47);
           // Front (south) drop (+Y, +Z)
@@ -2796,7 +2823,20 @@ export function buildVoxelScene(
         if (!hasCell(x + 1, z)) {
           if (styled) {
             const [wr, wg, wb] = samplePxLin(siding, 1.02);
+            const [tr, tg, tb] = samplePxLin(trim, 0.86);
             styled.wall.quad(x + 1, 0, z + 1, 0.86, x + 1, 0, z, 0.86, x + 1, wallTop, z, 1.0, x + 1, wallTop, z + 1, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
+            // Grounding stone baseboard + optional outer corner pilaster
+            styled.stone.quad(x + 1.012, 0, z + 1, 0.84, x + 1.012, 0, z, 0.84, x + 1.012, 0.16, z, 0.94, x + 1.012, 0.16, z + 1, 0.94, 1, 0, 0, tr, tg, tb, 0.6);
+            if (!hasCell(x, z - 1)) styled.wall.quad(x + 1.014, 0, z + 0.11, 0.88, x + 1.014, 0, z, 0.88, x + 1.014, wallTop, z, 0.98, x + 1.014, wallTop, z + 0.11, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
+            if (!hasCell(x, z + 1)) styled.wall.quad(x + 1.014, 0, z + 1, 0.88, x + 1.014, 0, z + 0.89, 0.88, x + 1.014, wallTop, z + 0.89, 0.98, x + 1.014, wallTop, z + 1, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
+            if (z === sideWindowZ) {
+              const fOff = x + 1.015;
+              const gOff = x + 1.024;
+              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
+              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
+              styled.wall.quad(fOff, 0.52, z + 0.78, 0.9, fOff, 0.52, z + 0.22, 0.9, fOff, 1.12, z + 0.22, 1.0, fOff, 1.12, z + 0.78, 1.0, 1, 0, 0, fr, fg, fb, 0.5);
+              styled.interiorFloor.quad(gOff, 0.58, z + 0.72, 0.92, gOff, 0.58, z + 0.28, 0.92, gOff, 1.06, z + 0.28, 1.08, gOff, 1.06, z + 0.72, 1.08, 1, 0, 0, gr, gg, gb, 0.5);
+            }
           } else {
             addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
               clapboard: true,
@@ -2810,7 +2850,19 @@ export function buildVoxelScene(
         if (!hasCell(x - 1, z)) {
           if (styled) {
             const [wr, wg, wb] = samplePxLin(siding, 1.02);
+            const [tr, tg, tb] = samplePxLin(trim, 0.86);
             styled.wall.quad(x, 0, z, 0.86, x, 0, z + 1, 0.86, x, wallTop, z + 1, 1.0, x, wallTop, z, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
+            styled.stone.quad(x - 0.012, 0, z, 0.84, x - 0.012, 0, z + 1, 0.84, x - 0.012, 0.16, z + 1, 0.94, x - 0.012, 0.16, z, 0.94, -1, 0, 0, tr, tg, tb, 0.6);
+            if (!hasCell(x, z - 1)) styled.wall.quad(x - 0.014, 0, z, 0.88, x - 0.014, 0, z + 0.11, 0.88, x - 0.014, wallTop, z + 0.11, 0.98, x - 0.014, wallTop, z, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
+            if (!hasCell(x, z + 1)) styled.wall.quad(x - 0.014, 0, z + 0.89, 0.88, x - 0.014, 0, z + 1, 0.88, x - 0.014, wallTop, z + 1, 0.98, x - 0.014, wallTop, z + 0.89, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
+            if (z === sideWindowZ) {
+              const fOff = x - 0.015;
+              const gOff = x - 0.024;
+              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
+              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
+              styled.wall.quad(fOff, 0.52, z + 0.22, 0.9, fOff, 0.52, z + 0.78, 0.9, fOff, 1.12, z + 0.78, 1.0, fOff, 1.12, z + 0.22, 1.0, -1, 0, 0, fr, fg, fb, 0.5);
+              styled.interiorFloor.quad(gOff, 0.58, z + 0.28, 0.92, gOff, 0.58, z + 0.72, 0.92, gOff, 1.06, z + 0.72, 1.08, gOff, 1.06, z + 0.28, 1.08, -1, 0, 0, gr, gg, gb, 0.5);
+            }
           } else {
             addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
               clapboard: true,
@@ -2892,10 +2944,10 @@ export function buildVoxelScene(
 
       // Darkened eave soffit underside so overhanging roof casts authentic shadow lip
       solid.quad(
-        x0, yEave, zStart, tuc, tvc, 0.68, 0,
-        x1, yEave, zStart, tuc, tvc, 0.68, 0,
-        x1, yEave, zEnd, tuc, tvc, 0.68, 0,
-        x0, yEave, zEnd, tuc, tvc, 0.68, 0,
+        x0 + 0.02, yEave, zStart + 0.02, tuc, tvc, 0.72, 0,
+        x1 - 0.02, yEave, zStart + 0.02, tuc, tvc, 0.72, 0,
+        x1 - 0.02, yEave, zEnd - 0.02, tuc, tvc, 0.72, 0,
+        x0 + 0.02, yEave, zEnd - 0.02, tuc, tvc, 0.72, 0,
         0, -1, 0,
       );
 

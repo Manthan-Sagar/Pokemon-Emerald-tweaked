@@ -132,11 +132,16 @@ void main() {
     ? mix(uSkyBot, uSkyMid, h / 0.35)
     : mix(uSkyMid, uSkyTop, (h - 0.35) / 0.65);
 
-  if (uIsOutdoor > 0.5 && d.y > 0.04) {
-    vec2 cloudUv = d.xz / (d.y + 0.24) * 1.65 + vec2(uTime * 0.014, uTime * 0.006);
-    float c = noise2(cloudUv) * 0.65 + noise2(cloudUv * 2.2) * 0.35;
-    float cloudMask = smoothstep(0.56, 0.78, c) * smoothstep(0.04, 0.22, d.y);
-    col = mix(col, vec3(0.97, 0.98, 1.0), cloudMask * 0.68);
+  if (uIsOutdoor > 0.5 && d.y > 0.03) {
+    // Crisp layered stylized cumulus clouds with sunlit tops and cool sky-tinted undersides
+    vec2 cloudUv = d.xz / (d.y + 0.28) * 1.35 + vec2(uTime * 0.011, uTime * 0.004);
+    float baseShape = noise2(cloudUv) * 0.62 + noise2(cloudUv * 2.15 + 3.7) * 0.28 + noise2(cloudUv * 4.3 + 9.2) * 0.10;
+    float litShape = noise2(cloudUv + vec2(-0.10, 0.10)) * 0.62 + noise2((cloudUv + vec2(-0.10, 0.10)) * 2.15 + 3.7) * 0.38;
+    float horizonFade = smoothstep(0.03, 0.20, d.y);
+    float cloudMask = smoothstep(0.55, 0.62, baseShape) * horizonFade;
+    float shade = clamp(0.45 + (baseShape - litShape) * 2.6 + d.y * 0.45, 0.0, 1.0);
+    vec3 cloudCol = mix(vec3(0.80, 0.89, 0.99), vec3(1.0, 0.99, 0.97), shade);
+    col = mix(col, cloudCol, cloudMask * 0.88);
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -185,19 +190,21 @@ void main() {
     vec3 waterCol = mix(tex.rgb * vec3(0.86, 0.98, 1.08), vec3(0.90, 0.97, 1.0), smoothstep(0.58, 0.92, flow) * 0.55);
     col = vAo > 1.15 ? mix(waterCol, vec3(0.95, 0.99, 1.0), 0.58) : waterCol;
   } else {
-    float w1 = sin(vWorldPos.x * 4.8 + uTime * 2.2 + vWorldPos.z * 2.2);
-    float w2 = cos(vWorldPos.z * 4.1 - uTime * 1.7 + vWorldPos.x * 1.6);
-    float w3 = sin((vWorldPos.x - vWorldPos.z) * 7.5 + uTime * 3.0);
-    vec3 N = normalize(vec3((w1 + w3 * 0.35) * 0.08, 1.0, (w2 - w3 * 0.25) * 0.08));
+    float w1 = sin(vWorldPos.x * 3.8 + uTime * 1.9 + vWorldPos.z * 2.1);
+    float w2 = cos(vWorldPos.z * 3.5 - uTime * 1.6 + vWorldPos.x * 1.4);
+    float w3 = sin((vWorldPos.x - vWorldPos.z) * 6.8 + uTime * 2.6);
+    vec3 N = normalize(vec3((w1 + w3 * 0.32) * 0.065, 1.0, (w2 - w3 * 0.24) * 0.065));
     vec3 L = normalize(vec3(0.45, 0.77, -0.45));
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.45;
-    float fresnel = clamp(0.28 + pow(1.0 - max(dot(N, V), 0.0), 2.2) * 0.58, 0.26, 0.82);
-    vec3 baseWater = mix(tex.rgb, vec3(0.10, 0.58, 0.86), 0.48);
+    float spec = pow(max(dot(N, H), 0.0), 48.0) * 0.58;
+    float fresnel = clamp(0.24 + pow(1.0 - max(dot(N, V), 0.0), 2.1) * 0.62, 0.24, 0.84);
+    float depthTint = clamp(0.5 + 0.5 * sin(vWorldPos.x * 0.6 + vWorldPos.z * 0.5), 0.0, 1.0);
+    vec3 orasTurquoise = mix(vec3(0.06, 0.56, 0.86), vec3(0.14, 0.72, 0.92), depthTint * 0.45);
+    vec3 baseWater = mix(tex.rgb, orasTurquoise, 0.76);
     vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.35, 0.0, 1.0));
-    float crest = smoothstep(0.48, 0.96, (w1 + w2) * 0.5) * 0.20;
-    col = mix(baseWater, refl, fresnel * 0.52) + vec3(0.92, 0.98, 1.0) * (crest + spec);
-    if (vAo > 1.15) col = mix(col, vec3(0.95, 0.99, 1.0), 0.58);
+    float crest = smoothstep(0.56, 0.95, (w1 + w2) * 0.5) * 0.22;
+    col = mix(baseWater, refl, fresnel * 0.46) + vec3(0.94, 0.99, 1.0) * (crest + spec);
+    if (vAo > 1.15) col = mix(col, vec3(0.96, 0.99, 1.0), 0.62);
   }
 
   float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
@@ -368,11 +375,16 @@ function normalizeLoadedModel(
         // Warm bright ORAS Poké Center ivory/coral-trimmed counter styling instead of dark taupe cabinet.
         m.color.lerp(new THREE.Color(0.95, 0.92, 0.88), 0.55);
       } else if (
-        (role === 'treeOak' || role === 'treeDetailed' || role === 'treePine' || role === 'bush' || role === 'grass') &&
-        m.color.g > m.color.r * 1.1 &&
+        (role === 'treeOak' || role === 'treeDetailed' || role === 'treePine' || role === 'treePalm' || role === 'bush' || role === 'grass') &&
+        m.color.g > m.color.r * 1.05 &&
         m.color.g > m.color.b * 0.9
       ) {
-        m.color.multiply(new THREE.Color(0.70, 1.24, 0.52));
+        m.color.multiply(
+          role === 'treePalm'
+            ? new THREE.Color(0.68, 1.16, 0.44)
+            : new THREE.Color(0.56, 1.04, 0.40),
+        );
+        m.roughness = 0.78;
       }
       if (m.map) {
         m.map.colorSpace = THREE.SRGBColorSpace;
@@ -961,8 +973,10 @@ export class ThreeHybridRenderer {
         const mx = playerX + dx;
         const mz = playerZ + dy;
         const idx = ((dy + half) * MINIMAP_SIZE + (dx + half)) * 4;
+        const isBorder = dx === -half || dx === half || dy === -half || dy === half;
+        if (isBorder) { out[idx] = 28; out[idx + 1] = 42; out[idx + 2] = 56; out[idx + 3] = 230; continue; }
         if (mx < 0 || mz < 0 || mx >= width || mz >= height) {
-          out[idx] = 18; out[idx + 1] = 28; out[idx + 2] = 34; out[idx + 3] = 175;
+          out[idx] = 24; out[idx + 1] = 36; out[idx + 2] = 46; out[idx + 3] = 135;
           continue;
         }
         const k = minimap[mz * width + mx];
@@ -971,7 +985,7 @@ export class ThreeHybridRenderer {
         else if (k === 4) { out[idx] = 196; out[idx + 1] = 88; out[idx + 2] = 74; out[idx + 3] = 240; }
         else if (k === 5) { out[idx] = 250; out[idx + 1] = 212; out[idx + 2] = 74; out[idx + 3] = 255; }
         else if (k === 6) { out[idx] = 68; out[idx + 1] = 158; out[idx + 2] = 72; out[idx + 3] = 225; }
-        else if (k === 1) { out[idx] = 112; out[idx + 1] = 114; out[idx + 2] = 122; out[idx + 3] = 235; }
+        else if (k === 1) { out[idx] = 112; out[idx + 1] = 118; out[idx + 2] = 130; out[idx + 3] = 165; }
         else { out[idx] = 156; out[idx + 1] = 210; out[idx + 2] = 136; out[idx + 3] = 210; }
       }
     }

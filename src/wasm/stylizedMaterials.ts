@@ -62,6 +62,11 @@ function clampByte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
+function smoothstep01(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 function heightToNormalCanvas(heights: Float32Array, size: number, strength: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = size;
@@ -176,23 +181,24 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     return built.mat;
   };
 
-  // Grass: neutral-bright painted tufts modulated by real Emerald route/biome vertex tint
+  // Grass: lush painted emerald tufts with sunlit blade contrast modulated by route/biome tint
   const grass = register(
     buildSurfaceTexture(
       size,
       (u, v) => {
-        const broad = fbmTileable(u, v, 4, 11);
-        const tuft = valueNoiseTileable(u, v, 16, 29);
-        const fine = valueNoiseTileable(u, v, 32, 47);
-        const bladeWave = Math.sin(u * Math.PI * 16 + tuft * 3.2) * Math.sin(v * Math.PI * 14 + fine * 2.4);
-        const blade = Math.max(0, bladeWave) * 0.12;
-        const h = broad * 0.45 + tuft * 0.35 + blade * 0.8;
-        const l = 0.88 + broad * 0.16 + blade * 0.62 - (1 - fine) * 0.05;
-        return [l * 0.90, l * 1.12, l * 0.86, h];
+        const broad = fbmTileable(u, v, 3, 11);
+        const tuft = valueNoiseTileable(u, v, 14, 29);
+        const fine = valueNoiseTileable(u, v, 28, 47);
+        const bladeWave = Math.sin(u * Math.PI * 18 + tuft * 3.6) * Math.sin(v * Math.PI * 16 + fine * 2.8);
+        const blade = Math.max(0, bladeWave) * 0.22;
+        const patch = smoothstep01(0.45, 0.78, fbmTileable(u + 0.3, v + 0.2, 6, 61));
+        const h = broad * 0.38 + tuft * 0.34 + blade * 0.95;
+        const l = 0.78 + broad * 0.22 + blade * 0.56 + patch * 0.08 - (1 - fine) * 0.06;
+        return [l * 0.84, l * 1.14, l * 0.76, h];
       },
-      3.8,
-      0.92,
-      0.42,
+      4.8,
+      0.90,
+      0.55,
     ),
   );
 
@@ -243,23 +249,34 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     ),
   );
 
-  // Cliff / rock strata: layered horizontal sedimentary shelves + vertical cracks
+  // Cliff / granite rock: sculpted faceted strata blocks + soft beveled joints (no squiggly veins)
   const cliff = register(
     buildSurfaceTexture(
       size,
       (u, v) => {
-        const warp = fbmTileable(u, v, 3, 211) * 0.22;
-        const band = Math.sin((v * 5 + warp) * Math.PI * 2);
-        const ledge = band * 0.5 + 0.5;
-        const crackNoise = valueNoiseTileable(u, v, 8, 229);
-        const crack = Math.abs(crackNoise - 0.5) < 0.03 ? 0.58 : 1;
-        const fine = valueNoiseTileable(u, v, 24, 241) * 0.1;
-        const l = (0.80 + ledge * 0.24 + fine) * crack;
-        return [l * 1.04, l * 0.98, l * 0.92, ledge * 0.72 + fine + (crack < 1 ? -0.35 : 0)];
+        const rows = 4;
+        const ry = v * rows;
+        const row = Math.floor(ry);
+        const fy = ry - row;
+        const cols = 3;
+        const rx = u * cols + (row % 2 === 1 ? 0.5 : 0);
+        const col = Math.floor(rx);
+        const fx = rx - col;
+        const blockVar = hash2(((col % cols) + cols) % cols, row % rows, 211) * 0.14 - 0.07;
+        const warp = fbmTileable(u, v, 6, 223) * 0.12 - 0.06;
+        const edgeX = Math.min(fx, 1 - fx) * 2 + warp * 0.45;
+        const edgeY = Math.min(fy, 1 - fy) * 2 + warp * 0.35;
+        const seam = Math.min(edgeX, edgeY);
+        const bevel = seam < 0.08 ? 0.78 : seam < 0.24 ? 0.78 + ((seam - 0.08) / 0.16) * 0.22 : 1.0;
+        const strata = Math.sin((v * 8 + warp * 2.0) * Math.PI * 2) * 0.05;
+        const grain = fbmTileable(u, v, 16, 241) * 0.10 - 0.04;
+        const l = Math.max(0.68, Math.min(1.08, (0.94 + blockVar + strata + grain) * (0.86 + bevel * 0.14)));
+        const h = bevel * 0.78 + strata * 1.4 + grain * 0.9;
+        return [l * 1.03, l * 0.98, l * 0.93, h];
       },
-      6.4,
-      0.90,
-      0.66,
+      5.8,
+      0.86,
+      0.62,
     ),
   );
 
