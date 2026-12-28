@@ -358,6 +358,10 @@ function installCampaign(map) {
     return healAtCenter(map.petalburgCenter, [[20, 16]], map.petalburg, [[7, 8], [6, 8]]);
   }
 
+  function healRustboro() {
+    return healAtCenter(map.rustboroCenter, [[16, 38]], map.rustboro, [[7, 8], [6, 8]]);
+  }
+
   function navigateRoute102ToPetalburg() {
     for (let attempt = 0; attempt < 6; attempt++) {
       if (party().hp < Math.ceil(party().maxHP * 0.65)) {
@@ -400,6 +404,8 @@ function installCampaign(map) {
             at(map.route104, s) ||
             at(map.woods, s) ||
             at(map.rustboro, s) ||
+            at(map.rustboroCenter, s) ||
+            at(map.rustboroGym, s) ||
             at(map.oldale, s) ||
             at(map.lab, s) ||
             at(map.route103, s)
@@ -475,7 +481,7 @@ function installCampaign(map) {
   }
 
   window.__CAMPAIGN_EXT__ = {
-    opening, continueFromSave, navigate, resolve, interact, healOldale, healPetalburg,
+    opening, continueFromSave, navigate, resolve, interact, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, drainShots: () => battleShots.splice(0),
   };
@@ -612,6 +618,7 @@ function writeShots(shot) {
 }
 
 async function checkpoint(name, save) {
+  await campaign('window.__EMERALD_WASM__.waitFor3dBackend?.()');
   const shot = writeShots(await campaign(`h.capture(${JSON.stringify(name)})`));
   summary.reachedMilestones.push(shot);
   const { mapGroup, mapNum, x, y } = shot;
@@ -712,11 +719,28 @@ async function runCampaign(events, resuming = false) {
         'h.navigate(map.petalburg, { tiles: [[4, 111], [5, 111]], door: true })', { capture: false, optional: true });
     }
   }
-  if (!await campaign('h.at(map.petalburg)')) return;
-  if (!await runStage('route_104', 'h.navigate(map.route104, { edge: "left" })', { save: true, optional: true })) return;
-  if (!await runStage('petalburg_woods', 'h.navigate(map.woods, { tiles: [[10, 38], [11, 38]], door: true })', { save: true, optional: true })) return;
-  if (!await runStage('route_104_north', 'h.navigate(map.route104, { tiles: [[14, 5], [15, 5]], door: true })', { save: true, optional: true })) return;
-  await runStage('rustboro_city', 'h.navigate(map.rustboro, { edge: "up" })', { save: true, optional: true });
+  if (await campaign('h.at(map.petalburg)')) {
+    await runStage('route_104', 'h.navigate(map.route104, { edge: "left" })', { save: true, optional: true });
+  }
+  if (await campaign('h.at(map.route104)')) {
+    await runStage('petalburg_woods', 'h.navigate(map.woods, { tiles: [[10, 38], [11, 38]], door: true })', { save: true, optional: true });
+  }
+  if (await campaign('h.at(map.woods)')) {
+    await runStage('route_104_north', 'h.navigate(map.route104, { tiles: [[14, 5], [15, 5]], door: true })', { save: true, optional: true });
+  }
+  if (await campaign('h.at(map.route104)')) {
+    await runStage('rustboro_city', 'h.navigate(map.rustboro, { edge: "up" })', { save: true, optional: true });
+  }
+  if (await campaign('h.at(map.rustboro)')) {
+    if (await runStage('rustboro_center', 'h.navigate(map.rustboroCenter, { tiles: [[16, 38]], door: true })', { optional: true })) {
+      await runStage('rustboro_heal_and_exit', `h.navigate(null, { tiles: [[7, 4]] }) ?? (() => {
+        h.tap('up', 2, 10); h.tap('a', 2, 16);
+        const r = h.resolve();
+        return r ?? (h.party().hp < h.party().maxHP ? 'rustboro_heal_unverified' : null);
+      })() ?? h.navigate(map.rustboro, { tiles: [[7, 8], [6, 8]], door: true })`, { capture: false, optional: true });
+    }
+    await runStage('rustboro_gym', 'h.navigate(map.rustboroGym, { tiles: [[27, 19]], door: true })', { save: true, optional: true });
+  }
 }
 
 let helpersReady = false;
