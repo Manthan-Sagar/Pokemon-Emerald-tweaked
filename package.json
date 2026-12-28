@@ -10,6 +10,7 @@
     "build:wasm": "node scripts/build_pokeemerald_wasm.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:scenes": "vite-node scripts/audit_scene_geometry.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
