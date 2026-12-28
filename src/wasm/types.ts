@@ -64,6 +64,10 @@ export interface EmeraldWasmExports {
   gSaveBlock2Ptr?: WebAssembly.Global;
   gPlayerAvatar?: WebAssembly.Global;
   gObjectEvents?: WebAssembly.Global;
+  gMapHeader?: WebAssembly.Global;
+  gBackupMapLayout?: WebAssembly.Global;
+  Overworld_GetMapHeaderByGroupAndId?: (mapGroup: number, mapNum: number) => number;
+  GetMapHeaderFromConnection?: (connectionPtr: number) => number;
   WasmBattleShortcutCount?: () => number;
   WasmBattleShortcutType?: (index: number) => number;
   WasmBattleShortcutLabel?: (index: number) => number;
