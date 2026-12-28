@@ -108,6 +108,12 @@
         image-rendering: crisp-edges;
       }
 
+      /* The 3D canvas can be scaled by a fractional amount at desktop and
+         fullscreen widths. Keep nearest-neighbor scaling on the 2D view. */
+      #game-canvas-3d {
+        image-rendering: auto;
+      }
+
       #game-canvas[hidden],
       #game-canvas-3d[hidden] {
         display: none;

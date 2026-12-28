@@ -1,3 +1,4 @@
+import { FIELD_SKY } from './fieldSky';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
@@ -108,51 +109,6 @@ void main() {
 }
 `;
 
-const SKY_DOME_FS = /* glsl */ `
-uniform vec3 uSkyTop;
-uniform vec3 uSkyMid;
-uniform vec3 uSkyBot;
-uniform float uTime;
-uniform float uIsOutdoor;
-varying vec3 vDir;
-
-float hash2(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float noise2(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
-    mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-void main() {
-  vec3 d = normalize(vDir);
-  float h = clamp(d.y * 1.45, 0.0, 1.0);
-  vec3 col = h < 0.35
-    ? mix(uSkyBot, uSkyMid, h / 0.35)
-    : mix(uSkyMid, uSkyTop, (h - 0.35) / 0.65);
-
-  if (uIsOutdoor > 0.5 && d.y > 0.03) {
-    // Crisp layered stylized cumulus clouds with sunlit tops and cool sky-tinted undersides
-    vec2 cloudUv = d.xz / (d.y + 0.28) * 1.35 + vec2(uTime * 0.011, uTime * 0.004);
-    float baseShape = noise2(cloudUv) * 0.62 + noise2(cloudUv * 2.15 + 3.7) * 0.28 + noise2(cloudUv * 4.3 + 9.2) * 0.10;
-    float litShape = noise2(cloudUv + vec2(-0.10, 0.10)) * 0.62 + noise2((cloudUv + vec2(-0.10, 0.10)) * 2.15 + 3.7) * 0.38;
-    float horizonFade = smoothstep(0.03, 0.20, d.y);
-    float cloudMask = smoothstep(0.55, 0.62, baseShape) * horizonFade;
-    float shade = clamp(0.45 + (baseShape - litShape) * 2.6 + d.y * 0.45, 0.0, 1.0);
-    vec3 cloudCol = mix(vec3(0.80, 0.89, 0.99), vec3(1.0, 0.99, 0.97), shade);
-    col = mix(col, cloudCol, cloudMask * 0.88);
-  }
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
 const WATER_VS = /* glsl */ `
 attribute float aAo;
 varying vec3 vWorldPos;
@@ -190,11 +146,15 @@ void main() {
   float dist = length(vWorldPos - cameraPosition);
 
   if (abs(baseN.y) < 0.5) {
-    // Waterfall vertical curtain + flowing foam bands
-    float streak = sin(vWorldPos.x * 16.0) * 0.5 + 0.5;
-    float flow = sin(vWorldPos.y * 12.0 + uTime * 11.0 + streak * 3.1) * 0.5 + 0.5;
-    vec3 waterCol = mix(tex.rgb * vec3(0.86, 0.98, 1.08), vec3(0.90, 0.97, 1.0), smoothstep(0.58, 0.92, flow) * 0.55);
-    col = vAo > 1.15 ? mix(waterCol, vec3(0.95, 0.99, 1.0), 0.58) : waterCol;
+    // Keep a single sheet of fast, narrow rivulets across tile boundaries.
+    float s = abs(baseN.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
+    float drop = vWorldPos.y + 2.15 * uTime;
+    float stripe = s * 26.0 + 0.28 * sin(drop * 3.8 + s * 7.0);
+    float folds = 0.5 + 0.35 * sin(stripe) + 0.15 * cos(stripe * 2.37);
+    float spray = smoothstep(0.55, 0.92, sin(drop * 4.2 + s * 19.0) * 0.4 + folds * 0.78);
+    vec3 sheet = mix(vec3(0.10, 0.51, 0.79), vec3(0.48, 0.87, 0.98), folds);
+    float foam = max(spray * 0.83, smoothstep(1.20, 1.38, vAo));
+    col = mix(sheet, vec3(0.94, 0.996, 1.0), foam);
   } else {
     float w1 = sin(vWorldPos.x * 3.8 + uTime * 1.9 + vWorldPos.z * 2.1);
     float w2 = cos(vWorldPos.z * 3.5 - uTime * 1.6 + vWorldPos.x * 1.4);
@@ -202,13 +162,15 @@ void main() {
     vec3 N = normalize(vec3((w1 + w3 * 0.32) * 0.065, 1.0, (w2 - w3 * 0.24) * 0.065));
     vec3 L = normalize(vec3(0.45, 0.77, -0.45));
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 48.0) * 0.58;
-    float fresnel = clamp(0.24 + pow(1.0 - max(dot(N, V), 0.0), 2.1) * 0.62, 0.24, 0.84);
+    float spec = pow(max(dot(N, H), 0.0), 96.0) * 0.44;
+    float fresnel = clamp(0.24 + pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.1) * 0.62, 0.24, 0.84);
     float depthTint = clamp(0.5 + 0.5 * sin(vWorldPos.x * 0.6 + vWorldPos.z * 0.5), 0.0, 1.0);
-    vec3 orasTurquoise = mix(vec3(0.06, 0.56, 0.86), vec3(0.14, 0.72, 0.92), depthTint * 0.45);
-    vec3 baseWater = mix(tex.rgb, orasTurquoise, 0.76);
+    vec3 turquoise = mix(vec3(0.025, 0.46, 0.79), vec3(0.06, 0.79, 0.85), depthTint);
+    vec3 baseWater = mix(tex.rgb, turquoise, 0.9);
     vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.35, 0.0, 1.0));
-    float crest = smoothstep(0.56, 0.95, (w1 + w2) * 0.5) * 0.22;
+    float ripple = sin(vWorldPos.z * 25.0 + 2.3 * w1 - 2.8 * uTime);
+    float crest = smoothstep(0.90, 0.99, ripple) * smoothstep(0.3, 0.89, (w1 + w2) * 0.5)
+      * (1.0 - smoothstep(4.0, 14.0, dist)) * 0.44;
     col = mix(baseWater, refl, fresnel * 0.46) + vec3(0.94, 0.99, 1.0) * (crest + spec);
     if (vAo > 1.15) col = mix(col, vec3(0.96, 0.99, 1.0), 0.62);
   }
@@ -614,7 +576,7 @@ export class ThreeHybridRenderer {
       new THREE.ShaderMaterial({
         uniforms: this.skyUniforms,
         vertexShader: SKY_DOME_VS,
-        fragmentShader: SKY_DOME_FS,
+        fragmentShader: FIELD_SKY,
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,

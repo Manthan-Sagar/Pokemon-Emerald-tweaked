@@ -499,6 +499,11 @@ export class FirstPersonRenderer {
       // Browsers can deny context creation as well as returning null.
     }
     if (!context) return this.attachWebGLCanvas(null);
+    // The desktop frame is 720 CSS pixels wide. Render at that width to
+    // avoid magnifying a 480px scene. Keep a smaller buffer on narrow screens.
+    const scale = typeof window !== 'undefined' && window.innerWidth >= 800 ? 3 : 2;
+    const width = GBA_WIDTH * scale;
+    const height = GBA_HEIGHT * scale;
     this.pendingCanvas = canvas;
     this.hybridMode = true;
     if (this.webgl) {
@@ -515,7 +520,7 @@ export class FirstPersonRenderer {
 
     if (this.hybridCtor) {
       try {
-        this.webgl = new this.hybridCtor(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2, {
+        this.webgl = new this.hybridCtor(canvas, width, height, {
           onAssetsUpdated: () => {
             this.lastSceneKey = '';
             this.lastAssetRoleCount = -1;
@@ -535,7 +540,7 @@ export class FirstPersonRenderer {
         .then(({ ThreeHybridRenderer }) => {
           this.hybridCtor = ThreeHybridRenderer;
           if (this.pendingCanvas !== canvas || !this.hybridMode) return;
-          this.webgl = new ThreeHybridRenderer(canvas, GBA_WIDTH * 2, GBA_HEIGHT * 2, {
+          this.webgl = new ThreeHybridRenderer(canvas, width, height, {
             onAssetsUpdated: () => {
               this.lastSceneKey = '';
               this.lastAssetRoleCount = -1;
