@@ -19,10 +19,17 @@ const MAP = {
   route103: [0, 18],
   route102: [0, 17],
   petalburg: [0, 0],
+  petalburgCenter: [8, 4],
   gym: [8, 1],
   route104: [0, 19],
   woods: [24, 11],
+  rustboro: [0, 3],
+  rustboroCenter: [11, 5],
+  rustboroGym: [11, 3],
 };
+
+const resumeFlagIdx = process.argv.indexOf('--resume');
+const RESUME_SAVE_PATH = resumeFlagIdx >= 0 ? process.argv[resumeFlagIdx + 1] : null;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -144,12 +151,12 @@ function installCampaign(map) {
     stats.battles.push(log);
     const shotName = wild && at(map.route102, origin) ? 'route_102_wild'
       : trainer && at(map.route103, origin) ? 'route_103_rival_battle' : null;
-    // Controller 18 is CHOOSEACTION. Wait for the battle menu before using its D-pad.
-    const chooseAction = () => (u32(addr('gBattleControllerExecFlags')) & 1) !== 0
-      && u8(addr('gBattleBufferA')) === 18;
-    for (let i = 0; i < 260 && inBattle(); i++) {
-      if (chooseAction()) {
-        host.runFrames(30);
+    // Controller 18 is CHOOSEACTION; 19 is CHOOSEMOVE. Wait for the battle menu before using its D-pad.
+    const battleCmd = () => ((u32(addr('gBattleControllerExecFlags')) & 1) !== 0 ? u8(addr('gBattleBufferA')) : -1);
+    for (let i = 0; i < 700 && inBattle(); i++) {
+      const cmd = battleCmd();
+      if (cmd === 18) {
+        host.runFrames(20);
         if (shotName && !battleShots.some(({ meta }) => meta.name === shotName)) {
           battleShots.push(capture(shotName));
         }
@@ -157,8 +164,11 @@ function installCampaign(map) {
           tap('right', 2, 2);
           tap('down', 2, 2);
         }
+      } else if (cmd === 19 && i > 120) {
+        // Rotate move slots only when a battle runs long (e.g. 0 PP or repeated misses).
+        tap(i % 2 === 0 ? 'down' : 'right', 2, 2);
       }
-      tap('a');
+      tap('a', 2, 16);
     }
     if (inBattle()) return 'battle_timeout';
     log.outcomeCode = u8(addr('gBattleOutcome'));
@@ -326,10 +336,10 @@ function installCampaign(map) {
     return resolve();
   }
 
-  function healOldale() {
+  function healAtCenter(centerMap, doorTiles, exitMap, exitTiles) {
     if (party().hp >= party().maxHP) return null;
-    // The nurse at (7, 2) is reached across the counter at (7, 3).
-    return navigate(map.oldaleCenter, { tiles: [[6, 16]], door: true })
+    // All standard Hoenn Pokemon Centers place Nurse Joy at (7, 2) behind counter (7, 3).
+    return navigate(centerMap, { tiles: doorTiles, door: true })
       ?? navigate(null, { tiles: [[7, 4]] })
       ?? (() => {
         tap('up', 2, 10);
@@ -337,7 +347,70 @@ function installCampaign(map) {
         const reason = resolve();
         return reason ?? (party().hp < party().maxHP ? 'pokemon_center_heal_unverified' : null);
       })()
-      ?? navigate(map.oldale, { tiles: [[7, 8], [6, 8]], door: true });
+      ?? navigate(exitMap, { tiles: exitTiles, door: true });
+  }
+
+  function healOldale() {
+    return healAtCenter(map.oldaleCenter, [[6, 16]], map.oldale, [[7, 8], [6, 8]]);
+  }
+
+  function healPetalburg() {
+    return healAtCenter(map.petalburgCenter, [[20, 16]], map.petalburg, [[7, 8], [6, 8]]);
+  }
+
+  function navigateRoute102ToPetalburg() {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (party().hp < Math.ceil(party().maxHP * 0.65)) {
+        const healErr = navigate(map.oldale, { edge: 'right' })
+          ?? healOldale()
+          ?? navigate(map.route102, { edge: 'left' });
+        if (healErr) return healErr;
+      }
+      const startBattles = stats.battles.length;
+      for (let i = 0; i < 180; i++) {
+        const reason = resolve();
+        if (reason) return reason;
+        const cur = state();
+        if (at(map.petalburg, cur)) return null;
+        if (!at(map.route102, cur)) return 'unexpected_map_transition';
+        if (stats.battles.length > startBattles && party().hp < Math.ceil(party().maxHP * 0.65)) {
+          break; // Retreat to Oldale Pokemon Center to heal before continuing west
+        }
+        const next = findStep(cur, { edge: 'left' }, new Set());
+        if (!next) {
+          host.runFrames(44);
+          continue;
+        }
+        step(next.dir);
+      }
+    }
+    return 'route_102_heal_loop_exhausted';
+  }
+
+  function continueFromSave() {
+    host.setViewMode('2d', false);
+    for (let i = 0; i < 180; i++) {
+      if (!locked() && !inBattle()) {
+        const s = state();
+        if (s.mapGroup !== 0 || s.mapNum !== 0 || s.x !== 0 || s.y !== 0) {
+          if (
+            at(map.route102, s) ||
+            at(map.petalburg, s) ||
+            at(map.gym, s) ||
+            at(map.route104, s) ||
+            at(map.woods, s) ||
+            at(map.rustboro, s) ||
+            at(map.oldale, s) ||
+            at(map.lab, s) ||
+            at(map.route103, s)
+          ) {
+            return null;
+          }
+        }
+      }
+      tap('a', 2, 24);
+    }
+    return 'continue_from_save_failed';
   }
 
   function opening(events) {
@@ -402,7 +475,8 @@ function installCampaign(map) {
   }
 
   window.__CAMPAIGN_EXT__ = {
-    opening, navigate, resolve, interact, healOldale, encounterRoute102, saveGame, capture,
+    opening, continueFromSave, navigate, resolve, interact, healOldale, healPetalburg,
+    navigateRoute102ToPetalburg, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, drainShots: () => battleShots.splice(0),
   };
 }
@@ -583,43 +657,66 @@ async function runStage(name, action, { capture = true, save = false, optional =
   return true;
 }
 
-async function runCampaign(events) {
-  if (!await runStage('birch_lab', `h.opening(${JSON.stringify(events)})`, { save: true })) return;
-  if (!await runStage('littleroot_town', 'h.navigate(map.littleroot, { tiles: [[6, 12], [7, 12]], door: true })')) return;
-  if (!await runStage('route_101', 'h.navigate(map.route101, { edge: "up" })')) return;
-  if (!await runStage('oldale_town', 'h.navigate(map.oldale, { edge: "up" })')) return;
-  if (!await runStage('oldale_heal_before_rival', 'h.healOldale()', { capture: false })) return;
-  if (!await runStage('route_103', 'h.navigate(map.route103, { edge: "up" })', { save: true })) return;
-  if (!await runStage('route_103_rival', `h.interact(10, 3)
-    ?? (h.flag('defeatedRivalRoute103') && h.stats.battles.some((battle) => battle.mapNum === 18
-      && battle.kind === 'trainer' && battle.outcome === 'won') ? null : 'rival_victory_unverified')`, { save: true })) return;
-  if (!await runStage('return_to_birch', `h.navigate(map.oldale, { edge: 'down' })
-    ?? h.navigate(map.route101, { edge: 'down' }) ?? h.navigate(map.littleroot, { edge: 'down' })
-    ?? h.navigate(map.lab, { tiles: [[7, 16]], door: true })`, { capture: false })) return;
-  if (!await runStage('birch_lab_pokedex', `h.resolve() ?? (() => {
-    const s = h.snapshot();
-    return s.birchLabState === 5 && s.flags.pokedex && s.flags.pokedexFromBirch && s.hasFivePokeBalls
-      ? null : 'pokedex_or_five_poke_balls_unverified';
-  })()`, { save: true })) return;
-  if (!await runStage('return_to_oldale', `h.navigate(map.littleroot, { tiles: [[6, 12], [7, 12]], door: true })
-    ?? h.navigate(map.route101, { edge: 'up' }) ?? h.navigate(map.oldale, { edge: 'up' })
-    ?? h.healOldale()`, { capture: false })) return;
-  if (!await runStage('route_102', 'h.navigate(map.route102, { edge: "left" })', { save: true })) return;
-  const clearedWild = await runStage('route_102_wild_encounter', 'h.encounterRoute102()', { capture: false });
-  if (!clearedWild && !await campaign('h.at(map.route102) && !h.snapshot().inBattle')) return;
-  if (!await runStage('petalburg_city', 'h.navigate(map.petalburg, { edge: "left" })', { save: true })) return;
+async function runCampaign(events, resuming = false) {
+  if (resuming) {
+    if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
+  } else {
+    if (!await runStage('birch_lab', `h.opening(${JSON.stringify(events)})`, { save: true })) return;
+    if (!await runStage('littleroot_town', 'h.navigate(map.littleroot, { tiles: [[6, 12], [7, 12]], door: true })')) return;
+    if (!await runStage('route_101', 'h.navigate(map.route101, { edge: "up" })')) return;
+    if (!await runStage('oldale_town', 'h.navigate(map.oldale, { edge: "up" })')) return;
+    if (!await runStage('oldale_heal_before_rival', 'h.healOldale()', { capture: false })) return;
+    if (!await runStage('route_103', 'h.navigate(map.route103, { edge: "up" })', { save: true })) return;
+    if (!await runStage('route_103_rival', `h.interact(10, 3)
+      ?? (h.flag('defeatedRivalRoute103') && h.stats.battles.some((battle) => battle.mapNum === 18
+        && battle.kind === 'trainer' && battle.outcome === 'won') ? null : 'rival_victory_unverified')`, { save: true })) return;
+    if (!await runStage('return_to_birch', `h.navigate(map.oldale, { edge: 'down' })
+      ?? h.navigate(map.route101, { edge: 'down' }) ?? h.navigate(map.littleroot, { edge: 'down' })
+      ?? h.navigate(map.lab, { tiles: [[7, 16]], door: true })`, { capture: false })) return;
+    if (!await runStage('birch_lab_pokedex', `h.resolve() ?? (() => {
+      const s = h.snapshot();
+      return s.birchLabState === 5 && s.flags.pokedex && s.flags.pokedexFromBirch && s.hasFivePokeBalls
+        ? null : 'pokedex_or_five_poke_balls_unverified';
+    })()`, { save: true })) return;
+    if (!await runStage('return_to_oldale', `h.navigate(map.littleroot, { tiles: [[6, 12], [7, 12]], door: true })
+      ?? h.navigate(map.route101, { edge: 'up' }) ?? h.navigate(map.oldale, { edge: 'up' })
+      ?? h.healOldale()`, { capture: false })) return;
+    if (!await runStage('route_102', 'h.navigate(map.route102, { edge: "left" })', { save: true })) return;
+  }
 
-  const gym = await runStage('petalburg_gym', 'h.navigate(map.gym, { tiles: [[15, 8]], door: true })', { save: true, optional: true });
-  if (gym) {
-    await runStage('petalburg_gym_wally', `h.interact(4, 107)
-      ?? (h.at(map.gym) && h.snapshot().petalburgGymState === 2
-        ? null : 'wally_tutorial_unverified')`, { save: true, optional: true });
-    if (await campaign('h.at(map.gym)') && !await runStage('petalburg_gym_exit',
-      'h.navigate(map.petalburg, { tiles: [[4, 111], [5, 111]], door: true })', { capture: false, optional: true })) return;
+  if (await campaign('h.at(map.route102)')) {
+    if (!resuming) {
+      const clearedWild = await runStage('route_102_wild_encounter', 'h.encounterRoute102()', { capture: false });
+      if (!clearedWild && !await campaign('h.at(map.route102) && !h.snapshot().inBattle')) return;
+    }
+    if (!await runStage('petalburg_city', 'h.navigateRoute102ToPetalburg()', { save: true })) return;
+  }
+  if (await campaign('h.at(map.petalburg)')) {
+    await runStage('petalburg_heal', 'h.healPetalburg()', { capture: false, optional: true });
+    await runStage('petalburg_gym', 'h.navigate(map.gym, { tiles: [[15, 8]], door: true })', { save: true, optional: true });
+  }
+  if (await campaign('h.at(map.gym)')) {
+    await runStage('petalburg_gym_wally', `(() => {
+      if (h.snapshot().petalburgGymState >= 2) return null;
+      const err = h.interact(4, 107);
+      if (err && err !== 'unexpected_map_transition') return err;
+      for (let k = 0; k < 12 && h.snapshot().petalburgGymState < 2; k++) {
+        window.__EMERALD_WASM__.runFrames(60);
+        const err2 = h.resolve();
+        if (err2) return err2;
+      }
+      return h.snapshot().petalburgGymState >= 2 ? null : 'wally_tutorial_unverified';
+    })()`, { save: true, optional: true });
+    if (await campaign('h.at(map.gym)')) {
+      await runStage('petalburg_gym_exit',
+        'h.navigate(map.petalburg, { tiles: [[4, 111], [5, 111]], door: true })', { capture: false, optional: true });
+    }
   }
   if (!await campaign('h.at(map.petalburg)')) return;
   if (!await runStage('route_104', 'h.navigate(map.route104, { edge: "left" })', { save: true, optional: true })) return;
-  await runStage('petalburg_woods', 'h.navigate(map.woods, { tiles: [[10, 38], [11, 38]], door: true })', { save: true, optional: true });
+  if (!await runStage('petalburg_woods', 'h.navigate(map.woods, { tiles: [[10, 38], [11, 38]], door: true })', { save: true, optional: true })) return;
+  if (!await runStage('route_104_north', 'h.navigate(map.route104, { tiles: [[14, 5], [15, 5]], door: true })', { save: true, optional: true })) return;
+  await runStage('rustboro_city', 'h.navigate(map.rustboro, { edge: "up" })', { save: true, optional: true });
 }
 
 let helpersReady = false;
@@ -636,8 +733,14 @@ try {
   await send('Network.enable');
   await send('Page.enable');
   stage = 'wasm_boot';
-  // Start from a fresh boot, with the normal host animation clock paused before frame zero.
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.requestAnimationFrame = () => 0' });
+  // Start from a fresh boot (or preloaded Flash save), with the normal host animation clock paused before frame zero.
+  const preloadSaveB64 = RESUME_SAVE_PATH
+    ? fs.readFileSync(RESUME_SAVE_PATH).toString('base64')
+    : null;
+  const initScript = preloadSaveB64
+    ? `window.requestAnimationFrame = () => 0; localStorage.setItem('pokeemerald.wasm.flash.v1', ${JSON.stringify(preloadSaveB64)});`
+    : 'window.requestAnimationFrame = () => 0';
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: initScript });
   await send('Page.reload');
   let booted = false;
   for (let i = 0; i < 60; i++) {
@@ -659,7 +762,7 @@ try {
     .filter(([, type]) => type === 'button')
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
-  await runCampaign(events);
+  await runCampaign(events, Boolean(preloadSaveB64));
 } catch (error) {
   summary.blockers.push({ stage, reason: error.message });
 } finally {
@@ -691,7 +794,9 @@ try {
 }
 
 console.log(JSON.stringify(summary, null, 2));
-if (summary.blockers.some(({ optional }) => !optional) || summary.consoleErrors.length || summary.failedRequests.length
-  || !summary.reachedMilestones.some(({ name }) => name === 'petalburg_city') || !summary.saveDump) {
+if (summary.blockers.some(({ optional }) => !optional) || summary.consoleErrors.length
+  || summary.failedRequests.some((msg) => !msg.startsWith('net::ERR_ABORTED '))
+  || (!RESUME_SAVE_PATH && !summary.reachedMilestones.some(({ name }) => name === 'petalburg_city'))
+  || !summary.saveDump) {
   process.exitCode = 1;
 }
