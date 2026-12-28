@@ -41,10 +41,22 @@ const MAP = {
   graniteCaveB1F: [24, 8],
   graniteCaveB2F: [24, 9],
   stevenRoom: [24, 10],
+  route109: [0, 24],
+  slateport: [0, 1],
+  slateportCenter: [9, 11],
+  shipyard: [9, 0],
+  museum1F: [9, 7],
+  museum2F: [9, 8],
+  route110: [0, 25],
+  mauville: [0, 2],
+  mauvilleGym: [10, 0],
+  mauvilleCenter: [10, 5],
+  rockSmashHouse: [10, 3],
 };
 
 const resumeFlagIdx = process.argv.indexOf('--resume');
 const RESUME_SAVE_PATH = resumeFlagIdx >= 0 ? process.argv[resumeFlagIdx + 1] : null;
+const TWO_BADGES = process.argv.includes('--two-badges');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -69,6 +81,7 @@ function installCampaign(map, hasSceneDetail) {
     pokedexFromBirch: 0x8e4,
     badge1: 0x867,
     badge2: 0x868,
+    badge3: 0x869,
     defeatedRustboroGym: 0x4f0,
     devonGoodsStolen: 0x8e,
     recoveredDevonGoods: 0x8f,
@@ -76,6 +89,10 @@ function installCampaign(map, hasSceneDetail) {
     receivedPokenav: 0xbc,
     matchCallAdded: 0x130,
     deliveredLetter: 0xbd,
+    dockRedirect: 0x94,
+    deliveredGoods: 0x95,
+    defeatedWallyMauville: 0xbe,
+    receivedRockSmash: 0x6b,
   };
   const battleOutcomes = { 1: 'won', 2: 'lost', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
@@ -325,12 +342,18 @@ function installCampaign(map, hasSceneDetail) {
     return status;
   }
 
-  function occupiedTiles(playerId) {
+  function occupiedTiles(playerId, playerElev = null) {
     const occupied = new Set();
     const base = addr('gObjectEvents');
     for (let i = 0; i < 16; i++) {
       const obj = base + i * 0x24;
       if (i !== playerId && (u8(obj) & 1) && !(u8(obj + 1) & 0x20)) {
+        if (playerElev !== null) {
+          const objElev = u8(obj + 0x0b) & 0x0f;
+          if (playerElev !== 0 && playerElev !== 15 && objElev !== 0 && objElev !== 15 && playerElev !== objElev) {
+            continue;
+          }
+        }
         occupied.add(`${s16(obj + 0x10)},${s16(obj + 0x12)}`);
       }
     }
@@ -339,9 +362,15 @@ function installCampaign(map, hasSceneDetail) {
 
   function findStep(start, goal, blocked) {
     const layout = addr('gBackupMapLayout');
-    const east = s16(layout) - border - 1;
-    const south = s16(layout + 4) - border;
+    const width = s16(layout);
+    const height = s16(layout + 4);
+    const mapPtr = u32(layout + 8);
+    const east = width - border - 1;
+    const south = height - border;
     const inside = (x, y) => x >= border && x < east && y >= border && y < south;
+    const elevAt = (x, y) => (x >= 0 && y >= 0 && x < width && y < height
+      ? u16(mapPtr + (y * width + x) * 2) >> 12 : 0);
+    const startElev = u8(addr('gObjectEvents') + start.objectEventId * 0x24 + 0x0b) & 0x0f;
     const isTileGoal = (x, y) => goal.tiles.some(([tx, ty]) => x === tx + border && y === ty + border);
     const isGoal = (x, y, dir) => {
       if (goal.edge) {
@@ -360,16 +389,17 @@ function installCampaign(map, hasSceneDetail) {
       if (dir) return { dir, key: `${start.objectX},${start.objectY}`, onArrowWarp: true };
     }
 
-    const occupied = occupiedTiles(start.objectEventId);
-    const queue = [{ x: start.objectX, y: start.objectY, cost: 0 }];
-    const costs = new Map([[`${start.objectX},${start.objectY}`, 0]]);
+    const occupied = occupiedTiles(start.objectEventId, startElev);
+    const queue = [{ x: start.objectX, y: start.objectY, elev: startElev, cost: 0 }];
+    const costs = new Map([[`${start.objectX},${start.objectY},${startElev}`, 0]]);
     // Weighted breadth-first search prioritizes paved paths and replans around NPCs.
     while (queue.length) {
       let min = 0;
       for (let i = 1; i < queue.length; i++) if (queue[i].cost < queue[min].cost) min = i;
       const cur = queue.splice(min, 1)[0];
-      if (cur.cost !== costs.get(`${cur.x},${cur.y}`)) continue;
+      if (cur.cost !== costs.get(`${cur.x},${cur.y},${cur.elev}`)) continue;
       if (cur.done) return cur.first;
+      const prevTileElev = elevAt(cur.x, cur.y);
       for (const [dir, [dx, dy]] of Object.entries(directions)) {
         let x = cur.x + dx;
         let y = cur.y + dy;
@@ -384,6 +414,8 @@ function installCampaign(map, hasSceneDetail) {
         if ((!inside(x, y) && !done) || occupied.has(key) || blocked.has(key)) continue;
         const opensDoor = done && goal.door;
         if (e.MapGridGetCollisionAt(x, y) !== 0 && !(opensDoor && door(behavior))) continue;
+        const rawElev = elevAt(x, y);
+        if (inside(x, y) && cur.elev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== cur.elev) continue;
         if (behavior >= 0x10 && behavior <= 0x15) continue;
         if ((behavior >= 0x30 && behavior <= 0x3f) || (door(behavior) && !opensDoor)) continue;
         // Avoid the optional grass-type trainer's sight line with a solo water starter.
@@ -391,10 +423,12 @@ function installCampaign(map, hasSceneDetail) {
           (x === border + 22 && y >= border + 13 && y <= border + 19)
           || (y === border + 13 && x > border + 36 && x < border + 42)
         );
+        const nextElev = (rawElev === 15 || prevTileElev === 15) ? cur.elev : rawElev;
+        const stateKey = `${x},${y},${nextElev}`;
         const cost = cur.cost + (grass(behavior) && !goal.grass ? 18 : 1) + (detour ? 200 : 0);
-        if (cost >= (costs.get(key) ?? Infinity)) continue;
-        costs.set(key, cost);
-        queue.push({ x, y, cost, done, first: cur.first ?? { dir, key } });
+        if (cost >= (costs.get(stateKey) ?? Infinity)) continue;
+        costs.set(stateKey, cost);
+        queue.push({ x, y, elev: nextElev, cost, done, first: cur.first ?? { dir, key } });
       }
     }
     return null;
@@ -447,7 +481,7 @@ function installCampaign(map, hasSceneDetail) {
     return 'navigation_budget_exhausted';
   }
 
-  function interact(x, y) {
+  function interact(x, y, complete = resolve) {
     const tiles = Object.values(directions).map(([dx, dy]) => [x - dx, y - dy]);
     const reason = navigate(null, { tiles });
     if (reason) return reason;
@@ -459,7 +493,33 @@ function installCampaign(map, hasSceneDetail) {
     if (!dir) return 'npc_out_of_reach';
     tap(dir, 2, 10);
     tap('a', 2, 16);
-    return resolve();
+    return complete();
+  }
+
+  function sailToSlateport() {
+    return interact(12, 9, () => {
+      // Once Briney's menu opens, move from its Cancel default to Slateport.
+      for (let i = 0; i < 30 && locked(); i++) {
+        if (e.Menu_GetCursorPos() === 2) {
+          tap('up', 2, 16);
+          if (e.Menu_GetCursorPos() === 1) {
+            tap('a', 2, 24);
+            return resolve() ?? (at(map.route109) ? null : 'slateport_arrival_unverified');
+          }
+        }
+        tap('a', 2, 22);
+      }
+      return 'slateport_ferry_menu_unverified';
+    });
+  }
+
+  function mauvilleGymPuzzle() {
+    // Switches 1 -> 2 -> 3 leave green barriers off so Wattson at (5, 2) is open.
+    for (const tile of [[0, 15], [4, 12], [3, 9]]) {
+      const reason = navigate(null, { tiles: [tile] });
+      if (reason) return reason;
+    }
+    return null;
   }
 
   function recoverAfterLoss(center, town) {
@@ -730,7 +790,8 @@ function installCampaign(map, hasSceneDetail) {
   window.__CAMPAIGN_EXT__ = {
     opening, continueFromSave, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
-    snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel, drainShots: () => battleShots.splice(0),
+    snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
+    sailToSlateport, mauvilleGymPuzzle, recoverAfterLoss, drainShots: () => battleShots.splice(0),
   };
 }
 
@@ -897,7 +958,8 @@ async function checkpoint(name, save) {
     return;
   }
   const savePath = path.join(SHOT_DIR, 'extended_save.sav');
-  fs.writeFileSync(path.join(SHOT_DIR, name + '.sav'), bytes);
+  const namedSavePath = path.join(SHOT_DIR, name + '.sav');
+  if (!RESUME_SAVE_PATH || path.resolve(RESUME_SAVE_PATH) !== namedSavePath) fs.writeFileSync(namedSavePath, bytes);
   fs.writeFileSync(savePath, bytes);
   summary.saveDump = { name, path: savePath, ...flash, mapGroup, mapNum, x: state.x, y: state.y };
 }
@@ -1138,6 +1200,49 @@ async function runCampaign(events, resuming = false) {
       return h.challengeLeader(4, 3, 'badge2', map.dewfordCenter, map.dewford, map.dewfordGym, [8, 17]);
     })()`, { save: true });
   }
+  if (!TWO_BADGES && await campaign('h.flag("badge2")')) await runAfterDewford();
+}
+
+async function runAfterDewford() {
+  if (!await runStage('dewford_departure', `h.navigate(map.dewford, { tiles: [[5, 27], [6, 27]], door: true })
+    ?? h.healAtCenter(map.dewfordCenter, [[2, 10]], map.dewford, [[7, 8], [6, 8]], true)`, { capture: false })) return;
+  if (!await runStage('slateport_ferry', 'h.sailToSlateport()')) return;
+  if (!await runStage('slateport_city', 'h.navigate(map.slateport, { edge: "up" })')) return;
+  if (!await runStage('sterns_shipyard', `h.navigate(map.shipyard, { tiles: [[26, 38]], door: true })
+    ?? h.interact(5, 5) ?? (h.flag('dockRedirect') ? null : 'dock_dialogue_unverified')`)) return;
+  if (!await runStage('oceanic_museum', `h.navigate(map.slateport, { tiles: [[2, 14], [3, 14]], door: true })
+    ?? h.navigate(map.museum1F, { tiles: [[30, 26], [31, 26]], door: true })
+    ?? h.navigate(map.museum2F, { tiles: [[6, 1]], door: true })`)) return;
+  if (!await runStage('devon_goods_delivered', `h.interact(13, 6)
+    ?? (h.flag('deliveredGoods') ? null : 'devon_goods_delivery_unverified')`, { save: true })) return;
+  if (!await runStage('route_110', `h.navigate(map.museum1F, { tiles: [[6, 1]], door: true })
+    ?? h.navigate(map.slateport, { tiles: [[9, 8], [10, 8]], door: true })
+    ?? h.healAtCenter(map.slateportCenter, [[19, 19]], map.slateport, [[7, 8], [6, 8]], true)
+    ?? h.navigate(map.route110, { edge: 'up' })`)) return;
+  if (!await runStage('mauville_city', `(() => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const err = h.navigate(map.mauville, { edge: 'up' }, 450);
+      if (!err) return null;
+      if (err !== 'battle_lost' || attempt === 3) return err;
+      const retry = h.recoverAfterLoss(map.slateportCenter, map.slateport)
+        ?? h.navigate(map.route110, { edge: 'up' });
+      if (retry) return retry;
+    }
+  })()`)) return;
+  if (!await runStage('mauville_wally', `h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]], true)
+    ?? h.interact(8, 6) ?? (h.flag('defeatedWallyMauville') ? null : 'wally_victory_unverified')`, { capture: false })) return;
+  if (!await runStage('mauville_gym', `h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]], true)
+    ?? h.navigate(map.mauvilleGym, { tiles: [[8, 5]], door: true })`)) return;
+  await runStage('dynamo_badge', `(() => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const err = h.mauvilleGymPuzzle() ?? h.interact(5, 2);
+      if (!err) return h.flag('badge3') ? null : 'wattson_victory_unverified';
+      if (err !== 'battle_lost' || attempt === 3) return err;
+      const retry = h.recoverAfterLoss(map.mauvilleCenter, map.mauville)
+        ?? h.navigate(map.mauvilleGym, { tiles: [[8, 5]], door: true });
+      if (retry) return retry;
+    }
+  })()`, { save: true });
 }
 
 let helpersReady = false;
@@ -1218,6 +1323,8 @@ console.log(JSON.stringify(summary, null, 2));
 if (summary.blockers.length || summary.consoleErrors.length
   || summary.failedRequests.some((msg) => !msg.startsWith('net::ERR_ABORTED '))
   || !summary.finalState?.flags.badge1 || !summary.finalState?.flags.badge2
-  || !summary.finalState?.flags.deliveredLetter || summary.saveDump?.name !== 'knuckle_badge') {
+  || !summary.finalState?.flags.deliveredLetter
+  || (!TWO_BADGES && (!summary.finalState?.flags.deliveredGoods || !summary.finalState?.flags.badge3))
+  || summary.saveDump?.name !== (TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
   process.exitCode = 1;
 }
