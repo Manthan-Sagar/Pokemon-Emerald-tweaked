@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThreeHybridRenderer } from './ThreeHybridRenderer';
-import { VERTEX_FLOATS, type BuiltVoxelScene } from './voxelSceneBuilder';
+import { STYLIZED_TREE_ROLES } from './stylizedTrees';
+import { VERTEX_FLOATS, type BuiltVoxelScene, type PropPlacement } from './voxelSceneBuilder';
 
 const rendererMocks = vi.hoisted(() => ({
   getContext: () => null as { isContextLost: () => boolean } | null,
@@ -88,8 +89,34 @@ function makeScene(x?: number): BuiltVoxelScene {
     waterCount: 0,
     shadows: new Float32Array(),
     shadowsCount: 0,
-    propPlacements: x === undefined ? [] : [{ role: 'treeOak', x, y: 0, z: 0, yaw: 0, scale: 1, height: 1, cellX: 0, cellZ: 0 }],
+    propPlacements: x === undefined ? [] : [{ role: 'rock', x, y: 0, z: 0, yaw: 0, scale: 1, height: 1, cellX: 0, cellZ: 0 }],
   };
+}
+
+function makePropScene(propPlacements: PropPlacement[]): BuiltVoxelScene {
+  return { ...makeScene(), propPlacements };
+}
+
+function computeSignedVolume(geometry: THREE.BufferGeometry): number {
+  const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const idx = geometry.getIndex();
+  const triCount = idx ? idx.count / 3 : pos.count / 3;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const cross = new THREE.Vector3();
+  let sum = 0;
+  for (let t = 0; t < triCount; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3;
+    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    a.fromBufferAttribute(pos, i0);
+    b.fromBufferAttribute(pos, i1);
+    c.fromBufferAttribute(pos, i2);
+    cross.crossVectors(b, c);
+    sum += a.dot(cross) / 6;
+  }
+  return sum;
 }
 
 function instanceX(instance: THREE.InstancedMesh): number {
@@ -127,7 +154,7 @@ describe('ThreeHybridRenderer resource cleanup', () => {
 
   function finishLoads(model: GLTF): void {
     for (const request of requests) {
-      if (request.url.endsWith('/tree_oak.glb')) request.load(model);
+      if (request.url.endsWith('/rock_largeA.glb')) request.load(model);
       else request.fail(new Error('Missing test asset'));
     }
   }
@@ -417,5 +444,178 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(rendererMocks.stylizedDispose).not.toHaveBeenCalled();
     expect(model.bitmap.close).toHaveBeenCalledTimes(1);
     expect(rendererMocks.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces all tree roles immediately without fetching placeholder tree GLBs and preserves total asset count', async () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const loadedUrls = requests.map((r) => r.url);
+    expect(loadedUrls).toHaveLength(18);
+    expect(loadedUrls.some((url) => /\/tree_/.test(url))).toBe(false);
+    for (const role of STYLIZED_TREE_ROLES) {
+      expect(renderer.getLoadedPropRoles().has(role)).toBe(true);
+    }
+    expect(renderer.getLoadedAssetCount()).toBe(STYLIZED_TREE_ROLES.length);
+
+    for (const request of requests) {
+      request.load(makeModel().gltf);
+    }
+    await renderer.whenAssetsReady();
+    expect(renderer.getLoadedAssetCount()).toBe(22);
+  });
+
+  it('builds grounded outward-wound lush stylized trees with cool undersides, yellow-green tops, shadows, and varied transforms', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const placements: PropPlacement[] = [];
+    for (const role of STYLIZED_TREE_ROLES) {
+      placements.push(
+        { role, x: 2, y: 0, z: 3, yaw: 0, scale: 1.0, height: 2.4, cellX: 2, cellZ: 3 },
+        { role, x: 6, y: 0, z: 7, yaw: 0.4, scale: 1.18, height: 2.8, cellX: 6, cellZ: 7 },
+      );
+    }
+    renderer.uploadScene(makePropScene(placements));
+
+    const meshes = renderer['propGroup'].children as THREE.InstancedMesh[];
+    expect(meshes).toHaveLength(STYLIZED_TREE_ROLES.length * 2);
+
+    const matA = new THREE.Matrix4();
+    const matB = new THREE.Matrix4();
+    const posA = new THREE.Vector3();
+    const quatA = new THREE.Quaternion();
+    const scaleA = new THREE.Vector3();
+    const posB = new THREE.Vector3();
+    const quatB = new THREE.Quaternion();
+    const scaleB = new THREE.Vector3();
+    const colA = new THREE.Color();
+    const colB = new THREE.Color();
+
+    for (const mesh of meshes) {
+      expect(mesh.castShadow).toBe(true);
+      expect(mesh.receiveShadow).toBe(true);
+      expect(mesh.count).toBe(2);
+
+      const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const norm = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+      const col = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        expect(Number.isFinite(pos.getX(i))).toBe(true);
+        expect(Number.isFinite(pos.getY(i))).toBe(true);
+        expect(Number.isFinite(pos.getZ(i))).toBe(true);
+        const nLen = Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i));
+        expect(nLen).toBeCloseTo(1, 2);
+        expect(Number.isFinite(col.getX(i))).toBe(true);
+        expect(Number.isFinite(col.getY(i))).toBe(true);
+        expect(Number.isFinite(col.getZ(i))).toBe(true);
+      }
+
+      expect(computeSignedVolume(mesh.geometry)).toBeGreaterThan(0);
+
+      mesh.getMatrixAt(0, matA);
+      mesh.getMatrixAt(1, matB);
+      matA.decompose(posA, quatA, scaleA);
+      matB.decompose(posB, quatB, scaleB);
+      expect(posA.x).toBeCloseTo(2);
+      expect(posB.x).toBeCloseTo(6);
+      expect(scaleA.equals(scaleB)).toBe(false);
+      expect(quatA.equals(quatB)).toBe(false);
+
+      if (mesh.instanceColor) {
+        mesh.getColorAt(0, colA);
+        mesh.getColorAt(1, colB);
+        expect(colA.equals(colB)).toBe(false);
+      }
+    }
+
+    for (const role of STYLIZED_TREE_ROLES) {
+      const tpl = renderer['assetTemplates'].get(role)!;
+      expect(tpl.parts).toHaveLength(2);
+      const trunkGeo = tpl.parts[0].geometry;
+      const canopyGeo = tpl.parts[1].geometry;
+      trunkGeo.computeBoundingBox();
+      canopyGeo.computeBoundingBox();
+      expect(trunkGeo.boundingBox!.min.y).toBeLessThanOrEqual(0);
+      expect(canopyGeo.boundingBox!.max.y).toBeGreaterThan(2.1);
+
+      const pos = canopyGeo.getAttribute('position') as THREE.BufferAttribute;
+      const norm = canopyGeo.getAttribute('normal') as THREE.BufferAttribute;
+      const col = canopyGeo.getAttribute('color') as THREE.BufferAttribute;
+      const yMin = canopyGeo.boundingBox!.min.y;
+      const yMax = canopyGeo.boundingBox!.max.y;
+      const ySpan = yMax - yMin;
+      let lowR = 0, lowG = 0, lowB = 0, lowN = 0;
+      let highR = 0, highG = 0, highB = 0, highN = 0;
+      let downR = 0, downG = 0, downB = 0, downN = 0;
+      let upR = 0, upG = 0, upB = 0, upN = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const ny = norm.getY(i);
+        if (y < yMin + ySpan * 0.25) {
+          lowR += col.getX(i); lowG += col.getY(i); lowB += col.getZ(i); lowN++;
+        } else if (y > yMax - ySpan * 0.25) {
+          highR += col.getX(i); highG += col.getY(i); highB += col.getZ(i); highN++;
+        }
+        if (ny < -0.25) {
+          downR += col.getX(i); downG += col.getY(i); downB += col.getZ(i); downN++;
+        } else if (ny > 0.25) {
+          upR += col.getX(i); upG += col.getY(i); upB += col.getZ(i); upN++;
+        }
+      }
+      expect(lowN).toBeGreaterThan(0);
+      expect(highN).toBeGreaterThan(0);
+      expect(downN).toBeGreaterThan(0);
+      expect(upN).toBeGreaterThan(0);
+      const lowLuma = (lowR + lowG + lowB) / (3 * lowN);
+      const highLuma = (highR + highG + highB) / (3 * highN);
+      expect(highLuma).toBeGreaterThan(lowLuma);
+      // Warm yellow-green bounce on top vs cooler blue-green underside.
+      expect(highR / Math.max(1e-4, highB)).toBeGreaterThan(lowR / Math.max(1e-4, lowB));
+      const downLuma = (downR + downG + downB) / (3 * downN);
+      const upLuma = (upR + upG + upB) / (3 * upN);
+      expect(upLuma).toBeGreaterThan(downLuma);
+      expect(upR / Math.max(1e-4, upB)).toBeGreaterThan(downR / Math.max(1e-4, downB));
+    }
+  });
+
+  it('disposes stylized tree resources once on normal dispose and skips stale GL disposes after context loss', () => {
+    const gl = makeTrackedGl();
+    rendererMocks.getContext = () => gl;
+    const canvas = document.createElement('canvas');
+    renderer = new ThreeHybridRenderer(canvas);
+    const oak = renderer['assetTemplates'].get('treeOak')!;
+    const trunkDispose = vi.spyOn(oak.parts[0].geometry, 'dispose');
+    const canopyDispose = vi.spyOn(oak.parts[1].geometry, 'dispose');
+    const leafMatDispose = vi.spyOn(oak.parts[1].material, 'dispose');
+    const texSpies = [...renderer['propTextures']].map((tex) => vi.spyOn(tex, 'dispose'));
+    expect(texSpies).toHaveLength(4);
+
+    renderer.uploadScene(makePropScene([{ role: 'treeOak', x: 1, y: 0, z: 1, yaw: 0, scale: 1, height: 2.3, cellX: 1, cellZ: 1 }]));
+    renderer.uploadScene(makePropScene([]));
+    expect(trunkDispose).not.toHaveBeenCalled();
+    expect(canopyDispose).not.toHaveBeenCalled();
+    expect(leafMatDispose).not.toHaveBeenCalled();
+    for (const spy of texSpies) expect(spy).not.toHaveBeenCalled();
+
+    renderer.dispose();
+    expect(trunkDispose).toHaveBeenCalledTimes(1);
+    expect(canopyDispose).toHaveBeenCalledTimes(1);
+    expect(leafMatDispose).toHaveBeenCalledTimes(1);
+    for (const spy of texSpies) expect(spy).toHaveBeenCalledTimes(1);
+    expect(renderer.getLoadedAssetCount()).toBe(0);
+
+    // Also verify context-loss skips GPU disposal for stylized tree textures/geometries/materials.
+    const lostRenderer = new ThreeHybridRenderer(canvas);
+    const lostOak = lostRenderer['assetTemplates'].get('treeOak')!;
+    const bind = (obj: { addEventListener(type: 'dispose', listener: () => void): void }) => {
+      const handle = gl.allocate();
+      obj.addEventListener('dispose', () => gl.deleteHandle(handle));
+    };
+    bind(lostOak.parts[0].geometry);
+    bind(lostOak.parts[1].geometry);
+    bind(lostOak.parts[1].material);
+    for (const tex of lostRenderer['propTextures']) bind(tex);
+    gl.setLost(true);
+    lostRenderer.dispose();
+    expect(gl.deleteHandle).not.toHaveBeenCalled();
+    expect(gl.getError()).toBe(0);
+    expect(lostRenderer.getLoadedAssetCount()).toBe(0);
   });
 });

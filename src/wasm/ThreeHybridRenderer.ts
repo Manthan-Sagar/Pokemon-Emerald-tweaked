@@ -25,6 +25,11 @@ import {
   createStylizedMaterialSet,
   type StylizedMaterialSet,
 } from './stylizedMaterials';
+import {
+  computeTreeInstanceTransform,
+  createStylizedTreeLibrary,
+  isStylizedTreeRole,
+} from './stylizedTrees';
 import { resolveSurfaceY } from './voxelProps';
 import type { VoxelFrameParams } from './VoxelWebGLRenderer';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
@@ -77,6 +82,7 @@ const PROP_ASSET_SPECS: Readonly<Record<HybridPropRole, PropAssetSpec>> = {
 interface PropPartTemplate {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  partKind?: 'trunk' | 'canopy';
 }
 
 interface PropAssetTemplate {
@@ -783,15 +789,40 @@ export class ThreeHybridRenderer {
     this.minimapMesh.position.set(1 - mmW * 0.5 - 0.03, 1 - mmH * 0.5 - 0.04, -1);
     this.overlayScene.add(this.minimapMesh);
 
+    this.registerStylizedTrees();
     this.loadPropAssets();
+  }
+
+  private registerStylizedTrees(): void {
+    const library = createStylizedTreeLibrary();
+    for (const tex of library.textures) this.propTextures.add(tex);
+    for (const [role, tpl] of Object.entries(library.templates) as Array<
+      [keyof typeof library.templates, (typeof library.templates)[keyof typeof library.templates]]
+    >) {
+      this.assetTemplates.set(role, {
+        spec: PROP_ASSET_SPECS[role],
+        parts: tpl.parts.map((part) => ({
+          geometry: part.geometry,
+          material: part.material,
+          partKind: part.partKind,
+        })),
+      });
+      this.loadedRoles.add(role);
+    }
   }
 
   private loadPropAssets(): void {
     if (this.assetLoadStarted || this.disposed) return;
     this.assetLoadStarted = true;
     const loader = new GLTFLoader();
-    const entries = Object.entries(PROP_ASSET_SPECS) as Array<[HybridPropRole, PropAssetSpec]>;
+    const entries = (Object.entries(PROP_ASSET_SPECS) as Array<[HybridPropRole, PropAssetSpec]>).filter(
+      ([role]) => !isStylizedTreeRole(role),
+    );
     let pending = entries.length;
+    if (pending === 0) {
+      this.assetsReadyPromise = Promise.resolve();
+      return;
+    }
     let loadedAny = false;
     let resolveReady: (() => void) | null = null;
     this.assetsReadyPromise = new Promise<void>((resolve) => {
@@ -906,6 +937,7 @@ export class ThreeHybridRenderer {
 
     for (const [role, list] of byRole) {
       const tpl = this.assetTemplates.get(role)!;
+      const isTree = isStylizedTreeRole(role);
       for (const part of tpl.parts) {
         const inst = new THREE.InstancedMesh(part.geometry, part.material, list.length);
         inst.castShadow = tpl.spec.castShadow;
@@ -913,12 +945,22 @@ export class ThreeHybridRenderer {
         for (let i = 0; i < list.length; i++) {
           const p = list[i];
           this.instDummy.position.set(p.x, p.y, p.z);
-          this.instDummy.rotation.set(0, p.yaw, 0);
-          this.instDummy.scale.setScalar(p.scale);
+          if (isTree) {
+            const xf = computeTreeInstanceTransform(p);
+            this.instDummy.rotation.set(xf.tiltX, xf.yaw, xf.tiltZ, 'YXZ');
+            this.instDummy.scale.set(xf.scaleX, xf.scaleY, xf.scaleZ);
+            if (part.partKind === 'canopy') {
+              inst.setColorAt(i, xf.canopyTint);
+            }
+          } else {
+            this.instDummy.rotation.set(0, p.yaw, 0);
+            this.instDummy.scale.setScalar(p.scale);
+          }
           this.instDummy.updateMatrix();
           inst.setMatrixAt(i, this.instDummy.matrix);
         }
         inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         inst.computeBoundingSphere();
         this.propGroup.add(inst);
       }
