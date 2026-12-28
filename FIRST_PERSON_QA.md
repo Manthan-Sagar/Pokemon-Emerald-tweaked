@@ -31,15 +31,32 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/checkpoint.sav
 
 An imported scene checks that the build can load and render that checkpoint. Progression between checkpoints still needs continuous play.
 
-The campaign probe verified active-host play from Birch's Lab through Littleroot, Route 101, Oldale Town, Oldale Pokémon Center, Oldale Poké Mart, and Route 103 (2 battles completed, 5 cutscenes cleared, 133 steps, real 128 KiB `.sav` dump, zero console errors/warnings/failed requests). The first-person renderer now integrates 3D weather particles and storm lightning (`voxelWeather.ts`), bespoke multi-part voxel props (`voxelProps.ts`), conservative GBA surface/sprite elevation (`elev=0/3/15` grounded), `caveWall`/`inside_of_truck`/`inside_ship`/`bike_shop` tileset routing, framed interior doors, exit daylight apertures, cave ladders, underwater open surface/kelp, live `SaveBlock1` weather, normal-vs-fast palette fade scaling, and `preventStep` turn gating. Progression beyond Route 103 through badges, Elite Four, credits, and postgame still needs active-host replay/checkpoint verification.
+## Extended campaign
 
-## Work order
+A continuous Chromium run from a new game reached the second gym badge. It produced 40 paired captures, including repeated visits, with 22 model roles loaded. The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. Neither run establishes continuous first-person play through the campaign.
+
+~~~sh
+node --test scripts/frameQuality.test.mjs
+node scripts/cdp_campaign_extended.mjs
+node scripts/cdp_campaign_extended.mjs --resume path/to/letter_delivered.sav
+npm run test:scenes
+~~~
+
+The extended runner uses a 60 Hz test clock for the recorded opening inputs. Later render samples use the browser clock. It checks both badge flags, delivery of the letter, and a complete 128 KiB Flash save with the expected location. It reports individual battle outcomes, including losses. The driver can retry after a loss on Route 102 or at either gym. A failed stage, blank capture, missing hybrid backend or incomplete final save fails the command.
+
+The JSON output lists the temporary screenshots directory. It contains paired PNGs and a save named after each successful save stage. Copy any checkpoint you need to retain outside that directory before another run. Use a generated checkpoint from Route 102 onward to resume a segment. A resumed run checks only the route from that save.
+
+## Geometry coverage
+
+The scene audit read 518 map headers referencing 406 distinct layouts. It exercised both geometry paths over all 441 layouts, including 35 alternate or unused layouts, for 882 builds. It checked vertex counts, finite values, prop placement data and minimap lengths. It uses synthetic colors and inferred environment types for layouts without headers. It cannot detect incorrect art, visual obstructions, broken scripts or missing encounters.
+
+## Remaining playability checks
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | The repeatable replay wins the opening battle, saves, continues, and exits the lab. Later progression and side modes lack equivalent active-host runs. | Add input replays or known-good local save checkpoints for midgame, endgame, and postgame. Complete a continuous start-to-credits run through normal inputs and capture a save/Continue round trip after each major segment. Use checkpoints separately to isolate failures. |
-| Terrain and camera | The renderer reads elevation but draws the ground at a fixed height. Fixed eye height can make slopes, bridges, cliffs, stairs, and actors look detached. | Establish a shared surface-height representation for original environments. Bind the camera, actors, props, and occlusion to it. Verify ascent, descent, bridge decks and underpasses, and transitions from both directions. |
-| Neighboring scenes | The mesh comes from the current grid and border padding. A connected boundary can expose repetitive scenery or a rebuild hitch. | Prepare adjacent geometry before entering a connected area and align both sides in world space. Replay both crossing directions with frame captures to check continuity, frametime spikes, and input. |
+| Progression and saves | Continuous replay ends at badge two. | Check badges three through eight, the League, credits and postgame with real inputs and save/Continue checks. |
+| Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
+| Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
 | Presentation transitions | Title, battle, and other special callbacks can use 2D. Dialogue compositing, particles, weather, and transition timing need wider visual review. | Verify legible menus, overlays, and fades in both views. Check that the mode, focus, and input recover after a transition. Test weather and field effects with matched before, during, and after captures. |
 | Devices and performance | Software Chrome exercises the graphics path. It does not measure frame pacing, memory use, or touch usability on real hardware. | Run the same checkpoints on the devices intended for play, including touch portrait and landscape. Measure frame pacing on busy scenes, check controls and audio after backgrounding, and confirm that 2D remains playable when 3D is unavailable. |
