@@ -67,7 +67,7 @@ const PROP_ASSET_SPECS: Readonly<Record<HybridPropRole, PropAssetSpec>> = {
   bookshelf: { url: '/assets/3d/bookcaseOpen.glb', targetHeight: 1.20, targetWidth: 0.94, castShadow: true, receiveShadow: true },
   pc: { url: '/assets/3d/desk.glb', targetHeight: 0.62, targetWidth: 0.94, castShadow: true, receiveShadow: true },
   tv: { url: '/assets/3d/televisionVintage.glb', targetHeight: 0.84, targetWidth: 0.84, castShadow: true, receiveShadow: true },
-  counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.58, targetWidth: 1.0, castShadow: true, receiveShadow: true },
+  counter: { url: '/assets/3d/kitchenCabinet.glb', targetHeight: 0.44, targetWidth: 1.02, castShadow: true, receiveShadow: true },
   vase: { url: '/assets/3d/pot_large.glb', targetHeight: 0.60, targetWidth: 0.56, castShadow: true, receiveShadow: true },
   trashCan: { url: '/assets/3d/trashcan.glb', targetHeight: 0.56, targetWidth: 0.52, castShadow: true, receiveShadow: true },
   crate: { url: '/assets/3d/cardboardBoxClosed.glb', targetHeight: 0.62, targetWidth: 0.86, castShadow: true, receiveShadow: true },
@@ -185,14 +185,19 @@ void main() {
     vec3 waterCol = mix(tex.rgb * vec3(0.86, 0.98, 1.08), vec3(0.90, 0.97, 1.0), smoothstep(0.58, 0.92, flow) * 0.55);
     col = vAo > 1.15 ? mix(waterCol, vec3(0.95, 0.99, 1.0), 0.58) : waterCol;
   } else {
-    float w1 = sin(vWorldPos.x * 5.2 + uTime * 2.1 + vWorldPos.z * 2.0);
-    float w2 = cos(vWorldPos.z * 4.4 - uTime * 1.6 + vWorldPos.x * 1.5);
-    vec3 N = normalize(vec3(w1 * 0.08, 1.0, w2 * 0.08));
-    float fresnel = clamp(0.24 + pow(1.0 - max(dot(N, V), 0.0), 2.2) * 0.55, 0.22, 0.78);
-    vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.4, 0.0, 1.0));
-    float crest = smoothstep(0.55, 0.98, (w1 + w2) * 0.5) * 0.14;
-    col = mix(tex.rgb * 0.94, refl, fresnel * 0.58) + vec3(0.85, 0.95, 1.0) * crest;
-    if (vAo > 1.15) col = mix(col, vec3(0.94, 0.99, 1.0), 0.52);
+    float w1 = sin(vWorldPos.x * 4.8 + uTime * 2.2 + vWorldPos.z * 2.2);
+    float w2 = cos(vWorldPos.z * 4.1 - uTime * 1.7 + vWorldPos.x * 1.6);
+    float w3 = sin((vWorldPos.x - vWorldPos.z) * 7.5 + uTime * 3.0);
+    vec3 N = normalize(vec3((w1 + w3 * 0.35) * 0.08, 1.0, (w2 - w3 * 0.25) * 0.08));
+    vec3 L = normalize(vec3(0.45, 0.77, -0.45));
+    vec3 H = normalize(L + V);
+    float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.45;
+    float fresnel = clamp(0.28 + pow(1.0 - max(dot(N, V), 0.0), 2.2) * 0.58, 0.26, 0.82);
+    vec3 baseWater = mix(tex.rgb, vec3(0.10, 0.58, 0.86), 0.48);
+    vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.35, 0.0, 1.0));
+    float crest = smoothstep(0.48, 0.96, (w1 + w2) * 0.5) * 0.20;
+    col = mix(baseWater, refl, fresnel * 0.52) + vec3(0.92, 0.98, 1.0) * (crest + spec);
+    if (vAo > 1.15) col = mix(col, vec3(0.95, 0.99, 1.0), 0.58);
   }
 
   float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
@@ -332,13 +337,14 @@ function normalizeLoadedModel(
   const safeH = Math.max(0.001, size.y);
   const safeW = Math.max(0.001, Math.max(size.x, size.z));
   const scaleY = spec.targetHeight / safeH;
-  // Clamp horizontal footprint strictly inside targetWidth so wide rocks/trees never balloon across neighboring tiles.
+  // Counters stretch horizontally to join seamlessly across reception bays while keeping waist height clear for NPCs.
+  const scaleXZ = role === 'counter' && spec.targetWidth ? spec.targetWidth / Math.max(0.001, size.x) : 0;
   const scale = spec.targetWidth ? Math.min(spec.targetWidth / safeW, scaleY) : scaleY;
   const yOffset = spec.yOffset ?? 0;
 
   const bakeMat = new THREE.Matrix4()
     .makeTranslation(0, yOffset, 0)
-    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
+    .multiply(new THREE.Matrix4().makeScale(scaleXZ || scale, scaleY, role === 'counter' ? Math.max(scale, 0.72 / Math.max(0.001, size.z)) : scale))
     .multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
 
   const parts: PropPartTemplate[] = [];
@@ -358,12 +364,15 @@ function normalizeLoadedModel(
       // Harmonize Kenney Nature Kit mint/tan palette closer to Hoenn's emerald greens and slate boulders.
       if (role === 'rock') {
         m.color.setRGB(0.66, 0.69, 0.72);
+      } else if (role === 'counter') {
+        // Warm bright ORAS Poké Center ivory/coral-trimmed counter styling instead of dark taupe cabinet.
+        m.color.lerp(new THREE.Color(0.95, 0.92, 0.88), 0.55);
       } else if (
         (role === 'treeOak' || role === 'treeDetailed' || role === 'treePine' || role === 'bush' || role === 'grass') &&
         m.color.g > m.color.r * 1.1 &&
         m.color.g > m.color.b * 0.9
       ) {
-        m.color.multiply(new THREE.Color(0.76, 1.16, 0.56));
+        m.color.multiply(new THREE.Color(0.70, 1.24, 0.52));
       }
       if (m.map) {
         m.map.colorSpace = THREE.SRGBColorSpace;
@@ -522,7 +531,8 @@ export class ThreeHybridRenderer {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.autoClear = false;
@@ -1032,24 +1042,28 @@ export class ThreeHybridRenderer {
 
     const ambScale = 1 - flashDarkness * 0.76;
     this.hemiLight.color.setRGB(
-      ambientColor[0] * 1.15 * ambScale,
-      ambientColor[1] * 1.15 * ambScale,
-      ambientColor[2] * 1.12 * ambScale,
+      ambientColor[0] * 1.24 * ambScale,
+      ambientColor[1] * 1.26 * ambScale,
+      ambientColor[2] * 1.28 * ambScale,
     );
     this.hemiLight.groundColor.setRGB(
-      ambientColor[0] * 0.72 * ambScale,
-      ambientColor[1] * 0.70 * ambScale,
-      ambientColor[2] * 0.65 * ambScale,
+      ambientColor[0] * 0.76 * ambScale,
+      ambientColor[1] * 0.80 * ambScale,
+      ambientColor[2] * 0.68 * ambScale,
     );
-    this.hemiLight.intensity = meta.isOutdoor ? 1.15 : 1.05;
+    this.hemiLight.intensity = meta.isOutdoor ? 1.32 : 1.22;
 
     // Snap directional shadow camera to integer grid to stop shadow shimmer while walking
     const snapX = Math.round(params.camX);
     const snapZ = Math.round(params.camZ);
     this.sunLight.target.position.set(snapX, 0, snapZ);
     this.sunLight.position.set(snapX + 9, 15, snapZ - 9);
-    this.sunLight.color.setRGB(sunColor[0], sunColor[1], sunColor[2]);
-    this.sunLight.intensity = meta.isOutdoor ? 1.45 : meta.isCave ? 0.35 * ambScale : 0.75;
+    this.sunLight.color.setRGB(
+      Math.min(1, sunColor[0] * 1.04),
+      Math.min(1, sunColor[1] * 1.02),
+      sunColor[2] * 0.96,
+    );
+    this.sunLight.intensity = meta.isOutdoor ? 1.72 : meta.isCave ? 0.35 * ambScale : 0.92;
     this.sunLight.castShadow = meta.isOutdoor;
 
     if (meta.isCave && !meta.isUnderwater) {

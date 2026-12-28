@@ -187,8 +187,8 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
         const bladeWave = Math.sin(u * Math.PI * 16 + tuft * 3.2) * Math.sin(v * Math.PI * 14 + fine * 2.4);
         const blade = Math.max(0, bladeWave) * 0.12;
         const h = broad * 0.45 + tuft * 0.35 + blade * 0.8;
-        const l = 0.84 + broad * 0.18 + blade * 0.65 - (1 - fine) * 0.06;
-        return [l * 0.96, l * 1.04, l * 0.92, h];
+        const l = 0.88 + broad * 0.16 + blade * 0.62 - (1 - fine) * 0.05;
+        return [l * 0.90, l * 1.12, l * 0.86, h];
       },
       3.8,
       0.92,
@@ -254,12 +254,12 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
         const crackNoise = valueNoiseTileable(u, v, 8, 229);
         const crack = Math.abs(crackNoise - 0.5) < 0.03 ? 0.58 : 1;
         const fine = valueNoiseTileable(u, v, 24, 241) * 0.1;
-        const l = (0.76 + ledge * 0.26 + fine) * crack;
-        return [l * 1.02, l * 0.98, l * 0.94, ledge * 0.72 + fine + (crack < 1 ? -0.35 : 0)];
+        const l = (0.80 + ledge * 0.24 + fine) * crack;
+        return [l * 1.04, l * 0.98, l * 0.92, ledge * 0.72 + fine + (crack < 1 ? -0.35 : 0)];
       },
-      6.0,
-      0.93,
-      0.62,
+      6.4,
+      0.90,
+      0.66,
     ),
   );
 
@@ -324,8 +324,8 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
         const l = (0.96 + tileVar + grain) * seam;
         return [l, l * 0.99, l * 0.97, seam < 1 ? 0.2 : 0.85 + grain];
       },
-      2.6,
-      0.66,
+      2.8,
+      0.54,
       0.24,
     ),
   );

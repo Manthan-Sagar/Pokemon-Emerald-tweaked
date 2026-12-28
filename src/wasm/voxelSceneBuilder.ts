@@ -2199,7 +2199,7 @@ export function buildVoxelScene(
       const ao11 = cornerAo(x + 1, z + 1);
       const ao01 = cornerAo(x, z + 1);
       const groundStyleKey = styled ? classifyGroundStyle(gMt) : null;
-      const groundTint = styled ? sampleLinTint(gMt, isOutdoor ? 1.08 : 1.02) : null;
+      const groundTint = styled ? sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08) : null;
       if (styled && groundStyleKey && groundTint) {
         styled[groundStyleKey].quad(
           x, ySurf, z + 1, ao01,
@@ -2591,8 +2591,23 @@ export function buildVoxelScene(
         } else if (resolvedProp) {
           emitVoxelProp(solid, resolvedProp, x, ySurf, z, c.mt, c.propHeight, PROP_UV_HELPER, indoorSiding ? { wood: indoorSiding.siding, trim: indoorSiding.trim } : undefined);
         } else {
-          const pad = c.propHeight < 0.7 ? 0.06 : 0.02;
-          addFrontDecalBox(solid, atlas, x + pad, ySurf, z + pad, x + 1 - pad, ySurf + c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
+          if (styled) {
+            const pKey: StylizedSurfaceKey =
+              isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym'
+                ? 'cliff'
+                : 'wall';
+            const [pr, pg, pb] = sampleLinTint(c.mt, 1.08);
+            const pad = c.propHeight < 0.7 ? 0.06 : 0.02;
+            const x0 = x + pad, z0 = z + pad, x1 = x + 1 - pad, z1 = z + 1 - pad, y1 = ySurf + c.propHeight;
+            styled[pKey].quad(x0, ySurf, z1, 0.78, x1, ySurf, z1, 0.78, x1, y1, z1, 1.0, x0, y1, z1, 1.0, 0, 0, 1, pr, pg, pb, 0.48);
+            styled[pKey].quad(x1, ySurf, z0, 0.74, x0, ySurf, z0, 0.74, x0, y1, z0, 0.94, x1, y1, z0, 0.94, 0, 0, -1, pr, pg, pb, 0.48);
+            styled[pKey].quad(x1, ySurf, z1, 0.76, x1, ySurf, z0, 0.76, x1, y1, z0, 0.96, x1, y1, z1, 0.96, 1, 0, 0, pr, pg, pb, 0.48);
+            styled[pKey].quad(x0, ySurf, z0, 0.76, x0, ySurf, z1, 0.76, x0, y1, z1, 0.96, x0, y1, z0, 0.96, -1, 0, 0, pr, pg, pb, 0.48);
+            styled[pKey].quad(x0, y1, z1, 1.0, x1, y1, z1, 1.0, x1, y1, z0, 1.0, x0, y1, z0, 1.0, 0, 1, 0, pr, pg, pb, 0.48);
+          } else {
+            const pad = c.propHeight < 0.7 ? 0.06 : 0.02;
+            addFrontDecalBox(solid, atlas, x + pad, ySurf, z + pad, x + 1 - pad, ySurf + c.propHeight, z + 1 - pad, c.mt, 0.80, 1.0);
+          }
         }
       } else if (c.kind === 'indoorWall') {
         // Real Emerald indoor/cave wall face only where exposed to open room!
@@ -2627,6 +2642,13 @@ export function buildVoxelScene(
         const aoTop = 0.98;
         const aoBot = 0.82;
         const emitIndoorFace = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => {
+          if (styled && (isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym' || c.mt === 0x03ff)) {
+            const wKey: StylizedSurfaceKey =
+              isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
+            const [wr, wg, wb] = sampleLinTint(c.mt === 0x03ff ? defaultFloor : c.mt, 1.04);
+            styled[wKey].quad(x0, 0, z0, aoBot, x1, 0, z1, aoBot, x1, wallH, z1, aoTop, x0, wallH, z0, aoTop, nx, 0, nz, wr, wg, wb, 0.45);
+            return;
+          }
           const upCell = z > 0 ? cells[(z - 1) * w + x] : null;
           const canStack =
             !isCave &&
@@ -2647,7 +2669,14 @@ export function buildVoxelScene(
         if (open(x, z - 1)) emitIndoorFace(x + 1, z, x, z, 0, -1);
         if (open(x + 1, z)) emitIndoorFace(x + 1, z + 1, x + 1, z, 1, 0);
         if (open(x - 1, z)) emitIndoorFace(x, z, x, z + 1, -1, 0);
-        solid.quad(x, wallH, z + 1, wu0, wv1, 0.88, 0, x + 1, wallH, z + 1, wu1, wv1, 0.88, 0, x + 1, wallH, z, wu1, wv0, 0.88, 0, x, wallH, z, wu0, wv0, 0.88, 0, 0, 1, 0);
+        if (styled && (isCave || tileset.secondaryKey === 'rustboro_gym' || c.mt === 0x03ff)) {
+          const wKey: StylizedSurfaceKey =
+            isCave || tileset.secondaryKey === 'rustboro_gym' ? 'cliff' : 'wall';
+          const [wr, wg, wb] = sampleLinTint(c.mt === 0x03ff ? defaultFloor : c.mt, 1.04);
+          styled[wKey].quad(x, wallH, z + 1, 0.9, x + 1, wallH, z + 1, 0.9, x + 1, wallH, z, 0.9, x, wallH, z, 0.9, 0, 1, 0, wr, wg, wb, 0.45);
+        } else {
+          solid.quad(x, wallH, z + 1, wu0, wv1, 0.88, 0, x + 1, wallH, z + 1, wu1, wv1, 0.88, 0, x + 1, wallH, z, wu1, wv0, 0.88, 0, x, wallH, z, wu0, wv0, 0.88, 0, 0, 1, 0);
+        }
       } else if (!isOutdoor && c.isDoor) {
         // Framed interior door with closed top lintel & side jambs (no open cavity above!)
         const [du0, dv0, du1, dv1] = mtUv(c.mt);
@@ -2824,7 +2853,7 @@ export function buildVoxelScene(
         const ao0s = 1.04 - t0 * 0.12;
         const ao1s = 1.04 - t1 * 0.12;
         if (styled) {
-          const [rr, rg, rb] = sampleLinTint(rMt, 1.08);
+          const [rr, rg, rb] = sampleLinTint(rMt, 1.22);
           styled.roof.quad(x0, y1s, z1s, ao1s, x1, y1s, z1s, ao1s, x1, y0s, z0s, ao0s, x0, y0s, z0s, ao0s, 0, nySlope, nzSlope, rr, rg, rb, 0.52);
           const zb0 = midZ + (zStart - midZ) * t0;
           const zb1 = midZ + (zStart - midZ) * t1;
