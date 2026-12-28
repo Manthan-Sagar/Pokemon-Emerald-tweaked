@@ -402,6 +402,40 @@ function normalizeLoadedModel(
   return parts;
 }
 
+function releaseLoadedScenes(scenes: readonly THREE.Object3D[], textures: Set<THREE.Texture>): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  for (const scene of scenes) {
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points)) return;
+      geometries.add(object.geometry);
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        materials.add(material);
+      }
+    });
+  }
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) {
+    for (const value of Object.values(material)) {
+      if (value instanceof THREE.Texture) textures.add(value);
+    }
+    material.dispose();
+  }
+}
+
+function disposePropTextures(textures: ReadonlySet<THREE.Texture>): void {
+  const bitmaps = new Set<ImageBitmap>();
+  for (const texture of textures) {
+    const image = texture.image;
+    // ImageBitmapLoader can share cached images with other renderers.
+    if (!THREE.Cache.enabled && typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) {
+      bitmaps.add(image);
+    }
+    texture.dispose();
+  }
+  for (const bitmap of bitmaps) bitmap.close();
+}
+
 function makePixelDataTexture(width: number, height: number): {
   tex: THREE.DataTexture;
   bytes: Uint8Array;
@@ -479,7 +513,7 @@ export class ThreeHybridRenderer {
   private readonly stylizedMats: StylizedMaterialSet;
   private readonly bg0Mesh: THREE.Mesh;
   private readonly minimapMesh: THREE.Mesh;
-  private readonly vignetteMat: THREE.ShaderMaterial;
+  private readonly vignetteMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
   private readonly weatherScratch = new Float32Array(MAX_WEATHER_PARTICLES * WEATHER_FLOATS_PER_PARTICLE);
   private readonly weatherPos = new Float32Array(MAX_WEATHER_PARTICLES * 6 * 3);
@@ -497,13 +531,11 @@ export class ThreeHybridRenderer {
   private readonly dynShadowMesh: THREE.Mesh;
 
   private readonly assetTemplates = new Map<HybridPropRole, PropAssetTemplate>();
+  private readonly propTextures = new Set<THREE.Texture>();
   private readonly loadedRoles = new Set<HybridPropRole>();
   private readonly instDummy = new THREE.Object3D();
 
-  private solidMesh: THREE.Mesh | null = null;
-  private cutoutMesh: THREE.Mesh | null = null;
-  private waterMesh: THREE.Mesh | null = null;
-  private staticShadowMesh: THREE.Mesh | null = null;
+  private propPlacements: readonly PropPlacement[] = [];
   private sceneMeta: SceneMeta | null = null;
 
   private contextLost = false;
@@ -705,7 +737,7 @@ export class ThreeHybridRenderer {
     this.scene.add(this.weatherMesh);
 
     // Orthographic overlay scene: Flash vignette/fade -> BG0 UI -> corner minimap
-    this.vignetteMat = new THREE.ShaderMaterial({
+    const vignetteMat = new THREE.ShaderMaterial({
       uniforms: {
         uFlashDarkness: { value: 0 },
         uFadeAmount: { value: 0 },
@@ -717,9 +749,9 @@ export class ThreeHybridRenderer {
       depthTest: false,
       depthWrite: false,
     });
-    const vignetteMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.vignetteMat);
-    vignetteMesh.position.z = -3;
-    this.overlayScene.add(vignetteMesh);
+    this.vignetteMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), vignetteMat);
+    this.vignetteMesh.position.z = -3;
+    this.overlayScene.add(this.vignetteMesh);
 
     this.bg0Mesh = new THREE.Mesh(
       makeTopDownFlippedPlane(2, 2),
@@ -766,10 +798,11 @@ export class ThreeHybridRenderer {
     const finishOne = (): void => {
       pending--;
       if (pending === 0) {
+        resolveReady?.();
         if (loadedAny && !this.disposed) {
+          this.rebuildPropInstances(this.propPlacements);
           this.onAssetsUpdated?.();
         }
-        resolveReady?.();
       }
     };
 
@@ -777,15 +810,17 @@ export class ThreeHybridRenderer {
       loader.load(
         spec.url,
         (gltf) => {
-          if (this.disposed) {
-            finishOne();
-            return;
-          }
-          const parts = normalizeLoadedModel(gltf.scene, spec, role);
+          const scenes = [...new Set([gltf.scene, ...gltf.scenes])];
+          const parts = this.disposed ? [] : normalizeLoadedModel(gltf.scene, spec, role);
           if (parts.length > 0) {
+            releaseLoadedScenes(scenes, this.propTextures);
             this.assetTemplates.set(role, { spec, parts });
             this.loadedRoles.add(role);
             loadedAny = true;
+          } else {
+            const textures = new Set<THREE.Texture>();
+            releaseLoadedScenes(scenes, textures);
+            disposePropTextures(textures);
           }
           finishOne();
         },
@@ -823,31 +858,27 @@ export class ThreeHybridRenderer {
   }
 
   uploadAtlas(composite: Uint32Array, cutout: Uint32Array): void {
-    if (this.disposed || this.contextLost) return;
+    if (this.disposed) return;
     this.atlasBytes.set(new Uint8Array(composite.buffer, composite.byteOffset, composite.byteLength));
     this.atlasTex.needsUpdate = true;
     this.cutoutBytes.set(new Uint8Array(cutout.buffer, cutout.byteOffset, cutout.byteLength));
     this.cutoutTex.needsUpdate = true;
   }
 
-  private clearGroupMeshes(group: THREE.Group, disposeMaterials = false): void {
-    while (group.children.length > 0) {
-      const child = group.children.pop()!;
-      if (child instanceof THREE.Mesh) {
-        if (disposeMaterials && child.material instanceof THREE.Material) {
-          child.material.dispose();
-        }
-        if (!(child instanceof THREE.InstancedMesh)) {
-          child.geometry?.dispose();
-        } else {
-          child.dispose();
-        }
+  private clearGroupMeshes(group: THREE.Group): void {
+    for (const child of [...group.children]) {
+      group.remove(child);
+      if (child instanceof THREE.InstancedMesh) {
+        // Each prop instance owns its buffers and shares its template geometry and material.
+        child.dispose();
+      } else if (child instanceof THREE.Mesh) {
+        child.geometry.dispose();
       }
     }
   }
 
   private rebuildPropInstances(placements: readonly PropPlacement[]): void {
-    this.clearGroupMeshes(this.propGroup, false);
+    this.clearGroupMeshes(this.propGroup);
     if (placements.length === 0 || this.loadedRoles.size === 0) return;
 
     const byRole = new Map<HybridPropRole, PropPlacement[]>();
@@ -883,45 +914,42 @@ export class ThreeHybridRenderer {
   }
 
   uploadScene(scene: BuiltVoxelScene): void {
-    if (this.disposed || this.contextLost) return;
-    this.clearGroupMeshes(this.worldGroup, false);
-    this.solidMesh = null;
-    this.cutoutMesh = null;
-    this.waterMesh = null;
-    this.staticShadowMesh = null;
+    // Scene and texture uploads update CPU-side data even while WebGL is unavailable.
+    if (this.disposed) return;
+    this.clearGroupMeshes(this.worldGroup);
 
     if (scene.solidCount > 0) {
-      this.solidMesh = new THREE.Mesh(
+      const solidMesh = new THREE.Mesh(
         buildBufferGeometryFromInterleaved(scene.solid, scene.solidCount, true),
         this.solidMat,
       );
-      this.solidMesh.castShadow = true;
-      this.solidMesh.receiveShadow = true;
-      this.worldGroup.add(this.solidMesh);
+      solidMesh.castShadow = true;
+      solidMesh.receiveShadow = true;
+      this.worldGroup.add(solidMesh);
     }
     if (scene.cutoutCount > 0) {
-      this.cutoutMesh = new THREE.Mesh(
+      const cutoutMesh = new THREE.Mesh(
         buildBufferGeometryFromInterleaved(scene.cutout, scene.cutoutCount, true),
         this.cutoutMat,
       );
-      this.cutoutMesh.castShadow = false;
-      this.cutoutMesh.receiveShadow = true;
-      this.worldGroup.add(this.cutoutMesh);
+      cutoutMesh.castShadow = false;
+      cutoutMesh.receiveShadow = true;
+      this.worldGroup.add(cutoutMesh);
     }
     if (scene.waterCount > 0) {
-      this.waterMesh = new THREE.Mesh(
+      const waterMesh = new THREE.Mesh(
         buildBufferGeometryFromInterleaved(scene.water, scene.waterCount, false),
         this.waterMat,
       );
-      this.waterMesh.receiveShadow = true;
-      this.worldGroup.add(this.waterMesh);
+      waterMesh.receiveShadow = true;
+      this.worldGroup.add(waterMesh);
     }
     if (scene.shadowsCount > 0) {
-      this.staticShadowMesh = new THREE.Mesh(
+      const staticShadowMesh = new THREE.Mesh(
         buildBufferGeometryFromInterleaved(scene.shadows, scene.shadowsCount, true),
         this.shadowMat,
       );
-      this.worldGroup.add(this.staticShadowMesh);
+      this.worldGroup.add(staticShadowMesh);
     }
     if (scene.stylized) {
       for (const key of STYLED_KEYS) {
@@ -937,7 +965,8 @@ export class ThreeHybridRenderer {
       }
     }
 
-    this.rebuildPropInstances(scene.propPlacements ?? []);
+    this.propPlacements = scene.propPlacements ?? [];
+    this.rebuildPropInstances(this.propPlacements);
 
     this.sceneMeta = {
       width: scene.width,
@@ -951,13 +980,13 @@ export class ThreeHybridRenderer {
   }
 
   uploadSprites(pixels: Uint32Array): void {
-    if (this.disposed || this.contextLost) return;
+    if (this.disposed) return;
     this.spriteBytes.set(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
     this.spriteTex.needsUpdate = true;
   }
 
   uploadBg0(pixels: Uint32Array): void {
-    if (this.disposed || this.contextLost) return;
+    if (this.disposed) return;
     this.bg0Bytes.set(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
     this.bg0Tex.needsUpdate = true;
   }
@@ -1182,9 +1211,9 @@ export class ThreeHybridRenderer {
     }
 
     // Overlay pass: Flash vignette + fade + BG0 UI + minimap
-    this.vignetteMat.uniforms.uFlashDarkness.value = flashDarkness;
-    this.vignetteMat.uniforms.uFadeAmount.value = params.fadeAmount;
-    this.vignetteMat.uniforms.uFadeColor.value.setRGB(
+    this.vignetteMesh.material.uniforms.uFlashDarkness.value = flashDarkness;
+    this.vignetteMesh.material.uniforms.uFadeAmount.value = params.fadeAmount;
+    this.vignetteMesh.material.uniforms.uFadeColor.value.setRGB(
       params.fadeColor[0],
       params.fadeColor[1],
       params.fadeColor[2],
@@ -1199,12 +1228,15 @@ export class ThreeHybridRenderer {
   }
 
   dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost, false);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored, false);
 
-    this.clearGroupMeshes(this.worldGroup, false);
-    this.clearGroupMeshes(this.propGroup, false);
+    this.clearGroupMeshes(this.worldGroup);
+    this.clearGroupMeshes(this.propGroup);
+    this.propPlacements = [];
+    this.sceneMeta = null;
 
     for (const tpl of this.assetTemplates.values()) {
       for (const part of tpl.parts) {
@@ -1213,6 +1245,8 @@ export class ThreeHybridRenderer {
       }
     }
     this.assetTemplates.clear();
+    disposePropTextures(this.propTextures);
+    this.propTextures.clear();
     this.loadedRoles.clear();
 
     this.skyMesh.geometry.dispose();
@@ -1227,7 +1261,8 @@ export class ThreeHybridRenderer {
     this.weatherMat.dispose();
     this.billboardGeo.dispose();
     this.dynShadowGeo.dispose();
-    this.vignetteMat.dispose();
+    this.vignetteMesh.geometry.dispose();
+    this.vignetteMesh.material.dispose();
     this.bg0Mesh.geometry.dispose();
     (this.bg0Mesh.material as THREE.Material).dispose();
     this.minimapMesh.geometry.dispose();
@@ -1239,6 +1274,9 @@ export class ThreeHybridRenderer {
     this.bg0Tex.dispose();
     this.minimapTex.dispose();
     this.shadowBlobTex.dispose();
+    this.sunLight.shadow.dispose();
+    this.sunLight.shadow.map = null;
+    this.sunLight.shadow.mapPass = null;
     this.renderer.dispose();
   }
 }
