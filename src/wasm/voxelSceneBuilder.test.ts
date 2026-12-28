@@ -167,6 +167,26 @@ it('keeps a passable roof overhang outside the solid building footprint', () => 
   expect(scene.minimap[7]).toBe(4);
 });
 
+it('faces the shaded window panes outwards on back and side walls', () => {
+  const { views, mapPtr } = makeMap(5, 5, [1, 2, 3].flatMap(z =>
+    [1, 2, 3].map(x => ({ x, z, mt: 0x20c }))));
+  const tiles = { ...makeSyntheticTileset(), outdoorRule: { ...GENERAL_OUTDOOR_RULE, roof: new Set([0x20c]) } };
+  const scene = buildVoxelScene(views, mapPtr, 5, 5, 1, tiles, makeSyntheticAtlas(), null, null, null, true);
+  const wall = scene.stylized!.buffers.wall;
+  const panes = new Set<string>();
+  for (let i = 0; i < wall.length; i += STYLED_FLOATS) {
+    const [x, y, z, nx, ny, nz, u, v, r, , b] = wall.subarray(i, i + STYLED_FLOATS);
+    if (b < 1 || r >= 0.3) continue;
+    expect(y).toBeCloseTo(1.075);
+    expect(ny).toBe(0);
+    expect(u).toBeCloseTo(0);
+    expect(v).toBeCloseTo(0);
+    expect((x - 2.5) * nx + (z - 2.5) * nz).toBeCloseTo(1.526);
+    panes.add([nx, nz].join(','));
+  }
+  expect(panes).toEqual(new Set(['0,-1', '-1,0', '1,0']));
+});
+
 interface Tri {
   p0: [number, number, number];
   p1: [number, number, number];

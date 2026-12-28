@@ -271,6 +271,39 @@ class StyledBuf {
   }
 }
 
+// Build in facade coordinates. A fixed UV keeps siding seams off the glass.
+function emitBayWindow(buf: StyledBuf, cx: number, cz: number, nx: number, nz: number): void {
+  type Tint = [number, number, number];
+  const dark: Tint = [0.046, 0.084, 0.115];
+  const ivory: Tint = [0.94, 0.87, 0.69];
+  const point = (u: number, y: number, d: number): [number, number, number] =>
+    [cx + nz * u + nx * d, y, cz - nx * u + nz * d];
+  const face = (left: number, right: number, bottom: number, top: number, depth: number,
+    tint: Tint, low = 0.78, high = 1, skew = 0) => {
+    buf.quad(...point(left, bottom, depth), low, ...point(right, bottom, depth), low,
+      ...point(right + skew, top, depth), high, ...point(left + skew, top, depth), high,
+      nx, 0, nz, ...tint, 0);
+  };
+  face(-0.30, 0.30, 0.51, 1.15, 0.012, dark);
+  face(-0.28, 0.28, 0.54, 1.13, 0.018, ivory);
+  face(-0.25, 0.25, 0.575, 1.095, 0.022, dark);
+  face(-0.23, 0.23, 0.595, 1.075, 0.026, [0.20, 0.65, 0.91], 0.38, 1.18);
+  face(-0.23, -0.17, 0.77, 1.075, 0.029, [0.52, 0.88, 1], 0.5, 1.2, 0.20);
+  face(0.02, 0.05, 0.66, 0.93, 0.029, [0.43, 0.78, 0.96], 0.5, 1.05, 0.18);
+  face(-0.012, 0.012, 0.585, 1.08, 0.034, dark);
+  face(-0.24, 0.24, 0.89, 0.915, 0.035, dark);
+  // Project the sill with a closed top and end caps, visible from either approach.
+  face(-0.34, 0.34, 0.48, 0.55, 0.095, ivory, 0.5, 0.85);
+  buf.quad(...point(-0.34, 0.55, 0.095), 1, ...point(0.34, 0.55, 0.095), 1,
+    ...point(0.34, 0.55, 0), 0.72, ...point(-0.34, 0.55, 0), 0.72, 0, 1, 0, ...ivory, 0);
+  for (const sign of [-1, 1]) {
+    const u = sign * 0.34, near = sign > 0 ? 0.095 : 0, far = 0.095 - near;
+    buf.quad(...point(u, 0.48, near), 0.44, ...point(u, 0.48, far), 0.44,
+      ...point(u, 0.55, far), 0.75, ...point(u, 0.55, near), 0.75,
+      sign * nz, 0, -sign * nx, ...ivory, 0);
+  }
+}
+
 // Empty space between rooms often uses a black tile. Give the exposed side
 // a skirting board, wainscot and picture rail, all inside the wall footprint.
 function emitPanelWall(
@@ -2906,13 +2939,7 @@ export function buildVoxelScene(
             const [wr, wg, wb] = samplePxLin(siding, 1.02);
             styled.wall.quad(x + 1, 0, z, 0.84, x, 0, z, 0.84, x, wallTop, z, 0.98, x + 1, wallTop, z, 0.98, 0, 0, -1, wr, wg, wb, 0.45);
             if (b.maxX - b.minX >= 2 && (x === b.minX + 1 || x === b.maxX - 1)) {
-              const wOff = z - 0.015;
-              const fOff = z - 0.025;
-              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
-              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
-              // Clean dark window frame + sunlit sky-tinted pane
-              styled.wall.quad(x + 0.78, 0.52, wOff, 0.9, x + 0.22, 0.52, wOff, 0.9, x + 0.22, 1.12, wOff, 1.0, x + 0.78, 1.12, wOff, 1.0, 0, 0, -1, fr, fg, fb, 0.5);
-              styled.interiorFloor.quad(x + 0.72, 0.58, fOff, 0.92, x + 0.28, 0.58, fOff, 0.92, x + 0.28, 1.06, fOff, 1.08, x + 0.72, 1.06, fOff, 1.08, 0, 0, -1, gr, gg, gb, 0.5);
+              emitBayWindow(styled.wall, x + 0.5, z, 0, -1);
             }
           } else {
             addSidingWall(solid, x + 1, z, x, z, wallTop, siding, trim, 0, -1, 0.82, 0.94, {
@@ -2933,12 +2960,7 @@ export function buildVoxelScene(
             if (!hasCell(x, z - 1)) styled.wall.quad(x + 1.014, 0, z + 0.11, 0.88, x + 1.014, 0, z, 0.88, x + 1.014, wallTop, z, 0.98, x + 1.014, wallTop, z + 0.11, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
             if (!hasCell(x, z + 1)) styled.wall.quad(x + 1.014, 0, z + 1, 0.88, x + 1.014, 0, z + 0.89, 0.88, x + 1.014, wallTop, z + 0.89, 0.98, x + 1.014, wallTop, z + 1, 0.98, 1, 0, 0, tr, tg, tb, 0.5);
             if (z === sideWindowZ) {
-              const fOff = x + 1.015;
-              const gOff = x + 1.024;
-              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
-              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
-              styled.wall.quad(fOff, 0.52, z + 0.78, 0.9, fOff, 0.52, z + 0.22, 0.9, fOff, 1.12, z + 0.22, 1.0, fOff, 1.12, z + 0.78, 1.0, 1, 0, 0, fr, fg, fb, 0.5);
-              styled.interiorFloor.quad(gOff, 0.58, z + 0.72, 0.92, gOff, 0.58, z + 0.28, 0.92, gOff, 1.06, z + 0.28, 1.08, gOff, 1.06, z + 0.72, 1.08, 1, 0, 0, gr, gg, gb, 0.5);
+              emitBayWindow(styled.wall, x + 1, z + 0.5, 1, 0);
             }
           } else {
             addSidingWall(solid, x + 1, z + 1, x + 1, z, wallTop, siding, trim, 1, 0, 0.84, 0.96, {
@@ -2959,12 +2981,7 @@ export function buildVoxelScene(
             if (!hasCell(x, z - 1)) styled.wall.quad(x - 0.014, 0, z, 0.88, x - 0.014, 0, z + 0.11, 0.88, x - 0.014, wallTop, z + 0.11, 0.98, x - 0.014, wallTop, z, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
             if (!hasCell(x, z + 1)) styled.wall.quad(x - 0.014, 0, z + 0.89, 0.88, x - 0.014, 0, z + 1, 0.88, x - 0.014, wallTop, z + 1, 0.98, x - 0.014, wallTop, z + 0.89, 0.98, -1, 0, 0, tr, tg, tb, 0.5);
             if (z === sideWindowZ) {
-              const fOff = x - 0.015;
-              const gOff = x - 0.024;
-              const fr = srgbToLinear(58), fg = srgbToLinear(66), fb = srgbToLinear(78);
-              const gr = srgbToLinear(122), gg = srgbToLinear(176), gb = srgbToLinear(218);
-              styled.wall.quad(fOff, 0.52, z + 0.22, 0.9, fOff, 0.52, z + 0.78, 0.9, fOff, 1.12, z + 0.78, 1.0, fOff, 1.12, z + 0.22, 1.0, -1, 0, 0, fr, fg, fb, 0.5);
-              styled.interiorFloor.quad(gOff, 0.58, z + 0.28, 0.92, gOff, 0.58, z + 0.72, 0.92, gOff, 1.06, z + 0.72, 1.08, gOff, 1.06, z + 0.28, 1.08, -1, 0, 0, gr, gg, gb, 0.5);
+              emitBayWindow(styled.wall, x, z + 0.5, -1, 0);
             }
           } else {
             addSidingWall(solid, x, z, x, z + 1, wallTop, siding, trim, -1, 0, 0.84, 0.96, {
