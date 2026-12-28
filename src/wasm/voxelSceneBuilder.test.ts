@@ -576,6 +576,9 @@ describe('waterfall geometry', () => {
     const southRow = rowBounds(3);
 
     expect(northRow.minY).toBeGreaterThan(midRow.minY);
+    expect(northRow.minY).toBeCloseTo(midRow.maxY, 5);
+    expect(midRow.minY).toBeCloseTo(southRow.maxY, 5);
+    expect(waterTris.some(t => t.n[1] > 0.9 && t.p0[1] > 0 && t.p0[1] < northRow.maxY - 0.1)).toBe(false);
     expect(northRow.maxY).toBeGreaterThan(midRow.maxY);
     expect(midRow.minY).toBeGreaterThan(southRow.minY);
     expect(midRow.maxY).toBeGreaterThan(southRow.maxY);

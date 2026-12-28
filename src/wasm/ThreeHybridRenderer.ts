@@ -145,7 +145,7 @@ void main() {
   vec3 col;
   float dist = length(vWorldPos - cameraPosition);
 
-  if (abs(baseN.y) < 0.5) {
+  if (abs(baseN.y) < 0.76) {
     // Keep a single sheet of fast, narrow rivulets across tile boundaries.
     float s = abs(baseN.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
     float drop = vWorldPos.y + 2.15 * uTime;
@@ -886,18 +886,23 @@ export class ThreeHybridRenderer {
     this.clearGroupMeshes(this.propGroup);
     if (placements.length === 0 || this.loadedRoles.size === 0) return;
 
-    const byRole = new Map<HybridPropRole, PropPlacement[]>();
+    // A single bounding sphere for an entire forest submits every tree to
+    // both the camera and shadow pass. Keep local stands independently cullable.
+    const batches = new Map<string, PropPlacement[]>();
     for (const p of placements) {
       if (!this.assetTemplates.has(p.role)) continue;
-      let list = byRole.get(p.role);
+      const key = isStylizedTreeRole(p.role)
+        ? `${p.role}:${Math.floor(p.x / 12)}:${Math.floor(p.z / 12)}` : p.role;
+      let list = batches.get(key);
       if (!list) {
         list = [];
-        byRole.set(p.role, list);
+        batches.set(key, list);
       }
       list.push(p);
     }
 
-    for (const [role, list] of byRole) {
+    for (const list of batches.values()) {
+      const role = list[0].role;
       const tpl = this.assetTemplates.get(role)!;
       const isTree = isStylizedTreeRole(role);
       for (const part of tpl.parts) {

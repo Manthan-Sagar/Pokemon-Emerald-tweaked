@@ -1100,7 +1100,7 @@ function emitWaterfallCell(
   z: number,
   c: SceneCell,
 ): void {
-  // Scan contiguous north-south MB_WATERFALL run along column x so stacked rows terrace cleanly.
+  // Resolve a common height profile across contiguous rows in this column.
   let topZ = z;
   while (topZ > 0 && cells[(topZ - 1) * w + x].beh === MB_WATERFALL) topZ--;
   let botZ = z;
@@ -1149,6 +1149,37 @@ function emitWaterfallCell(
   );
 
   // Top lip connecting north edge (z) forward toward the falling sheet
+  if (runLen > 1) {
+    // Join rows directly. Horizontal shelves and foam on every row make
+    // a tall waterfall look like a staircase from below.
+    const start = z === topZ ? z + 0.1 : z;
+    const end = z === botZ ? sheetZ : z + 1;
+    const topFoam = z === topZ ? 1.32 : 1.0;
+    const bottomFoam = z === botZ ? 1.37 : 1.0;
+    addFaceQuad(water,
+      x, rowBotY, end, u0, v1, bottomFoam, 0, x + 1, rowBotY, end, u1, v1, bottomFoam, 0,
+      x + 1, rowTopY, start, u1, v0, topFoam, 0, x, rowTopY, start, u0, v0, topFoam, 0);
+    if (z === topZ) {
+      water.quad(x, rowTopY, start, fuc, fvc, 1.32, 0, x + 1, rowTopY, start, fuc, fvc, 1.32, 0,
+        x + 1, rowTopY, z, fuc, fvc, 1.16, 0, x, rowTopY, z, fuc, fvc, 1.16, 0, 0, 1, 0);
+    }
+    if (z === botZ) {
+      addFaceQuad(water,
+        x, rowBotY + 0.012, z + 1, fuc, fvc, 1.32, 0, x + 1, rowBotY + 0.012, z + 1, fuc, fvc, 1.32, 0,
+        x + 1, rowBotY + 0.05, end - 0.05, fuc, fvc, 1.32, 0, x, rowBotY + 0.05, end - 0.05, fuc, fvc, 1.32, 0);
+    }
+    for (const sign of [-1, 1]) {
+      if (x + sign >= 0 && x + sign < w && cells[z * w + x + sign].beh === MB_WATERFALL) continue;
+      const side = sign < 0 ? x : x + 1;
+      const lo = sign < 0 ? start : end, hi = sign < 0 ? end : start;
+      const yl = sign < 0 ? rowTopY : rowBotY, yh = sign < 0 ? rowBotY : rowTopY;
+      addFaceQuad(water,
+        side, runBotY, lo, u0, v1, 0.86, 0, side, runBotY, hi, u1, v1, 0.86, 0,
+        side, yh, hi, u1, v0, 1, 0, side, yl, lo, u0, v0, 1, 0);
+    }
+    return;
+  }
+
   water.quad(
     x, rowTopY, lipEndZ, u0, v1, 1.16, 0,
     x + 1, rowTopY, lipEndZ, u1, v1, 1.16, 0,
@@ -1175,10 +1206,9 @@ function emitWaterfallCell(
     0, 0, 1,
   );
 
-  // Bottom splash base foam strip (or terrace landing step on upper cascade rows)
-  const isBottomRow = z === botZ;
-  const splashBackY = isBottomRow ? rowBotY + 0.08 : rowBotY + 0.04;
-  const splashFrontY = isBottomRow ? rowBotY + 0.01 : rowBotY;
+  // Bottom splash base foam strip
+  const splashBackY = rowBotY + 0.08;
+  const splashFrontY = rowBotY + 0.01;
   addFaceQuad(
     water,
     x, splashFrontY, z + 1, fuc, fvc, 1.32, 0,

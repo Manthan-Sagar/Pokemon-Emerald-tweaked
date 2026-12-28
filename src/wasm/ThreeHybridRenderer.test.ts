@@ -463,6 +463,22 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(renderer.getLoadedAssetCount()).toBe(22);
   });
 
+  it('culls distant stands independently and shares geometry between them', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const trees: PropPlacement[] = [2, 5, 62, 63].map(x => ({
+      role: 'treeOak', x, y: 0, z: 1, yaw: 0, scale: 1, height: 2, cellX: x, cellZ: 1,
+    }));
+    renderer.uploadScene(makePropScene(trees));
+    const meshes = renderer['propGroup'].children as THREE.InstancedMesh[];
+    expect(meshes).toHaveLength(4);
+    expect(new Set(meshes.map(m => m.geometry)).size).toBe(2);
+    for (const mesh of meshes) {
+      expect(mesh.count).toBe(2);
+      expect(mesh.frustumCulled).toBe(true);
+      expect(mesh.boundingSphere!.radius).toBeLessThan(6);
+    }
+  });
+
   it('builds grounded outward-wound lush stylized trees with cool undersides, yellow-green tops, shadows, and varied transforms', () => {
     renderer = new ThreeHybridRenderer(document.createElement('canvas'));
     const placements: PropPlacement[] = [];
