@@ -77,7 +77,7 @@ function installCampaign(map, hasSceneDetail) {
     matchCallAdded: 0x130,
     deliveredLetter: 0xbd,
   };
-  const battleOutcomes = { 1: 'won', 2: 'lost', 4: 'ran', 6: 'wild_fled', 7: 'caught' };
+  const battleOutcomes = { 1: 'won', 2: 'lost', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
   const battleShots = [];
   const state = () => host.getState();
@@ -205,7 +205,7 @@ function installCampaign(map, hasSceneDetail) {
       const types = [u8(foe + 0x21), u8(foe + 0x22)];
       const priority = types.includes(12) ? [52, 33, 10, 1, 341, 352, 55, 189]
         : types.includes(2) ? [352, 55, 33, 10, 1, 52]
-        : [341, 352, 55, 189, 52, 71, 33, 10, 1];
+        : [341, 352, 55, 52, 71, 33, 10, 1, 189];
       for (const id of priority) {
         const idx = moves.findIndex((mv, i) => mv === id && pps[i] > 0);
         if (idx >= 0) return idx;
@@ -462,6 +462,28 @@ function installCampaign(map, hasSceneDetail) {
     return resolve();
   }
 
+  function recoverAfterLoss(center, town) {
+    for (let n = 0; n < 100; n++) {
+      if ((at(center) || at(town)) && party().hp > 0 && !locked() && !inBattle()) {
+        return at(town) ? null : navigate(town, { tiles: [[7, 8], [6, 8]], door: true });
+      }
+      tap('a', 2, 24);
+    }
+    return 'unexpected_respawn';
+  }
+
+  function challengeLeader(x, y, badge, center, town, gym, entrance) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const fight = interact(x, y);
+      if (!fight) return flag(badge) ? null : badge + '_unverified';
+      if (fight !== 'battle_lost' || attempt === 3) return fight;
+      // Preserve losses and walk back from the healing center without reloading.
+      const retry = recoverAfterLoss(center, town)
+        ?? navigate(gym, { tiles: [entrance], door: true });
+      if (retry) return retry;
+    }
+  }
+
   function boardFerry() {
     // Stand in the captain's circuit and face him as he approaches.
     const reason = navigate(null, { tiles: [[5, 6]] });
@@ -531,8 +553,8 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   function navigateRoute102ToPetalburg() {
-    for (let attempt = 0; attempt < 6; attempt++) {
-      if (party().hp < Math.ceil(party().maxHP * 0.65)) {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if (party().hp < Math.ceil(party().maxHP * 0.86)) {
         const healErr = navigate(map.oldale, { edge: 'right' })
           ?? healOldale()
           ?? navigate(map.route102, { edge: 'left' });
@@ -541,11 +563,17 @@ function installCampaign(map, hasSceneDetail) {
       const startBattles = stats.battles.length;
       for (let i = 0; i < 180; i++) {
         const reason = resolve();
+        if (reason === 'battle_lost') {
+          const retry = recoverAfterLoss(map.oldaleCenter, map.oldale)
+            ?? navigate(map.route102, { edge: 'left' });
+          if (retry) return retry;
+          break;
+        }
         if (reason) return reason;
         const cur = state();
         if (at(map.petalburg, cur)) return null;
         if (!at(map.route102, cur)) return 'unexpected_map_transition';
-        if (stats.battles.length > startBattles && party().hp < Math.ceil(party().maxHP * 0.65)) {
+        if (stats.battles.length > startBattles && party().hp < Math.ceil(party().maxHP * 0.86)) {
           break; // Retreat to Oldale Pokemon Center to heal before continuing west
         }
         const next = findStep(cur, { edge: 'left' }, new Set());
@@ -629,10 +657,20 @@ function installCampaign(map, hasSceneDetail) {
   function opening(events) {
     host.setViewMode('2d', false);
     let frame = 0;
-    for (const event of events) {
-      if (event.frame > frame) host.runFrames(event.frame - frame);
-      frame = event.frame;
-      host.setButton(event.button, event.held);
+    // The opening samples WasmGetMicros for the trainer ID. Use a 60 Hz
+    // test clock during the recorded inputs so host CPU speed doesn't choose
+    // the random sequence. Restore real timing before measuring any render.
+    const clock = Object.getOwnPropertyDescriptor(performance, 'now');
+    Object.defineProperty(performance, 'now', { configurable: true, value: () => state().frame * 1000 / 60 });
+    try {
+      for (const event of events) {
+        if (event.frame > frame) host.runFrames(event.frame - frame);
+        frame = event.frame;
+        host.setButton(event.button, event.held);
+      }
+    } finally {
+      if (clock) Object.defineProperty(performance, 'now', clock);
+      else delete performance.now;
     }
     const reason = inBattle() ? finishBattle() : null;
     if (reason) return reason;
@@ -690,7 +728,7 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   window.__CAMPAIGN_EXT__ = {
-    opening, continueFromSave, navigate, resolve, interact, healOldale, healPetalburg, healRustboro,
+    opening, continueFromSave, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel, drainShots: () => battleShots.splice(0),
   };
@@ -976,9 +1014,7 @@ async function runCampaign(events, resuming = false) {
       if (step2) return step2;
       const h2 = healIfLow();
       if (h2) return h2;
-      const r2 = h.interact(5, 2);
-      if (r2) return r2;
-      return h.flag('badge1') ? null : 'stone_badge_unverified';
+      return h.challengeLeader(5, 2, 'badge1', map.rustboroCenter, map.rustboro, map.rustboroGym, [27, 19]);
     })()`, { save: true, optional: true });
     if (clearedGym && await campaign('h.at(map.rustboroGym)')) {
       await runStage('rustboro_gym_exit', 'h.navigate(map.rustboro, { tiles: [[5, 19], [6, 19]], door: true })', { capture: false, optional: true });
@@ -1099,7 +1135,7 @@ async function runCampaign(events, resuming = false) {
           ?? h.navigate(map.dewfordGym, { tiles: [[8, 17]], door: true });
         if (heal) return heal;
       }
-      return h.interact(4, 3) ?? (h.flag('badge2') ? null : 'knuckle_badge_unverified');
+      return h.challengeLeader(4, 3, 'badge2', map.dewfordCenter, map.dewford, map.dewfordGym, [8, 17]);
     })()`, { save: true });
   }
 }
@@ -1181,7 +1217,7 @@ try {
 console.log(JSON.stringify(summary, null, 2));
 if (summary.blockers.length || summary.consoleErrors.length
   || summary.failedRequests.some((msg) => !msg.startsWith('net::ERR_ABORTED '))
-  || (!RESUME_SAVE_PATH && !summary.reachedMilestones.some(({ name }) => name === 'petalburg_city'))
-  || !summary.saveDump) {
+  || !summary.finalState?.flags.badge1 || !summary.finalState?.flags.badge2
+  || !summary.finalState?.flags.deliveredLetter || summary.saveDump?.name !== 'knuckle_badge') {
   process.exitCode = 1;
 }
