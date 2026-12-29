@@ -15,6 +15,17 @@ function fieldTargets(pattern) {
     const layout = layouts.find(item => item.id === map.layout);
     const { width, height } = layout;
     const blocks = read(layout.blockdata_filepath);
+    // These rooms can automatically walk north on entry, ignoring collision.
+    // Their normal starting point is warp 0. The Hall of Fame has a separate
+    // scripted destination in the preceding room, distinct from its exit.
+    const entrance = name === 'EverGrandeCity_HallOfFame' ? { x: 7, y: 16 }
+      : /^EverGrandeCity_(Sidneys|Phoebes|Glacias|Drakes|Champions)Room$/.test(name)
+        ? map.warp_events[0] : null;
+    if (entrance) {
+      const { x, y } = entrance;
+      if (blocks.readUInt16LE((y * width + x) * 2) & 0xc00) throw new Error('Blocked entrance for ' + name);
+      return [{ name, mapGroup, mapNum, x, y, open: true, entry: 'scripted' }];
+    }
     const occupied = new Set([map.object_events, map.warp_events, map.coord_events].filter(Array.isArray).flat()
       .map(p => p.y * width + p.x));
     const open = (x, y) => {
@@ -129,7 +140,8 @@ async function installSurvey(hasDetail) {
     }
     // Entry scripts can reposition the camera or start a cutscene. Capture
     // the same frame in both modes before the keyboard probe moves anyone.
-    const arrival = { x: current.x, y: current.y, facing: e.GetPlayerFacingDirection() };
+    const arrival = { x: current.x, y: current.y, facing: e.GetPlayerFacingDirection(),
+      collision: e.MapGridGetCollisionAt(current.objectX, current.objectY) };
     let nativePng;
     if (paired) {
       host.setViewMode('2d', false);
@@ -143,6 +155,13 @@ async function installSurvey(hasDetail) {
     const pixels = new Uint8Array(canvas.width * canvas.height * 4);
     gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     const visible = hasDetail(pixels, canvas.width, canvas.height);
+    // readPixels starts at the bottom. A patterned floor can pass the full
+    // check even when the entire wall ahead is absent. Flag for manual review
+    // only, since a close plain wall or a clear sky can also be legitimate.
+    const upperHeight = Math.floor(canvas.height / 2);
+    const upper = pixels.subarray(pixels.length - upperHeight * canvas.width * 4);
+    const review = arrival.collision ? 'arrival-in-solid-tile'
+      : visible && !hasDetail(upper, canvas.width, upperHeight) ? 'flat-upper-view' : null;
     const locked = !host.firstPerson.isFreeOverworldControl(e, host.views);
     const png = canvas.toDataURL('image/png').split(',')[1];
     const movement = locked ? 'locked' : tryStep(e, current);
@@ -151,7 +170,7 @@ async function installSurvey(hasDetail) {
     return {
       backend, locked, visible, error, movement, assets: host.getLoaded3dAssetCount(),
       failure: error ? 'gl_error' : visible ? null : 'blank',
-      png, nativePng, arrival,
+      png, nativePng, arrival, review,
     };
   };
   return initialError;
@@ -166,6 +185,7 @@ export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
   const initialError = await evalJs('(' + installSurvey.toString() + ')(' + hasSceneDetail.toString() + ')');
   const movements = {};
   const failures = [];
+  const review = [];
   const unavailable = [];
   let rendered = 0, attempted = 0;
   for (const target of targets) {
@@ -197,11 +217,12 @@ export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
     if (metrics.visible && !metrics.error) rendered++;
     if (['wrong-direction', 'turn-moved', 'blocked'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
     if (metrics.failure) failures.push({ name: target.name, reason: metrics.failure });
+    if (metrics.review) review.push({ name: target.name, reason: metrics.review });
     fs.appendFileSync(report, JSON.stringify({ ...target, ...metrics }) + '\n');
     if (metrics.failure || attempted % 25 === 0) {
       console.error(target.name, metrics.failure || rendered + ' rendered');
     }
   }
   return { report, initialError, total: targets.length, attempted,
-    rendered, movements, unavailable, failures };
+    rendered, movements, unavailable, failures, review };
 }

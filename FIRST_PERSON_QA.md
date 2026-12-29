@@ -41,7 +41,7 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav -
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/balance_badge.sav --survey --paired "--maps=^(Route109|FortreeCity_Gym|EverGrandeCity_ChampionsRoom|EverGrandeCity_HallOfFame)$"
 ```
 
-Use `--paired` to save a native view alongside each first-person capture before any movement probe. Compare `<map>.native.png` with `<map>.png`. In `scenes.jsonl`, `arrival` records the position and facing after entry scripts have run for 150 frames. The top-level coordinates are the requested warp target.
+Use `--paired` to save a native view alongside each first-person capture before any movement probe. Compare `<map>.native.png` with `<map>.png`. In `scenes.jsonl`, `arrival` records the position, facing and collision after entry scripts have run for 150 frames. The top-level coordinates are the requested warp target. Check `fieldSurvey.review` for arrivals on solid tiles or views with a featureless upper half. A plain wall or clear sky can trigger a review.
 
 The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line records a map's outcome. The full survey reports two unavailable maps separately. Direct entry into Union Room and the normal Battle Pike challenge room stalled without a link or challenge session. A matching `--maps` filter explicitly retries those cases. Use `SURVEY_DIST` to point the test at a separate production build.
 
@@ -76,7 +76,9 @@ The four-badge save loaded at the same position in both renderer modes. A 40-map
 
 After the waterfall and rock material changes, a separate survey from the three-badge save rendered 50 selected scenes. It verified 25 turns and steps. Another 23 positions had no clear side, and two had locked controls. WebGL recovered after forced context loss. The full 516-map run predates these material changes.
 
-The five-badge save on `081ef30` rendered 36 selected maps, including the last three gyms, Victory Road, Ever Grande and the Battle Frontier. The browser completed 21 turns and steps. Eight positions had no clear side and seven had locked controls. A second run with paired captures produced the same counts. The Champion's Room and Hall of Fame showed mostly floor and a blank horizon despite passing the frame check. Both entry scripts moved the player to (7, 2) facing north. The matching native views showed a wall and a device directly ahead.
+The five-badge save on `081ef30` rendered 36 selected maps, including the last three gyms, Victory Road, Ever Grande and the Battle Frontier. The browser completed 21 turns and steps. Eight positions had no clear side and seven had locked controls.
+
+The first paired survey put the camera inside the north wall in Sidney's room, the Champion's Room and the Hall of Fame. Starting in the center let the entry scripts walk through solid tiles. The survey now uses the entrance warp for the Elite Four and Champion and the scripted destination (7, 16) for the Hall of Fame. The upper-frame check flagged all three original captures. Repeating the same 36 maps from the corrected positions produced no review flags and the same movement counts.
 
 For a stationary rendering benchmark, run `node scripts/cdp_campaign_verify.mjs`. The script times 15 repeated renders at each checkpoint in Chromium with software WebGL. Route 103 measured a 1.9 ms median with sun shadow reuse enabled. This sample excludes travel and scene construction. It cannot predict frame rates on phones or other GPUs.
 
