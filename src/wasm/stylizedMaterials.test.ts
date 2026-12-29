@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { sampleMeadow, sampleSandPath, sampleStonePath } from './stylizedMaterials';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CLIFF_TILE_REPEAT,
+  createStylizedMaterialSet,
+  sampleCliffRock,
+  sampleMeadow,
+  sampleSandPath,
+  sampleStonePath,
+} from './stylizedMaterials';
 
 function assertSeamlessTiling(sample: (u: number, v: number) => [number, number, number, number]): void {
   for (let i = 0; i < 64; i++) {
@@ -97,5 +104,56 @@ describe('stone path texture', () => {
     const samples = sampleGrid(sampleStonePath);
     expect(samples.some(p => p[0] > p[2] + 0.05)).toBe(true);
     expect(samples.some(p => p[2] > p[0] + 0.03)).toBe(true);
+  });
+});
+
+describe('cliff rock texture', () => {
+  it('tiles cleanly across positive and negative UVs', () => {
+    assertSeamlessTiling(sampleCliffRock);
+  });
+
+  it('is deterministic with indoor-readable midtones, softened joints, and relief contrast', () => {
+    expect(sampleCliffRock(0.31, 0.67)).toEqual(sampleCliffRock(0.31, 0.67));
+    const samples = sampleGrid(sampleCliffRock, 48);
+    const lumas = samples.map(p => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]);
+    const heights = samples.map(p => p[3]);
+    const meanLuma = lumas.reduce((acc, l) => acc + l, 0) / lumas.length;
+    const minLuma = Math.min(...lumas);
+    const maxLuma = Math.max(...lumas);
+
+    expect(meanLuma).toBeGreaterThan(0.74);
+    expect(meanLuma).toBeLessThan(0.88);
+    // Moderately softened dark joints keep clear relief without heavy black grout.
+    expect(minLuma).toBeGreaterThan(0.38);
+    expect(maxLuma - minLuma).toBeGreaterThan(0.32);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.40);
+    expect(lumas.filter(l => l >= 0.99).length).toBeLessThan(samples.length / 20);
+  });
+
+  it('varies warm and cool mineral hues without harsh isolated white spikes', () => {
+    const samples = sampleGrid(sampleCliffRock, 48);
+    expect(samples.some(p => p[0] > p[2] + 0.05)).toBe(true);
+    expect(samples.some(p => p[2] > p[0] + 0.04)).toBe(true);
+  });
+
+  it('extends world motif period via matching repeat on map and normalMap without extra GPU maps', () => {
+    // This test reads texture transforms only. jsdom has no drawing context.
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    let set: ReturnType<typeof createStylizedMaterialSet> | undefined;
+    try {
+      set = createStylizedMaterialSet(32);
+      const cliff = set.materials.cliff;
+      expect(cliff.map).not.toBeNull();
+      expect(cliff.normalMap).not.toBeNull();
+      expect(cliff.roughnessMap).toBeNull();
+      expect(cliff.map!.repeat.x).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
+      expect(cliff.map!.repeat.y).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
+      expect(cliff.normalMap!.repeat.x).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
+      expect(cliff.normalMap!.repeat.y).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
+      expect(CLIFF_TILE_REPEAT).toBeLessThan(0.65);
+    } finally {
+      context.mockRestore();
+      set?.dispose();
+    }
   });
 });

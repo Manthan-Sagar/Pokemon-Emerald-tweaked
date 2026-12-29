@@ -647,7 +647,12 @@ const STONE_COURSE_STARTS: readonly (readonly number[])[] = [
   [0.12, 0.31, 0.52, 0.72, 0.92],
 ];
 
-function heightToNormalCanvas(heights: Float32Array, size: number, strength: number): HTMLCanvasElement {
+function heightToNormalCanvas(
+  heights: Float32Array,
+  size: number,
+  strength: number,
+  flipY = false,
+): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -656,12 +661,13 @@ function heightToNormalCanvas(heights: Float32Array, size: number, strength: num
   const img = ctx.createImageData(size, size);
   const d = img.data;
   const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
+  const ySign = flipY ? 1 : -1;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
       const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
       let nx = -dx;
-      let ny = -dy;
+      let ny = dy * ySign;
       let nz = 1;
       const len = Math.hypot(nx, ny, nz) || 1;
       nx /= len;
@@ -1130,6 +1136,359 @@ export function sampleStonePath(u: number, v: number): [number, number, number, 
   ];
 }
 
+// Extended motif period keeps cave walls and floors free of obvious 1-2 tile repeats
+// with zero extra GPU texture memory or shader cost.
+export const CLIFF_TILE_REPEAT = 1 / 1.7;
+
+const CLIFF_COLS = 5;
+const CLIFF_ROWS = 7;
+const CLIFF_JITTER = 0.68;
+const CLIFF_MARGIN = (1 - CLIFF_JITTER) * 0.5;
+const CLIFF_RX = 1;
+const CLIFF_RY = 2;
+const CLIFF_MAX_NEIGHBORS = (CLIFF_RX * 2 + 1) * (CLIFF_RY * 2 + 1);
+
+const _vorRx = new Float32Array(CLIFF_MAX_NEIGHBORS);
+const _vorRy = new Float32Array(CLIFF_MAX_NEIGHBORS);
+
+// Subtle balanced stone hue palette in sRGB (stays light indoors & harmonizes across biomes).
+const CLIFF_PALETTE: readonly (readonly [number, number, number])[] = [
+  [0.83, 0.86, 0.90], // cool blue-slate
+  [0.91, 0.87, 0.80], // warm buff limestone
+  [0.87, 0.86, 0.85], // neutral dove-granite
+  [0.89, 0.84, 0.80], // soft rose-taupe mineral
+  [0.81, 0.84, 0.88], // soft cool shale
+];
+
+// Sparse soft-edged geological mineral flecks (quartz chips, dark mica, muted oxide spots)
+// with zero harsh 1-px stars or regular grid dots.
+function sampleCliffMineralLayer(
+  uw: number,
+  vw: number,
+  gridX: number,
+  gridY: number,
+  seed: number,
+  occupancy: number,
+): { mask: number; kind: number } {
+  const gx = uw * gridX;
+  const gy = vw * gridY;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  let mask = 0;
+  let kind = 0;
+
+  for (let dy = -1; dy <= 1; dy++) {
+    const ncy = cy + dy;
+    const wy = wrapInt(ncy, gridY);
+    for (let dx = -1; dx <= 1; dx++) {
+      const ncx = cx + dx;
+      const wx = wrapInt(ncx, gridX);
+      let s = Math.imul(wx, 374761393) + Math.imul(wy, 668265263) + Math.imul(seed, 1442695041);
+      if (nextRand(s) > occupancy) continue;
+      s = Math.imul(s + 1013904223, 1664525);
+      const r1 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r2 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r3 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r4 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r5 = nextRand(s);
+
+      const ax = ncx + 0.16 + r1 * 0.68;
+      const ay = ncy + 0.16 + r2 * 0.68;
+      const rx = gx - ax;
+      const ry = gy - ay;
+      if (rx * rx + ry * ry > 0.24 * 0.24) continue;
+
+      const ang = (r3 - 0.5) * 1.6;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const rad = 0.055 + r4 * 0.068;
+      const stretch = 0.50 + r5 * 0.42;
+      const lx = (rx * ca + ry * sa) / (rad * 1.35);
+      const ly = (-rx * sa + ry * ca) / (rad * stretch);
+      const d = Math.hypot(lx, ly);
+      const m = 1 - smoothstep01(0.32, 1.05, d);
+      if (m > mask) {
+        mask = m;
+        // 0 = soft biotite/mica grain, 1 = muted warm quartz chip, 2 = soft ochre speck
+        kind = r5 < 0.46 ? 0 : r5 < 0.80 ? 1 : 2;
+      }
+    }
+  }
+  return { mask, kind };
+}
+
+// Painterly handheld-JRPG fractured cliff rock:
+// - Irregular 5x7 anisotropic Voronoi slabs (paired with 1/1.7 repeat for a wide period)
+// - Softened natural rock joints (no thick black grout, no tripod stars)
+// - Internal chiseled facet planes, broken strata offsets, directional bevels, and subtle minerals
+export function sampleCliffRock(u: number, v: number): [number, number, number, number] {
+  const uw = wrap01(u);
+  const vw = wrap01(v);
+
+  // Seamless organic domain warp kinks slab edges naturally without melting the rock shapes.
+  const warpMacroX = (gradFbmTileable(uw, vw, 3, 911) - 0.5) * 0.072;
+  const warpMacroY = (gradFbmTileable(wrap01(uw + 0.37), wrap01(vw + 0.19), 3, 929) - 0.5) * 0.054;
+  const warpFineX = (gradNoiseTileable(uw, vw, 11, 947) - 0.5) * 0.017;
+  const warpFineY = (gradNoiseTileable(wrap01(uw + 0.61), wrap01(vw + 0.43), 11, 967) - 0.5) * 0.014;
+  const wu = wrap01(uw + warpMacroX + warpFineX);
+  const wv = wrap01(vw + warpMacroY + warpFineY);
+
+  // Single cached-neighbor Voronoi pass over 5x7 cells in isotropic UV metric.
+  const gx = wu * CLIFF_COLS;
+  const gy = wv * CLIFF_ROWS;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  const invCols = 1 / CLIFF_COLS;
+  const invRows = 1 / CLIFF_ROWS;
+
+  let count = 0;
+  let bestIdx = 0;
+  let bestD2 = 1e9;
+  let bestWx = 0;
+  let bestWy = 0;
+  for (let dy = -CLIFF_RY; dy <= CLIFF_RY; dy++) {
+    const ncy = cy + dy;
+    const wy = wrapInt(ncy, CLIFF_ROWS);
+    for (let dx = -CLIFF_RX; dx <= CLIFF_RX; dx++) {
+      const ncx = cx + dx;
+      const wx = wrapInt(ncx, CLIFF_COLS);
+      let s = Math.imul(wx, 374761393) + Math.imul(wy, 668265263) + Math.imul(1013, 1442695041);
+      const r1 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r2 = nextRand(s);
+      const rx = (ncx + CLIFF_MARGIN + r1 * CLIFF_JITTER - gx) * invCols;
+      const ry = (ncy + CLIFF_MARGIN + r2 * CLIFF_JITTER - gy) * invRows;
+      _vorRx[count] = rx;
+      _vorRy[count] = ry;
+      const d2 = rx * rx + ry * ry;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestIdx = count;
+        bestWx = wx;
+        bestWy = wy;
+      }
+      count++;
+    }
+  }
+
+  const bestRx = _vorRx[bestIdx];
+  const bestRy = _vorRy[bestIdx];
+  let edgeDist = 1;
+  let accEx = 0;
+  let accEy = 0;
+  let accW = 0;
+  const dirCutoff = 0.085;
+  const invCutoff = 1 / dirCutoff;
+
+  for (let i = 0; i < count; i++) {
+    if (i === bestIdx) continue;
+    const rx = _vorRx[i];
+    const ry = _vorRy[i];
+    const ddx = rx - bestRx;
+    const ddy = ry - bestRy;
+    const dist2 = ddx * ddx + ddy * ddy;
+    if (dist2 < 1e-8) continue;
+    const invDist = 1 / Math.sqrt(dist2);
+    const nx = ddx * invDist;
+    const ny = ddy * invDist;
+    const ed = 0.5 * (bestRx + rx) * nx + 0.5 * (bestRy + ry) * ny;
+    if (ed < edgeDist) edgeDist = ed;
+    if (ed < dirCutoff) {
+      const t = 1 - Math.max(0, ed) * invCutoff;
+      const w = t * t;
+      accEx += nx * w;
+      accEy += ny * w;
+      accW += w;
+    }
+  }
+
+  let edgeX = 0;
+  let edgeY = -1;
+  if (accW > 1e-6) {
+    const len = Math.hypot(accEx, accEy);
+    if (len > 1e-6) {
+      edgeX = accEx / len;
+      edgeY = accEy / len;
+    }
+  }
+  const localX = -bestRx * CLIFF_COLS;
+  const localY = -bestRy * CLIFF_ROWS;
+
+  // Decorrelated per-slab hashes for hue, depth, strata offset, and internal facet plane.
+  let hs = Math.imul(bestWx + 17, 374761393) + Math.imul(bestWy + 31, 668265263) + Math.imul(1103, 1442695041);
+  const h1 = nextRand(hs);
+  hs = Math.imul(hs + 1013904223, 1664525);
+  const h2 = nextRand(hs);
+  hs = Math.imul(hs + 1013904223, 1664525);
+  const h3 = nextRand(hs);
+  hs = Math.imul(hs + 1013904223, 1664525);
+  const h4 = nextRand(hs);
+
+  // Chiseled edge bite + softened variable-thickness rock joints (never uniform black grout).
+  const chipNoise = gradNoiseTileable(uw, vw, 19, 1091);
+  const fineChip = gradNoiseTileable(uw, vw, 34, 1109);
+  const edgeChip = (chipNoise - 0.5) * 0.0085 + (fineChip - 0.5) * 0.003;
+  const jointMod = gradNoiseTileable(wrap01(uw + 0.17), wrap01(vw + 0.53), 7, 1129);
+  const seamEdge = Math.max(0, edgeDist + edgeChip);
+  const creviceWidth = lerp(0.0028, 0.0074, jointMod);
+  const bevelSpan = lerp(0.022, 0.038, h3 * 0.55 + chipNoise * 0.45);
+  const creviceMask = (1 - smoothstep01(creviceWidth * 0.25, creviceWidth * 1.85, seamEdge)) * lerp(0.48, 0.94, jointMod);
+  const bevelT = smoothstep01(creviceWidth * 0.5, creviceWidth + bevelSpan, seamEdge);
+  const bevelCurve = bevelT * bevelT * (3 - 2 * bevelT);
+
+  // Balanced mineral palette tint + subtle value contrast so no single rock pops out in tiling.
+  const pal = CLIFF_PALETTE[Math.floor(h1 * CLIFF_PALETTE.length) % CLIFF_PALETTE.length];
+  let r = pal[0];
+  let g = pal[1];
+  let b = pal[2];
+
+  // Soft internal chiseled facet plane (replaces floating tripod cracks with natural planar shift!).
+  const fAng = (h3 - 0.5) * 2.2;
+  const facetProj = localX * Math.cos(fAng) + localY * Math.sin(fAng) - (h4 - 0.5) * 0.24;
+  const facetSplit = h4 > 0.38 ? smoothstep01(-0.08, 0.08, facetProj) * 2 - 1 : 0;
+
+  const tiltX = (h2 - 0.5) * 0.38;
+  const tiltY = (h3 - 0.5) * 0.36;
+  const plateElev = lerp(-0.06, 0.09, h4);
+  const facetLit = clamp01(0.54 - tiltX * 0.56 - tiltY * 0.80 + facetSplit * 0.075);
+  const plateVal = lerp(0.92, 1.07, h2 * 0.40 + facetLit * 0.60);
+
+  // Broken horizontal strata offset per slab (gentle enough for both walls and ceilings/floors).
+  const strataPhase = h3 * 6.28318 + warpMacroY * 5.0;
+  const strataCoord = (vw * 9.0 + warpFineY * 2.0) * Math.PI * 2 + strataPhase;
+  const strataWave = Math.sin(strataCoord) * 0.68 + Math.sin(strataCoord * 2.0 + 1.2 + h1 * 2.5) * 0.32;
+  const strataStep = smoothstep01(-0.34, 0.38, strataWave);
+  const strataVis = lerp(0.28, 0.78, gradNoiseTileable(uw, vw, 5, 1151));
+
+  // Broad painterly wash + gentle strata-aligned brushwork + matte rock tooth.
+  const broadWash = gradFbmTileable(wu, wv, 4, 1171);
+  const brush =
+    gradNoiseTileable(wrap01(uw + h1 * 0.31), wrap01(vw + h2 * 0.43), 16, 1193) * 0.60 +
+    gradNoiseTileable(wrap01(uw + h3 * 0.19), wrap01(vw + h4 * 0.37), 29, 1213) * 0.40;
+  const warmWash = smoothstep01(0.46, 0.84, gradFbmTileable(wrap01(wu + 0.53), wrap01(wv + 0.29), 4, 1249));
+  const coolWash = smoothstep01(0.48, 0.86, gradFbmTileable(wrap01(wu + 0.11), wrap01(wv + 0.71), 5, 1277));
+
+  r *= plateVal;
+  g *= plateVal;
+  b *= plateVal;
+  const washMod = (broadWash - 0.5) * 0.105 + (brush - 0.5) * 0.072 + (strataStep - 0.5) * 0.072 * strataVis;
+  r += washMod + warmWash * 0.048 - coolWash * 0.038;
+  g += washMod + warmWash * 0.022 - coolWash * 0.010;
+  b += washMod - warmWash * 0.040 + coolWash * 0.044;
+
+  // Heightfield combines slab depth, planar tilt, bevel, broken strata, and internal facet shift.
+  const planeTiltH = clamp01(0.5 + localX * tiltX * 0.34 + localY * tiltY * 0.38) - 0.5;
+  let h =
+    0.58 +
+    plateElev +
+    planeTiltH * 0.22 +
+    facetSplit * 0.052 +
+    (strataStep - 0.5) * 0.105 * strataVis +
+    (broadWash - 0.5) * 0.058 +
+    (brush - 0.5) * 0.042;
+  h = lerp(0.20, h, bevelCurve);
+
+  // Directional bevel highlights & cool soft undercut shadows (top-left warm light).
+  const rimZone = (1 - bevelT) * (1 - creviceMask * 0.7);
+  const topLeftFace = clamp01(-edgeY * 0.86 - edgeX * 0.50);
+  const botRightFace = clamp01(edgeY * 0.86 + edgeX * 0.50);
+  const crestBand =
+    smoothstep01(creviceWidth + bevelSpan * 0.30, creviceWidth + bevelSpan * 0.70, seamEdge) *
+    (1 - smoothstep01(creviceWidth + bevelSpan * 0.70, creviceWidth + bevelSpan * 1.45, seamEdge)) *
+    lerp(0.45, 1.0, chipNoise);
+  const warmRim = clamp01(rimZone * topLeftFace * 0.82 + crestBand * topLeftFace * 0.65);
+  const coolShade = clamp01(rimZone * botRightFace * 0.68);
+
+  r = lerp(r, 0.99, warmRim * 0.40);
+  g = lerp(g, 0.95, warmRim * 0.36);
+  b = lerp(b, 0.88, warmRim * 0.26);
+
+  r = lerp(r, 0.52, coolShade * 0.46);
+  g = lerp(g, 0.55, coolShade * 0.42);
+  b = lerp(b, 0.62, coolShade * 0.34);
+
+  // Sparse soft mineral flecks (muted quartz, biotite, subtle ochre specks; zero harsh stars).
+  const flA = sampleCliffMineralLayer(uw, vw, 17, 21, 1303, 0.32);
+  if (flA.mask > 0) {
+    const a = flA.mask * 0.52 * (1 - creviceMask);
+    if (flA.kind === 1) {
+      r = lerp(r, 0.96, a);
+      g = lerp(g, 0.93, a);
+      b = lerp(b, 0.88, a);
+      h += a * 0.028;
+    } else if (flA.kind === 2) {
+      r = lerp(r, 0.88, a * 0.78);
+      g = lerp(g, 0.74, a * 0.78);
+      b = lerp(b, 0.62, a * 0.78);
+      h += a * 0.014;
+    } else {
+      r = lerp(r, 0.50, a * 0.74);
+      g = lerp(g, 0.54, a * 0.70);
+      b = lerp(b, 0.61, a * 0.66);
+      h -= a * 0.022;
+    }
+  }
+
+  // Softened cool-slate joints (moderately recessed & cool-shifted, no heavy black grout).
+  if (creviceMask > 0) {
+    r = lerp(r, 0.39, creviceMask * 0.80);
+    g = lerp(g, 0.42, creviceMask * 0.76);
+    b = lerp(b, 0.50, creviceMask * 0.68);
+    h = lerp(h, 0.16, creviceMask * 0.72);
+  }
+
+  return [clamp01(r), clamp01(g), clamp01(b), clamp01(h)];
+}
+
+function buildCliffSurfaceTexture(size: number): {
+  mat: THREE.MeshStandardMaterial;
+  textures: THREE.Texture[];
+} {
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+  const heights = new Float32Array(size * size);
+  if (ctx) {
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const [r, g, b, h] = sampleCliffRock(u, v);
+        const idx = (y * size + x) * 4;
+        d[idx] = clampByte(r * 255);
+        d[idx + 1] = clampByte(g * 255);
+        d[idx + 2] = clampByte(b * 255);
+        d[idx + 3] = 255;
+        heights[y * size + x] = h;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const map = configureRepeatTexture(colorCanvas, true);
+  // flipY=true aligns normalMap Y with CanvasTexture vertical upload on cliff faces.
+  const normalMap = configureRepeatTexture(heightToNormalCanvas(heights, size, 6.2, true), false);
+  // Enlarge world-space motif period by 1.7x with zero extra GPU texture/shader cost.
+  map.repeat.set(CLIFF_TILE_REPEAT, CLIFF_TILE_REPEAT);
+  normalMap.repeat.set(CLIFF_TILE_REPEAT, CLIFF_TILE_REPEAT);
+  const mat = new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(0.76, 0.76),
+    vertexColors: true,
+    roughness: 0.87,
+    metalness: 0.02,
+    side: THREE.FrontSide,
+  });
+  return { mat, textures: [map, normalMap] };
+}
+
 export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
   const allTextures: THREE.Texture[] = [];
   const register = (built: { mat: THREE.MeshStandardMaterial; textures: THREE.Texture[] }) => {
@@ -1170,36 +1529,8 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     ),
   );
 
-  // Cliff / granite rock: sculpted faceted strata blocks + soft beveled joints (no squiggly veins)
-  const cliff = register(
-    buildSurfaceTexture(
-      size,
-      (u, v) => {
-        const rows = 4;
-        const ry = v * rows;
-        const row = Math.floor(ry);
-        const fy = ry - row;
-        const cols = 3;
-        const rx = u * cols + (row % 2 === 1 ? 0.5 : 0);
-        const col = Math.floor(rx);
-        const fx = rx - col;
-        const blockVar = hash2(((col % cols) + cols) % cols, row % rows, 211) * 0.14 - 0.07;
-        const warp = fbmTileable(u, v, 6, 223) * 0.12 - 0.06;
-        const edgeX = Math.min(fx, 1 - fx) * 2 + warp * 0.45;
-        const edgeY = Math.min(fy, 1 - fy) * 2 + warp * 0.35;
-        const seam = Math.min(edgeX, edgeY);
-        const bevel = seam < 0.08 ? 0.78 : seam < 0.24 ? 0.78 + ((seam - 0.08) / 0.16) * 0.22 : 1.0;
-        const strata = Math.sin((v * 8 + warp * 2.0) * Math.PI * 2) * 0.05;
-        const grain = fbmTileable(u, v, 16, 241) * 0.10 - 0.04;
-        const l = Math.max(0.68, Math.min(1.08, (0.94 + blockVar + strata + grain) * (0.86 + bevel * 0.14)));
-        const h = bevel * 0.78 + strata * 1.4 + grain * 0.9;
-        return [l * 1.03, l * 0.98, l * 0.93, h];
-      },
-      5.8,
-      0.86,
-      0.62,
-    ),
-  );
+  // Cliff / granite rock: painterly fractured rock slabs, broken strata, chiseled bevels, and mineral flecks
+  const cliff = register(buildCliffSurfaceTexture(size));
 
   // Roof shingles: overlapping scalloped tiles tinted per-building (red Center, blue Mart, warm homes)
   const roof = register(
