@@ -42,7 +42,7 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav -
 
 The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line records a map's outcome. The full survey reports two unavailable maps separately. Direct entry into Union Room and the normal Battle Pike challenge room stalled without a link or challenge session. A matching `--maps` filter explicitly retries those cases. Use `SURVEY_DIST` to point the test at a separate production build.
 
-The three-badge checkpoint run rendered 516 of 518 maps. It verified 281 keyboard turns followed by forward steps. The other captures included 82 control locks, 152 positions without a safe lateral step, and one blocked step in Oldale Town House 1. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
+The three-badge checkpoint run rendered 516 of 518 maps. It verified 281 keyboard turns followed by forward steps. The other captures included 82 control locks, 152 positions without a safe lateral step, and one blocked step in Oldale Town House 1. Replaying the first 63 maps in order showed that a wandering character occupied the destination during that input. The survey now reports those cases as `blocked-by-actor` and fails on unexplained blocks. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
 
 ## Reviewing first-person art
 
@@ -53,6 +53,8 @@ Use the same checkpoint and target for both captures. Compare the scene at its n
 | Petalburg City | Check that the grass tufts follow the trail boundary, window boxes stay close to their walls, and distant trees have continuous crowns. |
 | Oldale Town | Check the silhouette of the eaves against the background hills, the direction of light across the foliage and the colors of the roof tiles. |
 | Lavaridge Town | From (10, 10), the lane between the buildings should open to the sky. A single roof spanning the entire group previously covered the lane. |
+| Oldale Town House 1 | The two exit tiles should share a frame with the handles facing each other. Check that both sides of the entrance remain visible. |
+| Bedroom | Check for a continuous rug border on the wood floor and window trim that stays on the wall. |
 | Route 119 | Look for gaps in the waterfall, horizontal platforms between rows, and foam disappearing into the lower pool. |
 | SS Tidal rooms and Route 110 trick-house corridor | Check that the dark space between rooms has finished walls on every exposed side. |
 

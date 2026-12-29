@@ -77,13 +77,19 @@ async function installSurvey(hasDetail) {
     const turned = host.getState();
     if (turned.objectX !== objectX || turned.objectY !== objectY) return 'turn-moved';
     if (e.GetPlayerFacingDirection() !== (dy > 0 ? 1 : dy < 0 ? 2 : dx < 0 ? 3 : 4)) return 'wrong-direction';
+    // A wandering actor can move during the turn. Keep sending the step
+    // so a transient reservation never hides a successful movement.
+    const takenAfterTurn = occupied(objectX + dx, objectY + dy);
     key('keydown', 'ArrowUp');
     try { host.runFrames(16); } finally { key('keyup', 'ArrowUp'); }
+    const takenDuringStep = occupied(objectX + dx, objectY + dy);
     host.runFrames(12);
     host.renderFrame();
     const after = host.getState();
     if (after.mapGroup !== before.mapGroup || after.mapNum !== before.mapNum) return 'transition';
-    if (after.objectX === objectX && after.objectY === objectY) return 'blocked';
+    if (after.objectX === objectX && after.objectY === objectY) {
+      return takenAfterTurn || takenDuringStep ? 'blocked-by-actor' : 'blocked';
+    }
     return after.objectX === objectX + dx && after.objectY === objectY + dy ? 'walked' : 'wrong-direction';
   }
   window.prepareField = async () => {
@@ -179,7 +185,7 @@ export async function runFieldSurvey(evalJs, output, pattern) {
     if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
     if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));
     if (metrics.visible && !metrics.error) rendered++;
-    if (['wrong-direction', 'turn-moved'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
+    if (['wrong-direction', 'turn-moved', 'blocked'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
     if (metrics.failure) failures.push({ name: target.name, reason: metrics.failure });
     fs.appendFileSync(report, JSON.stringify({ ...target, ...metrics }) + '\n');
     if (metrics.failure || attempted % 25 === 0) {
