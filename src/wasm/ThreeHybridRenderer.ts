@@ -31,6 +31,11 @@ import {
   createStylizedTreeLibrary,
   isStylizedTreeRole,
 } from './stylizedTrees';
+import {
+  createStylizedRoadsideParts,
+  isStylizedRoadsideRole,
+} from './stylizedRoadside';
+import { applyStylizedRockStyle } from './stylizedRocks';
 import { resolveSurfaceY } from './voxelProps';
 import type { VoxelFrameParams } from './VoxelWebGLRenderer';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
@@ -302,6 +307,7 @@ function normalizeLoadedModel(
   spec: PropAssetSpec,
   role: HybridPropRole,
 ): PropPartTemplate[] {
+  if (isStylizedRoadsideRole(role)) return createStylizedRoadsideParts(role);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -340,7 +346,7 @@ function normalizeLoadedModel(
       m.envMapIntensity = 0.35;
       // Harmonize Kenney Nature Kit mint/tan palette closer to Hoenn's emerald greens and slate boulders.
       if (role === 'rock') {
-        m.color.setRGB(0.66, 0.69, 0.72);
+        applyStylizedRockStyle(geo, m, spec.targetHeight, spec.targetWidth);
       } else if (role === 'counter') {
         // Warm bright ORAS Poké Center ivory/coral-trimmed counter styling instead of dark taupe cabinet.
         m.color.lerp(new THREE.Color(0.95, 0.92, 0.88), 0.55);
