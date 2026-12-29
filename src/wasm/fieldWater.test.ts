@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
+import rendererSrc from './ThreeHybridRenderer.ts?raw';
 
 function expectBalancedDelimiters(source: string): void {
   let parens = 0;
@@ -35,7 +34,6 @@ describe('FIELD_WATER shaders contract and GLSL ES 1.00 hygiene', () => {
     expect(FIELD_WATER_FS).toContain('uniform float uTime;');
     expect(FIELD_WATER_FS).toContain('gl_FragColor = vec4(');
 
-    const rendererSrc = readFileSync(resolve(__dirname, 'ThreeHybridRenderer.ts'), 'utf8');
     expect(rendererSrc).toContain("import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';");
     expect(rendererSrc).toContain('vertexShader: FIELD_WATER_VS,');
     expect(rendererSrc).toContain('fragmentShader: FIELD_WATER_FS,');
