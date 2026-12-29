@@ -2321,6 +2321,14 @@ export function buildVoxelScene(
   const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
   const roomDecor = !isOutdoor && !isCave && ['brendans_mays_house', 'generic_building', 'seashore_house',
     'pokemon_day_care', 'pokemon_school', 'lab', 'pokemon_center', 'shop'].includes(secKey);
+  const residential = roomDecor && ['brendans_mays_house', 'generic_building', 'seashore_house'].includes(secKey);
+  const rugAt = (x: number, z: number) => {
+    if (x < 0 || x >= w || z < 0 || z >= h) return false;
+    const tile = cells[z * w + x];
+    if (tile.kind !== 'floor' && tile.kind !== 'warp') return false;
+    const { r, g, b } = getStats(tile.mt);
+    return b > r + 14 || (r > g + 38 && b > g - 16);
+  };
   const accent: Paint = secKey === 'pokemon_center' ? [0.85, 0.18, 0.14]
     : secKey === 'lab' || secKey === 'shop' ? [0.12, 0.4, 0.76] : [0.09, 0.53, 0.48];
   let ceilSumR = 0;
@@ -2502,15 +2510,36 @@ export function buildVoxelScene(
       const groundTint = !styled ? null : isCave && !isUnderwater
         ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
       if (styled && groundStyleKey && groundTint) {
-        styled[groundStyleKey].quad(
+        const rug = residential && rugAt(x, z);
+        const boards = residential && !rug && groundStyleKey === 'interiorFloor';
+        const tint = boards ? [0.83, 0.49, 0.22] : groundTint;
+        styled[boards ? 'wall' : groundStyleKey].quad(
           x, ySurf, z + 1, ao01,
           x + 1, ySurf, z + 1, ao11,
           x + 1, ySurf, z, ao10,
           x, ySurf, z, ao00,
           0, 1, 0,
-          groundTint[0], groundTint[1], groundTint[2],
-          groundStyleKey === 'interiorFloor' ? 0.5 : 0.36,
+          tint[0], tint[1], tint[2],
+          rug ? 0 : groundStyleKey === 'interiorFloor' ? 0.5 : 0.36,
         );
+        if (rug) {
+          // Bind only the outside of a contiguous rug, leaving no tile seams.
+          const edging = (x0: number, z0: number, x1: number, z1: number) => {
+            const y = ySurf + 0.004;
+            styled.interiorFloor.quad(x0, y, z1, 1, x1, y, z1, 1, x1, y, z0, 1, x0, y, z0, 1,
+              0, 1, 0, 0.98, 0.82, 0.51, 0);
+          };
+          const west = !rugAt(x - 1, z), east = !rugAt(x + 1, z);
+          const north = !rugAt(x, z - 1), south = !rugAt(x, z + 1);
+          for (const [offset, width] of [[0.055, 0.042], [0.15, 0.016]]) {
+            const x0 = west ? x + offset : x, x1 = east ? x + 1 - offset : x + 1;
+            const z0 = north ? z + offset : z, z1 = south ? z + 1 - offset : z + 1;
+            if (north) edging(x0, z0, x1, z0 + width);
+            if (south) edging(x0, z1 - width, x1, z1);
+            if (west) edging(x0, north ? z0 + width : z0, x0 + width, south ? z1 - width : z1);
+            if (east) edging(x1 - width, north ? z0 + width : z0, x1, south ? z1 - width : z1);
+          }
+        }
         if (isOutdoor && c.kind === 'floor' && groundStyleKey === 'grass' && c.mt !== 0x03ff) {
           const seed = tileHash(x, z);
           if (seed < 0.32) {
@@ -2595,7 +2624,7 @@ export function buildVoxelScene(
             x, ySurf + wallH, z + 1, cAo,
             0, -1, 0,
             cr, cg, cb,
-            isCave ? 0.42 : 0.28,
+            isCave ? 0.42 : residential ? 0 : 0.28,
           );
         } else {
           solid.quad(

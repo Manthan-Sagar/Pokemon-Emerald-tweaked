@@ -132,6 +132,24 @@ it.each([
   expect(threshold).toBe(true);
 });
 
+it('binds only the outer edges of a two-tile rug in a residential room', () => {
+  const { views, mapPtr } = makeMap(4, 3, [1, 2].map(x => ({ x, z: 1, mt: 12, col: 0 })));
+  const atlas = makeSyntheticAtlas();
+  fillTile(atlas, 12, rgba(88, 139, 200));
+  const tiles = { ...makeSyntheticTileset(), secondaryKey: 'brendans_mays_house' };
+  const build = () => buildVoxelScene(views, mapPtr, 4, 3, 8, tiles, atlas, null, null, null, true).stylized!;
+  const room = build();
+  expect(room.counts.wall).toBe(10 * 6);
+  const floor = room.buffers.interiorFloor;
+  let border = 0;
+  for (let i = 0; i < floor.length; i += STYLED_FLOATS) {
+    if (Math.abs(floor[i + 1] - 0.004) < 1e-5) border++;
+  }
+  expect(border).toBe(6 * 2 * 6); // six exposed edges with two stripes apiece
+  tiles.secondaryKey = 'lab';
+  expect(build().counts.wall).toBe(0);
+});
+
 it('wraps a freestanding sandstone block in masonry without changing the floor', () => {
   const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 0x265 }]);
   const atlas = makeSyntheticAtlas();
