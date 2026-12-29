@@ -517,7 +517,29 @@ function installCampaign(map, hasSceneDetail) {
       for (const k of liveOcc) remembered.add(k);
       const next = findStep(cur, goal, blocked, remembered);
       if (!next) {
-        if (retries++ >= 4) return 'no_path_found';
+        if (retries++ >= 4) {
+          const pElev = u8(addr('gObjectEvents') + cur.objectEventId * 0x24 + 0x0b) & 0x0f;
+          const occ = [...remembered].map((k) => {
+            const [ox, oy] = k.split(',').map(Number);
+            return `${ox - border},${oy - border}`;
+          });
+          const rows = [];
+          const layout = addr('gBackupMapLayout');
+          const mw = s16(layout) - border * 2;
+          const mh = s16(layout + 4) - border * 2;
+          if (mw <= 20 && mh <= 22) {
+            for (let ty = 0; ty < mh; ty++) {
+              let r = '';
+              for (let tx = 0; tx < mw; tx++) {
+                const c = e.MapGridGetCollisionAt(tx + border, ty + border);
+                const b = e.MapGridGetMetatileBehaviorAt(tx + border, ty + border);
+                r += `${c}:${b.toString(16)} `;
+              }
+              rows.push(`${ty}:${r.trim()}`);
+            }
+          }
+          return `no_path_found:${JSON.stringify(goal)}:at=${cur.x},${cur.y}:elev=${pElev}:occ=${occ.join('|')}:grid=${rows.join('/')}`;
+        }
         blocked.clear();
         if (retries >= 2) remembered.clear();
         host.runFrames(44);
@@ -721,16 +743,32 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   function lavaridgeGymToFlannery() {
-    // 1F(10,18) hole -> B1F(7,2) geyser -> 1F(10,6) hole -> B1F ledge south -> B1F(12,12) geyser -> 1F(12,12).
-    if (at(map.lavaridgeGym1F) && state().y >= 14) {
-      const err = navigate(map.lavaridgeGymB1F, { tiles: [[10, 18]], door: true });
+    // 1F(8,9) -> B1F(1,14) -> 1F(0,10) -> B1F(0,6) -> 1F(2,3) -> B1F(7,2) -> 1F(10,6) -> B1F ledge south -> B1F(12,12) -> 1F(12,12).
+    if (at(map.lavaridgeGym1F) && state().x >= 8 && state().y >= 9 && !(state().x >= 12 && state().y <= 12)) {
+      const err = navigate(map.lavaridgeGymB1F, { tiles: [[8, 9]], door: true });
       if (err) return err;
     }
-    if (at(map.lavaridgeGymB1F) && (state().x >= 13 || state().y >= 16)) {
+    if (at(map.lavaridgeGymB1F) && ((state().x === 8 && state().y >= 6) || (state().x <= 8 && state().y >= 13))) {
+      const err = navigate(map.lavaridgeGym1F, { tiles: [[1, 14]], door: true });
+      if (err) return err;
+    }
+    if (at(map.lavaridgeGym1F) && state().x <= 3 && state().y >= 9) {
+      const err = navigate(map.lavaridgeGymB1F, { tiles: [[0, 10]], door: true });
+      if (err) return err;
+    }
+    if (at(map.lavaridgeGymB1F) && state().x <= 3 && state().y >= 6 && state().y <= 11) {
+      const err = navigate(map.lavaridgeGym1F, { tiles: [[0, 6]], door: true });
+      if (err) return err;
+    }
+    if (at(map.lavaridgeGym1F) && state().x <= 5 && state().y <= 6) {
+      const err = navigate(map.lavaridgeGymB1F, { tiles: [[2, 3]], door: true });
+      if (err) return err;
+    }
+    if (at(map.lavaridgeGymB1F) && state().y <= 3) {
       const err = navigate(map.lavaridgeGym1F, { tiles: [[7, 2]], door: true });
       if (err) return err;
     }
-    if (at(map.lavaridgeGym1F) && state().x >= 7 && state().x <= 11 && state().y <= 7) {
+    if (at(map.lavaridgeGym1F) && state().x >= 7 && state().x <= 10 && state().y <= 6) {
       const err = navigate(map.lavaridgeGymB1F, { tiles: [[10, 6]], door: true });
       if (err) return err;
     }
