@@ -85,17 +85,16 @@ describe('stylizedRoadside', () => {
           expect(col.count).toBe(pos.count);
           expect(uv.count).toBe(pos.count);
 
-          for (let i = 0; i < pos.count; i++) {
-            expect(Number.isFinite(pos.getX(i))).toBe(true);
-            expect(Number.isFinite(pos.getY(i))).toBe(true);
-            expect(Number.isFinite(pos.getZ(i))).toBe(true);
-            expect(Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i))).toBeCloseTo(1, 3);
-            for (const ch of [col.getX(i), col.getY(i), col.getZ(i)]) {
-              expect(Number.isFinite(ch)).toBe(true);
-              expect(ch).toBeGreaterThanOrEqual(0);
-              expect(ch).toBeLessThanOrEqual(1);
-            }
+          // Inspect every component, but only construct matchers per buffer.
+          expect(pos.array.findIndex(v => !Number.isFinite(v))).toBe(-1);
+          expect(uv.array.findIndex(v => !Number.isFinite(v))).toBe(-1);
+          expect(col.array.findIndex(v => !Number.isFinite(v) || v < 0 || v > 1)).toBe(-1);
+          let maxNormalError = 0;
+          for (let i = 0; i < norm.count; i++) {
+            const length = Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i));
+            maxNormalError = Math.max(maxNormalError, Math.abs(length - 1));
           }
+          expect(maxNormalError).toBeCloseTo(0, 3);
 
           expect(computeSignedVolume(geo)).toBeGreaterThan(0);
           expect(geo.boundingBox).not.toBeNull();
