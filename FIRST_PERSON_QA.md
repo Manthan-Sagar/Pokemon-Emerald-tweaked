@@ -44,6 +44,20 @@ The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line 
 
 The three-badge checkpoint run rendered 516 of 518 maps. It verified 281 keyboard turns followed by forward steps. The other captures included 82 control locks, 152 positions without a safe lateral step, and one blocked step in Oldale Town House 1. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
 
+## Reviewing first-person art
+
+Use the same checkpoint and target for both captures. Compare the scene at its native resolution. The hybrid renderer uses a 720 × 480 buffer for viewports at least 800 CSS pixels wide and 480 × 320 on narrower screens. Native 2D keeps its original pixel scaling.
+
+| View | What to inspect |
+| --- | --- |
+| Petalburg City | Check that the grass tufts follow the trail boundary, window boxes stay close to their walls, and distant trees have continuous crowns. |
+| Oldale Town | Check the silhouette of the eaves against the background hills, the direction of light across the foliage and the colors of the roof tiles. |
+| Lavaridge Town | From (10, 10), the lane between the buildings should open to the sky. A single roof spanning the entire group previously covered the lane. |
+| Route 119 | Look for gaps in the waterfall, horizontal platforms between rows, and foam disappearing into the lower pool. |
+| SS Tidal rooms and Route 110 trick-house corridor | Check that the dark space between rooms has finished walls on every exposed side. |
+
+The hybrid view uses four procedural tree types and 18 other model roles. The 2D characters still face the camera as sprites. Battles and transitions can switch to native 2D.
+
 ## Extended campaign
 
 A continuous Chromium run from a new game reached the second gym badge. A separate run resumed that save, delivered the goods and earned badge three. The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. Neither run establishes continuous first-person play through the campaign.
