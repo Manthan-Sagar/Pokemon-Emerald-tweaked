@@ -76,7 +76,11 @@ For a stationary rendering benchmark, run `node scripts/cdp_campaign_verify.mjs`
 
 ## Extended campaign
 
-A continuous Chromium run from a new game reached the second gym badge. A separate run resumed that save, delivered the goods and earned badge three. A further run resumed the third-badge save and earned the fourth badge. All 14 field checkpoints in that segment rendered in first person. The final save was 128 KiB with all four flags set. The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
+A continuous Chromium run from a new game reached the second gym badge. Separate runs resumed the saves from badges two, three and four. The fourth-badge segment rendered all 14 field checkpoints in first person. The fifth-badge segment rendered all nine, earned the Balance Badge and received Surf. Continue loaded the 128 KiB save with five badge flags at tile (2, 4) in Wally's house.
+
+Resuming inside the fifth gym from `petalburg_gym_b5.sav` exposed a separate failure. The player earned the badge and received Surf, but the next save timed out at `balance_badge_save`. Test both starting points with copies of the original files.
+
+The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
 
 ~~~sh
 node --test scripts/frameQuality.test.mjs
@@ -85,6 +89,8 @@ node scripts/cdp_campaign_extended.mjs --two-badges
 node scripts/cdp_campaign_extended.mjs --resume path/to/knuckle_badge.sav
 node scripts/cdp_campaign_extended.mjs --resume path/to/letter_delivered.sav
 node scripts/cdp_campaign_extended.mjs --four-badges --resume path/to/dynamo_badge.sav
+node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/heat_badge.sav --port 4188
+node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/petalburg_gym_b5.sav --port 4188
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/heat_badge.sav
 npm run test:scenes
 ~~~
@@ -101,7 +107,7 @@ The scene audit read 518 map headers referencing 406 distinct layouts. It exerci
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | Continuous replay ends at badge two, with verified segments through badge four. | Check later badges, the League, credits and postgame with real inputs and save/Continue checks. |
+| Progression and saves | Continuous replay ends at badge two. Segments reach badge five, with a save timeout on the gym restart path. | Retest the gym restart, then check badges six through eight, the League, credits and postgame with real inputs and save/Continue checks. |
 | Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
 | Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
