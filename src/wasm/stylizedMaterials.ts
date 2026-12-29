@@ -142,8 +142,10 @@ function gradFbmTileable(u: number, v: number, baseFreq: number, seed: number): 
   );
 }
 
+let _lastBladeT = 0;
+
 // Signed anti-aliased mask for a single curved, tapered painted grass blade.
-// Returns [mask, tAlong] where tAlong is 0 at root and 1 at pointed tip.
+// Writes tAlong (0 at root, 1 at pointed tip) to _lastBladeT to avoid per-blade allocations.
 function evalCurvedBlade(
   lx: number,
   ly: number,
@@ -152,23 +154,25 @@ function evalCurvedBlade(
   lean: number,
   curve: number,
   aa: number,
-): [number, number] {
-  if (ly < -0.025 || ly > height * 1.04) return [0, 0];
+): number {
+  if (ly < -0.02 || ly > height * 1.03) return 0;
   const invH = 1 / height;
   const t = clamp01(ly * invH);
   const cx = (lean * t + curve * t * t) * height;
   const slope = lean + 2 * curve * t;
   const dx = lx - cx;
   const maxCheck = baseHalfW + aa;
-  if (Math.abs(dx) > maxCheck * (1 + Math.abs(slope))) return [0, 0];
+  if (Math.abs(dx) > maxCheck * (1 + Math.abs(slope))) return 0;
   const perp = Math.abs(dx) / Math.sqrt(1 + slope * slope);
-  const belly = 0.64 + 0.36 * Math.sqrt(1 - t);
-  const halfW = baseHalfW * (1 - t * 0.94) * belly;
-  if (perp > halfW + aa) return [0, 0];
-  const sideMask = 1 - smoothstep01(halfW * 0.32, halfW + aa, perp);
-  const rootMask = smoothstep01(-0.02, 0.10, ly * invH);
+  const belly = 0.68 + 0.32 * Math.sqrt(1 - t);
+  const halfW = baseHalfW * (1 - t * 0.90) * belly;
+  if (perp > halfW + aa) return 0;
+  // Crisp painterly blade silhouette tapering cleanly into its shaded root base.
+  const sideMask = 1 - smoothstep01(halfW * 0.64, halfW + aa, perp);
+  const rootMask = smoothstep01(-0.02, 0.22, ly * invH);
   const tipMask = 1 - smoothstep01(0.89, 1.01, ly * invH);
-  return [sideMask * rootMask * tipMask, t];
+  _lastBladeT = t;
+  return sideMask * rootMask * tipMask;
 }
 
 // Fast seeded LCG helper for multiple independent values per cell without extra hash2 calls.
@@ -177,7 +181,7 @@ function nextRand(state: number): number {
 }
 
 // Composite one tuft layer over a wrapped grid with a 3x3 neighborhood so
-// curving blades and base contact pockets cross cell seams without clipping.
+// curving blades and base shadow pockets cross cell seams without clipping.
 function sampleTuftLayer(
   uw: number,
   vw: number,
@@ -191,7 +195,10 @@ function sampleTuftLayer(
   aa: number,
   breezeBias: number,
   rotSpread: number,
-): { shadow: number; mask: number; tipT: number; tint: number; highlight: number } {
+  fanSpread: number,
+  bladeWidthBase: number,
+  bladeHeightBase: number,
+): { shadow: number; mask: number; tipT: number; tint: number; highlight: number; edgeShade: number } {
   const gx = uw * grid;
   const gy = vw * grid;
   const cx = Math.floor(gx);
@@ -201,6 +208,7 @@ function sampleTuftLayer(
   let tipT = 0;
   let tint = 0.5;
   let highlight = 0;
+  let edgeShade = 0;
 
   for (let dy = -1; dy <= 1; dy++) {
     const ncy = cy + dy;
@@ -222,31 +230,32 @@ function sampleTuftLayer(
       s = Math.imul(s + 1013904223, 1664525);
       const r5 = nextRand(s);
 
-      const ax = ncx + 0.14 + r1 * 0.72;
-      const ay = ncy + 0.14 + r2 * 0.72;
+      // Keep anchors inside [0.18, 0.82] so maxR <= 0.92 never clips at the 3x3 boundary.
+      const ax = ncx + 0.18 + r1 * 0.64;
+      const ay = ncy + 0.18 + r2 * 0.64;
       const rx = gx - ax;
       const ry = gy - ay;
       const scale = lerp(scaleMin, scaleMax, r3);
-      const maxR = 0.58 * scale;
+      const maxR = Math.min(1.12, 0.72 * scale);
       if (rx * rx + ry * ry > maxR * maxR) continue;
 
-      const rot = (r4 - 0.5) * rotSpread + breezeBias * 0.22;
+      const rot = (r4 - 0.5) * rotSpread + breezeBias * 0.20;
       const ca = Math.cos(rot);
       const sa = Math.sin(rot);
       const lx = rx * ca + ry * sa;
       const ly = -rx * sa + ry * ca;
 
-      // Subtle tight contact pocket tucked closely under blade roots
-      const sx = lx / (0.14 * scale);
-      const sy = (ly + 0.01 * scale) / (0.068 * scale);
+      // Compact grounding blue-green root stroke tucked right under the pinched base.
+      const sx = lx / (0.135 * scale);
+      const sy = (ly + 0.008 * scale) / (0.056 * scale);
       const sDist2 = sx * sx + sy * sy;
-      if (sDist2 < 1.35) {
-        const sh = (1 - smoothstep01(0.08, 1.15, Math.sqrt(sDist2))) * 0.44;
+      if (sDist2 < 1.15) {
+        const sh = (1 - smoothstep01(0.16, 1.02, Math.sqrt(sDist2))) * 0.56;
         if (sh > shadow) shadow = sh;
       }
 
       const nBlades = bladeCountMin + Math.floor(r5 * bladeCountSpan);
-      const tuftDir = (r3 - 0.5) * 0.34;
+      const tuftDir = (r3 - 0.5) * 0.24;
       s = Math.imul(s + 1013904223, 1664525);
       const tuftTint = nextRand(s);
       for (let b = 0; b < nBlades; b++) {
@@ -255,46 +264,55 @@ function sampleTuftLayer(
         s = Math.imul(s + 1013904223, 1664525);
         const rb2 = nextRand(s);
         const fan = nBlades === 1 ? 0 : b / (nBlades - 1) - 0.5;
-        // Tighter root grouping so blades grow from one natural clump
-        const bx = lx - fan * 0.072 * scale - (rb1 - 0.5) * 0.022 * scale;
-        const by = ly + (Math.abs(fan) * 0.016 - (rb2 - 0.5) * 0.010) * scale;
-        const centerBoost = 1 - Math.abs(fan) * 0.85;
-        const bh = (0.26 + centerBoost * 0.21 + rb1 * 0.14) * scale;
-        const bw = (0.036 + rb2 * 0.017) * scale;
-        const lean = fan * (0.42 + rb1 * 0.28) + tuftDir + (rb2 - 0.5) * 0.16 + breezeBias * 0.26;
-        const curve = fan * (0.46 + rb2 * 0.32) + tuftDir * 0.45 + breezeBias * 0.24;
-        const [bm, bt] = evalCurvedBlade(bx, by, bh, bw, lean, curve, aa);
+        // Tight pinched V-fan base so blades spring together from one tuft instead of splaying apart.
+        const bx = lx - fan * fanSpread * scale - (rb1 - 0.5) * 0.014 * scale;
+        const by = ly + (Math.abs(fan) * 0.010 - (rb2 - 0.5) * 0.008) * scale;
+        const centerBoost = 1 - Math.abs(fan) * 0.68;
+        // Asymmetric painterly heights keep clusters natural instead of uniform comb-like brushes.
+        const heightJitter = 0.72 + rb1 * 0.58;
+        const bh = (bladeHeightBase + centerBoost * 0.14) * heightJitter * scale;
+        const bw = (bladeWidthBase + rb2 * 0.015) * scale;
+        const lean = fan * (0.34 + rb1 * 0.24) + tuftDir + (rb2 - 0.5) * 0.22 + breezeBias * 0.16;
+        const curve = fan * (0.18 + rb2 * 0.20) + (rb1 - 0.5) * 0.18 + breezeBias * 0.12;
+        const bm = evalCurvedBlade(bx, by, bh, bw, lean, curve, aa);
         if (bm > mask) {
+          const bt = _lastBladeT;
+          // Subtle base darkening where a foreground blade crosses behind/beside another.
+          edgeShade = mask > 0.15 ? clamp01(mask * 0.55) : 0;
           mask = bm;
           tipT = bt;
-          tint = lerp(tuftTint, rb1, 0.30);
-          highlight = bm * smoothstep01(0.38, 0.94, bt) * (0.55 + centerBoost * 0.45);
+          tint = lerp(tuftTint, rb1, 0.32);
+          highlight = bm * smoothstep01(0.46, 0.95, bt) * (0.58 + centerBoost * 0.42);
         } else if (bm > 0.02) {
           mask = mask + bm * (1 - mask);
-          if (bt > tipT) tipT = lerp(tipT, bt, bm * 0.48);
         }
       }
     }
   }
 
-  return { shadow, mask, tipT, tint, highlight };
+  return { shadow, mask, tipT, tint, highlight, edgeShade };
 }
 
-function sampleLeafSpeckles(
+// Deeper blue-green shaded strokes of small tapered leaves woven in loose overlapping sprays.
+function sampleShadedLeafStrokes(
   uw: number,
   vw: number,
   grid: number,
   seed: number,
   occupancy: number,
-): { mask: number; kind: number; tint: number; shade: number } {
+  leafCountMin: number,
+  leafCountSpan: number,
+  rxBase: number,
+  ryBase: number,
+  softEdge: number,
+): { mask: number; shade: number; tint: number } {
   const gx = uw * grid;
   const gy = vw * grid;
   const cx = Math.floor(gx);
   const cy = Math.floor(gy);
   let mask = 0;
-  let kind = 0;
-  let tint = 0.5;
   let shade = 0;
+  let tint = 0.5;
 
   for (let dy = -1; dy <= 1; dy++) {
     const ncy = cy + dy;
@@ -314,54 +332,224 @@ function sampleLeafSpeckles(
       s = Math.imul(s + 1013904223, 1664525);
       const r4 = nextRand(s);
 
-      const ax = ncx + 0.14 + r1 * 0.72;
-      const ay = ncy + 0.14 + r2 * 0.72;
+      const ax = ncx + 0.16 + r1 * 0.68;
+      const ay = ncy + 0.16 + r2 * 0.68;
       const rx = gx - ax;
       const ry = gy - ay;
-      if (rx * rx + ry * ry > 0.34 * 0.34) continue;
+      if (rx * rx + ry * ry > 0.62 * 0.62) continue;
 
-      if (r3 < 0.42) {
-        // Three-leaf clover rosette
-        const rad = 0.102 + r4 * 0.048;
-        const baseRot = r1 * Math.PI * 2;
-        for (let p = 0; p < 3; p++) {
-          const ang = baseRot + p * 2.0943951;
-          const ox = Math.cos(ang) * rad * 0.88;
-          const oy = Math.sin(ang) * rad * 0.88;
-          const d = Math.sqrt((rx - ox) * (rx - ox) + (ry - oy) * (ry - oy));
-          const lm = 1 - smoothstep01(rad * 0.44, rad * 0.86, d);
-          if (lm > mask) {
-            mask = lm;
-            kind = 0;
-            tint = r4;
-            shade = clamp01(0.56 - ((rx - ox) + (ry - oy)) / (rad * 2.2));
-          }
-        }
-      } else {
-        // Scattered oval painted leaf dab or rare tiny sunlit meadow fleck
-        const rot = r4 * Math.PI * 2;
-        const ca = Math.cos(rot);
-        const sa = Math.sin(rot);
-        const lx = rx * ca + ry * sa;
-        const ly = -rx * sa + ry * ca;
-        const isBrightFleck = r3 > 0.90;
-        const rxLen = isBrightFleck ? 0.062 + r2 * 0.026 : 0.135 + r2 * 0.058;
-        const ryLen = isBrightFleck ? 0.056 + r1 * 0.024 : 0.075 + r1 * 0.034;
+      const count = leafCountMin + Math.floor(r3 * leafCountSpan);
+      const groupAngle = (r4 - 0.5) * 2.2;
+      for (let i = 0; i < count; i++) {
+        s = Math.imul(s + 1013904223, 1664525);
+        const ri1 = nextRand(s);
+        s = Math.imul(s + 1013904223, 1664525);
+        const ri2 = nextRand(s);
+        s = Math.imul(s + 1013904223, 1664525);
+        const ri3 = nextRand(s);
+        // Scatter strokes organically around the cell anchor instead of lining them up in a row.
+        const spreadAng = i * 2.399963 + r4 * Math.PI * 2;
+        const spreadR = 0.08 + ri3 * 0.24;
+        const ox = Math.cos(spreadAng) * spreadR;
+        const oy = Math.sin(spreadAng) * spreadR * 0.78;
+        const ang = groupAngle + (ri1 - 0.5) * 1.15;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        const lx = (rx - ox) * ca + (ry - oy) * sa;
+        const ly = -(rx - ox) * sa + (ry - oy) * ca;
+        const rxLen = rxBase * (0.78 + ri2 * 0.46);
+        const ryLen = ryBase * (0.80 + ri1 * 0.42);
         const nx = lx / rxLen;
-        const ny = ly / ryLen;
+        if (Math.abs(nx) > 1.04) continue;
+        // Soft tapered leaf stroke pinched toward both tips.
+        const pinch = Math.max(0.38, 1 - nx * nx * 0.50);
+        const ny = ly / (ryLen * pinch);
         const d = Math.sqrt(nx * nx + ny * ny);
-        const lm = 1 - smoothstep01(0.52, 1.0, d);
+        const lm = 1 - smoothstep01(softEdge, 1.04, d);
         if (lm > mask) {
           mask = lm;
-          kind = isBrightFleck ? 2 : 1;
-          tint = r4;
-          shade = clamp01(0.56 - (nx + ny) * 0.36);
+          shade = clamp01(0.52 - ny * 0.36 + (ri3 - 0.5) * 0.22);
+          tint = ri2;
         }
       }
     }
   }
 
-  return { mask, kind, tint, shade };
+  return { mask, shade, tint };
+}
+
+// Sparse tiny clustered cream wildflowers tucked onto deep blue-green leaf cushions.
+function sampleWildflowerClusters(
+  uw: number,
+  vw: number,
+  grid: number,
+  seed: number,
+  occupancy: number,
+  aa: number,
+): { leafMask: number; petalMask: number; petalShade: number; centerMask: number } {
+  const gx = uw * grid;
+  const gy = vw * grid;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  let leafMask = 0;
+  let petalMask = 0;
+  let petalShade = 0.5;
+  let centerMask = 0;
+
+  for (let dy = -1; dy <= 1; dy++) {
+    const ncy = cy + dy;
+    const wy = wrapInt(ncy, grid);
+    for (let dx = -1; dx <= 1; dx++) {
+      const ncx = cx + dx;
+      const wx = wrapInt(ncx, grid);
+      let s = Math.imul(wx, 374761393) + Math.imul(wy, 668265263) + Math.imul(seed, 1442695041);
+      const r0 = nextRand(s);
+      if (r0 > occupancy) continue;
+      s = Math.imul(s + 1013904223, 1664525);
+      const r1 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r2 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r3 = nextRand(s);
+
+      const ax = ncx + 0.24 + r1 * 0.52;
+      const ay = ncy + 0.24 + r2 * 0.52;
+      const rx = gx - ax;
+      const ry = gy - ay;
+      if (rx * rx + ry * ry > 0.34 * 0.34) continue;
+
+      const blooms = r3 > 0.42 ? 3 : 2;
+      for (let f = 0; f < blooms; f++) {
+        s = Math.imul(s + 1013904223, 1664525);
+        const rf1 = nextRand(s);
+        s = Math.imul(s + 1013904223, 1664525);
+        const rf2 = nextRand(s);
+        const fAng = f * 2.15 + r3 * Math.PI * 2;
+        const fDist = 0.055 + rf1 * 0.115;
+        const fx = rx - Math.cos(fAng) * fDist;
+        const fy = ry - Math.sin(fAng) * fDist * 0.85;
+        const fRad = 0.068 + rf2 * 0.022;
+        const fd2 = fx * fx + fy * fy;
+        if (fd2 > (fRad * 2.1) * (fRad * 2.1)) continue;
+
+        // Soft leaf tuck directly beneath blossom cluster (no dark halo ring).
+        const lRad = fRad * 1.18;
+        const ld = Math.sqrt(fd2) / lRad;
+        const lm = (1 - smoothstep01(0.35, 1.0 + aa, ld)) * 0.55;
+        if (lm > leafMask) leafMask = lm;
+
+        // Tiny golden-amber flower center dot.
+        const cRad = fRad * 0.38;
+        const cm = 1 - smoothstep01(cRad * 0.62, cRad + aa * 0.045, Math.sqrt(fd2));
+        if (cm > centerMask) centerMask = cm;
+
+        // Four or five crisp rounded cream petals around the center.
+        const nPetals = rf1 > 0.45 ? 5 : 4;
+        const baseRot = rf2 * Math.PI * 2;
+        for (let p = 0; p < nPetals; p++) {
+          const pAng = baseRot + (p * Math.PI * 2) / nPetals;
+          const px = fx - Math.cos(pAng) * fRad * 0.56;
+          const py = fy - Math.sin(pAng) * fRad * 0.56;
+          const pRad = fRad * 0.46;
+          const pd = Math.sqrt(px * px + py * py);
+          const pm = 1 - smoothstep01(pRad * 0.58, pRad + aa * 0.045, pd);
+          if (pm > petalMask) {
+            petalMask = pm;
+            petalShade = clamp01(0.62 - (px * 0.45 + py * 0.65) / (pRad * 1.8));
+          }
+        }
+      }
+    }
+  }
+
+  return { leafMask, petalMask, petalShade, centerMask };
+}
+
+// Sparse flat rounded pebbles with directional muted ochre outlines for footpaths.
+// Leaves samplePebbleLayer intact so stone mortar stays unchanged.
+function sampleFlatOchrePebbleLayer(
+  uw: number,
+  vw: number,
+  grid: number,
+  seed: number,
+  occupancy: number,
+  radMin: number,
+  radMax: number,
+  aa: number,
+  outlined: boolean,
+  withCompanion: boolean,
+): { mask: number; outline: number; shade: number; tint: number } {
+  const gx = uw * grid;
+  const gy = vw * grid;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  let mask = 0;
+  let outline = 0;
+  let shade = 0.5;
+  let tint = 0.5;
+
+  for (let dy = -1; dy <= 1; dy++) {
+    const ncy = cy + dy;
+    const wy = wrapInt(ncy, grid);
+    for (let dx = -1; dx <= 1; dx++) {
+      const ncx = cx + dx;
+      const wx = wrapInt(ncx, grid);
+      let s = Math.imul(wx, 374761393) + Math.imul(wy, 668265263) + Math.imul(seed, 1442695041);
+      const r0 = nextRand(s);
+      if (r0 > occupancy) continue;
+      s = Math.imul(s + 1013904223, 1664525);
+      const r1 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r2 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r3 = nextRand(s + 1013904223, 1664525);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r4 = nextRand(s);
+      s = Math.imul(s + 1013904223, 1664525);
+      const r5 = nextRand(s);
+
+      const ax = ncx + 0.18 + r1 * 0.64;
+      const ay = ncy + 0.18 + r2 * 0.64;
+      const rx = gx - ax;
+      const ry = gy - ay;
+      if (rx * rx + ry * ry > 0.34 * 0.34) continue;
+
+      const stoneCount = withCompanion && r5 > 0.45 ? 2 : 1;
+      for (let st = 0; st < stoneCount; st++) {
+        const isComp = st === 1;
+        const offAng = r3 * Math.PI * 2 + 0.9;
+        const offDist = isComp ? lerp(radMin, radMax, r4) * 1.65 : 0;
+        const prx = rx - Math.cos(offAng) * offDist;
+        const pry = ry - Math.sin(offAng) * offDist;
+        const rot = r3 * Math.PI * 2 + (isComp ? 1.15 : 0);
+        const ca = Math.cos(rot);
+        const sa = Math.sin(rot);
+        const rad = lerp(radMin, radMax, r4) * (isComp ? 0.56 : 1);
+        const aspect = lerp(0.62, 0.88, isComp ? r1 : r5);
+        const lx = (prx * ca + pry * sa) / rad;
+        const ly = (-prx * sa + pry * ca) / (rad * aspect);
+        const d2 = lx * lx + ly * ly;
+        if (d2 > 1.8) continue;
+        const invD2 = 1 / Math.max(1e-4, d2);
+        const wobble = 1 + 0.06 * ((2 * lx * ly * ca + (lx * lx - ly * ly) * sa) * invD2);
+        const dist = Math.sqrt(d2) / wobble;
+
+        const outerMask = 1 - smoothstep01(0.92 - aa * 0.4, 1.06 + aa, dist);
+        if (outerMask > mask) {
+          mask = outerMask;
+          // Sunlit top-left edge stays softer; bottom-right rim catches a delicate painted outline.
+          const rimSide = lerp(0.42, 1.0, clamp01(0.5 + (prx * 0.55 + pry * 0.70) / (rad * 1.45)));
+          outline = outlined
+            ? outerMask * smoothstep01(0.68 - aa * 0.4, 0.84 + aa * 0.3, dist) * rimSide
+            : outerMask * smoothstep01(0.76, 1.02, dist) * 0.35 * rimSide;
+          shade = clamp01(0.54 - (prx * 0.50 + pry * 0.65) / (rad * 2.4));
+          tint = isComp ? r2 : nextRand(Math.imul(s + 1013904223, 1664525));
+        }
+      }
+    }
+  }
+
+  return { mask, outline, shade, tint };
 }
 
 function samplePebbleLayer(
@@ -567,177 +755,182 @@ function buildSoftParticleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-// Layered hand-painted meadow with sweeping warm-and-cool drifts, curving
-// blade tufts crossing cell borders seamlessly, and fine clover/leaf speckles.
+// Cool emerald-green hand-painted lawn with deep blue-green shaded leaf strokes,
+// clustered crisp painterly blade fans, and sparse tiny cream wildflowers.
 export function sampleMeadow(u: number, v: number): [number, number, number, number] {
   const uw = wrap01(u);
   const vw = wrap01(v);
 
-  // Domain-warped organic broad & medium canopy drifts
-  const warpX = (gradNoiseTileable(uw, vw, 3, 7) - 0.5) * 0.095;
-  const warpY = (gradNoiseTileable(uw, vw, 3, 19) - 0.5) * 0.095;
+  // Clean domain-warped broad drifts without muddy high-frequency noise.
+  const warpX = (gradNoiseTileable(uw, vw, 2, 7) - 0.5) * 0.085;
+  const warpY = (gradNoiseTileable(uw, vw, 2, 19) - 0.5) * 0.085;
   const wu = wrap01(uw + warpX);
   const wv = wrap01(vw + warpY);
 
   const broad = gradFbmTileable(wu, wv, 2, 11);
-  const warmPatch = smoothstep01(0.28, 0.70, gradFbmTileable(wrap01(wu + 0.31), wrap01(wv + 0.17), 3, 61));
-  const coolHollow = smoothstep01(0.40, 0.78, gradFbmTileable(wrap01(wu + 0.67), wrap01(wv + 0.53), 4, 83));
-  const cluster = gradNoiseTileable(wu, wv, 9, 43);
-  const foliageDabs = gradNoiseTileable(wu, wv, 21, 47);
-  const microGrass = gradNoiseTileable(uw, vw, 38, 59);
+  const coolHollow = smoothstep01(0.36, 0.78, gradNoiseTileable(wrap01(wu + 0.61), wrap01(wv + 0.47), 3, 83));
+  const emeraldLift = smoothstep01(0.40, 0.80, gradNoiseTileable(wrap01(wu + 0.27), wrap01(wv + 0.19), 3, 61));
+  const brush = gradNoiseTileable(wu, wv, 9, 47);
 
-  // Cool emerald-jade hollows vs warm sunlit spring-green drifts + textured foliage bed
-  let r = lerp(0.54, 0.73, broad) + warmPatch * 0.14 - coolHollow * 0.09 + (cluster - 0.5) * 0.09 + (foliageDabs - 0.5) * 0.085 + (microGrass - 0.5) * 0.045;
-  let g = lerp(0.75, 0.89, broad) + warmPatch * 0.065 - coolHollow * 0.06 + (cluster - 0.5) * 0.07 + (foliageDabs - 0.5) * 0.065 + (microGrass - 0.5) * 0.04;
-  let b = lerp(0.49, 0.54, broad) - warmPatch * 0.08 + coolHollow * 0.09 + (cluster - 0.5) * 0.04 + (foliageDabs - 0.5) * 0.035 + (microGrass - 0.5) * 0.025;
-  let h = broad * 0.25 + cluster * 0.11 + foliageDabs * 0.085 + microGrass * 0.045 - coolHollow * 0.05;
+  // Rich cool emerald base tuned for Emerald's green vertex tint (gentle drifts, no airbrushed blobs).
+  let r = lerp(0.16, 0.24, broad) - coolHollow * 0.042 + emeraldLift * 0.036 + (brush - 0.5) * 0.026;
+  let g = lerp(0.73, 0.84, broad) - coolHollow * 0.068 + emeraldLift * 0.038 + (brush - 0.5) * 0.032;
+  let b = lerp(0.45, 0.40, broad) + coolHollow * 0.062 - emeraldLift * 0.028 + (brush - 0.5) * 0.016;
+  let h = broad * 0.22 + emeraldLift * 0.05 - coolHollow * 0.05 + (brush - 0.5) * 0.03;
 
-  const breezeBias = (gradNoiseTileable(uw, vw, 2, 193) - 0.5) * 0.65;
+  // Staggered blue-green shaded strokes of small leaves woven across the lawn bed.
+  const leafSprays = sampleShadedLeafStrokes(uw, vw, 7, 419, 0.90, 2, 3, 0.155, 0.082, 0.32);
+  if (leafSprays.mask > 0) {
+    const a = leafSprays.mask * 0.62;
+    const lr = lerp(0.075, 0.155, leafSprays.shade) + (leafSprays.tint - 0.5) * 0.022;
+    const lg = lerp(0.50, 0.68, leafSprays.shade) + (leafSprays.tint - 0.5) * 0.04;
+    const lb = lerp(0.44, 0.47, leafSprays.shade) + (leafSprays.tint - 0.5) * 0.03;
+    r = lerp(r, lr, a);
+    g = lerp(g, lg, a);
+    b = lerp(b, lb, a);
+    h += a * 0.04;
+  }
 
-  // Dense crisp undergrowth curved blades (11x11 coprime layer creates continuous lush carpet)
-  const under = sampleTuftLayer(uw, vw, 11, 311, 0.86, 0.72, 1.12, 2, 2, 0.032, breezeBias, 1.45);
+  const breezeBias = (gradNoiseTileable(uw, vw, 2, 193) - 0.5) * 0.30;
+
+  // Dense lush undergrowth of overlapping painted blades across the emerald carpet.
+  const under = sampleTuftLayer(uw, vw, 8, 311, 0.94, 0.84, 1.15, 3, 2, 0.020, breezeBias, 1.35, 0.064, 0.048, 0.24);
   if (under.shadow > 0) {
-    const s = under.shadow * 0.09;
-    r *= 1 - s * 1.15;
-    g *= 1 - s * 0.85;
-    b *= 1 - s * 0.65;
-    h -= s * 0.025;
+    const s = under.shadow * 0.20;
+    r = lerp(r, 0.08, s);
+    g = lerp(g, 0.52, s);
+    b = lerp(b, 0.44, s);
+    h -= s * 0.02;
   }
   if (under.mask > 0) {
-    const tCurve = smoothstep01(0.08, 0.92, under.tipT);
-    const ur = lerp(0.47, 0.82, tCurve) + (under.tint - 0.5) * 0.12;
-    const ug = lerp(0.70, 0.92, tCurve) + (under.tint - 0.5) * 0.07;
-    const ub = lerp(0.45, 0.48, tCurve) - (under.tint - 0.5) * 0.06;
-    const a = under.mask * 0.78;
+    const tCurve = smoothstep01(0.10, 0.92, under.tipT);
+    const ur = lerp(0.10, 0.32, tCurve) + (under.tint - 0.5) * 0.035 - under.edgeShade * 0.03;
+    const ug = lerp(0.57, 0.88, tCurve) + (under.tint - 0.5) * 0.045 - under.edgeShade * 0.08;
+    const ub = lerp(0.44, 0.37, tCurve) - (under.tint - 0.5) * 0.025 - under.edgeShade * 0.02;
+    const a = under.mask * 0.62;
     r = lerp(r, ur, a);
     g = lerp(g, ug, a);
     b = lerp(b, ub, a);
     h += a * (0.045 + under.tipT * 0.075);
   }
 
-  // Painted clover rosettes, oval leaf speckles, and sparse sunlit butter-lime flecks
-  const leaves = sampleLeafSpeckles(uw, vw, 11, 419, 0.62);
-  if (leaves.mask > 0) {
-    const a = leaves.mask * 0.88;
-    if (leaves.kind === 2) {
-      r = lerp(r, 0.92, a * 0.76);
-      g = lerp(g, 0.94, a * 0.76);
-      b = lerp(b, 0.50, a * 0.70);
-      h += a * 0.07;
-    } else if (leaves.kind === 0) {
-      const cr = lerp(0.44, 0.71, leaves.shade) + (leaves.tint - 0.5) * 0.10;
-      const cg = lerp(0.69, 0.88, leaves.shade) + (leaves.tint - 0.5) * 0.06;
-      const cb = lerp(0.44, 0.56, leaves.shade) + (leaves.tint - 0.5) * 0.05;
-      r = lerp(r, cr, a);
-      g = lerp(g, cg, a);
-      b = lerp(b, cb, a);
-      h += a * 0.085;
-    } else {
-      const lr = lerp(0.57, 0.86, leaves.shade) + (leaves.tint - 0.5) * 0.14;
-      const lg = lerp(0.76, 0.94, leaves.shade) + (leaves.tint - 0.5) * 0.07;
-      const lb = lerp(0.40, 0.52, leaves.shade) - (leaves.tint - 0.5) * 0.06;
-      r = lerp(r, lr, a);
-      g = lerp(g, lg, a);
-      b = lerp(b, lb, a);
-      h += a * 0.07;
-    }
-  }
-
-  // Hero curving painted blade tufts (7x7 coprime layer, rich emerald roots -> sunlit lime-gold tips)
-  const hero = sampleTuftLayer(uw, vw, 7, 97, 0.82, 0.80, 1.26, 3, 3, 0.028, breezeBias, 1.32);
+  // Hero clustered crisp painterly blade fans (coprime 6x6 grid) sprouting cleanly from shaded roots.
+  const hero = sampleTuftLayer(uw, vw, 6, 97, 0.82, 0.86, 1.15, 3, 3, 0.017, breezeBias, 1.15, 0.056, 0.050, 0.25);
   if (hero.shadow > 0) {
-    const s = hero.shadow * 0.13;
-    r *= 1 - s * 1.18;
-    g *= 1 - s * 0.86;
-    b *= 1 - s * 0.60;
-    h -= s * 0.03;
+    const s = hero.shadow * 0.24;
+    r = lerp(r, 0.075, s);
+    g = lerp(g, 0.49, s);
+    b = lerp(b, 0.42, s);
+    h -= s * 0.028;
   }
   if (hero.mask > 0) {
-    const tipCurve = smoothstep01(0.08, 0.94, hero.tipT);
-    const hr = lerp(0.44, 0.88, tipCurve) + (hero.tint - 0.5) * 0.11 + hero.highlight * 0.03;
-    const hg = lerp(0.68, 0.95, tipCurve) + (hero.tint - 0.5) * 0.06 + hero.highlight * 0.02;
-    const hb = lerp(0.45, 0.43, tipCurve) + (1 - tipCurve) * 0.05 - (hero.tint - 0.5) * 0.06;
+    const tipCurve = smoothstep01(0.10, 0.94, hero.tipT);
+    const hr = lerp(0.11, 0.46, tipCurve) + (hero.tint - 0.5) * 0.045 + hero.highlight * 0.025 - hero.edgeShade * 0.04;
+    const hg = lerp(0.59, 0.95, tipCurve) + (hero.tint - 0.5) * 0.04 + hero.highlight * 0.02 - hero.edgeShade * 0.09;
+    const hb = lerp(0.43, 0.35, tipCurve) - (hero.tint - 0.5) * 0.025 - hero.edgeShade * 0.02;
     const a = hero.mask * 0.92;
     r = lerp(r, hr, a);
     g = lerp(g, hg, a);
     b = lerp(b, hb, a);
-    h += a * (0.07 + hero.tipT * 0.15);
+    h += a * (0.085 + hero.tipT * 0.15);
+  }
+
+  // Sparse tiny cream wildflowers (only ~2-3 delicate bouquets per tile repeat).
+  const flowers = sampleWildflowerClusters(uw, vw, 4, 521, 0.18, 0.024);
+  if (flowers.leafMask > 0) {
+    const a = flowers.leafMask * 0.62;
+    r = lerp(r, 0.08, a);
+    g = lerp(g, 0.53, a);
+    b = lerp(b, 0.44, a);
+    h += a * 0.06;
+  }
+  if (flowers.petalMask > 0) {
+    const a = flowers.petalMask * 0.94;
+    const pr = lerp(0.98, 1.0, flowers.petalShade);
+    const pg = lerp(0.82, 0.87, flowers.petalShade);
+    const pb = lerp(0.72, 0.78, flowers.petalShade);
+    r = lerp(r, pr, a);
+    g = lerp(g, pg, a);
+    b = lerp(b, pb, a);
+    h += a * 0.13;
+  }
+  if (flowers.centerMask > 0) {
+    const a = flowers.centerMask * 0.98;
+    r = lerp(r, 1.0, a);
+    g = lerp(g, 0.68, a);
+    b = lerp(b, 0.28, a);
+    h += a * 0.16;
   }
 
   return [clamp01(r), clamp01(g), clamp01(b), clamp01(h)];
 }
 
-// Neutral warm-ivory packed earth / sand path with organic drifted contours,
-// subtle warm-and-cool micro-variation, and multi-scale scattered rounded pebbles.
+// Warm golden ochre footpath / sunlit sand with smooth broad drifts and
+// occasional flat rounded pebbles accented by directional muted ochre outlines.
 export function sampleSandPath(u: number, v: number): [number, number, number, number] {
   const uw = wrap01(u);
   const vw = wrap01(v);
 
-  const warpX = (gradNoiseTileable(uw, vw, 3, 211) - 0.5) * 0.105;
-  const warpY = (gradNoiseTileable(uw, vw, 3, 227) - 0.5) * 0.105;
+  const warpX = (gradNoiseTileable(uw, vw, 2, 211) - 0.5) * 0.095;
+  const warpY = (gradNoiseTileable(uw, vw, 2, 227) - 0.5) * 0.095;
   const wu = wrap01(uw + warpX);
   const wv = wrap01(vw + warpY);
 
   const broad = gradFbmTileable(wu, wv, 2, 71);
-  const medium = gradFbmTileable(wrap01(wu + 0.41), wrap01(wv + 0.29), 4, 89);
-  const driftDiag = Math.sin((wu * 3 + wv * 2 + broad * 1.35) * Math.PI * 2) * 0.5 + 0.5;
+  const medium = gradNoiseTileable(wrap01(wu + 0.41), wrap01(wv + 0.29), 3, 89);
+  const driftDiag = Math.sin((wu * 2 + wv * 2 + broad * 1.15) * Math.PI * 2) * 0.5 + 0.5;
   const drift = lerp(medium, driftDiag, 0.34);
-  const grain = gradNoiseTileable(uw, vw, 20, 107);
-  const fineDust = gradNoiseTileable(uw, vw, 42, 127);
+  const brush = gradNoiseTileable(wu, wv, 11, 107);
 
-  // Fine continuous mineral sand bed (no coarse pixel blocks!)
-  const baseL = 0.85 + broad * 0.105 + (drift - 0.5) * 0.098 + (grain - 0.5) * 0.052 + (fineDust - 0.5) * 0.038;
-  const warmCool = (broad - 0.5) * 0.088 + (drift - 0.5) * 0.068;
-  let r = baseL + warmCool * 0.60;
-  let g = baseL - 0.012 + warmCool * 0.16;
-  let b = baseL - 0.044 - warmCool * 0.56;
-  let h = broad * 0.25 + drift * 0.20 + grain * 0.08 + fineDust * 0.04;
+  // Clean warm golden ochre base that keeps sand beaches sunlit and bright.
+  let r = 0.900 + (broad - 0.5) * 0.102 + (drift - 0.5) * 0.084 + (brush - 0.5) * 0.030;
+  let g = 0.788 + (broad - 0.5) * 0.092 + (drift - 0.5) * 0.076 + (brush - 0.5) * 0.026;
+  let b = 0.602 + (broad - 0.5) * 0.080 + (drift - 0.5) * 0.064 + (brush - 0.5) * 0.020;
+  let h = 0.18 + broad * 0.22 + drift * 0.16 + brush * 0.04;
 
-  const applyPebbleLayer = (
+  const applyFlatPebbles = (
     grid: number,
     seed: number,
     occupancy: number,
     radMin: number,
     radMax: number,
     aa: number,
-    strength: number,
+    fillStrength: number,
+    outlineStrength: number,
+    outlined: boolean,
+    withCompanion: boolean,
   ): void => {
-    const p = samplePebbleLayer(uw, vw, grid, seed, occupancy, radMin, radMax, aa);
-    if (p.shadow > 0) {
-      const s = p.shadow * 0.34 * strength;
-      r *= 1 - s * 1.03;
-      g *= 1 - s * 0.99;
-      b *= 1 - s * 0.86;
-      h -= s * 0.07;
+    const p = sampleFlatOchrePebbleLayer(uw, vw, grid, seed, occupancy, radMin, radMax, aa, outlined, withCompanion);
+    if (p.mask <= 0) return;
+    let pr: number;
+    let pg: number;
+    let pb: number;
+    if (p.tint < 0.38) {
+      pr = 0.95; pg = 0.87; pb = 0.70; // pale sunlit buff pebble
+    } else if (p.tint < 0.76) {
+      pr = 0.88; pg = 0.76; pb = 0.56; // warm ochre pebble
+    } else {
+      pr = 0.83; pg = 0.70; pb = 0.52; // soft taupe-ochre pebble
     }
-    if (p.mask > 0) {
-      // Harmonious warm buff, pale quartz, cool blue-slate, and muted ochre pebbles
-      let pr: number;
-      let pg: number;
-      let pb: number;
-      if (p.tint < 0.28) {
-        pr = 0.78; pg = 0.81; pb = 0.85; // cool slate pebble
-      } else if (p.tint < 0.54) {
-        pr = 0.96; pg = 0.94; pb = 0.89; // pale quartz pebble
-      } else if (p.tint < 0.82) {
-        pr = 0.88; pg = 0.81; pb = 0.71; // warm buff stone
-      } else {
-        pr = 0.80; pg = 0.71; pb = 0.62; // muted umber fleck
-      }
-      const mod = lerp(0.72, 1.06, p.shade);
-      const a = p.mask * strength;
-      r = lerp(r, pr * mod, a);
-      g = lerp(g, pg * mod, a);
-      b = lerp(b, pb * mod, a);
-      h += a * (0.09 + p.dome * 0.18);
+    const mod = lerp(0.95, 1.04, p.shade);
+    const fillA = p.mask * fillStrength;
+    r = lerp(r, pr * mod, fillA);
+    g = lerp(g, pg * mod, fillA);
+    b = lerp(b, pb * mod, fillA);
+    h += fillA * 0.11;
+
+    if (p.outline > 0) {
+      const outA = p.outline * outlineStrength;
+      r = lerp(r, 0.66, outA);
+      g = lerp(g, 0.54, outA);
+      b = lerp(b, 0.37, outA);
+      h -= outA * 0.14;
     }
   };
 
-  // Three coprime pebble scales + fine rounded mineral grit (no square pixel noise)
-  applyPebbleLayer(23, 491, 0.54, 0.085, 0.155, 0.18, 0.48);
-  applyPebbleLayer(15, 503, 0.60, 0.078, 0.138, 0.13, 0.74);
-  applyPebbleLayer(9, 547, 0.54, 0.072, 0.128, 0.09, 0.90);
-  applyPebbleLayer(5, 593, 0.34, 0.062, 0.102, 0.065, 0.94);
+  // Sparse small solid warm pebbles + occasional medium flat pebbles with soft ochre outlines.
+  applyFlatPebbles(7, 503, 0.24, 0.068, 0.098, 0.08, 0.72, 0.38, false, false);
+  applyFlatPebbles(4, 547, 0.38, 0.072, 0.122, 0.055, 0.82, 0.62, true, true);
 
   return [clamp01(r), clamp01(g), clamp01(b), clamp01(h)];
 }
@@ -944,25 +1137,25 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     return built.mat;
   };
 
-  // Grass: lush painted meadow with curving blade tufts, leaf speckles, and warm/cool drifts
+  // Grass: cool emerald lawn with blue-green shaded leaves, crisp blades, and sparse cream wildflowers
   const grass = register(
     buildSurfaceTexture(
       size,
       sampleMeadow,
-      2.6,
-      0.88,
-      0.50,
+      3.2,
+      0.90,
+      0.54,
     ),
   );
 
-  // Sand / packed dirt: drifted contours + multi-scale scattered rounded pebbles
+  // Sand / packed dirt: warm golden ochre drifts + occasional flat outlined pebbles
   const sand = register(
     buildSurfaceTexture(
       size,
       sampleSandPath,
-      2.8,
-      0.92,
-      0.42,
+      1.8,
+      0.93,
+      0.22,
     ),
   );
 
