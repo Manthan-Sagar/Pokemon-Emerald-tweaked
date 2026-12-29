@@ -38,7 +38,10 @@ Run the following against a local test save. The survey uses direct map loads in
 ```sh
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey "--maps=^(PetalburgCity|Route119)$"
+node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/balance_badge.sav --survey --paired "--maps=^(Route109|FortreeCity_Gym|EverGrandeCity_ChampionsRoom|EverGrandeCity_HallOfFame)$"
 ```
+
+Use `--paired` to save a native view alongside each first-person capture before any movement probe. Compare `<map>.native.png` with `<map>.png`. In `scenes.jsonl`, `arrival` records the position and facing after entry scripts have run for 150 frames. The top-level coordinates are the requested warp target.
 
 The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line records a map's outcome. The full survey reports two unavailable maps separately. Direct entry into Union Room and the normal Battle Pike challenge room stalled without a link or challenge session. A matching `--maps` filter explicitly retries those cases. Use `SURVEY_DIST` to point the test at a separate production build.
 
@@ -56,6 +59,7 @@ Use the same checkpoint and target for both captures. Compare the scene at its n
 | Oldale Town | Check the silhouette of the eaves against the background hills, the direction of light across the foliage and the colors of the roof tiles. |
 | Rustboro and Littleroot | Check that faces meet collars, arms clear the torso, and feet stay on the ground. Approach from the side and verify the resident faces the direction of travel. |
 | Route 103 | Turn without walking, then walk into the next tile. Tree shadows should stay still while the camera turns. A moving resident should carry its own contact shadow. |
+| Route 109 | Check the south-facing beach view at the return checkpoint. Striped parasols and loungers should stand on sand. Earlier captures showed grass squares and raised stone strips. |
 | Jagged Pass | The ledges and cliff walls should stay free of cottage roofs, siding and window boxes. Cable car entrances still use generic stone frames. |
 | Lavaridge Town | From (10, 10), the lane between the buildings should open to the sky. A single roof spanning the entire group previously covered the lane. |
 | Oldale Town House 1 | The two exit tiles should share a frame with the handles facing each other. Check that both sides of the entrance remain visible. |
@@ -71,6 +75,8 @@ The renderer uses 3D models for 35 generic human graphics IDs. Named characters,
 The four-badge save loaded at the same position in both renderer modes. A 40-map survey from that save rendered all 40 scenes with no GL errors, including Ever Grande, Victory Road, Sky Pillar and underwater Route 126. Of those views, 22 accepted a turn and step, 17 had no clear side and one had locked controls. Some views face a nearby wall. Check other angles before judging the room.
 
 After the waterfall and rock material changes, a separate survey from the three-badge save rendered 50 selected scenes. It verified 25 turns and steps. Another 23 positions had no clear side, and two had locked controls. WebGL recovered after forced context loss. The full 516-map run predates these material changes.
+
+The five-badge save on `081ef30` rendered 36 selected maps, including the last three gyms, Victory Road, Ever Grande and the Battle Frontier. The browser completed 21 turns and steps. Eight positions had no clear side and seven had locked controls. A second run with paired captures produced the same counts. The Champion's Room and Hall of Fame showed mostly floor and a blank horizon despite passing the frame check. Both entry scripts moved the player to (7, 2) facing north. The matching native views showed a wall and a device directly ahead.
 
 For a stationary rendering benchmark, run `node scripts/cdp_campaign_verify.mjs`. The script times 15 repeated renders at each checkpoint in Chromium with software WebGL. Route 103 measured a 1.9 ms median with sun shadow reuse enabled. This sample excludes travel and scene construction. It cannot predict frame rates on phones or other GPUs.
 

@@ -524,7 +524,8 @@ try {
   let fieldSurvey;
   if (survey && importedCheckpoint?.passed) {
     const { runFieldSurvey } = await import('./fieldSurvey.mjs');
-    fieldSurvey = await runFieldSurvey(evalJs, SHOT_DIR, process.argv.find(arg => arg.startsWith('--maps='))?.slice(7));
+    fieldSurvey = await runFieldSurvey(evalJs, SHOT_DIR,
+      process.argv.find(arg => arg.startsWith('--maps='))?.slice(7), process.argv.includes('--paired'));
   }
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   const mobileLayouts = [];

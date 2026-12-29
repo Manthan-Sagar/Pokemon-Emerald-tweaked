@@ -117,7 +117,7 @@ async function installSurvey(hasDetail) {
   };
   // Keep native calls synchronous so the CDP execution timeout covers them
   // even on the first map after an asynchronous save reload.
-  window.inspectField = ({ mapGroup, mapNum, x, y }) => {
+  window.inspectField = ({ mapGroup, mapNum, x, y }, paired) => {
     reload = true;
     const e = window.pokeemerald.instance.exports;
     e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
@@ -127,10 +127,19 @@ async function installSurvey(hasDetail) {
     if (current.mapGroup !== mapGroup || current.mapNum !== mapNum) {
       return { failure: 'redirect', destination: [current.mapGroup, current.mapNum] };
     }
+    // Entry scripts can reposition the camera or start a cutscene. Capture
+    // the same frame in both modes before the keyboard probe moves anyone.
+    const arrival = { x: current.x, y: current.y, facing: e.GetPlayerFacingDirection() };
+    let nativePng;
+    if (paired) {
+      host.setViewMode('2d', false);
+      host.renderFrame();
+      nativePng = document.getElementById('game-canvas').toDataURL('image/png').split(',')[1];
+    }
     host.setViewMode('fp', false);
     host.renderFrame();
     const backend = host.getRendererBackend();
-    if (!host.isFirstPersonActive() || backend !== 'three-hybrid') return { failure: 'inactive', backend };
+    if (!host.isFirstPersonActive() || backend !== 'three-hybrid') return { failure: 'inactive', backend, nativePng, arrival };
     const pixels = new Uint8Array(canvas.width * canvas.height * 4);
     gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     const visible = hasDetail(pixels, canvas.width, canvas.height);
@@ -142,13 +151,13 @@ async function installSurvey(hasDetail) {
     return {
       backend, locked, visible, error, movement, assets: host.getLoaded3dAssetCount(),
       failure: error ? 'gl_error' : visible ? null : 'blank',
-      png,
+      png, nativePng, arrival,
     };
   };
   return initialError;
 }
 
-export async function runFieldSurvey(evalJs, output, pattern) {
+export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
   const targets = fieldTargets(pattern);
   if (!targets.length) throw new Error('No matching maps');
   const directory = fs.mkdtempSync(path.join(output, 'field-'));
@@ -177,13 +186,14 @@ export async function runFieldSurvey(evalJs, output, pattern) {
     attempted++;
     try {
       await evalJs('window.prepareField()', 15000);
-      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ')', 15000);
+      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ', ' + paired + ')', 15000);
     } catch (err) {
       sample = { failure: err.message };
     }
-    const { png, ...metrics } = sample;
+    const { png, nativePng, ...metrics } = sample;
     if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
     if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));
+    if (nativePng) fs.writeFileSync(path.join(directory, target.name + '.native.png'), Buffer.from(nativePng, 'base64'));
     if (metrics.visible && !metrics.error) rendered++;
     if (['wrong-direction', 'turn-moved', 'blocked'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
     if (metrics.failure) failures.push({ name: target.name, reason: metrics.failure });
