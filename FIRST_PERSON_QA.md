@@ -61,6 +61,7 @@ Use the same checkpoint and target for both captures. Compare the scene at its n
 | Oldale Town House 1 | The two exit tiles should share a frame with the handles facing each other. Check that both sides of the entrance remain visible. |
 | Bedroom | Check for a continuous rug border on the wood floor and window trim that stays on the wall. |
 | Route 119 | Look for gaps in the waterfall, horizontal platforms between rows, and foam disappearing into the lower pool. |
+| Seafloor Cavern Room 9 and Victory Road 1F | Inspect the rock joints and bevels at eye level. A sloping edge can stretch the texture at close range. |
 | SS Tidal rooms and Route 110 trick-house corridor | Check that the dark space between rooms has finished walls on every exposed side. |
 
 The hybrid view uses four procedural tree types and 18 other prop roles. Check the original roadside boards and fence joints from both sides on Route 104 and in Slateport. Check the slate rocks against both water and grass on Route 119. Compare the lawn and path colors with the [Petalburg screenshots](https://oraswiki.com/locations/towns-cities/petalburg-city/). Battles and transitions can switch to native 2D.
@@ -68,6 +69,8 @@ The hybrid view uses four procedural tree types and 18 other prop roles. Check t
 The renderer uses 3D models for 35 generic human graphics IDs. Named characters, creatures and other unsupported objects keep their sprites. The two views share object positions and facing. The 2D renderer keeps the original sprite data.
 
 The four-badge save loaded at the same position in both renderer modes. A 40-map survey from that save rendered all 40 scenes with no GL errors, including Ever Grande, Victory Road, Sky Pillar and underwater Route 126. Of those views, 22 accepted a turn and step, 17 had no clear side and one had locked controls. Some views face a nearby wall. Check other angles before judging the room.
+
+After the waterfall and rock material changes, a separate survey from the three-badge save rendered 50 selected scenes. It verified 25 turns and steps. Another 23 positions had no clear side, and two had locked controls. WebGL recovered after forced context loss. The full 516-map run predates these material changes.
 
 For a stationary rendering benchmark, run `node scripts/cdp_campaign_verify.mjs`. The script times 15 repeated renders at each checkpoint in Chromium with software WebGL. Route 103 measured a 1.9 ms median with sun shadow reuse enabled. This sample excludes travel and scene construction. It cannot predict frame rates on phones or other GPUs.
 
