@@ -44,6 +44,7 @@ const MB_SOOTOPOLIS_DEEP_WATER = 0x14;
 const MB_OCEAN_WATER = 0x15;
 const MB_PUDDLE = 0x16;
 const MB_SHALLOW_WATER = 0x17;
+const MB_MOUNTAIN_TOP = 0x0c;
 const MB_ASHGRASS = 0x24;
 const MB_SEAWEED = 0x22;
 const MB_SEAWEED_NO_SURFACING = 0x2a;
@@ -51,6 +52,10 @@ const MB_JUMP_EAST = 0x38;
 const MB_JUMP_WEST = 0x39;
 const MB_JUMP_NORTH = 0x3a;
 const MB_JUMP_SOUTH = 0x3b;
+const MB_JUMP_NORTHEAST = 0x3c;
+const MB_JUMP_NORTHWEST = 0x3d;
+const MB_JUMP_SOUTHEAST = 0x3e;
+const MB_JUMP_SOUTHWEST = 0x3f;
 const MB_NON_ANIMATED_DOOR = 0x60;
 const MB_LADDER = 0x61;
 const MB_EAST_ARROW_WARP = 0x62;
@@ -1821,7 +1826,11 @@ export function buildVoxelScene(
         beh === MB_JUMP_EAST ||
         beh === MB_JUMP_WEST ||
         beh === MB_JUMP_NORTH ||
-        beh === MB_JUMP_SOUTH
+        beh === MB_JUMP_SOUTH ||
+        beh === MB_JUMP_NORTHEAST ||
+        beh === MB_JUMP_NORTHWEST ||
+        beh === MB_JUMP_SOUTHEAST ||
+        beh === MB_JUMP_SOUTHWEST
       ) {
         kind = 'ledge';
       } else if (isOutdoor) {
@@ -1874,6 +1883,8 @@ export function buildVoxelScene(
           kind = 'cliff';
         } else if (isRock && col !== 0) {
           kind = 'rock';
+        } else if (beh === MB_MOUNTAIN_TOP && col !== 0) {
+          kind = 'cliff';
         } else if (col !== 0 && !isSurface) {
           // Smart fallback for any unknown outdoor tileset metatile (skip wrong-atlas stats for foreign seam tiles)
           if (GENERAL_NARROW_TREES.has(mt)) {
@@ -2171,6 +2182,9 @@ export function buildVoxelScene(
         visited[idx] = 1;
         let minX = x, maxX = x, minZ = z, maxZ = z;
         let hasDoor = false;
+        let hasRoof = false;
+        let hasAnyWall = false;
+        let hasExplicitWall = false;
         let blueTruck = 0;
 
         while (q.length > 0) {
@@ -2180,8 +2194,14 @@ export function buildVoxelScene(
           if (cur.x > maxX) maxX = cur.x;
           if (cur.z < minZ) minZ = cur.z;
           if (cur.z > maxZ) maxZ = cur.z;
-          const cc = cells[cur.z * w + cur.x];
+          const cellIdx = cur.z * w + cur.x;
+          const cc = cells[cellIdx];
           if (cc.isDoor) hasDoor = true;
+          if (cc.kind === 'roof') hasRoof = true;
+          if (cc.kind === 'wall') {
+            hasAnyWall = true;
+            if (explicitWallFlags[cellIdx] === 1) hasExplicitWall = true;
+          }
           const st = getStats(cc.mt);
           if (st.blueness > 16) blueTruck++;
 
@@ -2203,6 +2223,16 @@ export function buildVoxelScene(
         const bh = maxZ - minZ + 1;
         if (!hasDoor && bw <= 3 && bh <= 2 && blueTruck >= 2) {
           for (const t of tiles) cells[t.z * w + t.x].kind = 'truck';
+          continue;
+        }
+        if (hasDoor && !hasRoof && !hasAnyWall) {
+          // Preserve standalone outdoor entrances (cave mouths, station doors, gates) without cottage geometry.
+          continue;
+        }
+        if (!hasDoor && !hasRoof && !hasExplicitWall) {
+          // Fallback-only outdoor solids lacking roof, explicit wall, or door are terrain rock/cliff formations.
+          const fallbackKind: CellKind = tiles.length <= 2 ? 'rock' : 'cliff';
+          for (const t of tiles) cells[t.z * w + t.x].kind = fallbackKind;
           continue;
         }
         if (tiles.length <= 2 && !hasDoor) {
@@ -2886,6 +2916,9 @@ export function buildVoxelScene(
             styled.cliff.tri(x + 1, 0, z + 1, 0.82, x + 1, 0, z, 0.82, x + 1, hLedge, z + 0.22, 0.94, 1, 0, 0, dr, dg, db, 0.55);
           } else {
             styled.cliff.quad(x, 0, z + 1, 0.8, x + 1, 0, z + 1, 0.8, x + 1, hLedge, z + 1, 0.96, x, hLedge, z + 1, 0.96, 0, 0, 1, dr, dg, db, 0.55);
+            styled.cliff.quad(x + 1, 0, z, 0.78, x, 0, z, 0.78, x, hLedge, z, 0.94, x + 1, hLedge, z, 0.94, 0, 0, -1, dr, dg, db, 0.55);
+            styled.cliff.quad(x + 1, 0, z + 1, 0.8, x + 1, 0, z, 0.8, x + 1, hLedge, z, 0.96, x + 1, hLedge, z + 1, 0.96, 1, 0, 0, dr, dg, db, 0.55);
+            styled.cliff.quad(x, 0, z, 0.8, x, 0, z + 1, 0.8, x, hLedge, z + 1, 0.96, x, hLedge, z, 0.96, -1, 0, 0, dr, dg, db, 0.55);
             styled.grass.quad(x, hLedge, z + 1, 1.0, x + 1, hLedge, z + 1, 1.0, x + 1, hLedge, z, 1.0, x, hLedge, z, 1.0, 0, 1, 0, tr, tg, tb, 0.45);
           }
         } else if (c.beh === MB_JUMP_SOUTH) {
@@ -3121,6 +3154,64 @@ export function buildVoxelScene(
         addSolidTrimStrip(solid, x, ySurf + doorH, doorZ - 0.02, x + 1, ySurf + wallH, z + 1.0, tuc, tvc, 0.72, 0.86);
         addSolidTrimStrip(solid, x, ySurf, doorZ, x + 0.06, ySurf + doorH, z + 1.0, tuc, tvc, 0.68, 0.82);
         addSolidTrimStrip(solid, x + 0.94, ySurf, doorZ, x + 1, ySurf + doorH, z + 1.0, tuc, tvc, 0.68, 0.82);
+      } else if (isOutdoor && c.isDoor && c.buildingId < 0) {
+        // Stone-framed recessed portal for standalone outdoor entrances (cave mouths, station doors, gates).
+        const portalH = 1.06;
+        const y1 = ySurf + portalH;
+        const joinWest = x > 0 && cells[z * w + x - 1].isDoor && cells[z * w + x - 1].buildingId < 0;
+        const joinEast = x + 1 < w && cells[z * w + x + 1].isDoor && cells[z * w + x + 1].buildingId < 0;
+        const leftW = joinWest ? 0.03 : 0.14;
+        const rightW = joinEast ? 0.03 : 0.14;
+        const doorTop = ySurf + portalH * 0.80;
+        const faceZ = z + 0.90;
+        if (styled) {
+          let adjRockMt = -1;
+          for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const nx = x + dx;
+            const nz = z + dz;
+            if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
+            const nc = cells[nz * w + nx];
+            if ((nc.kind === 'cliff' || nc.kind === 'rock') && nc.mt !== 0x03ff) {
+              adjRockMt = nc.mt;
+              break;
+            }
+          }
+          const [sr, sg, sb] = adjRockMt >= 0 ? sampleLinTint(adjRockMt, 0.98) : [0.38, 0.30, 0.25];
+          const [dr, dg, db] = [0.035, 0.025, 0.03];
+          const [tr, tg, tb] = [sr * 0.82, sg * 0.82, sb * 0.82];
+          // Top, back, and outer side enclosure
+          styled.cliff.quad(x, y1, z + 1, 1.0, x + 1, y1, z + 1, 1.0, x + 1, y1, z, 1.0, x, y1, z, 1.0, 0, 1, 0, sr, sg, sb, 0.45);
+          styled.cliff.quad(x + 1, ySurf, z, 0.68, x, ySurf, z, 0.68, x, y1, z, 0.94, x + 1, y1, z, 0.94, 0, 0, -1, sr, sg, sb, 0.45);
+          if (!joinEast) {
+            styled.cliff.quad(x + 1, ySurf, z + 1, 0.68, x + 1, ySurf, z, 0.68, x + 1, y1, z, 0.94, x + 1, y1, z + 1, 0.94, 1, 0, 0, sr, sg, sb, 0.45);
+          }
+          if (!joinWest) {
+            styled.cliff.quad(x, ySurf, z, 0.68, x, ySurf, z + 1, 0.68, x, y1, z + 1, 0.94, x, y1, z, 0.94, -1, 0, 0, sr, sg, sb, 0.45);
+          }
+          // Front stone surround (jambs + lintel)
+          styled.cliff.quad(x, ySurf, z + 1, 0.70, x + leftW, ySurf, z + 1, 0.70, x + leftW, y1, z + 1, 0.96, x, y1, z + 1, 0.96, 0, 0, 1, sr, sg, sb, 0.45);
+          styled.cliff.quad(x + 1 - rightW, ySurf, z + 1, 0.70, x + 1, ySurf, z + 1, 0.70, x + 1, y1, z + 1, 0.96, x + 1 - rightW, y1, z + 1, 0.96, 0, 0, 1, sr, sg, sb, 0.45);
+          styled.cliff.quad(x + leftW, doorTop, z + 1, 0.88, x + 1 - rightW, doorTop, z + 1, 0.88, x + 1 - rightW, y1, z + 1, 0.98, x + leftW, y1, z + 1, 0.98, 0, 0, 1, sr, sg, sb, 0.45);
+          // Recessed jamb cheeks and lintel soffit
+          styled.cliff.quad(x + leftW, ySurf, z + 1, 0.62, x + leftW, ySurf, faceZ, 0.62, x + leftW, doorTop, faceZ, 0.78, x + leftW, doorTop, z + 1, 0.78, 1, 0, 0, tr, tg, tb, 0.45);
+          styled.cliff.quad(x + 1 - rightW, ySurf, faceZ, 0.62, x + 1 - rightW, ySurf, z + 1, 0.62, x + 1 - rightW, doorTop, z + 1, 0.78, x + 1 - rightW, doorTop, faceZ, 0.78, -1, 0, 0, tr, tg, tb, 0.45);
+          styled.cliff.quad(x + leftW, doorTop, faceZ, 0.58, x + 1 - rightW, doorTop, faceZ, 0.58, x + 1 - rightW, doorTop, z + 1, 0.72, x + leftW, doorTop, z + 1, 0.72, 0, -1, 0, tr, tg, tb, 0.45);
+          // Recessed dark doorway aperture and grounding threshold
+          styled.cliff.quad(x + leftW, ySurf + 0.03, faceZ, 0.6, x + 1 - rightW, ySurf + 0.03, faceZ, 0.6, x + 1 - rightW, doorTop, faceZ, 0.85, x + leftW, doorTop, faceZ, 0.85, 0, 0, 1, dr, dg, db, 0.0);
+          styled.cliff.quad(x + leftW, ySurf + 0.03, z + 1, 0.92, x + 1 - rightW, ySurf + 0.03, z + 1, 0.92, x + 1 - rightW, ySurf + 0.03, faceZ, 0.82, x + leftW, ySurf + 0.03, faceZ, 0.82, 0, 1, 0, sr, sg, sb, 0.45);
+          styled.cliff.quad(x + leftW, ySurf, z + 1, 0.72, x + 1 - rightW, ySurf, z + 1, 0.72, x + 1 - rightW, ySurf + 0.03, z + 1, 0.92, x + leftW, ySurf + 0.03, z + 1, 0.92, 0, 0, 1, sr, sg, sb, 0.45);
+        } else {
+          const [du0, dv0, du1, dv1] = mtUv(c.mt);
+          const [rMt, rpx, rpy] = findRockTexPixel(atlas, c.mt);
+          const [tu0, tv0, tu1, tv1] = pxUv(rMt, rpx, rpy);
+          const tuc = (tu0 + tu1) * 0.5;
+          const tvc = (tv0 + tv1) * 0.5;
+          solid.quad(x + leftW, ySurf, faceZ, du0, dv1, 0.86, 0, x + 1 - rightW, ySurf, faceZ, du1, dv1, 0.86, 0, x + 1 - rightW, doorTop, faceZ, du1, dv0, 1.0, 0, x + leftW, doorTop, faceZ, du0, dv0, 1.0, 0, 0, 0, 1);
+          addSolidTrimStrip(solid, x, doorTop, z, x + 1, y1, z + 1, tuc, tvc, 0.70, 0.92);
+          addSolidTrimStrip(solid, x, ySurf, z, x + leftW, doorTop, z + 1, tuc, tvc, 0.68, 0.86);
+          addSolidTrimStrip(solid, x + 1 - rightW, ySurf, z, x + 1, doorTop, z + 1, tuc, tvc, 0.68, 0.86);
+          addSolidTrimStrip(solid, x + leftW, ySurf, z, x + 1 - rightW, doorTop, faceZ, tuc, tvc, 0.66, 0.84);
+        }
       }
     }
   }

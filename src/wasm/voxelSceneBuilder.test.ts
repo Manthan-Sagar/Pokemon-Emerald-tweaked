@@ -818,3 +818,207 @@ describe('hybrid prop placements and fence orientation', () => {
     expect(scene.solidCount).toBe(0); // All ground routed to stylized grass, lantern routed to GLB
   });
 });
+
+describe('volcanic trail cliff and entrance classification', () => {
+  it('classifies solid MB_MOUNTAIN_TOP tiles as cliffs instead of buildings or signs, preserving walkable col=0 ground', () => {
+    const w = 6;
+    const h = 5;
+    const buf = new ArrayBuffer(4096);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 512;
+    const secondaryAttrs = 1600;
+    const mapIdx = mapPtr >>> 1;
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+    }
+    const atlas = makeSyntheticAtlas();
+    // Volcanic rock tile with MB_MOUNTAIN_TOP (0x0c), not listed in any outdoor cliff/rock rule.
+    const cliffMt = 0x274;
+    const groundMt = 0x271;
+    const diagLedgeMt = 0x2f1;
+    fillTile(atlas, cliffMt, rgba(150, 79, 63));
+    fillTile(atlas, groundMt, rgba(202, 145, 128));
+    fillTile(atlas, diagLedgeMt, rgba(171, 107, 91));
+    views.u16[(secondaryAttrs >>> 1) + (cliffMt - 0x200)] = 0x0c;
+    views.u16[(secondaryAttrs >>> 1) + (groundMt - 0x200)] = 0x0c;
+    views.u16[(secondaryAttrs >>> 1) + (diagLedgeMt - 0x200)] = 0x3e; // MB_JUMP_SOUTHEAST
+
+    // 2x2 solid mountain cliff block + 1 walkable MB_MOUNTAIN_TOP ground tile + 1 diagonal ledge corner
+    for (const [x, z] of [[1, 1], [2, 1], [1, 2], [2, 2]]) {
+      views.u16[mapIdx + z * w + x] = (1 << 10) | cliffMt;
+    }
+    views.u16[mapIdx + 3 * w + 1] = groundMt; // col=0 stays floor
+    views.u16[mapIdx + 2 * w + 3] = (1 << 10) | diagLedgeMt;
+
+    // Isolated 2-tile unmapped rock cluster (beh=0x00) must become rocks, not signs or cottages.
+    const unknownRockMt = 0x290;
+    fillTile(atlas, unknownRockMt, rgba(160, 110, 92));
+    views.u16[mapIdx + 3 * w + 4] = (1 << 10) | unknownRockMt;
+    views.u16[mapIdx + 3 * w + 5] = (1 << 10) | unknownRockMt;
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      secondaryKey: 'lavaridge',
+      primaryAttrs,
+      secondaryAttrs,
+    };
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, true);
+    expect(scene.stylized!.counts.roof).toBe(0);
+    expect(scene.stylized!.counts.wall).toBe(0);
+    // Walkable col=0 MB_MOUNTAIN_TOP stays floor (0), solid cliffs stay wall/cliff (1), not building (4).
+    expect(scene.minimap[1 * w + 1]).toBe(1);
+    expect(scene.minimap[2 * w + 2]).toBe(1);
+    expect(scene.minimap[3 * w + 1]).toBe(0);
+    expect(scene.minimap[2 * w + 3]).toBe(0); // diagonal jump ledge is not a solid cliff or building
+    expect(scene.minimap.some((v) => v === 4)).toBe(false);
+    // Fallback rock cluster emits rock placements, zero fake sign placements.
+    const signs = (scene.propPlacements ?? []).filter((p) => p.role === 'sign');
+    expect(signs).toHaveLength(0);
+    const rocks = (scene.propPlacements ?? []).filter((p) => p.role === 'rock');
+    expect(rocks).toHaveLength(2);
+    // Diagonal ledge emits all four vertical side faces (north/south/east/west) in stylized cliff bucket.
+    const cliffBuf = scene.stylized!.buffers.cliff;
+    const ledgeNormals = new Set<string>();
+    for (let i = 0; i < cliffBuf.length; i += STYLED_FLOATS) {
+      const [x, y, z, nx, ny, nz] = cliffBuf.subarray(i, i + 6);
+      if (x >= 3 && x <= 4 && z >= 2 && z <= 3 && y <= 0.421 && Math.abs(ny) < 0.1) {
+        ledgeNormals.add(`${nx},${nz}`);
+      }
+    }
+    expect(ledgeNormals).toEqual(new Set(['0,1', '0,-1', '1,0', '-1,0']));
+  });
+
+  it('preserves standalone cave and station doors as framed recessed portals without cottage roofs or window boxes', () => {
+    const w = 6;
+    const h = 5;
+    const buf = new ArrayBuffer(4096);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 512;
+    const secondaryAttrs = 1600;
+    const mapIdx = mapPtr >>> 1;
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+    }
+    const atlas = makeSyntheticAtlas();
+    const cliffMt = 0x274;
+    const doorMt = 0x25e;
+    fillTile(atlas, cliffMt, rgba(150, 79, 63));
+    fillTile(atlas, doorMt, rgba(82, 50, 56));
+    views.u16[(secondaryAttrs >>> 1) + (cliffMt - 0x200)] = 0x0c; // MB_MOUNTAIN_TOP
+    views.u16[(secondaryAttrs >>> 1) + (doorMt - 0x200)] = 0x60; // MB_NON_ANIMATED_DOOR
+
+    // Cliff flanks a single cave entrance at (2, 2) and a double door at (4, 2)..(5, 2)
+    views.u16[mapIdx + 2 * w + 1] = (1 << 10) | cliffMt;
+    views.u16[mapIdx + 2 * w + 2] = doorMt; // col=0 cave door
+    views.u16[mapIdx + 2 * w + 3] = (1 << 10) | cliffMt;
+    views.u16[mapIdx + 2 * w + 4] = doorMt;
+    views.u16[mapIdx + 2 * w + 5] = doorMt;
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      secondaryKey: 'lavaridge',
+      primaryAttrs,
+      secondaryAttrs,
+    };
+
+    const styledScene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, true);
+    expect(styledScene.minimap[2 * w + 2]).toBe(5);
+    expect(styledScene.minimap[2 * w + 4]).toBe(5);
+    expect(styledScene.minimap[2 * w + 5]).toBe(5);
+    expect(styledScene.minimap.some((v) => v === 4)).toBe(false);
+    expect(styledScene.stylized!.counts.roof).toBe(0);
+    expect(styledScene.stylized!.counts.wall).toBe(0);
+
+    // Check recessed dark aperture on south (+Z) face at z=2.90 for (2,2).
+    const cliffBuf = styledScene.stylized!.buffers.cliff;
+    let hasDarkAperture = false;
+    let hasInnerDoubleSeam = false;
+    for (let i = 0; i < cliffBuf.length; i += STYLED_FLOATS) {
+      const [x, y, z, , , nz, , , r, g, b] = cliffBuf.subarray(i, i + STYLED_FLOATS);
+      if (x > 2.1 && x < 2.9 && Math.abs(z - 2.9) < 1e-4 && nz > 0.9 && y > 0.05 && r < 0.05 && g < 0.05 && b < 0.05) {
+        hasDarkAperture = true;
+      }
+      if (x > 4.95 && x < 5.05 && Math.abs(z - 3.0) < 1e-4 && nz > 0.9) {
+        hasInnerDoubleSeam = true;
+      }
+    }
+    expect(hasDarkAperture).toBe(true);
+    expect(hasInnerDoubleSeam).toBe(true);
+
+    // Non-styled path also emits solid framed doorway without building roof/wall geometry.
+    const plainScene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, false);
+    expect(plainScene.minimap[2 * w + 2]).toBe(5);
+    expect(plainScene.minimap.some((v) => v === 4)).toBe(false);
+    const tris = extractTriangles(plainScene.solid, plainScene.solidCount);
+    expect(tris.some((t) => t.n[2] > 0.9 && Math.abs(t.p0[2] - 2.9) < 1e-4 && t.p0[0] >= 2 && t.p0[0] <= 3)).toBe(true);
+  });
+
+  it('keeps real buildings with roofs, walls, and doors as buildings even next to MB_MOUNTAIN_TOP cliffs', () => {
+    const w = 7;
+    const h = 6;
+    const buf = new ArrayBuffer(4096);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 512;
+    const secondaryAttrs = 1600;
+    const mapIdx = mapPtr >>> 1;
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = GENERAL_OUTDOOR_RULE.floor;
+    }
+    const atlas = makeSyntheticAtlas();
+    const cliffMt = 0x274;
+    const roofMt = 0x20c;
+    const wallMt = 0x20d;
+    const doorMt = 0x20e;
+    fillTile(atlas, cliffMt, rgba(150, 79, 63));
+    fillTile(atlas, roofMt, rgba(190, 68, 48));
+    fillTile(atlas, wallMt, rgba(220, 200, 170));
+    fillTile(atlas, doorMt, rgba(96, 62, 42));
+    views.u16[(secondaryAttrs >>> 1) + (cliffMt - 0x200)] = 0x0c; // MB_MOUNTAIN_TOP
+    views.u16[(secondaryAttrs >>> 1) + (doorMt - 0x200)] = 0x69; // MB_ANIMATED_DOOR
+
+    // Adjacent cliffs along top row (z=1) must not merge into the real building (z=2..3, x=2..4).
+    for (let x = 1; x <= 5; x++) {
+      views.u16[mapIdx + 1 * w + x] = (1 << 10) | cliffMt;
+    }
+    for (let x = 2; x <= 4; x++) {
+      views.u16[mapIdx + 2 * w + x] = (1 << 10) | roofMt;
+      views.u16[mapIdx + 3 * w + x] = (1 << 10) | (x === 3 ? doorMt : wallMt);
+    }
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      secondaryKey: 'lavaridge',
+      primaryAttrs,
+      secondaryAttrs,
+      outdoorRule: {
+        ...GENERAL_OUTDOOR_RULE,
+        roof: new Set([roofMt]),
+        wall: new Set([wallMt]),
+      },
+    };
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, true);
+    expect(scene.minimap[1 * w + 2]).toBe(1); // cliff stays cliff
+    expect(scene.minimap[2 * w + 2]).toBe(4); // roof stays building
+    expect(scene.minimap[3 * w + 2]).toBe(4); // wall stays building
+    expect(scene.minimap[3 * w + 3]).toBe(5); // door stays entrance
+    expect(scene.stylized!.counts.roof).toBeGreaterThan(0);
+    expect(scene.stylized!.counts.wall).toBeGreaterThan(0);
+  });
+});
