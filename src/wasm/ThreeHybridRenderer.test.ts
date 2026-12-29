@@ -678,6 +678,77 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     renderer.dispose();
     expect(faceDispose).toHaveBeenCalledTimes(1);
   });
+
+  it('splits indoor siding and atlas walls onto dedicated materials without blurring atlasTex or affecting outdoor scenes', () => {
+    const pushQuad = (
+      out: number[],
+      x0: number, y0: number, z0: number,
+      x1: number, y1: number, z1: number,
+      x2: number, y2: number, z2: number,
+      x3: number, y3: number, z3: number,
+      nx: number, ny: number, nz: number,
+      u0: number, v0: number, u1: number, v1: number,
+      aoBot: number, aoTop: number,
+    ) => {
+      out.push(x0, y0, z0, nx, ny, nz, u0, v1, aoBot, 0);
+      out.push(x1, y1, z1, nx, ny, nz, u1, v1, aoBot, 0);
+      out.push(x2, y2, z2, nx, ny, nz, u1, v0, aoTop, 0);
+      out.push(x0, y0, z0, nx, ny, nz, u0, v1, aoBot, 0);
+      out.push(x2, y2, z2, nx, ny, nz, u1, v0, aoTop, 0);
+      out.push(x3, y3, z3, nx, ny, nz, u0, v0, aoTop, 0);
+    };
+
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const mtSpan = (16 - 0.08) / 512;
+    const verts: number[] = [];
+    // Siding panel (Mossdeep-style flat wall)
+    pushQuad(verts, 1, 0.15, 2, 2, 0.15, 2, 2, 1.88, 2, 1, 1.88, 2, 0, 0, 1, 0.1, 0.2, 0.1, 0.2, 0.82, 0.89);
+    // Full-tile indoorWall quad (Fortree/Sootopolis/EverGrande style)
+    pushQuad(verts, 2, 0, 2, 3, 0, 2, 3, 2.02, 2, 2, 2.02, 2, 0, 0, 1, 0.0313, 0.0313, 0.0313 + mtSpan, 0.0313 + mtSpan, 0.82, 0.98);
+    // Recessed door stays in solidMat
+    pushQuad(verts, 3, 0, 2.92, 4, 0, 2.92, 4, 1.7372, 2.92, 3, 1.7372, 2.92, 0, 0, 1, 0.0313, 0.0313, 0.0313 + mtSpan, 0.0313 + mtSpan, 0.85, 1.0);
+
+    const indoorScene: BuiltVoxelScene = {
+      width: 6,
+      height: 6,
+      minimap: new Uint8Array(36).fill(1),
+      ceilColor: [0.85, 0.84, 0.8],
+      isOutdoor: false,
+      isCave: false,
+      isUnderwater: false,
+      solid: new Float32Array(verts),
+      solidCount: verts.length / VERTEX_FLOATS,
+      cutout: new Float32Array(),
+      cutoutCount: 0,
+      water: new Float32Array(),
+      waterCount: 0,
+      shadows: new Float32Array(),
+      shadowsCount: 0,
+    };
+
+    renderer.uploadScene(indoorScene);
+    const meshes = renderer['worldGroup'].children as THREE.Mesh[];
+    expect(meshes).toHaveLength(3);
+    expect(meshes.map((m) => m.material)).toEqual([
+      renderer['solidMat'],
+      renderer['indoorWallMats'].sidingMat,
+      renderer['indoorWallMats'].atlasWallMat,
+    ]);
+    expect(renderer['atlasTex'].magFilter).toBe(THREE.NearestFilter);
+    expect(renderer['atlasTex'].minFilter).toBe(THREE.NearestFilter);
+
+    // Outdoor scene keeps everything on solidMat without indoor partitioning
+    renderer.uploadScene({ ...indoorScene, isOutdoor: true });
+    const outdoorMeshes = renderer['worldGroup'].children as THREE.Mesh[];
+    expect(outdoorMeshes).toHaveLength(1);
+    expect(outdoorMeshes[0].material).toBe(renderer['solidMat']);
+
+    const sidingDispose = vi.spyOn(renderer['indoorWallMats'].sidingMat, 'dispose');
+    const atlasDispose = vi.spyOn(renderer['indoorWallMats'].atlasWallMat, 'dispose');
+    renderer.dispose();
+    expect(sidingDispose).toHaveBeenCalledTimes(1);
+    expect(atlasDispose).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ThreeHybridRenderer sun shadow caching', () => {

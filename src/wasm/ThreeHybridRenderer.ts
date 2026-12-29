@@ -28,6 +28,11 @@ import {
   type StylizedMaterialSet,
 } from './stylizedMaterials';
 import {
+  createIndoorWallMaterials,
+  partitionIndoorSolidGeometry,
+  type IndoorWallMaterialSet,
+} from './indoorWallMaterial';
+import {
   computeTreeInstanceTransform,
   createStylizedTreeLibrary,
   isStylizedTreeRole,
@@ -418,6 +423,7 @@ export class ThreeHybridRenderer {
   private readonly shadowBlobTex: THREE.CanvasTexture;
 
   private readonly solidMat: THREE.MeshStandardMaterial;
+  private readonly indoorWallMats: IndoorWallMaterialSet;
   private readonly cutoutMat: THREE.MeshStandardMaterial;
   private readonly waterMat: THREE.ShaderMaterial;
   private readonly shadowMat: THREE.MeshBasicMaterial;
@@ -575,6 +581,7 @@ export class ThreeHybridRenderer {
       metalness: 0.0,
       side: THREE.FrontSide,
     });
+    this.indoorWallMats = createIndoorWallMaterials(this.atlasTex);
     this.cutoutMat = new THREE.MeshStandardMaterial({
       map: this.cutoutTex,
       vertexColors: true,
@@ -934,13 +941,56 @@ export class ThreeHybridRenderer {
     this.clearGroupMeshes(this.worldGroup);
 
     if (scene.solidCount > 0) {
-      const solidMesh = new THREE.Mesh(
-        buildBufferGeometryFromInterleaved(scene.solid, scene.solidCount, true),
-        this.solidMat,
-      );
-      solidMesh.castShadow = true;
-      solidMesh.receiveShadow = true;
-      this.worldGroup.add(solidMesh);
+      if (!scene.isOutdoor && !scene.isCave && !scene.isUnderwater) {
+        const partitioned = partitionIndoorSolidGeometry(scene.solid, scene.solidCount, {
+          width: scene.width,
+          height: scene.height,
+          minimap: scene.minimap,
+          isOutdoor: scene.isOutdoor,
+          isCave: scene.isCave,
+          isUnderwater: scene.isUnderwater,
+        });
+        this.indoorWallMats.setWallBounds(
+          partitioned.wallHeight,
+          partitioned.sidingMinY,
+          partitioned.sidingMaxY,
+        );
+        if (partitioned.solidCount > 0) {
+          const solidMesh = new THREE.Mesh(
+            buildBufferGeometryFromInterleaved(partitioned.solid, partitioned.solidCount, true),
+            this.solidMat,
+          );
+          solidMesh.castShadow = true;
+          solidMesh.receiveShadow = true;
+          this.worldGroup.add(solidMesh);
+        }
+        if (partitioned.sidingCount > 0) {
+          const sidingMesh = new THREE.Mesh(
+            buildBufferGeometryFromInterleaved(partitioned.sidingWalls, partitioned.sidingCount, true),
+            this.indoorWallMats.sidingMat,
+          );
+          sidingMesh.castShadow = true;
+          sidingMesh.receiveShadow = true;
+          this.worldGroup.add(sidingMesh);
+        }
+        if (partitioned.atlasCount > 0) {
+          const atlasWallMesh = new THREE.Mesh(
+            buildBufferGeometryFromInterleaved(partitioned.atlasWalls, partitioned.atlasCount, true),
+            this.indoorWallMats.atlasWallMat,
+          );
+          atlasWallMesh.castShadow = true;
+          atlasWallMesh.receiveShadow = true;
+          this.worldGroup.add(atlasWallMesh);
+        }
+      } else {
+        const solidMesh = new THREE.Mesh(
+          buildBufferGeometryFromInterleaved(scene.solid, scene.solidCount, true),
+          this.solidMat,
+        );
+        solidMesh.castShadow = true;
+        solidMesh.receiveShadow = true;
+        this.worldGroup.add(solidMesh);
+      }
     }
     if (scene.cutoutCount > 0) {
       const cutoutMesh = new THREE.Mesh(
@@ -1315,6 +1365,7 @@ export class ThreeHybridRenderer {
       this.skyMesh.geometry.dispose();
       (this.skyMesh.material as THREE.Material).dispose();
       this.solidMat.dispose();
+      this.indoorWallMats.dispose();
       this.cutoutMat.dispose();
       this.waterMat.dispose();
       this.shadowMat.dispose();
