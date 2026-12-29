@@ -244,6 +244,11 @@ static void DrawMetatileAt(const struct MapLayout *mapLayout, u16 offset, int x,
 
 static void DrawMetatile(s32 metatileLayerType, const u16 *tiles, u16 offset)
 {
+    if (gOverworldTilemapBuffer_Bg1 == NULL
+     || gOverworldTilemapBuffer_Bg2 == NULL
+     || gOverworldTilemapBuffer_Bg3 == NULL)
+        return;
+
     switch (metatileLayerType)
     {
     case METATILE_LAYER_TYPE_SPLIT:
