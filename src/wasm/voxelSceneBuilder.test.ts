@@ -4,6 +4,7 @@ import { GENERAL_OUTDOOR_RULE, GENERAL_TREE_ART } from './emeraldTilesetRules';
 import type { WasmMemoryViews } from './types';
 import { buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } from './voxelSceneBuilder';
 import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
+import { isSlateportBeachPropTile, isSlateportParasolTile } from './beachProps';
 
 function rgba(r: number, g: number, b: number, a = 255): number {
   return ((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);
@@ -1020,5 +1021,296 @@ describe('volcanic trail cliff and entrance classification', () => {
     expect(scene.minimap[3 * w + 3]).toBe(5); // door stays entrance
     expect(scene.stylized!.counts.roof).toBeGreaterThan(0);
     expect(scene.stylized!.counts.wall).toBeGreaterThan(0);
+  });
+});
+
+describe('Slateport beach parasols, loungers, and towels', () => {
+  function makeBeachFixture(
+    w: number,
+    h: number,
+    entries: Array<{ x: number; z: number; mt: number; col?: number; elev?: number; beh?: number }>,
+    opts?: { secondaryKey?: string; withAttrs?: boolean; strips?: SeamTilesetStrip[] },
+  ) {
+    const buf = new ArrayBuffer(8192);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 1536;
+    const secondaryAttrs = 2600;
+    const mapIdx = mapPtr >>> 1;
+    const sandMt = 0x124;
+
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = (3 << 12) | sandMt;
+    }
+    views.u16[(primaryAttrs >>> 1) + sandMt] = 0x21; // MB_SAND
+
+    const atlas = makeSyntheticAtlas();
+    // Real warm sand palette (non-green)
+    fillTile(atlas, sandMt, rgba(222, 204, 130));
+    // Replicate real Slateport composite colors that previously triggered grass/stone misclassification
+    fillTile(atlas, 0x2e2, rgba(193, 207, 188)); // blue parasol top (greenness > 6)
+    fillTile(atlas, 0x2e3, rgba(193, 207, 188));
+    fillTile(atlas, 0x2ea, rgba(170, 196, 203)); // blue parasol mid (stone-like)
+    fillTile(atlas, 0x2eb, rgba(170, 196, 203));
+    fillTile(atlas, 0x2f2, rgba(202, 163, 95));  // shadow row
+    fillTile(atlas, 0x2f3, rgba(201, 162, 94));
+    fillTile(atlas, 0x2e4, rgba(221, 183, 145)); // red parasol
+    fillTile(atlas, 0x2e5, rgba(221, 183, 145));
+    fillTile(atlas, 0x2ec, rgba(202, 169, 155));
+    fillTile(atlas, 0x2ed, rgba(202, 169, 155));
+    fillTile(atlas, 0x2f4, rgba(202, 163, 95));
+    fillTile(atlas, 0x2f5, rgba(201, 162, 94));
+    fillTile(atlas, 0x2e6, rgba(195, 212, 157)); // green parasol (greenness > 6)
+    fillTile(atlas, 0x2e7, rgba(195, 212, 157));
+    fillTile(atlas, 0x2ee, rgba(174, 201, 167)); // green parasol mid (greenness > 6)
+    fillTile(atlas, 0x2ef, rgba(174, 201, 167));
+    fillTile(atlas, 0x2f6, rgba(202, 163, 95));
+    fillTile(atlas, 0x2f7, rgba(201, 162, 94));
+    fillTile(atlas, 0x2e0, rgba(173, 179, 145)); // towel
+    fillTile(atlas, 0x2e8, rgba(107, 173, 187)); // towel mid (stone-like)
+    fillTile(atlas, 0x2f0, rgba(186, 189, 142));
+    fillTile(atlas, 0x2e1, rgba(194, 191, 149)); // lounger
+    fillTile(atlas, 0x2e9, rgba(151, 161, 166)); // lounger mid (elev=4, stone-like)
+    fillTile(atlas, 0x2f1, rgba(193, 184, 137)); // lounger bot (elev=4)
+
+    // Populate authentic Slateport behaviors (MB_SAND=0x21 on parasols & 0x2e1, 0x00 on rest)
+    for (const mt of [
+      0x2e2, 0x2e3, 0x2ea, 0x2eb, 0x2f2, 0x2f3,
+      0x2e4, 0x2e5, 0x2ec, 0x2ed, 0x2f4, 0x2f5,
+      0x2e6, 0x2e7, 0x2ee, 0x2ef, 0x2f6, 0x2f7,
+      0x2e1,
+    ]) {
+      views.u16[(secondaryAttrs >>> 1) + (mt - 0x200)] = 0x21;
+    }
+
+    for (const e of entries) {
+      const col = e.col ?? 0;
+      const elev = e.elev ?? 3;
+      views.u16[mapIdx + e.z * w + e.x] = ((elev & 0xf) << 12) | ((col & 0x3) << 10) | (e.mt & 0x3ff);
+      if (e.beh !== undefined && e.mt >= 0x200) {
+        views.u16[(secondaryAttrs >>> 1) + (e.mt - 0x200)] = e.beh;
+      }
+    }
+
+    const withAttrs = opts?.withAttrs ?? true;
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      primaryPtr: 0x1000,
+      secondaryPtr: 0x2000,
+      primaryAttrs: withAttrs ? primaryAttrs : 0,
+      secondaryAttrs: withAttrs ? secondaryAttrs : 0,
+      secondaryKey: opts?.secondaryKey ?? 'slateport',
+    };
+    return { views, mapPtr, tileset, atlas, strips: opts?.strips ?? null };
+  }
+
+  function placeParasol(
+    x: number,
+    z: number,
+    ids: readonly [readonly [number, number], readonly [number, number], readonly [number, number]],
+  ) {
+    const out: Array<{ x: number; z: number; mt: number; col: number; elev: number }> = [];
+    for (let dz = 0; dz < 3; dz++) {
+      for (let dx = 0; dx < 2; dx++) {
+        out.push({ x: x + dx, z: z + dz, mt: ids[dz][dx], col: 0, elev: 3 });
+      }
+    }
+    return out;
+  }
+
+  function assertValidStyledWinding(buf: Float32Array, count: number): void {
+    expect(count % 3).toBe(0);
+    for (let i = 0; i < count; i += 3) {
+      const o0 = i * STYLED_FLOATS;
+      const o1 = (i + 1) * STYLED_FLOATS;
+      const o2 = (i + 2) * STYLED_FLOATS;
+      const ax = buf[o1] - buf[o0];
+      const ay = buf[o1 + 1] - buf[o0 + 1];
+      const az = buf[o1 + 2] - buf[o0 + 2];
+      const bx = buf[o2] - buf[o0];
+      const by = buf[o2 + 1] - buf[o0 + 1];
+      const bz = buf[o2 + 2] - buf[o0 + 2];
+      const gx = ay * bz - az * by;
+      const gy = az * bx - ax * bz;
+      const gz = ax * by - ay * bx;
+      const glen = Math.hypot(gx, gy, gz);
+      expect(glen).toBeGreaterThan(1e-6);
+      const nx = buf[o0 + 3];
+      const ny = buf[o0 + 4];
+      const nz = buf[o0 + 5];
+      expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 4);
+      expect((nx * gx + ny * gy + nz * gz) / glen).toBeGreaterThan(0.999);
+    }
+  }
+
+  it('replaces blue, red, and green 2x3 parasols with sand ground and stylized segmented umbrellas', () => {
+    const w = 10;
+    const h = 6;
+    const entries = [
+      ...placeParasol(1, 1, [[0x2e2, 0x2e3], [0x2ea, 0x2eb], [0x2f2, 0x2f3]]),
+      ...placeParasol(4, 1, [[0x2e4, 0x2e5], [0x2ec, 0x2ed], [0x2f4, 0x2f5]]),
+      ...placeParasol(7, 1, [[0x2e6, 0x2e7], [0x2ee, 0x2ef], [0x2f6, 0x2f7]]),
+    ];
+    const { views, mapPtr, tileset, atlas } = makeBeachFixture(w, h, entries);
+    const scene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    // Zero stray grass patches, stone pavers, or rocky cliff risers anywhere on the beach.
+    expect(st.counts.grass).toBe(0);
+    expect(st.counts.stone).toBe(0);
+    expect(st.counts.cliff).toBe(0);
+    expect(st.counts.sand).toBe(w * h * 6);
+    expect(st.counts.wall).toBeGreaterThan(3 * 300);
+
+    // Every umbrella triangle must have valid outward CCW winding for FrontSide rendering.
+    assertValidStyledWinding(st.buffers.wall, st.counts.wall);
+
+    // Verify all 3 umbrella anchors: pole at y=0, valance above EYE_HEIGHT (0.72), outer+inner canopy, layered shadows.
+    for (const [tx, tz] of [[1, 1], [4, 1], [7, 1]]) {
+      const cx = tx + 1.0;
+      const cz = tz + 1.85;
+      let poleBaseVerts = 0;
+      let outerDomeTris = 0;
+      let innerLinerTris = 0;
+      let minCanopyY = Infinity;
+      let maxFinialY = -Infinity;
+      let sawCream = false;
+
+      const wb = st.buffers.wall;
+      for (let i = 0; i < st.counts.wall; i += 3) {
+        const o0 = i * STYLED_FLOATS;
+        const avgX = (wb[o0] + wb[o0 + STYLED_FLOATS] + wb[o0 + STYLED_FLOATS * 2]) / 3;
+        const avgZ = (wb[o0 + 2] + wb[o0 + STYLED_FLOATS + 2] + wb[o0 + STYLED_FLOATS * 2 + 2]) / 3;
+        if (Math.hypot(avgX - cx, avgZ - cz) > 1.2) continue;
+        const ny = wb[o0 + 4];
+        const r = wb[o0 + 8];
+        const g = wb[o0 + 9];
+        const b = wb[o0 + 10];
+        for (let k = 0; k < 3; k++) {
+          const ok = (i + k) * STYLED_FLOATS;
+          const vx = wb[ok];
+          const vy = wb[ok + 1];
+          const vz = wb[ok + 2];
+          if (vy === 0 && Math.hypot(vx - cx, vz - cz) < 0.1) poleBaseVerts++;
+          if (vy > maxFinialY) maxFinialY = vy;
+          if (vy > 1.0 && Math.hypot(vx - cx, vz - cz) > 0.45 && vy < minCanopyY) minCanopyY = vy;
+        }
+        if (ny > 0.2 && r > 0.8 && g > 0.8 && b > 0.7) sawCream = true;
+        if (ny > 0.25 && Math.hypot(avgX - cx, avgZ - cz) > 0.2) outerDomeTris++;
+        if (ny < -0.25 && Math.hypot(avgX - cx, avgZ - cz) > 0.2) innerLinerTris++;
+      }
+      expect(poleBaseVerts).toBeGreaterThanOrEqual(8);
+      expect(outerDomeTris).toBeGreaterThanOrEqual(24);
+      expect(innerLinerTris).toBeGreaterThanOrEqual(24);
+      expect(sawCream).toBe(true);
+      expect(minCanopyY).toBeGreaterThanOrEqual(1.25); // clear above eye height & NPC headroom
+      expect(maxFinialY).toBeGreaterThanOrEqual(1.90);
+    }
+
+    // 2 layered contact shadow blobs per umbrella (canopy + pole base) = 3 * 2 * 6 = 36 verts.
+    expect(scene.shadowsCount).toBe(36);
+    // All parasol footprint tiles remain walkable in the minimap.
+    expect(scene.minimap.every((v) => v === 0)).toBe(true);
+
+    // Non-styled fallback also emits umbrella geometry into solid and keeps shadows grounded.
+    const plain = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, false);
+    expect(plain.solidCount).toBeGreaterThan(w * h * 6);
+    expect(plain.shadowsCount).toBe(36);
+  });
+
+  it('flattens elev=4 beach loungers and beach towels without rocky cliff risers or stone pavers', () => {
+    const w = 6;
+    const h = 5;
+    const entries = [
+      { x: 1, z: 1, mt: 0x2e1, col: 0, elev: 3 },
+      { x: 1, z: 2, mt: 0x2e9, col: 0, elev: 4 },
+      { x: 1, z: 3, mt: 0x2f1, col: 0, elev: 4 },
+      { x: 3, z: 1, mt: 0x2e0, col: 0, elev: 3 },
+      { x: 3, z: 2, mt: 0x2e8, col: 0, elev: 3 },
+      { x: 3, z: 3, mt: 0x2f0, col: 0, elev: 3 },
+    ];
+    const { views, mapPtr, tileset, atlas } = makeBeachFixture(w, h, entries);
+    const scene = buildVoxelScene(views, mapPtr, w, h, 1, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    expect(st.counts.grass).toBe(0);
+    expect(st.counts.stone).toBe(0);
+    expect(st.counts.cliff).toBe(0);
+    expect(st.counts.sand).toBe(w * h * 6);
+    assertValidStyledWinding(st.buffers.wall, st.counts.wall);
+
+    // Lounger stays low (<= 0.30m) and towel stays flat (<= 0.10m).
+    let maxLoungerY = 0;
+    let maxTowelY = 0;
+    for (let i = 0; i < st.counts.wall; i++) {
+      const o = i * STYLED_FLOATS;
+      const x = st.buffers.wall[o];
+      const y = st.buffers.wall[o + 1];
+      if (x >= 1 && x <= 2 && y > maxLoungerY) maxLoungerY = y;
+      if (x >= 3 && x <= 4 && y > maxTowelY) maxTowelY = y;
+    }
+    expect(maxLoungerY).toBeGreaterThan(0.2);
+    expect(maxLoungerY).toBeLessThanOrEqual(0.30);
+    expect(maxTowelY).toBeGreaterThan(0.03);
+    expect(maxTowelY).toBeLessThanOrEqual(0.10);
+    expect(scene.shadowsCount).toBe(12); // 1 shadow quad for lounger + 1 for towel
+    expect(scene.minimap.every((v) => v === 0)).toBe(true);
+  });
+
+  it('rejects blocked, wrong-behavior, wrong-tileset, foreign-seam, and clipped parasols', () => {
+    const baseParasol = placeParasol(1, 1, [[0x2e2, 0x2e3], [0x2ea, 0x2eb], [0x2f2, 0x2f3]]);
+
+    // 1. Blocked collision on one tile prevents umbrella emission (that col=1 cell stays solid).
+    const blocked = baseParasol.map((e, i) => (i === 2 ? { ...e, col: 1 } : e));
+    const blockedFix = makeBeachFixture(5, 5, blocked);
+    const blockedScene = buildVoxelScene(blockedFix.views, blockedFix.mapPtr, 5, 5, 1, blockedFix.tileset, blockedFix.atlas, null, null, null, true);
+    expect(blockedScene.minimap[2 * 5 + 1]).toBe(1);
+    expect(blockedScene.shadowsCount).toBe(6); // single solid rock shadow, not 12 umbrella shadows
+    expect(blockedScene.stylized!.counts.wall).toBe(0);
+
+    // 2. Wrong behavior (e.g. 0x00 instead of MB_SAND=0x21) rejects parasol emission.
+    const wrongBehFix = makeBeachFixture(5, 5, [...baseParasol, { x: 1, z: 1, mt: 0x2e2, beh: 0x00 }]);
+    const wrongBehScene = buildVoxelScene(wrongBehFix.views, wrongBehFix.mapPtr, 5, 5, 1, wrongBehFix.tileset, wrongBehFix.atlas, null, null, null, true);
+    expect(wrongBehScene.shadowsCount).toBe(0);
+    expect(wrongBehScene.stylized!.counts.wall).toBe(0);
+
+    // 3. Non-Slateport secondary tileset ignores those IDs.
+    const otherTsFix = makeBeachFixture(5, 5, baseParasol, { secondaryKey: 'petalburg' });
+    const otherTsScene = buildVoxelScene(otherTsFix.views, otherTsFix.mapPtr, 5, 5, 1, otherTsFix.tileset, otherTsFix.atlas, null, null, null, true);
+    expect(otherTsScene.shadowsCount).toBe(0);
+    expect(otherTsScene.stylized!.counts.wall).toBe(0);
+
+    // 4. Foreign cross-tileset seam strip prevents false Slateport parasol matching.
+    const strips: SeamTilesetStrip[] = [{
+      x0: 0, y0: 0, x1: 3, y1: 5,
+      direction: CONNECTION_WEST,
+      mapGroup: 0, mapNum: 1,
+      primaryPtr: 0x1000, secondaryPtr: 0x9000,
+      primaryMetatiles: 0, secondaryMetatiles: 0,
+      primaryAttrs: 1536, secondaryAttrs: 2600,
+      primaryKey: 'general', secondaryKey: 'petalburg',
+      outdoorRule: null, interiorRule: null,
+    }];
+    const foreignFix = makeBeachFixture(5, 5, baseParasol, { strips });
+    const foreignScene = buildVoxelScene(foreignFix.views, foreignFix.mapPtr, 5, 5, 1, foreignFix.tileset, foreignFix.atlas, null, foreignFix.strips, null, true);
+    expect(foreignScene.shadowsCount).toBe(0);
+    expect(foreignScene.stylized!.counts.wall).toBe(0);
+
+    // 5. Clipped single walkable parasol tile emits NO umbrella yet keeps sand floor (no isolated grass).
+    const clippedFix = makeBeachFixture(5, 5, [{ x: 2, z: 2, mt: 0x2e2, col: 0, elev: 3 }]);
+    const clippedScene = buildVoxelScene(clippedFix.views, clippedFix.mapPtr, 5, 5, 1, clippedFix.tileset, clippedFix.atlas, null, null, null, true);
+    expect(clippedScene.shadowsCount).toBe(0);
+    expect(clippedScene.stylized!.counts.wall).toBe(0);
+    expect(clippedScene.stylized!.counts.grass).toBe(0);
+    expect(clippedScene.stylized!.counts.sand).toBe(5 * 5 * 6);
+
+    expect(isSlateportParasolTile(0x2e2)).toBe(true);
+    expect(isSlateportParasolTile(0x2e9)).toBe(false);
+    expect(isSlateportBeachPropTile(0x2e9)).toBe(true);
+    expect(isSlateportBeachPropTile(0x124)).toBe(false);
   });
 });

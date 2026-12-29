@@ -24,6 +24,17 @@ import {
   isForeignAtlasMetatile,
   type SeamTilesetStrip,
 } from './voxelConnections';
+import {
+  detectSlateportBeachProps,
+  emitBeachLounger,
+  emitBeachTowel,
+  emitBeachUmbrella,
+  isSlateportBeachPropTile,
+  type BeachDetectionResult,
+  type BeachPartRole,
+  type BeachQuadSink,
+  type BeachUmbrellaVariant,
+} from './beachProps';
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import type { WasmMemoryViews } from './types';
 
@@ -1961,8 +1972,14 @@ export function buildVoxelScene(
         }
       }
 
+      const isSlateportBeachTile =
+        isOutdoor &&
+        tileset.secondaryKey === 'slateport' &&
+        isForeignTile[z * w + x] === 0 &&
+        isSlateportBeachPropTile(mt);
       if (
         isForeignTile[z * w + x] === 0 &&
+        !isSlateportBeachTile &&
         col === 0 &&
         mt !== 0x03ff &&
         !isWater &&
@@ -2108,7 +2125,14 @@ export function buildVoxelScene(
             if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
             const nIdx = nz * w + nx;
             const nc = cells[nIdx];
-            if (isForeignTile[nIdx] === 0 && nc.col === 0 && !nc.isWater && nc.kind === 'floor' && nc.mt !== 0x03ff) {
+            if (
+              isForeignTile[nIdx] === 0 &&
+              !(isOutdoor && tileset.secondaryKey === 'slateport' && isSlateportBeachPropTile(nc.mt)) &&
+              nc.col === 0 &&
+              !nc.isWater &&
+              nc.kind === 'floor' &&
+              nc.mt !== 0x03ff
+            ) {
               found = nc.mt;
               break outer;
             }
@@ -2152,6 +2176,36 @@ export function buildVoxelScene(
         c.mt = useGeneralPrimary ? 0x68 : defaultFloor;
       } else {
         c.mt = defaultFloor;
+      }
+    }
+  }
+
+  const beachProps: BeachDetectionResult | null =
+    isOutdoor && tileset.secondaryKey === 'slateport'
+      ? detectSlateportBeachProps(cells, w, h, isForeignTile, tileset.secondaryAttrs !== 0)
+      : null;
+  let beachSandMt = defaultFloor;
+  if (beachProps) {
+    // Ground validated beach props on actual clean sand so loungers lose elev=4 cliff risers
+    // and parasol canopy colors never turn into isolated grass patches or stone pavers.
+    let bestSandCnt = -1;
+    let bestSandMt = -1;
+    for (const [mt, cnt] of floorCounts) {
+      const st = getStats(mt);
+      if (st.greenness <= 6 && st.r > st.b + 24 && st.g > st.b + 10 && cnt > bestSandCnt) {
+        bestSandCnt = cnt;
+        bestSandMt = mt;
+      }
+    }
+    if (bestSandMt >= 0) {
+      beachSandMt = bestSandMt;
+    } else if (outRule && outRule.floor >= 0) {
+      beachSandMt = outRule.floor;
+    }
+    for (let i = 0; i < cells.length; i++) {
+      if (beachProps.sandMask[i]) {
+        cells[i].surfaceY = 0;
+        cells[i].floorMt = beachSandMt;
       }
     }
   }
@@ -2527,11 +2581,13 @@ export function buildVoxelScene(
       }
 
       const gMt =
-        c.mt === 0x03ff
-          ? defaultFloor
-          : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower'
-            ? c.mt
-            : c.floorMt;
+        beachProps?.sandMask[z * w + x]
+          ? beachSandMt
+          : c.mt === 0x03ff
+            ? defaultFloor
+            : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower'
+              ? c.mt
+              : c.floorMt;
       const ySurf = c.surfaceY;
       const [gu0, gv0, gu1, gv1] = mtUv(gMt);
       const ao00 = cornerAo(x, z);
@@ -3486,6 +3542,101 @@ export function buildVoxelScene(
         }
         solid.quad(x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, 1, 0, 0);
         solid.quad(x1, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 0.98, 0, x1, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
+      }
+    }
+  }
+
+  // 3) Emit original stylized beach umbrellas, loungers, and towels at validated Slateport locations
+  if (beachProps && beachProps.props.length > 0) {
+    const addBeachShadow = (cx: number, y: number, cz: number, rx: number, rz: number, alpha: number) => {
+      addSoftShadow(shadows, cx, y, cz, rx, rz, alpha);
+    };
+    const sampleUmbrellaSolidUvs = (variant: BeachUmbrellaVariant | null): Record<BeachPartRole, [number, number]> => {
+      const sampleMt = variant === 'red' ? 0x2e4 : variant === 'green' ? 0x2e6 : 0x2e2;
+      const safe = sampleMt & 0x3ff;
+      const ox = (safe & (ATLAS_COLS - 1)) * 16;
+      const oy = (safe >> 5) * 16;
+      let accentPx: [number, number] = [8, 8];
+      let accentScore = -1;
+      let creamPx: [number, number] = [8, 8];
+      let creamScore = -1;
+      for (let py = 0; py < 16; py++) {
+        const row = (oy + py) * ATLAS_SIZE + ox;
+        for (let px = 0; px < 16; px++) {
+          const c = atlas.over[row + px];
+          if ((c >>> 24) < 128) continue;
+          const r = c & 0xff;
+          const g = (c >> 8) & 0xff;
+          const b = (c >> 16) & 0xff;
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          if (luma > 200 && sat < 45 && luma > creamScore) {
+            creamScore = luma;
+            creamPx = [px, py];
+          }
+          const colorMatch =
+            variant === 'red' ? r - Math.max(g, b) : variant === 'green' ? g - Math.max(r, b) : b - r;
+          if (colorMatch > accentScore) {
+            accentScore = colorMatch;
+            accentPx = [px, py];
+          }
+        }
+      }
+      const center = (u0: number, v0: number, u1: number, v1: number): [number, number] => [
+        (u0 + u1) * 0.5,
+        (v0 + v1) * 0.5,
+      ];
+      const accentUv = center(...pxUv(safe, accentPx[0], accentPx[1]));
+      const creamUv = center(...pxUv(safe, creamPx[0], creamPx[1]));
+      const [wMt, wpx, wpy] = findBarkTexPixel(atlas, GENERAL_TREE_ART[2][0]);
+      const woodUv = center(...pxUv(wMt, wpx, wpy));
+      return {
+        accent: accentUv,
+        cream: creamUv,
+        liner: accentUv,
+        wood: woodUv,
+        trim: woodUv,
+      };
+    };
+    const makeBeachSink = (variant: BeachUmbrellaVariant | null): BeachQuadSink => {
+      if (styled) {
+        return {
+          quad(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, x3, y3, z3, ao3, nx, ny, nz, r, g, b) {
+            styled.wall.quad(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, x3, y3, z3, ao3, nx, ny, nz, r, g, b, 0);
+          },
+          tri(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, nx, ny, nz, r, g, b) {
+            styled.wall.tri(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, nx, ny, nz, r, g, b, 0);
+          },
+        };
+      }
+      const uvs = sampleUmbrellaSolidUvs(variant);
+      return {
+        quad(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, x3, y3, z3, ao3, nx, ny, nz, _r, _g, _b, role) {
+          const [u, v] = uvs[role];
+          solid.quad(
+            x0, y0, z0, u, v, ao0, 0,
+            x1, y1, z1, u, v, ao1, 0,
+            x2, y2, z2, u, v, ao2, 0,
+            x3, y3, z3, u, v, ao3, 0,
+            nx, ny, nz,
+          );
+        },
+        tri(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, nx, ny, nz, _r, _g, _b, role) {
+          const [u, v] = uvs[role];
+          solid.vert(x0, y0, z0, nx, ny, nz, u, v, ao0, 0);
+          solid.vert(x1, y1, z1, nx, ny, nz, u, v, ao1, 0);
+          solid.vert(x2, y2, z2, nx, ny, nz, u, v, ao2, 0);
+        },
+      };
+    };
+
+    for (const bp of beachProps.props) {
+      if (bp.kind === 'parasol') {
+        emitBeachUmbrella(makeBeachSink(bp.variant), addBeachShadow, bp.x, bp.z, bp.variant, tileHash(bp.x, bp.z) * Math.PI * 2);
+      } else if (bp.kind === 'lounger') {
+        emitBeachLounger(makeBeachSink(null), addBeachShadow, bp.x, bp.z);
+      } else {
+        emitBeachTowel(makeBeachSink(null), addBeachShadow, bp.x, bp.z);
       }
     }
   }
