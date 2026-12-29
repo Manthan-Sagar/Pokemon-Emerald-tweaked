@@ -679,3 +679,316 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(faceDispose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ThreeHybridRenderer sun shadow caching', () => {
+  let requests: ModelRequest[];
+  let renderer: ThreeHybridRenderer;
+
+  const baseFrame = {
+    camX: 0,
+    camY: 0.72,
+    camZ: 0,
+    camYaw: 0,
+    timeSec: 0,
+    weather: 0,
+    fadeAmount: 0,
+    fadeColor: [0, 0, 0] as [number, number, number],
+    hasBg0: false,
+    playerGridX: 0,
+    playerGridZ: 0,
+    facingDir: 1,
+  };
+
+  function makeVillagerSprite(overrides: Partial<{
+    wx: number;
+    wz: number;
+    elevation: number;
+    facingDir: number;
+    localId: number;
+    graphicsId: number;
+  }> = {}) {
+    return {
+      slot: 0,
+      wx: overrides.wx ?? 4.5,
+      wz: overrides.wz ?? 5.5,
+      width: 16,
+      height: 32,
+      u0: 0,
+      v0: 0,
+      u1: 0.1,
+      v1: 0.1,
+      isPlayer: false,
+      hasShadow: true,
+      localId: overrides.localId ?? 1,
+      elevation: overrides.elevation ?? 3,
+      graphicsId: overrides.graphicsId ?? 14, // GIRL_3
+      facingDir: overrides.facingDir ?? 1,
+    };
+  }
+
+  function makeBillboardNpc(wx: number, wz: number) {
+    return {
+      slot: 1,
+      wx,
+      wz,
+      width: 16,
+      height: 32,
+      u0: 0.1,
+      v0: 0,
+      u1: 0.2,
+      v1: 0.1,
+      isPlayer: false,
+      hasShadow: true,
+      localId: 2,
+      elevation: 3,
+      graphicsId: 64, // PROF_BIRCH -> billboard fallback
+      facingDir: 1,
+    };
+  }
+
+  /**
+   * Simulates Three.js WebGLShadowMap.render() flag consumption and shadow.map
+   * allocation on the main scene pass.
+   */
+  function trackShadowBuilds(target: ThreeHybridRenderer) {
+    const events: Array<{ isMainScene: boolean; built: boolean; shadowMapNeedsUpdate: boolean; sunShadowNeedsUpdate: boolean }> = [];
+    const glRenderer = target['renderer'];
+    const sunShadow = target['sunLight'].shadow;
+    const allocatedTargets: THREE.WebGLRenderTarget[] = [];
+    const spy = vi.spyOn(glRenderer, 'render').mockImplementation((scene) => {
+      const isMainScene = scene === target['scene'];
+      const shadowMapNeedsUpdate = Boolean(glRenderer.shadowMap.needsUpdate);
+      const sunShadowNeedsUpdate = Boolean(sunShadow.needsUpdate);
+      const shouldBuild =
+        isMainScene &&
+        Boolean(glRenderer.shadowMap.enabled) &&
+        Boolean(glRenderer.shadowMap.autoUpdate || glRenderer.shadowMap.needsUpdate) &&
+        Boolean(target['sunLight'].castShadow) &&
+        Boolean(sunShadow.autoUpdate || sunShadow.needsUpdate);
+      if (shouldBuild) {
+        if (!sunShadow.map) {
+          const rt = new THREE.WebGLRenderTarget(sunShadow.mapSize.x, sunShadow.mapSize.y);
+          allocatedTargets.push(rt);
+          sunShadow.map = rt;
+        }
+        sunShadow.needsUpdate = false;
+        glRenderer.shadowMap.needsUpdate = false;
+      }
+      events.push({ isMainScene, built: shouldBuild, shadowMapNeedsUpdate, sunShadowNeedsUpdate });
+    });
+    return {
+      events,
+      get buildCount() {
+        return events.filter((e) => e.built).length;
+      },
+      get overlayBuilds() {
+        return events.filter((e) => !e.isMainScene && e.built).length;
+      },
+      cleanup() {
+        spy.mockRestore();
+        for (const rt of allocatedTargets) rt.dispose();
+        sunShadow.map = null;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    requests = [];
+    rendererMocks.getContext = () => null;
+    rendererMocks.clear.mockClear();
+    rendererMocks.clearDepth.mockClear();
+    rendererMocks.render.mockClear();
+    rendererMocks.dispose.mockClear();
+    rendererMocks.stylizedDispose.mockClear();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.stubGlobal('ImageBitmap', class {
+      close = vi.fn();
+    });
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, load, _progress, fail) => {
+      requests.push({ url, load, fail: fail! });
+    });
+  });
+
+  afterEach(() => {
+    renderer?.dispose();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps first-frame shadows and reuses the sun shadow map on same-view renders while updating contact shadows', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const tracker = trackShadowBuilds(renderer);
+    try {
+      expect(renderer['renderer'].shadowMap.enabled).toBe(true);
+      expect(renderer['renderer'].shadowMap.type).toBe(THREE.PCFShadowMap);
+      expect(renderer['renderer'].shadowMap.autoUpdate).toBe(false);
+      expect(renderer['sunLight'].shadow.autoUpdate).toBe(false);
+      expect(renderer['sunLight'].shadow.mapSize.x).toBe(1024);
+      expect(renderer['sunLight'].shadow.mapSize.y).toBe(1024);
+
+      renderer.uploadScene(makeScene());
+      renderer.render(baseFrame, [makeBillboardNpc(3.5, 4.5)]);
+      expect(tracker.buildCount).toBe(1);
+      expect(tracker.overlayBuilds).toBe(0);
+      expect(renderer['sunLight'].shadow.map).not.toBeNull();
+      const firstShadowPosX = (renderer['dynShadowGeo'].getAttribute('position') as THREE.BufferAttribute).getX(0);
+
+      // Identical render reuses shadow map.
+      renderer.render(baseFrame, [makeBillboardNpc(3.5, 4.5)]);
+      expect(tracker.buildCount).toBe(1);
+
+      // Camera yaw, sub-tile motion within the same snap cell, advancing timeSec,
+      // and moving billboard contact shadow all reuse the cached static sun shadow map.
+      renderer.render(
+        { ...baseFrame, camX: 0.4, camZ: -0.4, camYaw: 1.2, timeSec: 2.5 },
+        [makeBillboardNpc(6.5, 4.5)],
+      );
+      expect(tracker.buildCount).toBe(1);
+      expect(tracker.overlayBuilds).toBe(0);
+      const updatedShadowPosX = (renderer['dynShadowGeo'].getAttribute('position') as THREE.BufferAttribute).getX(0);
+      expect(updatedShadowPosX).toBeGreaterThan(firstShadowPosX);
+    } finally {
+      tracker.cleanup();
+    }
+  });
+
+  it('rebuilds the sun shadow map when snap position, light/shadow config, geometry, assets, indoor state, or shadow target change', async () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const tracker = trackShadowBuilds(renderer);
+    try {
+      renderer.uploadScene(makeScene(2));
+      renderer.render(baseFrame, []);
+      expect(tracker.buildCount).toBe(1);
+
+      // Crossing the integer snap boundary rebuilds once.
+      renderer.render({ ...baseFrame, camX: 0.6 }, []);
+      expect(tracker.buildCount).toBe(2);
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(2);
+
+      // Changing shadow camera/light settings rebuilds.
+      renderer['sunLight'].shadow.camera.left = -16;
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(3);
+
+      renderer['sunLight'].shadow.mapSize.set(2048, 2048);
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(4);
+      renderer['sunLight'].shadow.mapSize.set(1024, 1024);
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(5);
+
+      renderer['renderer'].shadowMap.type = THREE.BasicShadowMap;
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(6);
+
+      // Re-uploading scene geometry rebuilds.
+      renderer.uploadScene(makeScene(5));
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(7);
+
+      // Late GLTF prop asset completion rebuilds prop instances and invalidates shadows.
+      for (const request of requests) {
+        if (request.url.endsWith('/rock_largeA.glb')) request.load(makeModel().gltf);
+        else request.fail(new Error('Missing test asset'));
+      }
+      await renderer.whenAssetsReady();
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(8);
+
+      // Indoor scenes skip shadow builds; returning outdoor rebuilds on the first outdoor frame.
+      renderer.uploadScene({ ...makeScene(5), isOutdoor: false });
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(8);
+      renderer.uploadScene(makeScene(5));
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(9);
+
+      // Externally cleared shadow.map forces a rebuild.
+      renderer['sunLight'].shadow.map = null;
+      renderer.render({ ...baseFrame, camX: 0.8 }, []);
+      expect(tracker.buildCount).toBe(10);
+    } finally {
+      tracker.cleanup();
+    }
+  });
+
+  it('rebuilds shadows when villagers spawn, move, turn, walk, or despawn, while reusing during idle breathing', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const tracker = trackShadowBuilds(renderer);
+    try {
+      renderer.uploadScene(makeScene());
+
+      // Frame 1: villager spawns -> builds shadow map.
+      renderer.render({ ...baseFrame, timeSec: 0 }, [makeVillagerSprite()]);
+      expect(tracker.buildCount).toBe(1);
+
+      // Advancing timeSec while villager stands idle (sub-texel breathing) reuses shadow map.
+      renderer.render({ ...baseFrame, timeSec: 0.1 }, [makeVillagerSprite()]);
+      renderer.render({ ...baseFrame, timeSec: 0.25 }, [makeVillagerSprite()]);
+      renderer.render({ ...baseFrame, timeSec: 0.4 }, [makeVillagerSprite()]);
+      expect(tracker.buildCount).toBe(1);
+
+      // Moving villager triggers shadow rebuilds and settles back to cached once stopped.
+      renderer.render({ ...baseFrame, timeSec: 0.5 }, [makeVillagerSprite({ wx: 4.8 })]);
+      expect(tracker.buildCount).toBe(2);
+      const afterMove = tracker.buildCount;
+      // Step time forward at the new stationary position until walkBlend decays below threshold.
+      let t = 0.5;
+      for (let i = 0; i < 12; i++) {
+        t += 0.1;
+        renderer.render({ ...baseFrame, timeSec: t }, [makeVillagerSprite({ wx: 4.8 })]);
+      }
+      const settledCount = tracker.buildCount;
+      expect(settledCount).toBeGreaterThan(afterMove);
+      renderer.render({ ...baseFrame, timeSec: t + 0.1 }, [makeVillagerSprite({ wx: 4.8 })]);
+      renderer.render({ ...baseFrame, timeSec: t + 0.2 }, [makeVillagerSprite({ wx: 4.8 })]);
+      expect(tracker.buildCount).toBe(settledCount);
+
+      // Turning villager rebuilds shadow map.
+      renderer.render({ ...baseFrame, timeSec: t + 0.3 }, [makeVillagerSprite({ wx: 4.8, facingDir: 3 })]);
+      expect(tracker.buildCount).toBe(settledCount + 1);
+
+      // Despawning villager clears its directional shadow on the next render.
+      renderer.render({ ...baseFrame, timeSec: t + 0.4 }, []);
+      expect(tracker.buildCount).toBe(settledCount + 2);
+      renderer.render({ ...baseFrame, timeSec: t + 0.5 }, []);
+      expect(tracker.buildCount).toBe(settledCount + 2);
+
+      // Re-spawning villager rebuilds again.
+      renderer.render({ ...baseFrame, timeSec: t + 0.6 }, [makeVillagerSprite({ wx: 4.8, facingDir: 3 })]);
+      expect(tracker.buildCount).toBe(settledCount + 3);
+    } finally {
+      tracker.cleanup();
+    }
+  });
+
+  it('invalidates cached shadow state on context loss and disposal', () => {
+    const canvas = document.createElement('canvas');
+    renderer = new ThreeHybridRenderer(canvas);
+    const tracker = trackShadowBuilds(renderer);
+    try {
+      renderer.uploadScene(makeScene());
+      renderer.render(baseFrame, []);
+      expect(tracker.buildCount).toBe(1);
+      expect(renderer['shadowDirty']).toBe(false);
+      expect(renderer['lastShadowKey']).not.toBe('');
+
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+      expect(renderer['shadowDirty']).toBe(true);
+      expect(renderer['lastShadowKey']).toBe('');
+
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      expect(renderer['shadowDirty']).toBe(true);
+      expect(renderer['lastShadowKey']).toBe('');
+
+      renderer.dispose();
+      expect(renderer['shadowDirty']).toBe(true);
+      expect(renderer['lastShadowKey']).toBe('');
+      expect(renderer['sunLight'].shadow.needsUpdate).toBe(false);
+      expect(renderer['renderer'].shadowMap.needsUpdate).toBe(false);
+    } finally {
+      tracker.cleanup();
+    }
+  });
+});

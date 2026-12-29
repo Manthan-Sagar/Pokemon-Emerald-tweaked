@@ -526,14 +526,18 @@ export class ThreeHybridRenderer {
   private assetLoadStarted = false;
   private assetsReadyPromise: Promise<void> = Promise.resolve();
   private readonly onAssetsUpdated?: () => void;
+  private shadowDirty = true;
+  private lastShadowKey = '';
 
   private readonly onContextLost = (e: Event): void => {
     e.preventDefault();
     this.contextLost = true;
+    this.invalidateShadowMap();
   };
   private readonly onContextRestored = (): void => {
     this.contextLost = false;
     this.contextNeedsRebuild = true;
+    this.invalidateShadowMap();
   };
 
   constructor(
@@ -561,6 +565,8 @@ export class ThreeHybridRenderer {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = false;
     this.renderer.autoClear = false;
 
     canvas.addEventListener('webglcontextlost', this.onContextLost, false);
@@ -607,6 +613,8 @@ export class ThreeHybridRenderer {
     this.sunLight.shadow.camera.bottom = -15;
     this.sunLight.shadow.bias = -0.0008;
     this.sunLight.shadow.normalBias = 0.03;
+    this.sunLight.shadow.autoUpdate = false;
+    this.sunLight.shadow.needsUpdate = false;
     this.scene.add(this.hemiLight);
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
@@ -896,7 +904,48 @@ export class ThreeHybridRenderer {
     }
   }
 
+  private invalidateShadowMap(): void {
+    this.shadowDirty = true;
+    this.lastShadowKey = '';
+  }
+
+  private computeShadowKey(): string {
+    const light = this.sunLight;
+    const shadow = light.shadow;
+    const sc = shadow.camera;
+    const targetX = light.target.position.x;
+    const targetZ = light.target.position.z;
+    let key =
+      `${this.renderer.shadowMap.type}|` +
+      `${light.position.x},${light.position.y},${light.position.z}|` +
+      `${targetX},${light.target.position.y},${targetZ}|` +
+      `${sc.left},${sc.right},${sc.top},${sc.bottom},${sc.near},${sc.far},${sc.zoom}|` +
+      `${shadow.mapSize.x},${shadow.mapSize.y},${shadow.bias},${shadow.normalBias}`;
+
+    // Track active villager shadow casters near the sun frustum so moving, spawning,
+    // turning, or walking villagers refresh directional shadows while idle sub-texel
+    // breathing reuses the cached shadow map.
+    const cullDist =
+      Math.max(Math.abs(sc.left), Math.abs(sc.right), Math.abs(sc.top), Math.abs(sc.bottom)) * 2 + 4;
+    const villagers = this.villagerLibrary.getActiveInstances();
+    for (let i = 0; i < villagers.length; i++) {
+      const inst = villagers[i];
+      if (!inst.root.visible) continue;
+      if (Math.abs(inst.wx - targetX) > cullDist || Math.abs(inst.wz - targetZ) > cullDist) continue;
+      const wxQ = Math.round(inst.wx * 64);
+      const wyQ = Math.round(inst.root.position.y * 64);
+      const wzQ = Math.round(inst.wz * 64);
+      const yawQ = Math.round(inst.yaw * 64);
+      const walking = inst.walkBlend > 0.02;
+      const walkQ = walking ? 1 + Math.round(inst.walkBlend * 16) : 0;
+      const phaseQ = walking ? Math.round(inst.walkPhase * 8) : 0;
+      key += `;${inst.key}:${inst.graphicsId}:${wxQ},${wyQ},${wzQ},${yawQ},${walkQ},${phaseQ}`;
+    }
+    return key;
+  }
+
   private rebuildPropInstances(placements: readonly PropPlacement[]): void {
+    this.invalidateShadowMap();
     this.clearGroupMeshes(this.propGroup);
     if (placements.length === 0 || this.loadedRoles.size === 0) return;
 
@@ -951,6 +1000,7 @@ export class ThreeHybridRenderer {
   uploadScene(scene: BuiltVoxelScene): void {
     // Scene and texture uploads update CPU-side data even while WebGL is unavailable.
     if (this.disposed) return;
+    this.invalidateShadowMap();
     this.clearGroupMeshes(this.worldGroup);
 
     if (scene.solidCount > 0) {
@@ -1279,8 +1329,27 @@ export class ThreeHybridRenderer {
     this.bg0Mesh.visible = params.hasBg0;
     this.updateMinimap(params.playerGridX, params.playerGridZ, params.facingDir);
 
+    const shadowEnabled = this.sunLight.castShadow && this.renderer.shadowMap.enabled;
+    let shadowKey = '';
+    let needsShadowUpdate = false;
+    if (shadowEnabled) {
+      shadowKey = this.computeShadowKey();
+      needsShadowUpdate =
+        this.shadowDirty ||
+        this.sunLight.shadow.map === null ||
+        shadowKey !== this.lastShadowKey;
+    } else {
+      this.invalidateShadowMap();
+    }
+    this.sunLight.shadow.needsUpdate = needsShadowUpdate;
+    this.renderer.shadowMap.needsUpdate = needsShadowUpdate;
+
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    if (needsShadowUpdate && this.sunLight.shadow.map !== null) {
+      this.lastShadowKey = shadowKey;
+      this.shadowDirty = false;
+    }
     this.renderer.clearDepth();
     this.renderer.render(this.overlayScene, this.overlayCam);
   }
@@ -1340,6 +1409,9 @@ export class ThreeHybridRenderer {
       this.shadowBlobTex.dispose();
       this.sunLight.shadow.dispose();
     }
+    this.invalidateShadowMap();
+    this.sunLight.shadow.needsUpdate = false;
+    this.renderer.shadowMap.needsUpdate = false;
     this.sunLight.shadow.map = null;
     this.sunLight.shadow.mapPass = null;
     this.renderer.dispose();
