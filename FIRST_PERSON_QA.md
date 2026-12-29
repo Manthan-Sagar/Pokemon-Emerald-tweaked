@@ -52,6 +52,9 @@ Use the same checkpoint and target for both captures. Compare the scene at its n
 | --- | --- |
 | Petalburg City | Check that the grass tufts follow the trail boundary, window boxes stay close to their walls, and distant trees have continuous crowns. |
 | Oldale Town | Check the silhouette of the eaves against the background hills, the direction of light across the foliage and the colors of the roof tiles. |
+| Rustboro and Littleroot | Check that faces meet collars, arms clear the torso, and feet stay on the ground. Approach from the side and verify the resident faces the direction of travel. |
+| Route 103 | Turn without walking, then walk into the next tile. Tree shadows should stay still while the camera turns. A moving resident should carry its own contact shadow. |
+| Jagged Pass | The ledges and cliff walls should stay free of cottage roofs, siding and window boxes. Cable car entrances still use generic stone frames. |
 | Lavaridge Town | From (10, 10), the lane between the buildings should open to the sky. A single roof spanning the entire group previously covered the lane. |
 | Oldale Town House 1 | The two exit tiles should share a frame with the handles facing each other. Check that both sides of the entrance remain visible. |
 | Bedroom | Check for a continuous rug border on the wood floor and window trim that stays on the wall. |
@@ -59,6 +62,12 @@ Use the same checkpoint and target for both captures. Compare the scene at its n
 | SS Tidal rooms and Route 110 trick-house corridor | Check that the dark space between rooms has finished walls on every exposed side. |
 
 The hybrid view uses four procedural tree types and 18 other prop roles. Check the original roadside boards and fence joints from both sides on Route 104 and in Slateport. Check the slate rocks against both water and grass on Route 119. Compare the lawn and path colors with the [Petalburg screenshots](https://oraswiki.com/locations/towns-cities/petalburg-city/). Battles and transitions can switch to native 2D.
+
+The renderer uses 3D models for 35 generic human graphics IDs. Named characters, creatures and other unsupported objects keep their sprites. The two views share object positions and facing. The 2D renderer keeps the original sprite data.
+
+The four-badge save loaded at the same position in both renderer modes. A 40-map survey from that save rendered all 40 scenes with no GL errors, including Ever Grande, Victory Road, Sky Pillar and underwater Route 126. Of those views, 22 accepted a turn and step, 17 had no clear side and one had locked controls. Some views face a nearby wall. Check other angles before judging the room.
+
+For a stationary rendering benchmark, run `node scripts/cdp_campaign_verify.mjs`. The script times 15 repeated renders at each checkpoint in Chromium with software WebGL. Route 103 measured a 1.9 ms median with sun shadow reuse enabled. This sample excludes travel and scene construction. It cannot predict frame rates on phones or other GPUs.
 
 ## Extended campaign
 
