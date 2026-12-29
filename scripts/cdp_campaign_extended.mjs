@@ -127,7 +127,7 @@ function installCampaign(map, hasSceneDetail) {
     metArchieMeteorFalls: 0xcf,
     defeatedMaxieChimney: 0x8b,
   };
-  const battleOutcomes = { 1: 'won', 2: 'lost', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
+  const battleOutcomes = { 1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
   const battleShots = [];
   const state = () => host.getState();
@@ -253,8 +253,9 @@ function installCampaign(map, hasSceneDetail) {
       // Prefer Mud Shot (341), Water Pulse (352), Water Gun (55), Mud-Slap (189), Ember (52), Absorb (71), Tackle (33), Scratch (10), Pound (1).
       const foe = base + 0x58;
       const types = [u8(foe + 0x21), u8(foe + 0x22)];
+      const foeAbility = u8(foe + 0x20);
       const priority = types.includes(12) ? [52, 33, 10, 1, 341, 352, 55, 189]
-        : types.includes(2) ? [352, 55, 33, 10, 1, 52]
+        : (types.includes(2) || foeAbility === 26) ? [352, 55, 33, 10, 1, 52, 249]
         : [341, 352, 55, 52, 71, 33, 10, 1, 189];
       for (const id of priority) {
         const idx = moves.findIndex((mv, i) => mv === id && pps[i] > 0);
@@ -309,7 +310,7 @@ function installCampaign(map, hasSceneDetail) {
     log.outcomeCode = u8(addr('gBattleOutcome'));
     log.outcome = battleOutcomes[log.outcomeCode] ?? 'other';
     settleFade();
-    if (log.outcome === 'lost') return 'battle_lost';
+    if (log.outcome === 'lost' || (log.outcome === 'drew' && party().hp === 0)) return 'battle_lost';
     if (trainer && log.outcome !== 'won') return 'trainer_outcome_not_won';
     return null;
   }
@@ -452,11 +453,12 @@ function installCampaign(map, hasSceneDetail) {
         if (inside(x, y) && cur.elev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== cur.elev) continue;
         if (behavior >= 0x10 && behavior <= 0x15) continue;
         if ((behavior >= 0x30 && behavior <= 0x3f) || (door(behavior) && !opensDoor)) continue;
-        // Avoid the optional grass-type trainer's sight line with a solo water starter.
-        const detour = at(map.route116, start) && (
+        // Avoid the optional grass-type trainer's sight line with a solo water starter,
+        // and steer clear of the buried Selfdestruct Ninja Boy on Route 113.
+        const detour = (at(map.route116, start) && (
           (x === border + 22 && y >= border + 13 && y <= border + 19)
           || (y === border + 13 && x > border + 36 && x < border + 42)
-        );
+        )) || (at(map.route113, start) && Math.abs(x - (border + 29)) <= 1 && Math.abs(y - (border + 6)) <= 1);
         const nextElev = (rawElev === 15 || prevTileElev === 15) ? cur.elev : rawElev;
         const stateKey = `${x},${y},${nextElev}`;
         const cost = cur.cost + (grass(behavior) && !goal.grass ? 18 : 1) + (detour ? 200 : 0);
