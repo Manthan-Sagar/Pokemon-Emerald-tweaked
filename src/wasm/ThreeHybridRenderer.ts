@@ -1,4 +1,5 @@
 import { FIELD_SKY } from './fieldSky';
+import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
@@ -112,77 +113,6 @@ varying vec3 vDir;
 void main() {
   vDir = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
-
-const WATER_VS = /* glsl */ `
-attribute float aAo;
-varying vec3 vWorldPos;
-varying vec3 vNormal;
-varying vec2 vUv;
-varying float vAo;
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  vNormal = normalize(mat3(modelMatrix) * normal);
-  vUv = uv;
-  vAo = aAo;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`;
-
-const WATER_FS = /* glsl */ `
-uniform sampler2D uAtlas;
-uniform vec3 uSkyHorizon;
-uniform vec3 uSkyZenith;
-uniform vec3 uFogColor;
-uniform float uFogStart;
-uniform float uFogEnd;
-uniform float uTime;
-varying vec3 vWorldPos;
-varying vec3 vNormal;
-varying vec2 vUv;
-varying float vAo;
-
-void main() {
-  vec4 tex = texture2D(uAtlas, vUv);
-  vec3 V = normalize(cameraPosition - vWorldPos);
-  vec3 baseN = normalize(vNormal);
-  vec3 col;
-  float dist = length(vWorldPos - cameraPosition);
-
-  if (abs(baseN.y) < 0.76) {
-    // Keep a single sheet of fast, narrow rivulets across tile boundaries.
-    float s = abs(baseN.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
-    float drop = vWorldPos.y + 2.15 * uTime;
-    float stripe = s * 26.0 + 0.28 * sin(drop * 3.8 + s * 7.0);
-    float folds = 0.5 + 0.35 * sin(stripe) + 0.15 * cos(stripe * 2.37);
-    float spray = smoothstep(0.55, 0.92, sin(drop * 4.2 + s * 19.0) * 0.4 + folds * 0.78);
-    vec3 sheet = mix(vec3(0.10, 0.51, 0.79), vec3(0.48, 0.87, 0.98), folds);
-    float foam = max(spray * 0.83, smoothstep(1.20, 1.38, vAo));
-    col = mix(sheet, vec3(0.94, 0.996, 1.0), foam);
-  } else {
-    float w1 = sin(vWorldPos.x * 3.8 + uTime * 1.9 + vWorldPos.z * 2.1);
-    float w2 = cos(vWorldPos.z * 3.5 - uTime * 1.6 + vWorldPos.x * 1.4);
-    float w3 = sin((vWorldPos.x - vWorldPos.z) * 6.8 + uTime * 2.6);
-    vec3 N = normalize(vec3((w1 + w3 * 0.32) * 0.065, 1.0, (w2 - w3 * 0.24) * 0.065));
-    vec3 L = normalize(vec3(0.45, 0.77, -0.45));
-    vec3 H = normalize(L + V);
-    float spec = pow(max(dot(N, H), 0.0), 96.0) * 0.44;
-    float fresnel = clamp(0.24 + pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.1) * 0.62, 0.24, 0.84);
-    float depthTint = clamp(0.5 + 0.5 * sin(vWorldPos.x * 0.6 + vWorldPos.z * 0.5), 0.0, 1.0);
-    vec3 turquoise = mix(vec3(0.025, 0.46, 0.79), vec3(0.06, 0.79, 0.85), depthTint);
-    vec3 baseWater = mix(tex.rgb, turquoise, 0.9);
-    vec3 refl = mix(uSkyHorizon, uSkyZenith, clamp(reflect(-V, N).y * 1.35, 0.0, 1.0));
-    float ripple = sin(vWorldPos.z * 25.0 + 2.3 * w1 - 2.8 * uTime);
-    float crest = smoothstep(0.90, 0.99, ripple) * smoothstep(0.3, 0.89, (w1 + w2) * 0.5)
-      * (1.0 - smoothstep(4.0, 14.0, dist)) * 0.44;
-    col = mix(baseWater, refl, fresnel * 0.46) + vec3(0.94, 0.99, 1.0) * (crest + spec);
-    if (vAo > 1.15) col = mix(col, vec3(0.96, 0.99, 1.0), 0.62);
-  }
-
-  float fogT = clamp((dist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFogColor, fogT * fogT), 0.88);
 }
 `;
 
@@ -663,8 +593,8 @@ export class ThreeHybridRenderer {
         uFogEnd: { value: 40 },
         uTime: { value: 0 },
       },
-      vertexShader: WATER_VS,
-      fragmentShader: WATER_FS,
+      vertexShader: FIELD_WATER_VS,
+      fragmentShader: FIELD_WATER_FS,
       transparent: true,
       side: THREE.DoubleSide,
       depthWrite: true,
