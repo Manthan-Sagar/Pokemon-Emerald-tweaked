@@ -1314,3 +1314,171 @@ describe('Slateport beach parasols, loungers, and towels', () => {
     expect(isSlateportBeachPropTile(0x124)).toBe(false);
   });
 });
+
+describe('indoor cylindrical maze columns', () => {
+  function makeGymFixture(
+    w: number,
+    h: number,
+    entries: Array<{ x: number; z: number; mt: number; col?: number; beh?: number }>,
+    secondaryKey = 'fortree_gym',
+  ) {
+    const buf = new ArrayBuffer(8192);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 1024;
+    const secondaryAttrs = 2048;
+    const mapIdx = mapPtr >>> 1;
+    const floorMt = 0x202;
+
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = (3 << 12) | floorMt;
+    }
+
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, floorMt, rgba(208, 206, 152));
+    for (const mt of [0x210, 0x211, 0x218, 0x220, 0x238, 0x22f, 0x20d, 0x214]) {
+      fillTile(atlas, mt, rgba(68, 128, 72));
+    }
+    // Give column tiles and backing wall multi-tone pixels so solid fallback sampling finds shades
+    // and non-column walls emit into scene.solid instead of plainWall paneling.
+    for (const mt of [0x210, 0x211, 0x218, 0x220, 0x238, 0x214]) {
+      const ox = ((mt & 0x3ff) & (ATLAS_COLS - 1)) * 16;
+      const oy = ((mt & 0x3ff) >> 5) * 16;
+      for (let py = 0; py < 16; py++) {
+        for (let px = 0; px < 16; px++) {
+          const idx = (oy + py) * ATLAS_SIZE + ox + px;
+          atlas.composite[idx] = py < 5 ? rgba(176, 208, 152) : px % 4 === 0 ? rgba(36, 70, 42) : rgba(72, 132, 74);
+        }
+      }
+    }
+    views.u16[(primaryAttrs >>> 1) + 0x006] = 0x65; // MB_SOUTH_ARROW_WARP
+    views.u16[(secondaryAttrs >>> 1) + (0x20d - 0x200)] = 0x3b; // MB_JUMP_SOUTH
+
+    for (const e of entries) {
+      const col = e.col ?? 1;
+      views.u16[mapIdx + e.z * w + e.x] = (3 << 12) | ((col & 3) << 10) | (e.mt & 0x3ff);
+      if (e.beh !== undefined) {
+        if (e.mt < 0x200) views.u16[(primaryAttrs >>> 1) + e.mt] = e.beh;
+        else views.u16[(secondaryAttrs >>> 1) + (e.mt - 0x200)] = e.beh;
+      }
+    }
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      primaryKey: 'building',
+      secondaryKey,
+      primaryAttrs,
+      secondaryAttrs,
+      interiorRule: {
+        floor: floorMt,
+        walls: new Set([0x211, 0x214, 0x218, 0x220, 0x238]),
+        props: new Map([[0x210, 1.13], [0x22f, 1.13]]),
+      },
+    };
+    return { views, mapPtr, tileset, atlas };
+  }
+
+  it('models single, 0x210, and cluster columns in styled mode with ceilings, shadows, and backing walls while preserving doors, ledges, statues, and gate floors', () => {
+    const w = 7;
+    const h = 5;
+    const entries = [
+      // Backing non-column wall north of column (2, 2)
+      { x: 2, z: 1, mt: 0x214, col: 1 },
+      // Adjacent columns: 0x210 (formerly stubby prop!), 0x211 single, 0x238 cluster
+      { x: 1, z: 2, mt: 0x210, col: 1 },
+      { x: 2, z: 2, mt: 0x211, col: 1 },
+      { x: 3, z: 2, mt: 0x238, col: 1 },
+      // Door warp directly east of column (3, 2)
+      { x: 4, z: 2, mt: 0x006, col: 0 },
+      // Jump ledge and gym statue stay unaffected
+      { x: 5, z: 1, mt: 0x20d, col: 1 },
+      { x: 5, z: 3, mt: 0x22f, col: 1 },
+    ];
+    const { views, mapPtr, tileset, atlas } = makeGymFixture(w, h, entries);
+    const scene = buildVoxelScene(views, mapPtr, w, h, 8, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    // Minimap preserves exact collision/warp classification
+    expect(scene.minimap[2 * w + 1]).toBe(1);
+    expect(scene.minimap[2 * w + 2]).toBe(1);
+    expect(scene.minimap[2 * w + 3]).toBe(1);
+    expect(scene.minimap[2 * w + 4]).toBe(5); // exit warp
+    expect(scene.minimap[2 * w + 0]).toBe(0); // open rotating-gate floor stays clear
+    expect(scene.minimap[1 * w + 5]).toBe(0); // jump ledge stays non-solid
+    expect(scene.minimap[3 * w + 5]).toBe(1); // statue stays solid
+
+    // 3 visible columns each emit a contact shadow quad (3 * 6 = 18 verts) + 1 statue shadow = 24
+    expect(scene.shadowsCount).toBe(24);
+
+    // Every modeled column cell emits a full ceiling quad overhead so rounded corners never leak sky/void
+    const floorBuf = st.buffers.interiorFloor;
+    for (const cx of [1, 2, 3]) {
+      let hasCeil = false;
+      for (let i = 0; i < st.counts.interiorFloor; i += 3) {
+        const o = i * STYLED_FLOATS;
+        const avgX = (floorBuf[o] + floorBuf[o + STYLED_FLOATS] + floorBuf[o + STYLED_FLOATS * 2]) / 3;
+        const avgZ = (floorBuf[o + 2] + floorBuf[o + STYLED_FLOATS + 2] + floorBuf[o + STYLED_FLOATS * 2 + 2]) / 3;
+        if (floorBuf[o + 4] < -0.9 && Math.abs(floorBuf[o + 1] - 2.02) < 1e-4 && avgX >= cx && avgX <= cx + 1 && avgZ >= 2 && avgZ <= 3) {
+          hasCeil = true;
+          break;
+        }
+      }
+      expect(hasCeil).toBe(true);
+    }
+
+    // 0x210 now reaches full wall height (2.02) as a fluted column instead of a 1.13 prop box
+    const wallBuf = st.buffers.wall;
+    let maxColX1Y = 0;
+    let hasAngledNormalOnX1 = false;
+    let hasDoorOverlap = false;
+    let hasSharedBaffleX2 = false;
+    for (let i = 0; i < st.counts.wall; i++) {
+      const o = i * STYLED_FLOATS;
+      const x = wallBuf[o];
+      const y = wallBuf[o + 1];
+      const z = wallBuf[o + 2];
+      const nx = wallBuf[o + 3];
+      const nz = wallBuf[o + 5];
+      if (x >= 1 && x <= 2 && z >= 2 && z <= 3) {
+        if (y > maxColX1Y) maxColX1Y = y;
+        if (Math.abs(nx) > 0.2 && Math.abs(nz) > 0.2) hasAngledNormalOnX1 = true;
+      }
+      if (x > 4.01 && x < 4.99 && z > 2.01 && z < 2.99) hasDoorOverlap = true;
+      if (Math.abs(x - 2.0) < 1e-4 && z > 2.3 && z < 2.7) hasSharedBaffleX2 = true;
+    }
+    expect(maxColX1Y).toBeCloseTo(2.02, 4);
+    expect(hasAngledNormalOnX1).toBe(true);
+    expect(hasDoorOverlap).toBe(false);
+    expect(hasSharedBaffleX2).toBe(true);
+
+    // Non-column wall (2,1) emits its south (+Z) backing face at z=2 behind column (2,2)
+    const solidTris = extractTriangles(scene.solid, scene.solidCount);
+    expect(solidTris.some((t) => t.n[2] > 0.99 && Math.abs(t.p0[2] - 2.0) < 1e-4 && t.p0[0] >= 2 && t.p0[0] <= 3)).toBe(true);
+  });
+
+  it('emits valid fluted column geometry into solid when emitStylized is false and ignores non-column tilesets', () => {
+    const gym = makeGymFixture(5, 5, [{ x: 2, z: 2, mt: 0x211, col: 1 }]);
+    const plain = buildVoxelScene(gym.views, gym.mapPtr, 5, 5, 8, gym.tileset, gym.atlas, null, null, null, false);
+    const tris = extractTriangles(plain.solid, plain.solidCount);
+    const colTris = tris.filter((t) => {
+      const avgX = (t.p0[0] + t.p1[0] + t.p2[0]) / 3;
+      const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+      return avgX > 2.02 && avgX < 2.98 && avgZ > 2.02 && avgZ < 2.98 && Math.abs(t.n[1]) < 0.95;
+    });
+    expect(colTris.length).toBeGreaterThan(200);
+    expect(colTris.some((t) => Math.abs(t.n[0]) > 0.25 && Math.abs(t.n[2]) > 0.25)).toBe(true);
+    for (const t of colTris) {
+      expect(Math.hypot(t.n[0], t.n[1], t.n[2])).toBeCloseTo(1, 4);
+    }
+
+    // Other tilesets leave 0x211 as a plain flat wall with zero column shadows
+    const other = makeGymFixture(5, 5, [{ x: 2, z: 2, mt: 0x211, col: 1 }], 'rustboro_gym');
+    const otherScene = buildVoxelScene(other.views, other.mapPtr, 5, 5, 8, other.tileset, other.atlas, null, null, null, true);
+    expect(otherScene.shadowsCount).toBe(0);
+    expect(otherScene.stylized!.counts.wall).toBe(0);
+  });
+});
