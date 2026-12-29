@@ -256,6 +256,7 @@ function installCampaign(map, hasSceneDetail) {
       const foeAbility = u8(foe + 0x20);
       const priority = types.includes(12) ? [52, 33, 10, 1, 341, 352, 55, 189]
         : (types.includes(2) || foeAbility === 26) ? [352, 55, 33, 10, 1, 52, 249]
+        : (types.includes(10) || types.includes(4) || types.includes(5)) ? [352, 55, 341, 189, 249, 33, 10, 1]
         : [341, 352, 55, 52, 71, 33, 10, 1, 189];
       for (const id of priority) {
         const idx = moves.findIndex((mv, i) => mv === id && pps[i] > 0);
@@ -672,12 +673,51 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   function rideCableCar(attendantX, attendantY, targetMap) {
-    return interact(attendantX, attendantY, () => {
+    let ax = attendantX;
+    let ay = attendantY;
+    for (let i = 0; i < 16; i++) {
+      const obj = addr('gObjectEvents') + i * 0x24;
+      if ((u8(obj) & 1) && u8(obj + 8) === 1) {
+        ax = s16(obj + 0x10) - border;
+        ay = s16(obj + 0x12) - border;
+        break;
+      }
+    }
+    return interact(ax, ay, () => {
       for (let i = 0; i < 180 && !at(targetMap); i++) tap('a', 2, 24);
       settleFade();
       const err = resolve();
       return err ?? (at(targetMap) ? null : 'cable_car_arrival_unverified');
     });
+  }
+
+  function healFromMtChimney() {
+    return navigate(map.mtChimneyCableCar, { tiles: [[17, 36], [18, 36]], door: true }, 320)
+      ?? rideCableCar(6, 7, map.route112CableCar)
+      ?? navigate(map.route112, { tiles: [[6, 11], [7, 11]], door: true })
+      ?? navigate(map.fieryPath, { tiles: [[11, 36]], door: true }, 320)
+      ?? navigate(map.route112, { tiles: [[26, 4]], door: true }, 320)
+      ?? navigate(map.route111, { edge: 'right' }, 320)
+      ?? healAtOldLady()
+      ?? navigate(null, { tiles: [[2, 28], [3, 28]] }, 320)
+      ?? navigate(map.route112, { edge: 'left' }, 320)
+      ?? navigate(map.fieryPath, { tiles: [[22, 10]], door: true }, 320)
+      ?? navigate(map.route112, { tiles: [[26, 36]], door: true }, 320)
+      ?? navigate(map.route112CableCar, { tiles: [[28, 27], [29, 27]], door: true }, 320)
+      ?? rideCableCar(6, 7, map.mtChimneyCableCar)
+      ?? navigate(map.mtChimney, { tiles: [[6, 11], [7, 11]], door: true });
+  }
+
+  function returnFromFallarborToMtChimney() {
+    return navigate(map.route113, { edge: 'right' }, 320)
+      ?? navigate(map.route111, { edge: 'right' }, 450)
+      ?? navigate(null, { tiles: [[2, 28], [3, 28]] }, 320)
+      ?? navigate(map.route112, { edge: 'left' }, 320)
+      ?? navigate(map.fieryPath, { tiles: [[22, 10]], door: true }, 320)
+      ?? navigate(map.route112, { tiles: [[26, 36]], door: true }, 320)
+      ?? navigate(map.route112CableCar, { tiles: [[28, 27], [29, 27]], door: true }, 320)
+      ?? rideCableCar(6, 7, map.mtChimneyCableCar)
+      ?? navigate(map.mtChimney, { tiles: [[6, 11], [7, 11]], door: true });
   }
 
   function lavaridgeGymToFlannery() {
@@ -1001,7 +1041,8 @@ function installCampaign(map, hasSceneDetail) {
     opening, continueFromSave, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
-    sailToSlateport, mauvilleGymPuzzle, teachRockSmash, healAtOldLady, rideCableCar, lavaridgeGymToFlannery,
+    sailToSlateport, mauvilleGymPuzzle, teachRockSmash, healAtOldLady, rideCableCar, healFromMtChimney,
+    returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
     recoverAfterLoss, drainShots: () => battleShots.splice(0),
   };
 }
@@ -1565,9 +1606,34 @@ async function runAfterMauville() {
       'h.navigate(map.mtChimney, { tiles: [[6, 11], [7, 11]], door: true })', { save: true })) return;
   }
   if (await campaign('h.at(map.mtChimney) && !h.flag("defeatedMaxieChimney")')) {
-    if (!await runStage('mt_chimney_maxie', `h.navigate(null, { tiles: [[13, 17], [12, 16], [13, 12], [12, 12]] })
-      ?? h.resolve() ?? h.interact(13, 6)
-      ?? (h.flag('defeatedMaxieChimney') ? null : 'maxie_victory_unverified')`, { save: true })) return;
+    if (!await runStage('mt_chimney_maxie', `(() => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const up = h.navigate(null, { tiles: [[13, 17], [12, 16]] })
+          ?? h.resolve()
+          ?? h.navigate(null, { tiles: [[10, 11], [11, 11]] })
+          ?? h.resolve();
+        if (up) {
+          if (up === 'battle_lost' && attempt < 2) {
+            const retry = h.recoverAfterLoss(map.fallarborCenter, map.fallarbor)
+              ?? h.returnFromFallarborToMtChimney();
+            if (retry) return retry;
+            continue;
+          }
+          return up;
+        }
+        const p = h.party();
+        if (p.hp < Math.ceil(p.maxHP * 0.85) || p.pp[0] < 4) {
+          const heal = h.healFromMtChimney();
+          if (heal) return heal;
+        }
+        const fight = h.interact(13, 6);
+        if (!fight) return h.flag('defeatedMaxieChimney') ? null : 'maxie_victory_unverified';
+        if (fight !== 'battle_lost' || attempt === 2) return fight;
+        const retry = h.recoverAfterLoss(map.fallarborCenter, map.fallarbor)
+          ?? h.returnFromFallarborToMtChimney();
+        if (retry) return retry;
+      }
+    })()`, { save: true })) return;
   }
   if (!await campaign('h.flag("defeatedMaxieChimney")')) return;
   if (await campaign('h.at(map.mtChimney)')) {
