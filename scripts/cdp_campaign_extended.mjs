@@ -151,10 +151,48 @@ function installCampaign(map, hasSceneDetail) {
   const inBattle = () => (u8(addr('gMain') + 0x439) & 2) !== 0;
   const locked = () => Boolean(e.ArePlayerFieldControlsLocked() || e.ScriptContext_IsEnabled());
   const at = (target, s = state()) => s.mapGroup === target[0] && s.mapNum === target[1];
+  const mapName = (s = state()) => Object.entries(map).find(([, target]) => at(target, s))?.[0] ?? null;
   const grass = (behavior) => [2, 3, 9, 0x24].includes(behavior);
   // 0x08 is ordinary cave floor. Exclude only warp behaviors (and Lavaridge B1F geysers 0x29) from through routes.
   const door = (behavior) => (behavior >= 0x60 && behavior <= 0x6e) || behavior === 0x29;
   const flag = (name) => Boolean(e.FlagGet(flags[name]));
+  // wasm32 layout in gba/flash_internal.h. A premature redraw during Continue
+  // can overwrite FlashType while leaving gFlash itself intact.
+  const hasGlobal = (name) => e[name]?.value !== undefined;
+  const inspectFlashDescriptor = () => {
+    const s = state();
+    const { mapGroup, mapNum, x, y } = s;
+    const current = { mapName: mapName(s), mapGroup, mapNum, x, y };
+    const memLen = memory().byteLength;
+    const readGlobal = (name) => hasGlobal(name) && addr(name) + 4 <= memLen ? u32(addr(name)) : null;
+    const flashMemoryPresent = readGlobal('gFlashMemoryPresent');
+    const pointer = readGlobal('gFlash');
+    const pointerHex = pointer === null ? 'missing' : '0x' + pointer.toString(16);
+    // FlashSetupInfo holds six function pointers before its 24-byte FlashType.
+    const setups = ['DefaultFlash', 'MX29L010', 'LE26FV10N1TS'].filter(hasGlobal);
+    const matchedSetup = setups.find(name => addr(name) + 24 === pointer) ?? null;
+    let reason = null;
+    let descriptor = null;
+    if (pointer === null) reason = 'gflash_export_missing';
+    else if (!pointer) reason = 'gflash_pointer_null';
+    else if (pointer % 4 || pointer + 24 > memLen) reason = 'gflash_pointer_invalid';
+    else {
+      const romSize = u32(pointer);
+      const sector = { size: u32(pointer + 4), shift: u8(pointer + 8), count: u16(pointer + 10) };
+      descriptor = { romSize, sector };
+      if (new Uint8Array(e.memory.buffer, pointer, 24).every(value => value === 0)) {
+        reason = 'gflash_descriptor_all_zero';
+      } else if (setups.length && !matchedSetup) {
+        reason = 'gflash_pointer_unexpected';
+      } else if (romSize !== 131072 || sector.size !== 4096 || sector.shift !== 12 || sector.count !== 32) {
+        reason = 'gflash_descriptor_malformed';
+      } else if (flashMemoryPresent !== 1) {
+        reason = 'gflash_memory_not_present';
+      }
+    }
+    const message = reason && `${reason} at ${mapGroup},${mapNum} (${x},${y}) gFlash=${pointerHex}`;
+    return { ok: !reason, reason, message, map: current, flashMemoryPresent, pointer, pointerHex, matchedSetup, descriptor };
+  };
   const party = () => {
     const mon = addr('gPlayerParty');
     return {
@@ -1151,6 +1189,10 @@ function installCampaign(map, hasSceneDetail) {
     for (let i = 0; i < 6 && locked() && !inBattle(); i++) host.runFrames(16);
     const cur = snapshot();
     if (cur.fieldLocked || cur.inBattle) return { reason: 'field_locked', state: cur };
+    const preFlashCheck = inspectFlashDescriptor();
+    if (!preFlashCheck.ok) {
+      return { reason: preFlashCheck.message, flashDescriptor: preFlashCheck, state: cur };
+    }
     const before = u32(addr('gSaveCounter'));
     tap('start', 2, 40);
     const saveIndex = 2 + e.FlagGet(0x860) + e.FlagGet(0x861) + e.FlagGet(0x862);
@@ -1159,8 +1201,15 @@ function installCampaign(map, hasSceneDetail) {
     tap('a', 2, 180);
     for (let i = 0; i < 24 && u32(addr('gSaveCounter')) === before; i++) tap('a', 2, 60);
     if (u32(addr('gSaveCounter')) === before) {
+      const postFlashCheck = inspectFlashDescriptor();
+      const damagedSaveSectors = hasGlobal('gDamagedSaveSectors') ? u32(addr('gDamagedSaveSectors')) : null;
       for (let i = 0; i < 6 && locked(); i++) tap('b', 2, 16);
-      return { reason: 'save_timeout', state: snapshot() };
+      return {
+        reason: postFlashCheck.ok ? 'save_timeout' : postFlashCheck.message,
+        flashDescriptor: postFlashCheck,
+        damagedSaveSectors,
+        state: snapshot(),
+      };
     }
     for (let i = 0; i < 12 && locked(); i++) tap('a', 2, 24);
     const bytes = host.getFlashBytes();
@@ -1175,7 +1224,7 @@ function installCampaign(map, hasSceneDetail) {
   }
 
   window.__CAMPAIGN_EXT__ = {
-    opening, continueFromSave, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
+    opening, continueFromSave, inspectFlashDescriptor, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
     sailToSlateport, sailWithBriney, enterPetalburgGymDoor, petalburgGymToNorman,
@@ -1201,6 +1250,7 @@ const summary = {
   battleScreenshots: [],
   furthestMap: null,
   saveDump: null,
+  flashChecks: [],
   stats: null,
   blockers: [],
   finalState: null,
@@ -1326,9 +1376,12 @@ async function checkpoint(name, save) {
   if (failure) summary.blockers.push({ stage: name, reason: failure, state: await campaign('h.snapshot()') });
   if (!save) return;
 
-  const { data, reason, state, ...flash } = await campaign('h.saveGame()');
+  const { data, reason, state, flashDescriptor, damagedSaveSectors, ...flash } = await campaign('h.saveGame()');
   if (reason) {
-    summary.blockers.push({ stage: `${name}_save`, reason, state });
+    const blocker = { stage: `${name}_save`, reason, state };
+    if (flashDescriptor !== undefined) blocker.flashDescriptor = flashDescriptor;
+    if (damagedSaveSectors !== undefined) blocker.damagedSaveSectors = damagedSaveSectors;
+    summary.blockers.push(blocker);
     return;
   }
   const bytes = Buffer.from(data, 'base64');
@@ -1368,19 +1421,43 @@ async function runStage(name, action, { capture = true, save = false, optional =
   return true;
 }
 
+async function verifyFlashAfterContinue(stageLabel) {
+  const flashCheck = await campaign('h.inspectFlashDescriptor()');
+  summary.flashChecks.push({ stage: stageLabel, ...flashCheck });
+  const m = flashCheck.map;
+  const loc = `${m.mapName ?? 'unknown'}(${m.mapGroup},${m.mapNum}@${m.x},${m.y})`;
+  if (flashCheck.ok) {
+    console.error(`Flash OK after ${stageLabel}: gFlash=${flashCheck.pointerHex} (${flashCheck.matchedSetup ?? 'valid'}) at ${loc}`);
+  } else {
+    console.error(`Flash INVALID after ${stageLabel}: ${flashCheck.message}`);
+    summary.blockers.push({
+      stage: `${stageLabel}_flash`,
+      reason: flashCheck.message,
+      flashDescriptor: flashCheck,
+      state: await campaign('h.snapshot()'),
+    });
+  }
+  return flashCheck;
+}
+
+async function resumeFromSave() {
+  if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return false;
+  return (await verifyFlashAfterContinue('resume_save')).ok;
+}
+
 async function runCampaign(events, resuming = false) {
   if (FIVE_BADGES) {
-    if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
+    if (!await resumeFromSave()) return;
     await runAfterLavaridge();
     return;
   }
   if (FOUR_BADGES) {
-    if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
+    if (!await resumeFromSave()) return;
     await runAfterMauville();
     return;
   }
   if (resuming) {
-    if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
+    if (!await resumeFromSave()) return;
   } else {
     if (!await runStage('birch_lab', `h.opening(${JSON.stringify(events)})`, { save: true })) return;
     if (!await runStage('littleroot_town', 'h.navigate(map.littleroot, { tiles: [[6, 12], [7, 12]], door: true })')) return;
@@ -2012,38 +2089,44 @@ try {
       summary.continueValidation = { ok: false, reason: contErr };
       summary.blockers.push({ stage: 'balance_badge_continue', reason: contErr });
     } else {
-      await checkpoint('balance_badge_continue', false);
-      const reloaded = await campaign('h.snapshot()');
-      const ok = reloaded.mapGroup === expected.mapGroup
-        && reloaded.mapNum === expected.mapNum
-        && reloaded.x === expected.x
-        && reloaded.y === expected.y
-        && reloaded.flags.badge1 && reloaded.flags.badge2 && reloaded.flags.badge3
-        && reloaded.flags.badge4 && reloaded.flags.badge5
-        && reloaded.flags.receivedGoGoggles && reloaded.flags.defeatedPetalburgGym
-        && reloaded.flags.receivedTmFacade && reloaded.flags.receivedHmSurf
-        && reloaded.petalburgGymState === 7 && reloaded.petalburgCityState === 5;
-      summary.continueValidation = {
-        ok,
-        expected: { mapGroup: expected.mapGroup, mapNum: expected.mapNum, x: expected.x, y: expected.y, saveCounter: expected.saveCounter },
-        actual: {
-          mapGroup: reloaded.mapGroup,
-          mapNum: reloaded.mapNum,
-          x: reloaded.x,
-          y: reloaded.y,
-          petalburgGymState: reloaded.petalburgGymState,
-          petalburgCityState: reloaded.petalburgCityState,
-          flags: {
-            badge5: reloaded.flags.badge5,
-            receivedGoGoggles: reloaded.flags.receivedGoGoggles,
-            defeatedPetalburgGym: reloaded.flags.defeatedPetalburgGym,
-            receivedTmFacade: reloaded.flags.receivedTmFacade,
-            receivedHmSurf: reloaded.flags.receivedHmSurf,
+      const flashCheck = await verifyFlashAfterContinue('balance_badge_continue');
+      if (!flashCheck.ok) {
+        summary.continueValidation = { ok: false, reason: flashCheck.message, flashCheck };
+      } else {
+        await checkpoint('balance_badge_continue', false);
+        const reloaded = await campaign('h.snapshot()');
+        const ok = reloaded.mapGroup === expected.mapGroup
+          && reloaded.mapNum === expected.mapNum
+          && reloaded.x === expected.x
+          && reloaded.y === expected.y
+          && reloaded.flags.badge1 && reloaded.flags.badge2 && reloaded.flags.badge3
+          && reloaded.flags.badge4 && reloaded.flags.badge5
+          && reloaded.flags.receivedGoGoggles && reloaded.flags.defeatedPetalburgGym
+          && reloaded.flags.receivedTmFacade && reloaded.flags.receivedHmSurf
+          && reloaded.petalburgGymState === 7 && reloaded.petalburgCityState === 5;
+        summary.continueValidation = {
+          ok,
+          flashCheck,
+          expected: { mapGroup: expected.mapGroup, mapNum: expected.mapNum, x: expected.x, y: expected.y, saveCounter: expected.saveCounter },
+          actual: {
+            mapGroup: reloaded.mapGroup,
+            mapNum: reloaded.mapNum,
+            x: reloaded.x,
+            y: reloaded.y,
+            petalburgGymState: reloaded.petalburgGymState,
+            petalburgCityState: reloaded.petalburgCityState,
+            flags: {
+              badge5: reloaded.flags.badge5,
+              receivedGoGoggles: reloaded.flags.receivedGoGoggles,
+              defeatedPetalburgGym: reloaded.flags.defeatedPetalburgGym,
+              receivedTmFacade: reloaded.flags.receivedTmFacade,
+              receivedHmSurf: reloaded.flags.receivedHmSurf,
+            },
           },
-        },
-      };
-      if (!ok) {
-        summary.blockers.push({ stage: 'balance_badge_continue', reason: 'continue_state_mismatch', state: reloaded });
+        };
+        if (!ok) {
+          summary.blockers.push({ stage: 'balance_badge_continue', reason: 'continue_state_mismatch', state: reloaded });
+        }
       }
     }
   }
