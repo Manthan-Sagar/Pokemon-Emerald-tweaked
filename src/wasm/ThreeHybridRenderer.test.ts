@@ -634,4 +634,48 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(gl.getError()).toBe(0);
     expect(lostRenderer.getLoadedAssetCount()).toBe(0);
   });
+
+  it('renders whitelisted villagers as 3D rigs and keeps named/non-human/unknown actors on billboard fallback', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    renderer.uploadScene(makeScene());
+
+    const sprites = [
+      {
+        slot: 0, wx: 4.5, wz: 5.5, width: 16, height: 32,
+        u0: 0, v0: 0, u1: 0.1, v1: 0.1, isPlayer: false, hasShadow: true,
+        localId: 1, elevation: 3, graphicsId: 14, facingDir: 3, // GIRL_3 facing West
+      },
+      {
+        slot: 1, wx: 6.5, wz: 5.5, width: 16, height: 32,
+        u0: 0.1, v0: 0, u1: 0.2, v1: 0.1, isPlayer: false, hasShadow: true,
+        localId: 2, elevation: 3, graphicsId: 64, facingDir: 1, // PROF_BIRCH -> billboard fallback
+      },
+      {
+        slot: 2, wx: 7.5, wz: 5.5, width: 16, height: 16,
+        u0: 0.2, v0: 0, u1: 0.3, v1: 0.1, isPlayer: false, hasShadow: false,
+        localId: 3, elevation: 3, graphicsId: 59, facingDir: 1, // ITEM_BALL -> billboard fallback
+      },
+    ];
+
+    renderer.render({ ...idleFrame, timeSec: 0 }, sprites);
+    expect(renderer['villagerLibrary'].getActiveCount()).toBe(1);
+    expect(renderer['villagerGroup'].children).toHaveLength(1);
+    expect(renderer['villagerGroup'].children[0].rotation.y).toBeCloseTo(-Math.PI * 0.5, 4);
+    // Only PROF_BIRCH and ITEM_BALL remain on the billboard buffer (2 * 6 = 12 vertices)
+    expect(renderer['billboardGeo'].drawRange.count).toBe(12);
+    // Only PROF_BIRCH uses the billboard shadow buffer (1 * 6 = 6 vertices)
+    expect(renderer['dynShadowGeo'].drawRange.count).toBe(6);
+
+    const tpl = renderer['villagerLibrary'].getTemplate(14)!;
+    const faceDispose = vi.spyOn(tpl.faceGeo, 'dispose');
+
+    // Scene reload clears active villagers while preserving shared template
+    renderer.uploadScene(makeScene());
+    expect(renderer['villagerLibrary'].getActiveCount()).toBe(0);
+    expect(faceDispose).not.toHaveBeenCalled();
+
+    // Renderer disposal disposes villager template once
+    renderer.dispose();
+    expect(faceDispose).toHaveBeenCalledTimes(1);
+  });
 });

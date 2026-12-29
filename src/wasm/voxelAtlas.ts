@@ -458,6 +458,8 @@ export interface SpriteAtlasEntry {
   hasShadow: boolean;
   localId: number;
   elevation: number;
+  graphicsId?: number;
+  facingDir?: number;
 }
 
 const OBJECT_EVENTS_COUNT = 16;
@@ -571,6 +573,8 @@ export function decodeLiveObjectSprites(
       hasShadow: (u8[addr + 2] & 0x40) !== 0 || h >= 24,
       localId: u8[addr + 8],
       elevation: u8[addr + 0x0b] & 0x0f,
+      graphicsId: u8[addr + 0x05],
+      facingDir: u8[addr + 0x18] & 0x0f,
     });
     slot++;
   }

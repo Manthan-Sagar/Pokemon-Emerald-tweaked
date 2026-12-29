@@ -36,6 +36,7 @@ import {
   isStylizedRoadsideRole,
 } from './stylizedRoadside';
 import { applyStylizedRockStyle } from './stylizedRocks';
+import { StylizedVillagerLibrary } from './stylizedVillagers';
 import { resolveSurfaceY } from './voxelProps';
 import type { VoxelFrameParams } from './VoxelWebGLRenderer';
 import { GBA_HEIGHT, GBA_WIDTH } from './types';
@@ -454,6 +455,11 @@ export class ThreeHybridRenderer {
   private readonly worldGroup = new THREE.Group();
   private readonly propGroup = new THREE.Group();
   private readonly spriteGroup = new THREE.Group();
+  private readonly villagerGroup = new THREE.Group();
+  private readonly villagerLibrary: StylizedVillagerLibrary;
+  private readonly villagerSeenKeys = new Set<string>();
+  private readonly villagerDynamicCounts = new Map<string, number>();
+  private lastVillagerTimeSec: number | null = null;
 
   private readonly skyUniforms: {
     uSkyTop: { value: THREE.Color };
@@ -671,6 +677,8 @@ export class ThreeHybridRenderer {
     this.scene.add(this.worldGroup);
     this.scene.add(this.propGroup);
     this.scene.add(this.spriteGroup);
+    this.scene.add(this.villagerGroup);
+    this.villagerLibrary = new StylizedVillagerLibrary(this.villagerGroup, this.shadowBlobTex);
 
     // Dynamic NPC billboards + grounded shadow ovals
     this.billboardGeo.setAttribute('position', new THREE.BufferAttribute(this.billboardPos, 3));
@@ -994,6 +1002,8 @@ export class ThreeHybridRenderer {
 
     this.propPlacements = scene.propPlacements ?? [];
     this.rebuildPropInstances(this.propPlacements);
+    this.villagerLibrary.clearInstances();
+    this.lastVillagerTimeSec = null;
 
     this.sceneMeta = {
       width: scene.width,
@@ -1151,16 +1161,36 @@ export class ThreeHybridRenderer {
     this.waterMat.uniforms.uFogStart.value = wp.fogStart;
     this.waterMat.uniforms.uFogEnd.value = wp.fogEnd;
 
-    // NPC/Pokémon sprite billboards + dynamic shadow ovals
+    // Generic town villagers use stylized 3D rigs; all other actors stay on flat billboards.
     const spriteCount = Math.min(sprites.length, MAX_BILLBOARD_SPRITES);
     let spVert = 0;
     let shVert = 0;
     const spTint = Math.max(0.28, 1 - flashDarkness * 0.68);
     this.spriteMat.color.setRGB(spTint, spTint, spTint);
 
+    const villagerDt = this.lastVillagerTimeSec === null
+      ? 0
+      : Math.max(0, Math.min(0.1, params.timeSec - this.lastVillagerTimeSec));
+    this.lastVillagerTimeSec = params.timeSec;
+    this.villagerSeenKeys.clear();
+    this.villagerDynamicCounts.clear();
+
     for (let i = 0; i < spriteCount; i++) {
       const sp = sprites[i];
       const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);
+      if (
+        this.villagerLibrary.syncAndAnimate(
+          sp,
+          spY,
+          params.timeSec,
+          villagerDt,
+          this.villagerSeenKeys,
+          this.villagerDynamicCounts,
+        )
+      ) {
+        continue;
+      }
+
       const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
       const spScale = computeBillboardScale(spDist);
       const halfW = sp.width * SPRITE_PX_SCALE * 0.5 * spScale;
@@ -1202,6 +1232,7 @@ export class ThreeHybridRenderer {
         pushS(sp.wx - srx, sp.wz - srz, 0, 0);
       }
     }
+    this.villagerLibrary.endFrame(this.villagerSeenKeys);
     this.billboardGeo.setDrawRange(0, spVert);
     (this.billboardGeo.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     (this.billboardGeo.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true;
@@ -1264,6 +1295,8 @@ export class ThreeHybridRenderer {
     const disposeGpuResources = !this.isContextInvalidated();
     this.clearGroupMeshes(this.worldGroup, disposeGpuResources);
     this.clearGroupMeshes(this.propGroup, disposeGpuResources);
+    this.villagerLibrary.dispose(disposeGpuResources);
+    this.lastVillagerTimeSec = null;
     this.propPlacements = [];
     this.sceneMeta = null;
 

@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GBA_HEIGHT, GBA_WIDTH, type WasmMemoryViews } from './types';
-import { decodeBg0Overlay, PLTT_BG_BASE, REG_BG0CNT, REG_DISPCNT, VRAM_BG_BASE } from './voxelAtlas';
+import {
+  decodeBg0Overlay,
+  decodeLiveObjectSprites,
+  PLTT_BG_BASE,
+  REG_BG0CNT,
+  REG_DISPCNT,
+  VRAM_BG_BASE,
+  VRAM_OBJ_BASE,
+} from './voxelAtlas';
+import type { EmeraldWasmExports } from './types';
 
 const WIN0H = 0x04000040;
 const WIN1H = 0x04000042;
@@ -138,5 +147,49 @@ describe('decodeBg0Overlay window masking', () => {
 
     expect(decodeBg0Overlay(views, palette, pixels)).toBe(true);
     expect(pixels.every((color) => color === RED)).toBe(true);
+  });
+});
+
+describe('decodeLiveObjectSprites graphicsId and facingDir', () => {
+  it('reads graphicsId from offset 0x05 and facingDir from offset 0x18 low nibble', () => {
+    const objectEventsAddr = 0x2000;
+    const spritesAddr = 0x3000;
+    const memory = new ArrayBuffer(VRAM_OBJ_BASE + 0x4000);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(memory),
+      u16: new Uint16Array(memory),
+      u32: new Uint32Array(memory),
+    };
+    const exports = {
+      gObjectEvents: new WebAssembly.Global({ value: 'i32', mutable: false }, objectEventsAddr),
+      gSprites: new WebAssembly.Global({ value: 'i32', mutable: false }, spritesAddr),
+    } as unknown as EmeraldWasmExports;
+
+    // Populate one active, visible object event (GIRL_3 = 14, facing EAST = 4 with movementDir = 2 in high nibble).
+    views.u8[objectEventsAddr + 0x00] = 0x01; // active
+    views.u8[objectEventsAddr + 0x04] = 0; // spriteId
+    views.u8[objectEventsAddr + 0x05] = 14; // graphicsId
+    views.u8[objectEventsAddr + 0x08] = 3; // localId
+    views.u8[objectEventsAddr + 0x0b] = 3; // elevation
+    views.u16[(objectEventsAddr + 0x10) >>> 1] = 16; // currentCoords.x
+    views.u16[(objectEventsAddr + 0x12) >>> 1] = 11; // currentCoords.y
+    views.u8[objectEventsAddr + 0x18] = 0x24; // facingDir=4 (low nibble), movementDir=2 (high nibble)
+
+    // Matching inUse sprite (16x16 square, tile 0, palette 0)
+    views.u16[(spritesAddr + 0) >>> 1] = 0;
+    views.u16[(spritesAddr + 2) >>> 1] = 1 << 14; // 16x16
+    views.u16[(spritesAddr + 4) >>> 1] = 0;
+    views.u8[spritesAddr + 0x3e] = 0x01; // inUse
+    views.u8.fill(0x11, VRAM_OBJ_BASE, VRAM_OBJ_BASE + 32);
+
+    const objPalette = new Uint32Array(256).fill(0xff112233);
+    const atlas = new Uint32Array(512 * 256);
+    const smooth = new Map<number, { x: number; z: number }>();
+
+    const result = decodeLiveObjectSprites(exports, views, objPalette, atlas, smooth, 15);
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0].graphicsId).toBe(14);
+    expect(result.entries[0].facingDir).toBe(4);
+    expect(result.entries[0].localId).toBe(3);
   });
 });
