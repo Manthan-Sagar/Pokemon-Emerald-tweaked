@@ -338,24 +338,26 @@ function emitMeadowTuft(buf: StyledBuf, x: number, y: number, z: number, scale: 
 // retain their mapped surfaces. Exit signs share the actual warp direction.
 function emitRoomBay(
   buf: StyledBuf, cx: number, cz: number, nx: number, nz: number,
-  kind: 'exit' | 'window' | 'shelf', accent: Paint,
+  kind: 'exit' | 'window' | 'shelf', accent: Paint, join: -1 | 0 | 1 = 0,
 ): void {
   const box = (l: number, r: number, y: number, top: number, d: number, color: Paint) =>
     facadeBox(buf, cx, cz, nx, nz, l, r, y, top, d, color);
   const oak: Paint = [0.41, 0.18, 0.073];
   const trim: Paint = [0.97, 0.86, 0.66];
   if (kind === 'exit') {
-    box(-0.49, 0.49, 0, 1.76, 0.052, oak);
-    box(-0.44, 0.44, 0, 1.69, 0.061, trim);
-    box(-0.39, 0.39, 0, 1.64, 0.07, accent);
+    const left = join === -1, right = join === 1;
+    box(left ? -0.5 : -0.49, right ? 0.5 : 0.49, 0, 1.76, 0.052, oak);
+    box(left ? -0.5 : -0.44, right ? 0.5 : 0.44, 0, 1.69, 0.061, trim);
+    box(left ? -0.49 : -0.39, right ? 0.49 : 0.39, 0, 1.64, 0.07, accent);
     box(-0.32, 0.32, 0.1, 0.65, 0.078, oak);
     box(-0.29, 0.29, 0.14, 0.61, 0.084, accent);
     box(-0.33, 0.33, 0.88, 1.54, 0.078, trim);
     box(-0.295, 0.295, 0.92, 1.50, 0.085, [0.34, 0.78, 0.97]);
     box(-0.016, 0.016, 0.92, 1.5, 0.091, trim);
     box(-0.30, 0.30, 1.28, 1.31, 0.092, trim);
-    box(0.25, 0.33, 0.71, 0.79, 0.135, [1, 0.62, 0.08]);
-    box(-0.48, 0.48, 0, 0.032, 0.165, oak);
+    const handle = join ? join * 0.385 : 0.29;
+    box(handle - 0.04, handle + 0.04, 0.71, 0.79, 0.135, [1, 0.62, 0.08]);
+    box(left ? -0.5 : -0.48, right ? 0.5 : 0.48, 0, 0.032, 0.165, oak);
     return;
   }
   if (kind === 'shelf') {
@@ -3009,7 +3011,15 @@ export function buildVoxelScene(
             emitPanelWall(styled.wall, cx - nz / 2, cz + nx / 2, cx + nz / 2, cz - nx / 2,
               nx, nz, wallH, [0.94, 0.81, 0.59]);
             if (neighbor.beh === warp) {
-              emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent);
+              // Join two consecutive exit tiles along the local wall tangent.
+              const matches = (offset: number) => {
+                const bx = x + nz * offset, bz = z - nx * offset;
+                return bx >= 0 && bx < w && bz >= 0 && bz < h && cells[bz * w + bx].mt === 0x03ff &&
+                  open(bx + nx, bz + nz) && cells[(bz + nz) * w + bx + nx].beh === warp;
+              };
+              const left = matches(-1), right = matches(1);
+              const join = left && !right && !matches(-2) ? -1 : right && !left && !matches(2) ? 1 : 0;
+              emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent, join);
             } else if (neighbor.kind === 'floor') {
               const slot = (nx ? z : x) % 6;
               if (slot === 1 || slot === 4) emitRoomBay(styled.wall, cx, cz, nx, nz,

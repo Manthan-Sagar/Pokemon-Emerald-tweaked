@@ -132,6 +132,27 @@ it.each([
   expect(threshold).toBe(true);
 });
 
+it.each([
+  [0x62, 1, 0], [0x63, -1, 0], [0x64, 0, -1], [0x65, 0, 1],
+])('joins adjacent doors with handles on the inner edges for warp %i', (behavior, dx, dz) => {
+  const { views, mapPtr } = makeMap(4, 4, [1, 2].flatMap(i => {
+    const x = dx ? 1 : i, z = dz ? 1 : i;
+    return [{ x, z, mt: 12, col: 0 }, { x: x + dx, z: z + dz, mt: 0x3ff }];
+  }));
+  const tiles = { ...makeSyntheticTileset(), secondaryKey: 'generic_building', primaryAttrs: 256 };
+  views.u16[128 + 12] = behavior;
+  const scene = buildVoxelScene(views, mapPtr, 4, 4, 8, tiles, makeSyntheticAtlas(), null, null, null, true);
+  const wall = scene.stylized!.buffers.wall;
+  const handles = new Set<number>();
+  for (let i = 0; i < wall.length; i += STYLED_FLOATS) {
+    const [x, y, z] = wall.subarray(i, i + 3);
+    if (Math.abs(y - 0.79) < 0.001 && Math.abs((x - 1.5) * dx + (z - 1.5) * dz - 0.365) < 0.001) {
+      handles.add(Math.round(1000 * ((dx ? z : x) - 2)));
+    }
+  }
+  expect(handles).toEqual(new Set([-155, -75, 75, 155]));
+});
+
 it('binds only the outer edges of a two-tile rug in a residential room', () => {
   const { views, mapPtr } = makeMap(4, 3, [1, 2].map(x => ({ x, z: 1, mt: 12, col: 0 })));
   const atlas = makeSyntheticAtlas();
