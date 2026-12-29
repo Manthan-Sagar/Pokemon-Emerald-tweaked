@@ -27,6 +27,7 @@ const MAP = {
   route102: [0, 17],
   petalburg: [0, 0],
   petalburgCenter: [8, 4],
+  wallysHouse: [8, 0],
   gym: [8, 1],
   route104: [0, 19],
   woods: [24, 11],
@@ -80,13 +81,18 @@ const MAP = {
 
 const resumeFlagIdx = process.argv.indexOf('--resume');
 const RESUME_SAVE_PATH = resumeFlagIdx >= 0 ? process.argv[resumeFlagIdx + 1] : null;
+if (resumeFlagIdx >= 0 && (!RESUME_SAVE_PATH || RESUME_SAVE_PATH.startsWith('--'))) {
+  throw new Error('Missing save path after --resume');
+}
 const TWO_BADGES = process.argv.includes('--two-badges');
 const FOUR_BADGES = process.argv.includes('--four-badges');
-if (TWO_BADGES && FOUR_BADGES) {
-  throw new Error('Cannot combine --two-badges and --four-badges');
+const FIVE_BADGES = process.argv.includes('--five-badges');
+if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES].filter(Boolean).length > 1) {
+  throw new Error('Cannot combine --two-badges, --four-badges, and --five-badges');
 }
 const EFFECTIVE_RESUME_SAVE_PATH = RESUME_SAVE_PATH
-  ?? (FOUR_BADGES ? path.join(SHOT_DIR, 'dynamo_badge.sav') : null);
+  ?? (FIVE_BADGES ? path.join(SHOT_DIR, 'heat_badge.sav')
+    : FOUR_BADGES ? path.join(SHOT_DIR, 'dynamo_badge.sav') : null);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -113,7 +119,9 @@ function installCampaign(map, hasSceneDetail) {
     badge2: 0x868,
     badge3: 0x869,
     badge4: 0x86a,
+    badge5: 0x86b,
     defeatedRustboroGym: 0x4f0,
+    defeatedPetalburgGym: 0x4f4,
     devonGoodsStolen: 0x8e,
     recoveredDevonGoods: 0x8f,
     returnedDevonGoods: 0x90,
@@ -126,6 +134,9 @@ function installCampaign(map, hasSceneDetail) {
     receivedRockSmash: 0x6b,
     metArchieMeteorFalls: 0xcf,
     defeatedMaxieChimney: 0x8b,
+    receivedGoGoggles: 0xdd,
+    receivedTmFacade: 0xa9,
+    receivedHmSurf: 0x7a,
   };
   const battleOutcomes = { 1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
@@ -163,6 +174,7 @@ function installCampaign(map, hasSceneDetail) {
       inBattle: inBattle(),
       flags: Object.fromEntries(Object.keys(flags).map((name) => [name, flag(name)])),
       oldaleTownState: e.VarGet(0x4051),
+      lavaridgeTownState: e.VarGet(0x4053),
       petalburgCityState: e.VarGet(0x4057),
       petalburgGymState: e.VarGet(0x4085),
       rustboroCityState: e.VarGet(0x405a),
@@ -250,14 +262,14 @@ function installCampaign(map, hasSceneDetail) {
         moves.push(u16(base + 0x0c + m * 2));
         pps.push(u8(base + 0x24 + m));
       }
-      // Prefer Mud Shot (341), Water Pulse (352), Water Gun (55), Mud-Slap (189), Ember (52), Absorb (71), Tackle (33), Scratch (10), Pound (1).
+      // Prefer Muddy Water (330), Mud Shot (341), Water Pulse (352), Water Gun (55), Mud-Slap (189), Ember (52), Absorb (71), Tackle (33), Scratch (10), Pound (1).
       const foe = base + 0x58;
       const types = [u8(foe + 0x21), u8(foe + 0x22)];
       const foeAbility = u8(foe + 0x20);
-      const priority = types.includes(12) ? [52, 33, 10, 1, 341, 352, 55, 189]
-        : (types.includes(2) || foeAbility === 26) ? [352, 55, 33, 10, 1, 52, 249]
-        : (types.includes(10) || types.includes(4) || types.includes(5)) ? [352, 55, 341, 189, 249, 33, 10, 1]
-        : [341, 352, 55, 52, 71, 33, 10, 1, 189];
+      const priority = types.includes(12) ? [52, 33, 10, 1, 341, 330, 352, 55, 189]
+        : (types.includes(2) || foeAbility === 26) ? [330, 352, 55, 33, 10, 1, 52, 249]
+        : (types.includes(10) || types.includes(4) || types.includes(5)) ? [330, 352, 55, 341, 189, 249, 33, 10, 1]
+        : [330, 341, 352, 55, 52, 71, 33, 10, 1, 189];
       for (const id of priority) {
         const idx = moves.findIndex((mv, i) => mv === id && pps[i] > 0);
         if (idx >= 0) return idx;
@@ -620,6 +632,87 @@ function installCampaign(map, hasSceneDetail) {
     });
   }
 
+  function sailWithBriney(localId, defaultCursor, targetMap, errLabel, approachTiles = null) {
+    if (approachTiles) {
+      const moveErr = navigate(null, { tiles: approachTiles }, 320);
+      if (moveErr) return moveErr;
+    }
+    let bx = null;
+    let by = null;
+    for (let i = 0; i < 16; i++) {
+      const obj = addr('gObjectEvents') + i * 0x24;
+      if ((u8(obj) & 1) && u8(obj + 8) === localId) {
+        bx = s16(obj + 0x10) - border;
+        by = s16(obj + 0x12) - border;
+        break;
+      }
+    }
+    if (bx === null) return `${errLabel}_npc_missing`;
+    return interact(bx, by, () => {
+      for (let i = 0; i < 40 && locked(); i++) {
+        if (e.Menu_GetCursorPos() === defaultCursor) {
+          let pos = defaultCursor;
+          for (let stepIdx = 0; stepIdx < defaultCursor; stepIdx++) {
+            tap('up', 2, 16);
+            const nextPos = e.Menu_GetCursorPos();
+            if (nextPos >= pos) {
+              pos = nextPos;
+              break;
+            }
+            pos = nextPos;
+          }
+          if (pos === 0) {
+            tap('a', 2, 24);
+            return resolve() ?? (at(targetMap) ? null : `${errLabel}_arrival_unverified`);
+          }
+        }
+        tap('a', 2, 22);
+      }
+      return `${errLabel}_menu_unverified`;
+    });
+  }
+
+  function enterPetalburgGymDoor(doorX, doorY, inDest) {
+    if (inDest(state())) return null;
+    const err = interact(doorX, doorY, () => {
+      for (let i = 0; i < 30 && !inDest(state()); i++) {
+        if (!locked()) break;
+        tap('a', 2, 22);
+      }
+      settleFade();
+      return resolve() ?? (inDest(state()) ? null : 'door_locked_or_unmoved');
+    });
+    return err;
+  }
+
+  function petalburgGymToNorman() {
+    const inEntrance = (s) => s.y >= 105 && s.y <= 111;
+    const inSpeed = (s) => s.y >= 79 && s.y <= 85;
+    const inDefense = (s) => s.y >= 53 && s.y <= 59;
+    const inStrength = (s) => s.y >= 14 && s.y <= 20;
+    const inLeader = (s) => s.y <= 8;
+    const clearRoom = (inRoom, trainerX, trainerY, doorX, doorY, inNext) => {
+      if (!inRoom(state())) return null;
+      const firstTry = enterPetalburgGymDoor(doorX, doorY, inNext);
+      if (!firstTry) return null;
+      if (firstTry !== 'door_locked_or_unmoved') return firstTry;
+      const fight = interact(trainerX, trainerY);
+      if (fight) return fight;
+      return enterPetalburgGymDoor(doorX, doorY, inNext);
+    };
+    if (inEntrance(state())) {
+      const err = enterPetalburgGymDoor(1, 105, inSpeed);
+      if (err) return err;
+    }
+    const r1 = clearRoom(inSpeed, 4, 81, 7, 79, inDefense);
+    if (r1) return r1;
+    const r2 = clearRoom(inDefense, 4, 55, 1, 53, inStrength);
+    if (r2) return r2;
+    const r3 = clearRoom(inStrength, 4, 16, 7, 14, inLeader);
+    if (r3) return r3;
+    return inLeader(state()) ? null : 'petalburg_gym_path_unverified';
+  }
+
   function teachRockSmash() {
     if (party().moves.includes(249)) return null;
     if (!e.CheckBagHasItem(344, 1)) return 'hm06_missing';
@@ -949,6 +1042,7 @@ function installCampaign(map, hasSceneDetail) {
           if (
             at(map.route102, s) ||
             at(map.petalburg, s) ||
+            at(map.wallysHouse, s) ||
             at(map.gym, s) ||
             at(map.route104, s) ||
             at(map.woods, s) ||
@@ -969,6 +1063,10 @@ function installCampaign(map, hasSceneDetail) {
             at(map.graniteCaveB1F, s) ||
             at(map.graniteCaveB2F, s) ||
             at(map.stevenRoom, s) ||
+            at(map.route109, s) ||
+            at(map.slateport, s) ||
+            at(map.slateportCenter, s) ||
+            at(map.route110, s) ||
             at(map.mauville, s) ||
             at(map.mauvilleGym, s) ||
             at(map.mauvilleCenter, s) ||
@@ -1080,7 +1178,8 @@ function installCampaign(map, hasSceneDetail) {
     opening, continueFromSave, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
     snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
-    sailToSlateport, mauvilleGymPuzzle, teachRockSmash, healAtOldLady, rideCableCar, healFromMtChimney,
+    sailToSlateport, sailWithBriney, enterPetalburgGymDoor, petalburgGymToNorman,
+    mauvilleGymPuzzle, teachRockSmash, healAtOldLady, rideCableCar, healFromMtChimney,
     returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
     recoverAfterLoss, drainShots: () => battleShots.splice(0),
   };
@@ -1117,12 +1216,12 @@ let send;
 let stage = 'vite_preview';
 
 async function waitForServer() {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 480; i++) {
     try {
       if ((await fetch(PREVIEW_URL)).ok) return;
     } catch {}
     if (previewProc.exitCode !== null) break;
-    await sleep(200);
+    await sleep(250);
   }
   throw new Error(`Vite preview did not start on ${PREVIEW_PORT}`);
 }
@@ -1135,7 +1234,7 @@ async function openChrome() {
   ], { stdio: 'ignore' });
   let launchError;
   chromeProc.on('error', (error) => { launchError = error; });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 360; i++) {
     if (launchError) throw launchError;
     try {
       const portFile = fs.readFileSync(path.join(userDataDir, 'DevToolsActivePort'), 'utf8');
@@ -1270,6 +1369,11 @@ async function runStage(name, action, { capture = true, save = false, optional =
 }
 
 async function runCampaign(events, resuming = false) {
+  if (FIVE_BADGES) {
+    if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
+    await runAfterLavaridge();
+    return;
+  }
   if (FOUR_BADGES) {
     if (!await runStage('resume_save', 'h.continueFromSave()', { capture: false })) return;
     await runAfterMauville();
@@ -1723,6 +1827,119 @@ async function runAfterMauville() {
   }
 }
 
+async function runAfterLavaridge() {
+  if (await campaign('h.at(map.lavaridgeGym1F)')) {
+    if (!await runStage('lavaridge_gym_exit',
+      'h.navigate(map.lavaridge, { tiles: [[13, 18], [14, 18]], door: true })', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.lavaridge) && !h.flag("badge5")')) {
+    if (!await runStage('lavaridge_goggles',
+      'h.resolve() ?? (h.flag("receivedGoGoggles") ? null : "go_goggles_unverified")', { save: true })) return;
+  }
+  if (await campaign('h.at(map.lavaridge) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('lavaridge_heal',
+      'h.healAtCenter(map.lavaridgeCenter, [[9, 6]], map.lavaridge, [[7, 8], [6, 8]])', { capture: false })) return;
+    if (!await runStage('route_112_from_lavaridge',
+      'h.navigate(map.route112, { edge: "right" }, 320)', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.route112) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('route_111_from_lavaridge',
+      'h.navigate(map.route111, { edge: "right" }, 450)', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.route111) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('route_111_rock_smash_return', `(() => {
+      if (h.snapshot().y >= 102) return null;
+      const tryRock = (x, y) => {
+        const err = h.interact(x, y);
+        return err ? err : h.resolve();
+      };
+      const first = tryRock(19, 100);
+      if (first && !first.startsWith('no_path_found')) return first;
+      const second = tryRock(18, 101);
+      if (second) return second;
+      return null;
+    })()`, { capture: false })) return;
+    if (!await runStage('mauville_return',
+      'h.navigate(map.mauville, { edge: "down" }, 450)', { save: true })) return;
+  }
+  if (await campaign('h.at(map.mauville) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('mauville_heal_return',
+      'h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]])', { capture: false })) return;
+    if (!await runStage('route_110_return',
+      'h.navigate(map.route110, { edge: "down" }, 320)', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.route110) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('slateport_return', `(() => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const err = h.navigate(map.slateport, { edge: "down" }, 450);
+        if (!err) return null;
+        if (err !== 'battle_lost' || attempt === 2) return err;
+        const retry = h.recoverAfterLoss(map.mauvilleCenter, map.mauville)
+          ?? h.navigate(map.route110, { edge: "down" }, 320);
+        if (retry) return retry;
+      }
+    })()`, { save: true })) return;
+  }
+  if (await campaign('h.at(map.slateport) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('slateport_heal_return',
+      'h.healAtCenter(map.slateportCenter, [[19, 19]], map.slateport, [[7, 8], [6, 8]])', { capture: false })) return;
+    if (!await runStage('route_109_return',
+      'h.navigate(map.route109, { edge: "down" }, 320)', { save: true })) return;
+  }
+  if (await campaign('h.at(map.route109) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('dewford_ferry_return',
+      'h.sailWithBriney(2, 1, map.dewford, "dewford_ferry", [[21, 22], [20, 22], [22, 22], [21, 23]])', { save: true })) return;
+  }
+  if (await campaign('h.at(map.dewford) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('briney_house_return',
+      'h.sailWithBriney(2, 2, map.brineyHouse, "petalburg_ferry")', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.brineyHouse) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('route_104_return',
+      'h.navigate(map.route104, { tiles: [[5, 8], [6, 8]], door: true })', { capture: false })) return;
+  }
+  if (await campaign('h.at(map.route104) && h.flag("receivedGoGoggles") && !h.flag("badge5")')) {
+    if (!await runStage('petalburg_return',
+      'h.navigate(map.petalburg, { edge: "right" }, 320)', { save: true })) return;
+  }
+  if (await campaign('h.at(map.petalburg) && !h.flag("badge5")')) {
+    if (!await runStage('petalburg_gym_b5', `h.healAtCenter(map.petalburgCenter, [[20, 16]], map.petalburg, [[7, 8], [6, 8]], true)
+      ?? h.navigate(map.gym, { tiles: [[15, 8]], door: true })`, { save: true })) return;
+  }
+  if (await campaign('h.at(map.gym) && !h.flag("badge5")')) {
+    await runStage('balance_badge', `(() => {
+      if (h.flag('badge5')) return null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const err = h.petalburgGymToNorman();
+        if (err) {
+          if (err !== 'battle_lost' || attempt === 3) return err;
+          const retry = h.recoverAfterLoss(map.petalburgCenter, map.petalburg)
+            ?? h.navigate(map.gym, { tiles: [[15, 8]], door: true });
+          if (retry) return retry;
+          continue;
+        }
+        const fight = h.interact(4, 2);
+        if (!fight) {
+          for (let k = 0; k < 6 && (h.snapshot().fieldLocked || !h.flag('receivedHmSurf')); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const post = h.resolve();
+            if (post) return post;
+          }
+          if (!h.flag('badge5')) return 'norman_victory_unverified';
+          if (!h.flag('defeatedPetalburgGym')) return 'petalburg_gym_flag_unverified';
+          if (!h.flag('receivedTmFacade')) return 'tm_facade_unverified';
+          if (!h.flag('receivedHmSurf')) return 'hm_surf_unverified';
+          return null;
+        }
+        if (fight !== 'battle_lost' || attempt === 3) return fight;
+        const retry = h.recoverAfterLoss(map.petalburgCenter, map.petalburg)
+          ?? h.navigate(map.gym, { tiles: [[15, 8]], door: true });
+        if (retry) return retry;
+      }
+    })()`, { save: true });
+  }
+}
+
 let helpersReady = false;
 try {
   await waitForServer();
@@ -1747,7 +1964,7 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: initScript });
   await send('Page.reload');
   let booted = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 360; i++) {
     try {
       booted = await evaluate('Boolean(window.pokeemerald?.instance && window.__EMERALD_WASM__?.getState()?.frame === 0)');
     } catch (error) {
@@ -1767,14 +1984,78 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
+  if (FIVE_BADGES && summary.saveDump?.name === 'balance_badge' && summary.blockers.length === 0) {
+    summary.stats = await campaign('h.stats');
+    summary.battleScreenshots = (await campaign('h.drainShots()')).map(writeShots);
+    stage = 'balance_badge_continue_validation';
+    const expected = summary.saveDump;
+    const balanceSavePath = path.join(SHOT_DIR, 'balance_badge.sav');
+    const savedB64 = fs.readFileSync(balanceSavePath).toString('base64');
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `window.requestAnimationFrame = () => 0; localStorage.setItem('pokeemerald.wasm.flash.v1', ${JSON.stringify(savedB64)});`,
+    });
+    await send('Page.reload');
+    let rebooted = false;
+    for (let i = 0; i < 360; i++) {
+      try {
+        rebooted = await evaluate('Boolean(window.pokeemerald?.instance && window.__EMERALD_WASM__?.getState()?.frame === 0)');
+      } catch (error) {
+        if (!/context|navigat/i.test(error.message)) throw error;
+      }
+      if (rebooted) break;
+      await sleep(250);
+    }
+    if (!rebooted) throw new Error('balance_badge reload did not boot at frame zero');
+    await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()})`);
+    const contErr = await campaign('h.continueFromSave()');
+    if (contErr) {
+      summary.continueValidation = { ok: false, reason: contErr };
+      summary.blockers.push({ stage: 'balance_badge_continue', reason: contErr });
+    } else {
+      await checkpoint('balance_badge_continue', false);
+      const reloaded = await campaign('h.snapshot()');
+      const ok = reloaded.mapGroup === expected.mapGroup
+        && reloaded.mapNum === expected.mapNum
+        && reloaded.x === expected.x
+        && reloaded.y === expected.y
+        && reloaded.flags.badge1 && reloaded.flags.badge2 && reloaded.flags.badge3
+        && reloaded.flags.badge4 && reloaded.flags.badge5
+        && reloaded.flags.receivedGoGoggles && reloaded.flags.defeatedPetalburgGym
+        && reloaded.flags.receivedTmFacade && reloaded.flags.receivedHmSurf
+        && reloaded.petalburgGymState === 7 && reloaded.petalburgCityState === 5;
+      summary.continueValidation = {
+        ok,
+        expected: { mapGroup: expected.mapGroup, mapNum: expected.mapNum, x: expected.x, y: expected.y, saveCounter: expected.saveCounter },
+        actual: {
+          mapGroup: reloaded.mapGroup,
+          mapNum: reloaded.mapNum,
+          x: reloaded.x,
+          y: reloaded.y,
+          petalburgGymState: reloaded.petalburgGymState,
+          petalburgCityState: reloaded.petalburgCityState,
+          flags: {
+            badge5: reloaded.flags.badge5,
+            receivedGoGoggles: reloaded.flags.receivedGoGoggles,
+            defeatedPetalburgGym: reloaded.flags.defeatedPetalburgGym,
+            receivedTmFacade: reloaded.flags.receivedTmFacade,
+            receivedHmSurf: reloaded.flags.receivedHmSurf,
+          },
+        },
+      };
+      if (!ok) {
+        summary.blockers.push({ stage: 'balance_badge_continue', reason: 'continue_state_mismatch', state: reloaded });
+      }
+    }
+  }
 } catch (error) {
   summary.blockers.push({ stage, reason: error.message });
 } finally {
   if (helpersReady && ws?.readyState === WebSocket.OPEN) {
     try {
       summary.finalState = await campaign('h.snapshot()');
-      summary.stats = await campaign('h.stats');
-      summary.battleScreenshots = (await campaign('h.drainShots()')).map(writeShots);
+      if (!summary.stats) summary.stats = await campaign('h.stats');
+      const drained = (await campaign('h.drainShots()')).map(writeShots);
+      summary.battleScreenshots.push(...drained);
     } catch (error) {
       summary.blockers.push({ stage: 'final_state', reason: error.message });
     }
@@ -1807,6 +2088,12 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.metArchieMeteorFalls
     || !summary.finalState?.flags.defeatedMaxieChimney
     || !summary.finalState?.flags.badge4))
-  || summary.saveDump?.name !== (FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
+  || (FIVE_BADGES && (!summary.finalState?.flags.receivedGoGoggles
+    || !summary.finalState?.flags.defeatedPetalburgGym
+    || !summary.finalState?.flags.receivedTmFacade
+    || !summary.finalState?.flags.receivedHmSurf
+    || !summary.finalState?.flags.badge5
+    || summary.continueValidation?.ok !== true))
+  || summary.saveDump?.name !== (FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
   process.exitCode = 1;
 }
