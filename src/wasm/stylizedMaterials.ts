@@ -502,7 +502,7 @@ function sampleFlatOchrePebbleLayer(
       s = Math.imul(s + 1013904223, 1664525);
       const r2 = nextRand(s);
       s = Math.imul(s + 1013904223, 1664525);
-      const r3 = nextRand(s + 1013904223, 1664525);
+      const r3 = nextRand(s);
       s = Math.imul(s + 1013904223, 1664525);
       const r4 = nextRand(s);
       s = Math.imul(s + 1013904223, 1664525);
