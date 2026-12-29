@@ -167,6 +167,22 @@ it('keeps a passable roof overhang outside the solid building footprint', () => 
   expect(scene.minimap[7]).toBe(4);
 });
 
+it('leaves open courtyards uncovered when two wings share a back wall', () => {
+  const tiles = { ...makeSyntheticTileset(), outdoorRule: { ...GENERAL_OUTDOOR_RULE, roof: new Set([0x20c]) } };
+  const entries = [1, 2, 3].flatMap(x => (x === 1 ? [1, 2, 3] : [1, 3]).map(z => ({ x, z, mt: 0x20c })));
+  const { views, mapPtr } = makeMap(5, 5, entries);
+  for (const styled of [false, true]) {
+    const scene = buildVoxelScene(views, mapPtr, 5, 5, 1, tiles, makeSyntheticAtlas(), null, null, null, styled);
+    const soffits = extractTriangles(scene.solid, scene.solidCount).filter(t => t.n[1] < -0.99 && t.p0[1] > 1.45);
+    expect(soffits.length).toBeGreaterThan(0);
+    for (const t of soffits) {
+      const pts = [t.p0, t.p1, t.p2];
+      const covers = (axis: number) => pts.some(p => p[axis] <= 2.5) && pts.some(p => p[axis] >= 2.5);
+      expect(covers(0) && covers(2)).toBe(false);
+    }
+  }
+});
+
 it('faces the shaded window panes outwards on back and side walls', () => {
   const { views, mapPtr } = makeMap(5, 5, [1, 2, 3].flatMap(z =>
     [1, 2, 3].map(x => ({ x, z, mt: 0x20c }))));

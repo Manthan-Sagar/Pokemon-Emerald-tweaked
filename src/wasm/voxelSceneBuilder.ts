@@ -3005,8 +3005,6 @@ export function buildVoxelScene(
     const wallTop = 1.56;
     const ridgeRise = styled ? Math.min(1.36, 0.77 + b.roofRows * 0.18)
       : Math.min(1.08, Math.max(0.72, b.roofRows * 0.36));
-    const midZ = (b.minZ + b.maxZ + 1) * 0.5;
-    const halfD = Math.max(0.5, (b.maxZ + 1 - b.minZ) * 0.5);
     const eave = styled ? 0.225 : 0.16;
 
     // Collect non-door wall metatiles for this building and derive clean painted siding + trim colors
@@ -3151,23 +3149,39 @@ export function buildVoxelScene(
       }
     }
 
-    // Pitched 3D Roof subdivided per roof tile row with ridge cap & gable fascia trim
-    const zStart = b.minZ - eave;
-    const zEnd = b.maxZ + 1 + eave;
+    // Each contiguous column has its own pitch. Neighbouring columns with
+    // the same span share a ridge, leaving open lanes and courtyards uncovered.
+    const spans = [];
+    for (let x = b.minX; x <= b.maxX; x++) {
+      for (let z = b.minZ; z <= b.maxZ; z++) {
+        if (!hasCell(x, z)) continue;
+        const first = z;
+        while (hasCell(x, z + 1)) z++;
+        const matches = (other: number) => {
+          if (hasCell(other, first - 1) || hasCell(other, z + 1)) return false;
+          for (let row = first; row <= z; row++) if (!hasCell(other, row)) return false;
+          return true;
+        };
+        spans.push({ x, first, last: z, west: !matches(x - 1), east: !matches(x + 1) });
+      }
+    }
     const yEave = wallTop - 0.06;
     const yRidge = wallTop + ridgeRise;
 
-    for (let x = b.minX; x <= b.maxX; x++) {
+    for (const { x, first, last, west, east } of spans) {
+      const zStart = first - eave;
+      const zEnd = last + 1 + eave;
+      const midZ = (zStart + zEnd) * 0.5;
+      const halfD = (zEnd - zStart) * 0.5;
       const colRoofMts: number[] = [];
-      for (let z = b.minZ; z <= b.maxZ; z++) {
-        if (!hasCell(x, z)) continue;
+      for (let z = first; z <= last; z++) {
         const cc = cells[z * w + x];
         if (cc.kind === 'roof') colRoofMts.push(cc.mt);
       }
       if (colRoofMts.length === 0) colRoofMts.push(sampleRoofMt);
 
-      const x0 = x === b.minX ? x - eave : x;
-      const x1 = x === b.maxX ? x + 1 + eave : x + 1;
+      const x0 = west ? x - eave : x;
+      const x1 = east ? x + 1 + eave : x + 1;
       const [tu0, tv0, tu1, tv1] = pxUv(trim[0], trim[1], trim[2]);
       const tuc = (tu0 + tu1) * 0.5;
       const tvc = (tv0 + tv1) * 0.5;
@@ -3228,15 +3242,15 @@ export function buildVoxelScene(
 
       // Darkened eave soffit underside so overhanging roof casts authentic shadow lip
       solid.quad(
-        x0 + 0.02, yEave, zStart + 0.02, tuc, tvc, 0.72, 0,
-        x1 - 0.02, yEave, zStart + 0.02, tuc, tvc, 0.72, 0,
-        x1 - 0.02, yEave, zEnd - 0.02, tuc, tvc, 0.72, 0,
-        x0 + 0.02, yEave, zEnd - 0.02, tuc, tvc, 0.72, 0,
+        x0, yEave, zStart, tuc, tvc, 0.72, 0,
+        x1, yEave, zStart, tuc, tvc, 0.72, 0,
+        x1, yEave, zEnd, tuc, tvc, 0.72, 0,
+        x0, yEave, zEnd, tuc, tvc, 0.72, 0,
         0, -1, 0,
       );
 
       // Left / Right triangular gables with clean siding + flush roof fascia trim (no stray ridge tabs!)
-      if (x === b.minX) {
+      if (west) {
         if (styled) {
           const [wr, wg, wb] = paint;
           styled.wall.tri(x, wallTop, zStart + eave, 0.9, x, wallTop, zEnd - eave, 0.9, x, yRidge, midZ, 1.0, -1, 0, 0, wr, wg, wb, 0.45);
@@ -3246,7 +3260,7 @@ export function buildVoxelScene(
         solid.quad(x0, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.96, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.02, 0, x0, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, -1, 0, 0);
         solid.quad(x0, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x0, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x0, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, x0, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, -1, 0, 0);
       }
-      if (x === b.maxX) {
+      if (east) {
         if (styled) {
           const [wr, wg, wb] = paint;
           styled.wall.tri(x + 1, wallTop, zEnd - eave, 0.9, x + 1, wallTop, zStart + eave, 0.9, x + 1, yRidge, midZ, 1.0, 1, 0, 0, wr, wg, wb, 0.45);
