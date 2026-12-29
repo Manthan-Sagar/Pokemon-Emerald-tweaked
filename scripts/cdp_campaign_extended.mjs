@@ -283,7 +283,8 @@ function installCampaign(map, hasSceneDetail) {
     const moveCursor = addr('gMoveSelectionCursor');
     // Controller 18 is CHOOSEACTION; 19 is YESNOBOX; 20 is CHOOSEMOVE. Wait for the battle menu before using its D-pad.
     const battleCmd = () => ((u32(addr('gBattleControllerExecFlags')) & 1) !== 0 ? u8(addr('gBattleBufferA')) : -1);
-    for (let i = 0; i < 900 && inBattle(); i++) {
+    const maxBattleSteps = trainer ? 2400 : 900;
+    for (let i = 0; i < maxBattleSteps && inBattle(); i++) {
       const cmd = battleCmd();
       // Keep the core attack set when prompted to forget a move for lower-value level-up moves.
       const instr = u32(addr('gBattlescriptCurrInstr'));
@@ -1676,11 +1677,28 @@ async function runAfterMauville() {
   if (!await campaign('h.flag("defeatedMaxieChimney")')) return;
   if (await campaign('h.at(map.mtChimney)')) {
     if (!await runStage('jagged_pass',
-      'h.navigate(map.jaggedPass, { tiles: [[20, 41], [21, 41]], door: true }, 320)', { save: true })) return;
+      `(() => {
+        const p = h.party();
+        if (p.hp < Math.ceil(p.maxHP * 0.85)) {
+          const heal = h.healFromMtChimney();
+          if (heal) return heal;
+        }
+        return h.navigate(map.jaggedPass, { tiles: [[20, 41], [21, 41]], door: true }, 320);
+      })()`, { save: true })) return;
   }
   if (await campaign('h.at(map.jaggedPass)')) {
     if (!await runStage('route_112_lavaridge_approach',
-      'h.navigate(map.route112, { tiles: [[14, 40], [15, 40]], door: true }, 450)', { capture: false })) return;
+      `(() => {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const err = h.navigate(map.route112, { tiles: [[14, 40], [15, 40]], door: true }, 450);
+          if (!err) return null;
+          if (err !== 'battle_lost' || attempt === 2) return err;
+          const retry = h.recoverAfterLoss(map.fallarborCenter, map.fallarbor)
+            ?? h.returnFromFallarborToMtChimney()
+            ?? h.navigate(map.jaggedPass, { tiles: [[20, 41], [21, 41]], door: true }, 320);
+          if (retry) return retry;
+        }
+      })()`, { capture: false })) return;
   }
   if (await campaign('h.at(map.route112) && h.flag("defeatedMaxieChimney")')) {
     if (!await runStage('lavaridge_town', 'h.navigate(map.lavaridge, { edge: "left" }, 320)', { save: true })) return;
