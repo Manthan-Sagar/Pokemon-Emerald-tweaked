@@ -334,6 +334,66 @@ function emitMeadowTuft(buf: StyledBuf, x: number, y: number, z: number, scale: 
   }
 }
 
+// Only decorate the blank room perimeter. Interior partitions and furniture
+// retain their mapped surfaces. Exit signs share the actual warp direction.
+function emitRoomBay(
+  buf: StyledBuf, cx: number, cz: number, nx: number, nz: number,
+  kind: 'exit' | 'window' | 'shelf', accent: Paint,
+): void {
+  const box = (l: number, r: number, y: number, top: number, d: number, color: Paint) =>
+    facadeBox(buf, cx, cz, nx, nz, l, r, y, top, d, color);
+  const oak: Paint = [0.41, 0.18, 0.073];
+  const trim: Paint = [0.97, 0.86, 0.66];
+  if (kind === 'exit') {
+    box(-0.49, 0.49, 0, 1.76, 0.052, oak);
+    box(-0.44, 0.44, 0, 1.69, 0.061, trim);
+    box(-0.39, 0.39, 0, 1.64, 0.07, accent);
+    box(-0.32, 0.32, 0.1, 0.65, 0.078, oak);
+    box(-0.29, 0.29, 0.14, 0.61, 0.084, accent);
+    box(-0.33, 0.33, 0.88, 1.54, 0.078, trim);
+    box(-0.295, 0.295, 0.92, 1.50, 0.085, [0.34, 0.78, 0.97]);
+    box(-0.016, 0.016, 0.92, 1.5, 0.091, trim);
+    box(-0.30, 0.30, 1.28, 1.31, 0.092, trim);
+    box(0.25, 0.33, 0.71, 0.79, 0.135, [1, 0.62, 0.08]);
+    box(-0.48, 0.48, 0, 0.032, 0.165, oak);
+    return;
+  }
+  if (kind === 'shelf') {
+    box(-0.39, 0.39, 0.96, 1.01, 0.15, oak);
+    const bindings: Paint[] = [accent, [0.76, 0.27, 0.13], [0.16, 0.35, 0.5], trim];
+    for (let i = 0; i < 6; i++) {
+      const u = -0.32 + i * 0.065;
+      const top = 1.18 + (i * 7 % 5) * 0.021;
+      box(u, u + 0.06, 1.01, top, 0.10, bindings[i % bindings.length]);
+      box(u + 0.005, u + 0.055, top - 0.043, top - 0.033, 0.105, trim);
+    }
+    box(0.14, 0.31, 1.01, 1.14, 0.12, [0.8, 0.31, 0.15]);
+    box(0.12, 0.33, 1.12, 1.16, 0.14, trim);
+    for (const side of [-1, 0, 1]) {
+      const u = 0.225 + side * 0.069;
+      const v = 1.34 - Math.abs(side) * 0.064;
+      const p = (a: number, y: number): FacadePoint => [cx + nz * a + nx * 0.08, y, cz - nx * a + nz * 0.08];
+      buf.tri(...p(0.16, 1.16), 0.5, ...p(0.29, 1.16), 0.5, ...p(u + side * 0.09, v), 1.3,
+        nx, 0, nz, 0.14, 0.48, 0.14, 0);
+    }
+    return;
+  }
+  box(-0.43, 0.43, 0.84, 1.69, 0.035, oak);
+  box(-0.40, 0.40, 0.87, 1.66, 0.043, trim);
+  box(-0.36, 0.36, 0.91, 1.62, 0.051, [0.37, 0.8, 1]);
+  box(-0.36, 0.36, 0.91, 1.09, 0.055, [0.36, 0.68, 0.24]);
+  box(-0.016, 0.016, 0.9, 1.64, 0.062, trim);
+  box(-0.38, 0.38, 1.28, 1.31, 0.064, trim);
+  box(-0.47, 0.47, 0.81, 0.87, 0.12, oak);
+  box(-0.48, 0.48, 1.68, 1.72, 0.09, oak);
+  for (const side of [-1, 1]) {
+    const u = side * 0.391;
+    box(u - 0.07, u + 0.07, 0.89, 1.68, 0.085, accent);
+    box(u - 0.022, u + 0.022, 0.89, 1.68, 0.11, accent);
+    box(u - 0.076, u + 0.076, 1.11, 1.16, 0.118, trim);
+  }
+}
+
 function emitPorch(buf: StyledBuf, cx: number, z: number, paint: Paint): void {
   const box = (l: number, r: number, y: number, top: number, depth: number, color: Paint) =>
     facadeBox(buf, cx, z, 0, 1, l, r, y, top, depth, color);
@@ -2259,6 +2319,10 @@ export function buildVoxelScene(
   };
 
   const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
+  const roomDecor = !isOutdoor && !isCave && ['brendans_mays_house', 'generic_building', 'seashore_house',
+    'pokemon_day_care', 'pokemon_school', 'lab', 'pokemon_center', 'shop'].includes(secKey);
+  const accent: Paint = secKey === 'pokemon_center' ? [0.85, 0.18, 0.14]
+    : secKey === 'lab' || secKey === 'shop' ? [0.12, 0.4, 0.76] : [0.09, 0.53, 0.48];
   let ceilSumR = 0;
   let ceilSumG = 0;
   let ceilSumB = 0;
@@ -2561,7 +2625,8 @@ export function buildVoxelScene(
         const glowRef = indoorSiding?.siding ?? [defaultFloor, 8, 8];
         const [gl0, gv0, gl1, gv1] = pxUv(glowRef[0], glowRef[1], glowRef[2]);
         const glowUv: [number, number] = [(gl0 + gl1) * 0.5, (gv0 + gv1) * 0.5];
-        const isEdge = (nx: number, nz: number) => nx < 0 || nz < 0 || nx >= w || nz >= h || cells[nz * w + nx].mt === 0x03ff;
+        const isEdge = (nx: number, nz: number) => nx < 0 || nz < 0 || nx >= w || nz >= h ||
+          (!(styled && roomDecor) && cells[nz * w + nx].mt === 0x03ff);
         if (c.beh === MB_EAST_ARROW_WARP && isEdge(x + 1, z)) addExitAperture(solid, x, ySurf, z, wallH, 'east', glowUv, trimUv);
         else if (c.beh === MB_WEST_ARROW_WARP && isEdge(x - 1, z)) addExitAperture(solid, x, ySurf, z, wallH, 'west', glowUv, trimUv);
         else if (c.beh === MB_SOUTH_ARROW_WARP && isEdge(x, z + 1)) addExitAperture(solid, x, ySurf, z, wallH, 'south', glowUv, trimUv);
@@ -2906,6 +2971,28 @@ export function buildVoxelScene(
         const open = (nx: number, nz: number) =>
           nx >= 0 && nz >= 0 && nx < w && nz < h && cells[nz * w + nx].kind !== 'indoorWall';
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
+        if (styled && roomDecor && c.mt === 0x03ff) {
+          if (!hasOpenNeighbor) continue;
+          const bay = (nx: number, nz: number, warp: number) => {
+            if (!open(x + nx, z + nz)) return;
+            const neighbor = cells[(z + nz) * w + x + nx];
+            const cx = x + 0.5 + 0.5 * nx, cz = z + 0.5 + 0.5 * nz;
+            emitPanelWall(styled.wall, cx - nz / 2, cz + nx / 2, cx + nz / 2, cz - nx / 2,
+              nx, nz, wallH, [0.94, 0.81, 0.59]);
+            if (neighbor.beh === warp) {
+              emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent);
+            } else if (neighbor.kind === 'floor') {
+              const slot = (nx ? z : x) % 6;
+              if (slot === 1 || slot === 4) emitRoomBay(styled.wall, cx, cz, nx, nz,
+                slot === 1 ? 'window' : 'shelf', accent);
+            }
+          };
+          bay(0, -1, MB_SOUTH_ARROW_WARP);
+          bay(0, 1, MB_NORTH_ARROW_WARP);
+          bay(-1, 0, MB_EAST_ARROW_WARP);
+          bay(1, 0, MB_WEST_ARROW_WARP);
+          continue;
+        }
         const upCell = z > 0 ? cells[(z - 1) * w + x] : null;
         const upperArt = upCell?.kind === 'indoorWall' && upCell.mt !== 0x03ff && !plainWall(upCell.mt);
         // Freestanding sandstone blocks have a flat painted face at eye

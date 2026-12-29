@@ -110,6 +110,28 @@ it('finishes empty room boundaries on all exposed sides without covering painted
   expect(build().stylized!.counts.wall).toBe(0);
 });
 
+it.each([
+  [0x62, 1, 0], [0x63, -1, 0], [0x64, 0, -1], [0x65, 0, 1],
+])('mounts a room exit on the perimeter in warp direction %i', (behavior, dx, dz) => {
+  const { views, mapPtr } = makeMap(3, 3, [
+    { x: 1, z: 1, mt: 12, col: 0 }, { x: 1 + dx, z: 1 + dz, mt: 0x3ff },
+  ]);
+  const tiles = { ...makeSyntheticTileset(), secondaryKey: 'generic_building', primaryAttrs: 256 };
+  views.u16[128 + 12] = behavior;
+  const scene = buildVoxelScene(views, mapPtr, 3, 3, 8, tiles, makeSyntheticAtlas(), null, null, null, true);
+  expect(scene.minimap[4]).toBe(5);
+  const wall = scene.stylized!.buffers.wall;
+  let threshold = false;
+  for (let i = 0; i < wall.length; i += STYLED_FLOATS) {
+    const [x, y, z, nx, , nz] = wall.subarray(i, i + 6);
+    if (nx !== -dx || nz !== -dz || y > 0.033) continue;
+    const distance = (x - 1.5) * dx + (z - 1.5) * dz;
+    expect(distance).toBeGreaterThan(0.33);
+    if (distance < 0.34) threshold = true;
+  }
+  expect(threshold).toBe(true);
+});
+
 it('wraps a freestanding sandstone block in masonry without changing the floor', () => {
   const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 0x265 }]);
   const atlas = makeSyntheticAtlas();
