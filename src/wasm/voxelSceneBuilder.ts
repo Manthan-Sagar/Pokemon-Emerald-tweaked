@@ -44,6 +44,20 @@ import {
   type IndoorColumnPartRole,
   type IndoorColumnQuadSink,
 } from './indoorColumns';
+import {
+  ICE_MASK_BOULDER,
+  ICE_MASK_EDGE,
+  classifyIndoorIceTile,
+  detectIndoorIceMask,
+  emitIndoorIceBoulder,
+  emitIndoorIceEdge,
+  getIndoorIceEdgeRole,
+  getIndoorIceRule,
+  resolveIndoorIceNeighbors,
+  type IndoorIceKind,
+  type IndoorIcePartRole,
+  type IndoorIceQuadSink,
+} from './indoorIceFeatures';
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import type { WasmMemoryViews } from './types';
 
@@ -1970,6 +1984,10 @@ export function buildVoxelScene(
           // Route verified indoor maze column metatiles to indoorWall before generic prop rules
           // (e.g. gTileset_FortreeGym 0x210) while keeping col, beh, and isSolid unchanged.
           kind = 'indoorWall';
+        } else if (classifyIndoorIceTile(tileset.secondaryKey, mt, col, beh, cellIsForeign) !== null) {
+          // Route verified indoor ice platform edges and ice boulders to indoorWall before generic
+          // prop rules (e.g. gTileset_SootopolisGym 0x216) while keeping col, beh, and isSolid unchanged.
+          kind = 'indoorWall';
         } else if (inRule?.props.has(mt)) {
           kind = 'prop';
           propHeight = Math.min(1.18, inRule.props.get(mt) ?? 0.78);
@@ -2617,6 +2635,174 @@ export function buildVoxelScene(
     };
   };
 
+  const indoorIceRule = !isOutdoor && !isCave && !isUnderwater
+    ? getIndoorIceRule(tileset.secondaryKey)
+    : null;
+  const indoorIceMask = detectIndoorIceMask(
+    cells,
+    w,
+    h,
+    tileset.secondaryKey,
+    isForeignTile,
+    !isOutdoor && !isCave && !isUnderwater,
+  );
+  const sampleIceAtlasUvs = (sampleMt: number): Record<IndoorIcePartRole, [number, number]> => {
+    const candidates = indoorIceRule
+      ? [sampleMt, ...[...indoorIceRule.boulders].slice(0, 2), 0x24a, 0x252]
+      : [sampleMt];
+    let bestLight: [number, number, number] = [sampleMt, 8, 8];
+    let bestMid: [number, number, number] = [sampleMt, 8, 8];
+    let bestDark: [number, number, number] = [sampleMt, 8, 8];
+    let bestCyan: [number, number, number] = [sampleMt, 8, 8];
+    let bestCobalt: [number, number, number] = [sampleMt, 8, 8];
+    let bestLilac: [number, number, number] = [sampleMt, 8, 8];
+    let bestLightLuma = -1e9;
+    let bestDarkLuma = 1e9;
+    let bestMidScore = -1e9;
+    let bestCyanScore = -1e9;
+    let bestCobaltScore = -1e9;
+    let bestLilacScore = -1e9;
+    for (const cand of candidates) {
+      const safe = cand & 0x3ff;
+      const ox = (safe & (ATLAS_COLS - 1)) * 16;
+      const oy = (safe >> 5) * 16;
+      for (let py = 0; py < 16; py++) {
+        const row = (oy + py) * ATLAS_SIZE + ox;
+        for (let px = 0; px < 16; px++) {
+          const c = atlas.composite[row + px];
+          if ((c >>> 24) < 128) continue;
+          const r = c & 0xff;
+          const g = (c >> 8) & 0xff;
+          const b = (c >> 16) & 0xff;
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          const blueness = b - Math.max(r, g * 0.72);
+          if (luma > bestLightLuma) {
+            bestLightLuma = luma;
+            bestLight = [safe, px, py];
+          }
+          if (luma >= 18 && luma < bestDarkLuma) {
+            bestDarkLuma = luma;
+            bestDark = [safe, px, py];
+          }
+          const mScore = -Math.abs(luma - 155) + (b - r) * 0.4;
+          if (mScore > bestMidScore) {
+            bestMidScore = mScore;
+            bestMid = [safe, px, py];
+          }
+          const cScore = (b + g) * 0.5 - r + (luma > 130 ? 40 : 0);
+          if (cScore > bestCyanScore) {
+            bestCyanScore = cScore;
+            bestCyan = [safe, px, py];
+          }
+          const cbScore = blueness * 2 - Math.abs(luma - 88);
+          if (cbScore > bestCobaltScore) {
+            bestCobaltScore = cbScore;
+            bestCobalt = [safe, px, py];
+          }
+          const lScore = (r + b) * 0.5 - g + (luma >= 90 && luma <= 190 ? 35 : 0);
+          if (lScore > bestLilacScore) {
+            bestLilacScore = lScore;
+            bestLilac = [safe, px, py];
+          }
+        }
+      }
+      if (bestLightLuma > 190 && bestCobaltScore > 0) break;
+    }
+    const center = (spec: [number, number, number]): [number, number] => {
+      const [u0, v0, u1, v1] = pxUv(spec[0], spec[1], spec[2]);
+      return [(u0 + u1) * 0.5, (v0 + v1) * 0.5];
+    };
+    const light = center(bestLight);
+    const mid = center(bestMid);
+    const dark = center(bestDark);
+    const cyan = center(bestCyan);
+    const cobalt = center(bestCobalt);
+    const lilac = center(bestLilac);
+    return {
+      groove: dark,
+      plinth: cobalt,
+      lilacBand: lilac,
+      lilacHi: mid,
+      bevelFace: mid,
+      rim: light,
+      cap: light,
+      highlight: light,
+      crystalShadow: dark,
+      crystalCore: cobalt,
+      crystalMid: cobalt,
+      crystalCyan: cyan,
+      crystalRim: light,
+      crystalPeak: light,
+    };
+  };
+  const iceAtlasUvCache = new Map<number, Record<IndoorIcePartRole, [number, number]>>();
+  const makeIceSink = (sampleMt: number, iceKind: IndoorIceKind): IndoorIceQuadSink => {
+    if (styled) {
+      // Edges use matte frosted-stone wall grain (roughness=0.88); boulders use satin
+      // tile-interior grain (roughness=0.54) so crystalline highlights pop cleanly.
+      const out = iceKind === 'boulder' ? styled.interiorFloor : styled.wall;
+      return {
+        quad(
+          x0, y0, z0, nx0, ny0, nz0, u0, v0, ao0,
+          x1, y1, z1, nx1, ny1, nz1, u1, v1, ao1,
+          x2, y2, z2, nx2, ny2, nz2, u2, v2, ao2,
+          x3, y3, z3, nx3, ny3, nz3, u3, v3, ao3,
+          r, g, b,
+        ) {
+          out.vert(x0, y0, z0, nx0, ny0, nz0, u0, v0, r * ao0, g * ao0, b * ao0);
+          out.vert(x1, y1, z1, nx1, ny1, nz1, u1, v1, r * ao1, g * ao1, b * ao1);
+          out.vert(x2, y2, z2, nx2, ny2, nz2, u2, v2, r * ao2, g * ao2, b * ao2);
+          out.vert(x0, y0, z0, nx0, ny0, nz0, u0, v0, r * ao0, g * ao0, b * ao0);
+          out.vert(x2, y2, z2, nx2, ny2, nz2, u2, v2, r * ao2, g * ao2, b * ao2);
+          out.vert(x3, y3, z3, nx3, ny3, nz3, u3, v3, r * ao3, g * ao3, b * ao3);
+        },
+        tri(
+          x0, y0, z0, nx0, ny0, nz0, u0, v0, ao0,
+          x1, y1, z1, nx1, ny1, nz1, u1, v1, ao1,
+          x2, y2, z2, nx2, ny2, nz2, u2, v2, ao2,
+          r, g, b,
+        ) {
+          out.vert(x0, y0, z0, nx0, ny0, nz0, u0, v0, r * ao0, g * ao0, b * ao0);
+          out.vert(x1, y1, z1, nx1, ny1, nz1, u1, v1, r * ao1, g * ao1, b * ao1);
+          out.vert(x2, y2, z2, nx2, ny2, nz2, u2, v2, r * ao2, g * ao2, b * ao2);
+        },
+      };
+    }
+    let uvs = iceAtlasUvCache.get(sampleMt);
+    if (!uvs) {
+      uvs = sampleIceAtlasUvs(sampleMt);
+      iceAtlasUvCache.set(sampleMt, uvs);
+    }
+    return {
+      quad(
+        x0, y0, z0, nx0, ny0, nz0, _u0, _v0, ao0,
+        x1, y1, z1, nx1, ny1, nz1, _u1, _v1, ao1,
+        x2, y2, z2, nx2, ny2, nz2, _u2, _v2, ao2,
+        x3, y3, z3, nx3, ny3, nz3, _u3, _v3, ao3,
+        _r, _g, _b, role,
+      ) {
+        const [u, v] = uvs![role];
+        solid.vert(x0, y0, z0, nx0, ny0, nz0, u, v, ao0, 0);
+        solid.vert(x1, y1, z1, nx1, ny1, nz1, u, v, ao1, 0);
+        solid.vert(x2, y2, z2, nx2, ny2, nz2, u, v, ao2, 0);
+        solid.vert(x0, y0, z0, nx0, ny0, nz0, u, v, ao0, 0);
+        solid.vert(x2, y2, z2, nx2, ny2, nz2, u, v, ao2, 0);
+        solid.vert(x3, y3, z3, nx3, ny3, nz3, u, v, ao3, 0);
+      },
+      tri(
+        x0, y0, z0, nx0, ny0, nz0, _u0, _v0, ao0,
+        x1, y1, z1, nx1, ny1, nz1, _u1, _v1, ao1,
+        x2, y2, z2, nx2, ny2, nz2, _u2, _v2, ao2,
+        _r, _g, _b, role,
+      ) {
+        const [u, v] = uvs![role];
+        solid.vert(x0, y0, z0, nx0, ny0, nz0, u, v, ao0, 0);
+        solid.vert(x1, y1, z1, nx1, ny1, nz1, u, v, ao1, 0);
+        solid.vert(x2, y2, z2, nx2, ny2, nz2, u, v, ao2, 0);
+      },
+    };
+  };
+
   // 1) Build terrain floor, water banks, grass tufts, flowers, ceilings & non-building props
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -2831,8 +3017,8 @@ export function buildVoxelScene(
       }
 
       // Cozy interior / cave ceiling (skip underwater so looking up reveals open sunlit ocean surface!)
-      // Also cover cylindrical column cells so rounded corners never reveal sky/void overhead.
-      if (!isOutdoor && !isUnderwater && (c.kind !== 'indoorWall' || indoorColumnMask[z * w + x] !== 0)) {
+      // Also cover cylindrical column, ice platform edge, and ice boulder cells so silhouettes never leak sky/void overhead.
+      if (!isOutdoor && !isUnderwater && (c.kind !== 'indoorWall' || indoorColumnMask[z * w + x] !== 0 || indoorIceMask[z * w + x] !== 0)) {
         const [cu0, cv0, cu1, cv1] = mtUv(c.floorMt);
         const cAo = 0.84 + 0.12 * cornerAo(x, z);
         const st = getStats(c.mt);
@@ -3244,15 +3430,32 @@ export function buildVoxelScene(
           }
           continue;
         }
+        const iceCode = indoorIceMask[z * w + x];
+        if (iceCode !== 0 && indoorIceRule) {
+          if (iceCode === ICE_MASK_BOULDER) {
+            addSoftShadow(shadows, x + 0.5, ySurf + 0.011, z + 0.5, 0.44, 0.42, 0.34);
+            emitIndoorIceBoulder(makeIceSink(c.mt, 'boulder'), x, ySurf, z, indoorIceRule.palette);
+          } else if (iceCode === ICE_MASK_EDGE) {
+            const edgeRole = getIndoorIceEdgeRole(tileset.secondaryKey, c.mt);
+            const iceNeighbors = resolveIndoorIceNeighbors(cells, indoorIceMask, w, h, x, z, tileset.secondaryKey);
+            if (edgeRole && !iceNeighbors.occludedAll) {
+              const ox = (iceNeighbors.solidW ? 0.08 : 0) - (iceNeighbors.solidE ? 0.08 : 0);
+              const oz = (iceNeighbors.solidN ? 0.08 : 0) - (iceNeighbors.solidS ? 0.08 : 0);
+              addSoftShadow(shadows, x + 0.5 + ox, ySurf + 0.009, z + 0.5 + oz, 0.58, 0.58, 0.22);
+              emitIndoorIceEdge(makeIceSink(c.mt, 'edge'), edgeRole, x, ySurf, z, iceNeighbors, indoorIceRule.palette);
+            }
+          }
+          continue;
+        }
         // Real Emerald indoor/cave wall face only where exposed to open room!
         // Stack 2-row interior wall art (upper window/cabinet over lower baseboard/counter) when stacked vertically!
-        // Treat adjacent modeled column cells as open so walls finish cleanly behind rounded columns.
+        // Treat adjacent modeled column, ice platform edge, and ice boulder cells as open so backing walls finish cleanly.
         const open = (nx: number, nz: number) =>
           nx >= 0 &&
           nz >= 0 &&
           nx < w &&
           nz < h &&
-          (cells[nz * w + nx].kind !== 'indoorWall' || indoorColumnMask[nz * w + nx] !== 0);
+          (cells[nz * w + nx].kind !== 'indoorWall' || indoorColumnMask[nz * w + nx] !== 0 || indoorIceMask[nz * w + nx] !== 0);
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
         if (styled && roomDecor && c.mt === 0x03ff) {
           if (!hasOpenNeighbor) continue;

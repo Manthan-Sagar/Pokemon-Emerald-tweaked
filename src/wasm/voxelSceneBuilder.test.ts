@@ -1482,3 +1482,218 @@ describe('indoor cylindrical maze columns', () => {
     expect(otherScene.stylized!.counts.wall).toBe(0);
   });
 });
+
+describe('indoor ice platform edges and ice boulders', () => {
+  function makeIceGymFixture(
+    w: number,
+    h: number,
+    entries: Array<{ x: number; z: number; mt: number; col?: number; beh?: number }>,
+    secondaryKey = 'sootopolis_gym',
+  ) {
+    const buf = new ArrayBuffer(8192);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 1024;
+    const secondaryAttrs = 2048;
+    const mapIdx = mapPtr >>> 1;
+    const iceFloorMt = 0x20d;
+
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = iceFloorMt;
+    }
+    views.u16[(secondaryAttrs >>> 1) + (iceFloorMt - 0x200)] = 0x26; // MB_THIN_ICE
+    views.u16[(secondaryAttrs >>> 1) + (0x20f - 0x200)] = 0x47; // MB_SLIDE_SOUTH ice bridge
+    views.u16[(secondaryAttrs >>> 1) + (0x21c - 0x200)] = 0x61; // MB_LADDER stairs
+    views.u16[(primaryAttrs >>> 1) + 0x006] = 0x65; // MB_SOUTH_ARROW_WARP
+
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, iceFloorMt, rgba(164, 218, 224));
+    fillTile(atlas, 0x20f, rgba(176, 224, 232));
+    fillTile(atlas, 0x21c, rgba(140, 148, 160));
+    fillTile(atlas, 0x006, rgba(120, 140, 155));
+
+    // Multi-tone ice/marble pixels so non-styled fallback sampling finds dark, mid, cobalt, cyan, lilac, and light shades.
+    for (const mt of [0x203, 0x216, 0x208, 0x21f, 0x23a, 0x23b, 0x242, 0x243, 0x244, 0x245, 0x248, 0x24a, 0x24d, 0x252]) {
+      const ox = ((mt & 0x3ff) & (ATLAS_COLS - 1)) * 16;
+      const oy = ((mt & 0x3ff) >> 5) * 16;
+      for (let py = 0; py < 16; py++) {
+        for (let px = 0; px < 16; px++) {
+          const idx = (oy + py) * ATLAS_SIZE + ox + px;
+          atlas.composite[idx] =
+            py < 4
+              ? rgba(235, 244, 252)
+              : py < 8
+                ? rgba(142, 130, 186)
+                : px < 6
+                  ? rgba(64, 152, 222)
+                  : px < 11
+                    ? rgba(32, 74, 148)
+                    : rgba(24, 38, 68);
+        }
+      }
+    }
+
+    for (const e of entries) {
+      const col = e.col ?? 1;
+      views.u16[mapIdx + e.z * w + e.x] = ((col & 3) << 10) | (e.mt & 0x3ff);
+      if (e.beh !== undefined) {
+        if (e.mt < 0x200) views.u16[(primaryAttrs >>> 1) + e.mt] = e.beh;
+        else views.u16[(secondaryAttrs >>> 1) + (e.mt - 0x200)] = e.beh;
+      }
+    }
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      primaryKey: 'building',
+      secondaryKey,
+      primaryAttrs,
+      secondaryAttrs,
+      interiorRule: {
+        floor: 0x211,
+        walls: new Set([0x203, 0x208, 0x23a, 0x23b, 0x242, 0x243, 0x244, 0x245, 0x248, 0x24a, 0x24d, 0x252]),
+        props: new Map([[0x216, 1.13], [0x21f, 1.13]]),
+      },
+    };
+    return { views, mapPtr, tileset, atlas };
+  }
+
+  it('models Sootopolis Gym 1F platform edges and both 0x203 and 0x216 boulders while preserving backing walls, stairs, exits, statues, and interactive ice', () => {
+    const w = 9;
+    const h = 7;
+    const entries = [
+      // Outer full-height wall backing platform curb (1,2)
+      { x: 0, z: 2, mt: 0x208, col: 1 },
+      // Platform edge ring with corridor gate piers around bridge (4,1..2)
+      { x: 1, z: 1, mt: 0x24a, col: 1 },
+      { x: 2, z: 1, mt: 0x24a, col: 1 },
+      { x: 3, z: 1, mt: 0x23a, col: 1 },
+      { x: 4, z: 1, mt: 0x20f, col: 0 },
+      { x: 5, z: 1, mt: 0x23b, col: 1 },
+      { x: 6, z: 1, mt: 0x24a, col: 1 },
+      { x: 1, z: 2, mt: 0x244, col: 1 },
+      { x: 2, z: 2, mt: 0x245, col: 1 },
+      { x: 3, z: 2, mt: 0x242, col: 1 },
+      { x: 4, z: 2, mt: 0x20f, col: 0 },
+      { x: 5, z: 2, mt: 0x243, col: 1 },
+      { x: 6, z: 2, mt: 0x252, col: 1 },
+      // Both ice boulder variants on thin ice: 0x203 and 0x216 (formerly 1.13 prop box)
+      { x: 2, z: 4, mt: 0x203, col: 1 },
+      { x: 3, z: 3, mt: 0x216, col: 1 },
+      // Preserved stairs, exit arrow warp, and gym statue
+      { x: 7, z: 4, mt: 0x21c, col: 0 },
+      { x: 4, z: 6, mt: 0x006, col: 0 },
+      { x: 6, z: 5, mt: 0x21f, col: 1 },
+    ];
+    const { views, mapPtr, tileset, atlas } = makeIceGymFixture(w, h, entries);
+    const scene = buildVoxelScene(views, mapPtr, w, h, 8, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    // Minimap keeps collision, warps, stairs, statues, and walkable ice bridge completely intact
+    expect(scene.minimap[2 * w + 1]).toBe(1);
+    expect(scene.minimap[2 * w + 3]).toBe(1);
+    expect(scene.minimap[2 * w + 4]).toBe(0); // ice bridge
+    expect(scene.minimap[4 * w + 2]).toBe(1); // 0x203 boulder
+    expect(scene.minimap[3 * w + 3]).toBe(1); // 0x216 boulder
+    expect(scene.minimap[4 * w + 7]).toBe(5); // stairs warp
+    expect(scene.minimap[6 * w + 4]).toBe(5); // south exit warp
+    expect(scene.minimap[5 * w + 6]).toBe(1); // statue stays solid
+
+    // Modeled platform edges stay at parapet height (0.92m) inside styled.wall with zero doorway overlap,
+    // while the preserved gym statue at (6, 5) keeps its original 1.13m prop height.
+    const wallBuf = st.buffers.wall;
+    let maxEdgeY = 0;
+    let maxStatueY = 0;
+    let hasBridgeOverlap = false;
+    let hasBevelSlope = false;
+    for (let i = 0; i < st.counts.wall; i++) {
+      const o = i * STYLED_FLOATS;
+      const x = wallBuf[o];
+      const y = wallBuf[o + 1];
+      const z = wallBuf[o + 2];
+      const ny = wallBuf[o + 4];
+      if (x >= 6 && x <= 7 && z >= 5 && z <= 6) {
+        if (y > maxStatueY) maxStatueY = y;
+        continue;
+      }
+      if (y > maxEdgeY) maxEdgeY = y;
+      if (x > 4.01 && x < 4.99 && z > 1.01 && z < 2.99) hasBridgeOverlap = true;
+      if (ny > 0.25 && ny < 0.85 && z >= 2 && z <= 3) hasBevelSlope = true;
+    }
+    expect(maxEdgeY).toBeCloseTo(0.92, 4);
+    expect(maxStatueY).toBeCloseTo(1.13, 4);
+    expect(hasBridgeOverlap).toBe(false);
+    expect(hasBevelSlope).toBe(true);
+
+    // Both 0x203 and 0x216 emit faceted crystal boulders into styled.interiorFloor (0.74..0.86m, not 1.13m or 2.02m)
+    const floorBuf = st.buffers.interiorFloor;
+    for (const [bx, bz] of [[2, 4], [3, 3]]) {
+      let maxY = 0;
+      let crystalTris = 0;
+      let hasCeil = false;
+      for (let i = 0; i < st.counts.interiorFloor; i += 3) {
+        const o = i * STYLED_FLOATS;
+        const avgX = (floorBuf[o] + floorBuf[o + STYLED_FLOATS] + floorBuf[o + STYLED_FLOATS * 2]) / 3;
+        const avgZ = (floorBuf[o + 2] + floorBuf[o + STYLED_FLOATS + 2] + floorBuf[o + STYLED_FLOATS * 2 + 2]) / 3;
+        if (avgX < bx || avgX > bx + 1 || avgZ < bz || avgZ > bz + 1) continue;
+        if (floorBuf[o + 4] < -0.9 && Math.abs(floorBuf[o + 1] - 2.02) < 1e-4) {
+          hasCeil = true;
+          continue;
+        }
+        if (floorBuf[o + 1] > 0.001 || floorBuf[o + STYLED_FLOATS + 1] > 0.001 || floorBuf[o + STYLED_FLOATS * 2 + 1] > 0.001) {
+          crystalTris++;
+          for (let k = 0; k < 3; k++) {
+            const y = floorBuf[(i + k) * STYLED_FLOATS + 1];
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      expect(hasCeil).toBe(true);
+      expect(crystalTris).toBe(106);
+      expect(maxY).toBeGreaterThanOrEqual(0.73);
+      expect(maxY).toBeLessThanOrEqual(0.86);
+    }
+
+    // Backing wall (0,2)=0x208 emits its east (+X) face at x=1 behind shorter 0.92m platform curb (1,2)
+    const solidTris = extractTriangles(scene.solid, scene.solidCount);
+    expect(solidTris.some((t) => t.n[0] > 0.99 && Math.abs(t.p0[0] - 1.0) < 1e-4 && t.p0[2] >= 2 && t.p0[2] <= 3)).toBe(true);
+    // Contact shadows exist for visible edges, both boulders, and the statue
+    expect(scene.shadowsCount).toBeGreaterThanOrEqual(3 * 6);
+  });
+
+  it('emits valid beveled ice edges and crystal boulders in non-styled solid mode and ignores other tilesets', () => {
+    const gym = makeIceGymFixture(5, 5, [
+      { x: 1, z: 1, mt: 0x252, col: 1 },
+      { x: 3, z: 3, mt: 0x203, col: 1 },
+    ]);
+    const plain = buildVoxelScene(gym.views, gym.mapPtr, 5, 5, 8, gym.tileset, gym.atlas, null, null, null, false);
+    const tris = extractTriangles(plain.solid, plain.solidCount);
+    const edgeTris = tris.filter((t) => {
+      const avgX = (t.p0[0] + t.p1[0] + t.p2[0]) / 3;
+      const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+      return avgX >= 1 && avgX <= 2 && avgZ >= 1 && avgZ <= 2 && t.p0[1] > 0.001 && t.p0[1] <= 0.93;
+    });
+    const boulderTris = tris.filter((t) => {
+      const avgX = (t.p0[0] + t.p1[0] + t.p2[0]) / 3;
+      const avgZ = (t.p0[2] + t.p1[2] + t.p2[2]) / 3;
+      return avgX >= 3 && avgX <= 4 && avgZ >= 3 && avgZ <= 4 && Math.abs(t.n[1]) < 0.99;
+    });
+    expect(edgeTris.length).toBeGreaterThan(20);
+    expect(boulderTris).toHaveLength(106);
+    for (const t of [...edgeTris, ...boulderTris]) {
+      expect(Math.hypot(t.n[0], t.n[1], t.n[2])).toBeCloseTo(1, 4);
+    }
+
+    // Wrong tileset leaves 0x252 and 0x203 as plain walls with zero modeled ice shadows
+    const other = makeIceGymFixture(5, 5, [
+      { x: 1, z: 1, mt: 0x252, col: 1 },
+      { x: 3, z: 3, mt: 0x203, col: 1 },
+    ], 'rustboro_gym');
+    const otherScene = buildVoxelScene(other.views, other.mapPtr, 5, 5, 8, other.tileset, other.atlas, null, null, null, true);
+    expect(otherScene.shadowsCount).toBe(0);
+    expect(otherScene.stylized!.counts.wall).toBe(0);
+  });
+});
