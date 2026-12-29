@@ -42,7 +42,9 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav -
 
 The JSON report gives the path to `scenes.jsonl` and the screenshots. Each line records a map's outcome. The full survey reports two unavailable maps separately. Direct entry into Union Room and the normal Battle Pike challenge room stalled without a link or challenge session. A matching `--maps` filter explicitly retries those cases. Use `SURVEY_DIST` to point the test at a separate production build.
 
-The three-badge checkpoint run rendered 516 of 518 maps. It verified 281 keyboard turns followed by forward steps. The other captures included 82 control locks, 152 positions without a safe lateral step, and one blocked step in Oldale Town House 1. Replaying the first 63 maps in order showed that a wandering character occupied the destination during that input. The survey now reports those cases as `blocked-by-actor` and fails on unexplained blocks. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
+The three-badge checkpoint run on `765f0d5` rendered 516 of 518 maps with no reported failures. It verified 279 keyboard turns followed by forward steps. The other captures included 85 control locks and 152 positions without a safe lateral step. The run also recovered from forced WebGL context loss. These numbers describe individual viewpoints and inputs. They cannot establish the visual quality of every angle, normal access to the maps, or campaign completion.
+
+A previous run encountered a blocked step in Oldale Town House 1. Replaying the first 63 maps in order showed that a wandering character occupied the destination during that input. The survey reports those cases as `blocked-by-actor` and fails on unexplained blocks.
 
 ## Reviewing first-person art
 
