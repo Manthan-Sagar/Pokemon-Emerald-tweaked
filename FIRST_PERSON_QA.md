@@ -102,6 +102,8 @@ On `c0d2495`, the seventh-badge segment resumed in Lilycove, crossed the hideout
 
 All six captures reported an active hybrid renderer. Visual review failed both `mind_badge` and `mind_badge_continue`. A pink surface hid the two adjacent actors visible in 2D. The hideout also showed a pixel sprite at close range, and the city shoreline had a square green edge.
 
+On `a74bdf2`, a fresh build resumed `mossdeep_gym_b7.sav` at (6, 35). The occupied platform rendered as floor. Both badge captures passed the stricter camera check from `8eabf53` and produced identical PNG hashes before and after Continue at (23, 8). The right actor remained partially outside the frame. This rerun covered the gym only.
+
 The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
 
 ~~~sh
