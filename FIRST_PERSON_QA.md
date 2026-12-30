@@ -104,7 +104,9 @@ All six captures reported an active hybrid renderer. Visual review failed both `
 
 On `a74bdf2`, a fresh build resumed `mossdeep_gym_b7.sav` at (6, 35). The occupied platform rendered as floor. Both badge captures passed the stricter camera check from `8eabf53` and produced identical PNG hashes before and after Continue at (23, 8). The right actor remained partially outside the frame. This rerun covered the gym only.
 
-The eighth-badge checks used separate saves on Route 128, in the Cave of Origin, at Sky Pillar, in Sootopolis and inside the gym. On the previous runtime the final trainer dialogue stalled even with double the timeout. With the WASM text buffer change in `b2161a5` and the original timeout, the gym replay from (8, 25) lost once, returned and won. Continue restored all eight badges at (8, 3), save counter 99. The actor was visible as a flat sprite. The full seventh-to-eighth segment has not been verified in one run.
+The initial eighth-badge checks used separate saves. On the previous runtime the final trainer dialogue stalled even with double the timeout. With the WASM text buffer change in `b2161a5` and the original timeout, the gym replay from (8, 25) lost once, returned and won.
+
+On `64d99ac`, a single run from `mind_badge.sav` through badge eight took 2,273 steps and recorded 40 encounters (14 wins, 25 escapes, one loss). Continue restored all eight badges at (8, 3) in Sootopolis Gym, save counter 99. All 18 field captures passed the hybrid scene check. The run exited 0 with no blockers, console errors, warnings or failed requests. Visual spot checks showed a dark far wall in Seafloor Cavern, a clear corridor at the Sky Pillar entrance and a flat actor sprite after Continue. The local WASM SHA-256 was `75C1E2BD5BC18EABCF6337400BE06A13BC9493961827F4890BD21D26AB43A26B`.
 
 The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
 
@@ -120,6 +122,7 @@ node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/petalburg_
 node scripts/cdp_campaign_extended.mjs --six-badges --resume path/to/balance_badge.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --seven-badges --resume path/to/lilycove_city_b7.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --eight-badges --resume path/to/sootopolis_gym_b8.sav --port 4188
+node scripts/cdp_campaign_extended.mjs --eight-badges --resume path/to/mind_badge.sav --port 4197
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/heat_badge.sav
 npm run test:scenes
 ~~~
