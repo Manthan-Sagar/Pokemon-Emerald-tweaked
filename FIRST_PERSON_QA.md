@@ -139,17 +139,31 @@ The scene audit read 518 map headers referencing 406 distinct layouts. It exerci
 
 On `549d5ba`, the Dewford arrival camera at (3, 0) framed the building from 1.67 tiles away instead of 0.51. All 13 arrival, turn and walk samples matched the original player coordinates and maps, including the crossing to Route 106. The window and ground are visible on arrival. A direct survey of Dewford, Ever Grande and Victory Road rendered 20 views without WebGL errors. Eleven accepted a turn and step, six had locked controls and three lacked a clear side.
 
-The following QA command currently checks only the trip from the eighth gym leader to the city outside. It takes 25 steps through the ice fall and basement stairs, captures five first-person views and checks Continue at (31, 33) with all eight badges. The verified run advanced the save counter from 99 to 100. Adding `--probe` stops after inspecting the input save.
+The default League segment takes 25 steps through the ice fall and basement stairs, captures five first-person views and checks Continue at (31, 33) with all eight badges. The verified run advanced the save counter from 99 to 100. Adding `--probe` stops after inspecting the input save.
 
 ~~~sh
 node scripts/cdp_campaign_league_tmp.mjs --league --resume path/to/rain_badge.sav --shot-dir path/to/qa-output --port 4196
 ~~~
 
+## League and postgame
+
+Use a separate output directory for each run and pass a copy of the previous save to `--resume`. Add one option per run to the League command above.
+
+| Option | Starting save | Verified output |
+| --- | --- | --- |
+| `--travel` | gym_exit.sav | waterfall_ready.sav after changing the lead's moves |
+| `--road` | waterfall_ready.sav | road_entry.sav |
+| `--cave` | road_entry.sav | league_lobby.sav after 373 steps, 10 wins and 19 escapes |
+| `--supplies` | Trained lobby party with an empty items pocket and at least 15,000 | stocked.sav with five Full Restores after Continue |
+| `--finals` | stocked.sav | ending.sav from the automatic save, then postgame.sav after Continue and movement |
+
+The lobby arrival was level 60. Separate battle retries raised the lead to level 100 before the shop test. On `3bd2ddd`, one run from stocked.sav won all five battles. The Hall of Fame save advanced the counter from 178 to 179. Credits were visible in the captures. A fresh page loaded the automatic save with the completion flag, walked from (4, 2) to (4, 4) and saved at counter 180. Input runs use the native view between hybrid captures. This leaves first-person navigation through the entire route unverified.
+
 ## Remaining playability checks
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | Continuous replay ends at badge two. Verified segments reach badge eight. | Check the League, credits and postgame with real inputs and save/Continue checks. |
+| Progression and saves | Continuous replay from a new game ends at badge two. Verified segments reach postgame movement. | Check typical party levels, optional areas and a continuous run from a new game. |
 | Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
 | Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
