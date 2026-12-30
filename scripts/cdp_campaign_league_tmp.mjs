@@ -204,6 +204,7 @@ const SIX_BADGES = process.argv.includes('--six-badges');
 const SEVEN_BADGES = process.argv.includes('--seven-badges');
 const EIGHT_BADGES = process.argv.includes('--eight-badges');
 const LEAGUE = process.argv.includes('--league');
+const TRAVEL = process.argv.includes('--travel');
 const PROBE = process.argv.includes('--probe');
 if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES, EIGHT_BADGES, LEAGUE].filter(Boolean).length > 1) {
   throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, --seven-badges, --eight-badges, and --league');
@@ -757,11 +758,11 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         return x === (dir === 'left' ? border - 1 : east) && y >= border && y < south;
       }
       if (goal.grass) return inside(x, y) && grass(e.MapGridGetMetatileBehaviorAt(x, y));
-      if (eightBadgesMode && goal.deepWater) return inside(x, y) && e.MapGridGetMetatileBehaviorAt(x, y) === 0x12;
-      if (eightBadgesMode && goal.surfaceSpot) return inside(x, y) && ![0x19, 0x2a].includes(e.MapGridGetMetatileBehaviorAt(x, y));
+      if (highEightMode && goal.deepWater) return inside(x, y) && e.MapGridGetMetatileBehaviorAt(x, y) === 0x12;
+      if (highEightMode && goal.surfaceSpot) return inside(x, y) && ![0x19, 0x2a].includes(e.MapGridGetMetatileBehaviorAt(x, y));
       return isTileGoal(x, y);
     };
-    if (eightBadgesMode && (goal.deepWater || goal.surfaceSpot) && isGoal(start.objectX, start.objectY)) return {};
+    if (highEightMode && (goal.deepWater || goal.surfaceSpot) && isGoal(start.objectX, start.objectY)) return {};
     if (goal.tiles && isTileGoal(start.objectX, start.objectY)) {
       if (!goal.door) return {};
       // Indoor exits activate on a direction press from the warp tile itself.
@@ -799,15 +800,15 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         const opensDoor = done && goal.door;
         if (e.MapGridGetCollisionAt(x, y) !== 0 && !(opensDoor && door(behavior))) continue;
         const rawElev = elevAt(x, y);
-        const allowWater = Boolean((goal.allowSurf || (eightBadgesMode && startUnderwater)) && behavior >= 0x10 && behavior <= 0x15 && !(eightBadgesMode && behavior === 0x13));
+        const allowWater = Boolean((goal.allowSurf || (highEightMode && startUnderwater)) && behavior >= 0x10 && behavior <= 0x15 && !(highEightMode && behavior === 0x13));
         if (sevenOrEightMode && goal.allowSurf && startSurfing && !allowWater && !done) continue;
-        const waterElevTransition = Boolean((goal.allowSurf || (eightBadgesMode && startUnderwater)) && ((cur.elev === 1 && rawElev === 3) || (cur.elev === 3 && rawElev === 1)));
+        const waterElevTransition = Boolean((goal.allowSurf || (highEightMode && startUnderwater)) && ((cur.elev === 1 && rawElev === 3) || (cur.elev === 3 && rawElev === 1)));
         const effElev = ledgeElev === 0 ? 0 : cur.elev;
         if (inside(x, y) && effElev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== effElev && !waterElevTransition) continue;
         if (behavior >= 0x10 && behavior <= 0x15 && !allowWater) continue;
         if ((behavior >= 0x30 && behavior <= 0x3f) || (door(behavior) && !opensDoor)) continue;
         if (highBadgeMode && (behavior === 0xd0 || (behavior >= 0xd3 && behavior <= 0xd6))) continue;
-        if (eightBadgesMode && !goal.allowCurrents && behavior >= 0x50 && behavior <= 0x53) continue;
+        if (highEightMode && !goal.allowCurrents && behavior >= 0x50 && behavior <= 0x53) continue;
         if (sevenOrEightMode && at(map.mossdeepGym, start) && !goal.tiles?.some(([tx, ty]) => tx === 21 && ty === 6) && x === border + 21 && y === border + 6) continue;
         // Avoid the optional grass-type trainer's sight line with a solo water starter,
         // and steer clear of the buried Selfdestruct Ninja Boy on Route 113.
@@ -824,7 +825,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
           ));
         const nextElev = (rawElev === 15 || prevTileElev === 15) ? cur.elev : rawElev;
         const stateKey = `${x},${y},${nextElev}`;
-        const isWildSeaweed = eightBadgesMode && (behavior === 0x22 || behavior === 0x2a);
+        const isWildSeaweed = highEightMode && (behavior === 0x22 || behavior === 0x2a);
         const cost = cur.cost + ((grass(behavior) || isWildSeaweed) && !goal.grass ? 18 : 1) + (detour ? 200 : 0);
         if (cost >= (costs.get(stateKey) ?? Infinity)) continue;
         costs.set(stateKey, cost);
@@ -1209,6 +1210,32 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     settleFade();
     for (let i = 0; i < 12 && locked(); i++) tap('b', 2, 24);
     return cb2() === fieldCb && !locked() ? null : 'bag_exit_unverified';
+  }
+
+  function prepareWaterfall() {
+    if (party().moves.includes(127)) return null;
+    if (!at(map.lilycoveMoveDeleter) || party().moves.join() !== '70,249,57,291') return 'unexpected_move_set';
+    const callback = () => u32(addr('gMain') + 4);
+    const field = callback();
+    const err = interact(4, 4, () => {
+      // Accept the prompt, choose the lead, then wait for the move picker.
+      for (let i = 0; i < 60 && callback() === field; i++) tap('a', 2, 22);
+      host.runFrames(110);
+      const partyMenu = callback();
+      if (partyMenu === field) return 'party_picker_missing';
+      for (let i = 0; i < 12 && callback() === partyMenu; i++) tap('a', 2, 24);
+      host.runFrames(120);
+      if (callback() !== field) return 'party_picker_still_open';
+      for (let i = 0; i < 40 && callback() === field; i++) tap('a', 2, 22);
+      host.runFrames(110);
+      if (callback() === field) return 'move_picker_missing';
+      for (let i = 0; i < 3; i++) tap('down', 2, 20);
+      tap('a', 2, 120);
+      for (let i = 0; i < 80 && (callback() !== field || locked()); i++) tap('a', 2, 24);
+      if (party().moves.join() !== '70,249,57,0') return 'move_delete_unverified_' + party().moves.join();
+      return resolve();
+    });
+    return err ?? teachMoveFromTmHm(345, 127, [], 'waterfall');
   }
 
   function useDive() {
@@ -2327,7 +2354,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     followCurrentSequence, followIceString, waitForIceStairs, solveSootopolisGymIce,
     answerWallaceAtCaveOfOrigin,
     healAtOldLady, rideCableCar, healFromMtChimney,
-    inspectExactBag, inspectLeagueState, dumpMapBehaviors,
+    inspectExactBag, inspectLeagueState, dumpMapBehaviors, prepareWaterfall,
     returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
     recoverAfterLoss, drainShots: () => battleShots.splice(0),
   };
@@ -3894,6 +3921,27 @@ async function runAfterRainBadge() {
     return;
   }
   if (PROBE || summary.blockers.length) return;
+  if (TRAVEL) {
+    if (await campaign('h.at(map.sootopolis)')) {
+      if (!await runStage('outer_sea', `(() => h.navigate(null, {tiles:[[31,36]]}, 120)
+        ?? h.startSurf('down')
+        ?? h.navigate(null, {tiles:[[29,53]],allowSurf:true}, 350)
+        ?? h.useDive()
+        ?? h.navigate(map.underwaterRoute126, {tiles:[[9,8],[10,8]],door:true}, 240)
+        ?? h.navigate(null, {surfaceSpot:true}, 240)
+        ?? h.useDive())()`)) return;
+      if (!await runStage('north_channel', 'h.navigate(map.route124,{edge:"up",allowSurf:true},900)')) return;
+      if (!await runStage('west_channel', 'h.navigate(map.lilycove,{edge:"left",allowSurf:true},900)')) return;
+      if (!await runStage('lilycove_shore', 'h.navigate(null,{tiles:[[64,33]],allowSurf:true},520)', {save:true})) return;
+    }
+    if (await campaign('h.at(map.lilycove)')) {
+      if (!await runStage('move_deleter', 'h.navigate(map.lilycoveMoveDeleter,{tiles:[[36,6]],door:true},900)', {save:true})) return;
+    }
+    if (await campaign('h.at(map.lilycoveMoveDeleter)')) {
+      await runStage('waterfall_ready', 'h.prepareWaterfall()', { save: true });
+    }
+    return;
+  }
   if (!await campaign('h.at(map.sootopolisGym1F)')) {
     summary.blockers.push({ stage: 'gym_exit', reason: 'expected_eighth_gym_save' });
     return;
@@ -4542,7 +4590,13 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = LEAGUE && summary.saveDump?.name === 'gym_exit' ? {
+  const continueTarget = LEAGUE && TRAVEL && summary.saveDump?.name === 'waterfall_ready' ? {
+    stage: 'waterfall_reload',
+    checkpoint: 'waterfall_continue',
+    saveFile: 'waterfall_ready.sav',
+    check: r => r.flags.badge8 && r.party.moves.join() === '70,249,57,127',
+    extra: r => ({moves:r.party.moves}),
+  } : LEAGUE && summary.saveDump?.name === 'gym_exit' ? {
     stage: 'gym_exit_continue_validation',
     checkpoint: 'gym_exit_continue',
     saveFile: 'gym_exit.sav',
@@ -4774,7 +4828,7 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.badge8
     || summary.continueValidation?.ok !== true))
   || (LEAGUE && (!summary.probe || !summary.finalState?.flags.badge8
-    || (!PROBE && (summary.saveDump?.name !== 'gym_exit' || summary.continueValidation?.ok !== true))))
+    || (!PROBE && (summary.saveDump?.name !== (TRAVEL ? 'waterfall_ready' : 'gym_exit') || summary.continueValidation?.ok !== true))))
   || (!LEAGUE && summary.saveDump?.name !== (EIGHT_BADGES ? 'rain_badge' : SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge'))) {
   process.exitCode = 1;
 }
