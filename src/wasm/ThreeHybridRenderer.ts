@@ -42,6 +42,10 @@ import {
   createStylizedRoadsideParts,
   isStylizedRoadsideRole,
 } from './stylizedRoadside';
+import {
+  createStylizedFlowerParts,
+  isStylizedFlowerRole,
+} from './stylizedFlowers';
 import { applyStylizedRockStyle } from './stylizedRocks';
 import { StylizedVillagerLibrary } from './stylizedVillagers';
 import { resolveSurfaceY } from './voxelProps';
@@ -243,8 +247,10 @@ function normalizeLoadedModel(
   root: THREE.Object3D,
   spec: PropAssetSpec,
   role: HybridPropRole,
+  shadowTex?: THREE.Texture,
 ): PropPartTemplate[] {
   if (isStylizedRoadsideRole(role)) return createStylizedRoadsideParts(role);
+  if (isStylizedFlowerRole(role)) return createStylizedFlowerParts(role, shadowTex);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -777,7 +783,7 @@ export class ThreeHybridRenderer {
         spec.url,
         (gltf) => {
           const scenes = [...new Set([gltf.scene, ...gltf.scenes])];
-          const parts = this.disposed ? [] : normalizeLoadedModel(gltf.scene, spec, role);
+          const parts = this.disposed ? [] : normalizeLoadedModel(gltf.scene, spec, role, this.shadowBlobTex);
           if (parts.length > 0) {
             releaseLoadedScenes(scenes, this.propTextures);
             this.assetTemplates.set(role, { spec, parts });

@@ -2020,6 +2020,7 @@ export function buildVoxelScene(
         !isWater &&
         kind !== 'grass' &&
         kind !== 'longGrass' &&
+        kind !== 'flower' &&
         kind !== 'roof'
       ) {
         floorCounts.set(mt, (floorCounts.get(mt) ?? 0) + 1);
@@ -2148,10 +2149,12 @@ export function buildVoxelScene(
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
       const c = cells[z * w + x];
-      if (c.kind === 'floor' || c.kind === 'warp' || c.isWater || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower') {
+      if (c.kind === 'floor' || c.kind === 'warp' || c.isWater || c.kind === 'grass' || c.kind === 'longGrass') {
         continue;
       }
+      const isFlower = c.kind === 'flower';
       let found = defaultFloor;
+      let fallback = -1;
       outer: for (let r = 1; r <= 3; r++) {
         for (let dz = -r; dz <= r; dz++) {
           for (let dx = -r; dx <= r; dx++) {
@@ -2168,13 +2171,17 @@ export function buildVoxelScene(
               nc.kind === 'floor' &&
               nc.mt !== 0x03ff
             ) {
-              found = nc.mt;
-              break outer;
+              if (!isFlower || getStats(nc.mt).greenness > 6) {
+                found = nc.mt;
+                fallback = -1;
+                break outer;
+              }
+              if (fallback < 0) fallback = nc.mt;
             }
           }
         }
       }
-      c.floorMt = found;
+      c.floorMt = fallback >= 0 ? fallback : found;
     }
   }
 
@@ -2946,7 +2953,7 @@ export function buildVoxelScene(
           ? beachSandMt
           : c.mt === 0x03ff
             ? defaultFloor
-            : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower'
+            : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass'
               ? c.mt
               : c.floorMt;
       const gBeh =
@@ -3026,9 +3033,9 @@ export function buildVoxelScene(
             if (east) edging(x1 - width, north ? z0 + width : z0, x1, south ? z1 - width : z1);
           }
         }
-        if (isOutdoor && c.kind === 'floor' && groundStyleKey === 'grass' && c.mt !== 0x03ff) {
+        if (isOutdoor && (c.kind === 'floor' || c.kind === 'flower') && groundStyleKey === 'grass' && c.mt !== 0x03ff) {
           const seed = tileHash(x, z);
-          if (seed < 0.32) {
+          if (c.kind === 'floor' && seed < 0.32) {
             emitMeadowTuft(styled.grass, x + 0.15 + seed * 2.2, ySurf,
               z + 0.15 + tileHash(x + 9, z) * 0.7, 0.65 + seed, seed * 21);
           }
@@ -3185,6 +3192,7 @@ export function buildVoxelScene(
           cellZ: z,
         });
         if (!shouldSkipRole(fRole)) {
+          addSoftShadow(shadows, x + 0.5, ySurf + 0.008, z + 0.5, 0.28, 0.28, 0.16);
           addCrossTuft(cutout, x + 0.5, z + 0.5, 0.30, 0.30, c.mt, 0.14, ySurf - 0.01);
         }
       } else if (c.kind === 'tree') {

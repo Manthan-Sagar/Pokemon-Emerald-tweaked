@@ -1858,3 +1858,131 @@ describe('Shoal Cave ice floor regression', () => {
     expect(checkedRiser).toBe(true);
   });
 });
+
+describe('outdoor flower ground blending and fallback', () => {
+  it('blends flower ground into adjacent grass (even beside sand paths) and keeps cutout fallback restrained', () => {
+    const grassMt = GENERAL_OUTDOOR_RULE.floor;
+    const sandMt = 0x020;
+    const flowerMt = [...GENERAL_OUTDOOR_RULE.flowers][0];
+    const { views, mapPtr } = makeMap(4, 3, [
+      // Row 0 & 1: grass on west, sand path on east; flower sits at (1, 1) next to sand.
+      { x: 2, z: 0, mt: sandMt, col: 0 },
+      { x: 3, z: 0, mt: sandMt, col: 0 },
+      { x: 2, z: 1, mt: sandMt, col: 0 },
+      { x: 3, z: 1, mt: sandMt, col: 0 },
+      { x: 2, z: 2, mt: sandMt, col: 0 },
+      { x: 3, z: 2, mt: sandMt, col: 0 },
+      { x: 1, z: 1, mt: flowerMt, col: 0 },
+    ]);
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, grassMt, rgba(112, 178, 86));
+    fillTile(atlas, sandMt, rgba(212, 192, 118));
+    // Distinctly darker flower tile average to catch any unblended dark square regression.
+    fillTile(atlas, flowerMt, rgba(36, 78, 34));
+    const tileset = makeSyntheticTileset();
+
+    const findUpQuadInCell = (buf: Float32Array, count: number, stride: number, cx: number, cz: number) => {
+      for (let i = 0; i < count; i += 6) {
+        const o = i * stride;
+        const x0 = buf[o];
+        const y0 = buf[o + 1];
+        const x1 = buf[o + stride];
+        const z0 = buf[o + 2];
+        const z2 = buf[o + stride * 2 + 2];
+        const ny = buf[o + 4];
+        if (ny > 0.9 && Math.abs(y0) < 1e-4 && x0 === cx && x1 === cx + 1 && z0 === cz + 1 && z2 === cz) {
+          return buf.subarray(o, o + stride * 6);
+        }
+      }
+      return null;
+    };
+
+    // 1) Stylized renderer path with loaded 3D flower roles.
+    const skipFlowers = new Set<'flowerRed' | 'flowerYellow'>(['flowerRed', 'flowerYellow']);
+    const styledScene = buildVoxelScene(views, mapPtr, 4, 3, 2, tileset, atlas, null, null, skipFlowers, true);
+    const grassBuf = styledScene.stylized!.buffers.grass;
+    const grassCount = styledScene.stylized!.counts.grass;
+    const neighborGrass = findUpQuadInCell(grassBuf, grassCount, STYLED_FLOATS, 0, 1);
+    const flowerGround = findUpQuadInCell(grassBuf, grassCount, STYLED_FLOATS, 1, 1);
+    expect(neighborGrass).not.toBeNull();
+    expect(flowerGround).not.toBeNull();
+    // Shared edge corner (1, 2): neighbor vertex 1 matches flower vertex 0 with zero color seam.
+    expect(flowerGround![8]).toBeCloseTo(neighborGrass![STYLED_FLOATS + 8], 5);
+    expect(flowerGround![9]).toBeCloseTo(neighborGrass![STYLED_FLOATS + 9], 5);
+    expect(flowerGround![10]).toBeCloseTo(neighborGrass![STYLED_FLOATS + 10], 5);
+
+    // Flower border beside sand emits grass verge triangles crossing x = 2.0.
+    let hasVergeIntoSand = false;
+    for (let i = 0; i < grassCount; i++) {
+      const o = i * STYLED_FLOATS;
+      if (grassBuf[o] > 2.005 && grassBuf[o + 2] >= 1 && grassBuf[o + 2] <= 2 && grassBuf[o + 1] > 0.001) {
+        hasVergeIntoSand = true;
+        break;
+      }
+    }
+    expect(hasVergeIntoSand).toBe(true);
+    expect((styledScene.propPlacements ?? []).filter((p) => p.role === 'flowerRed' || p.role === 'flowerYellow')).toHaveLength(1);
+    expect(styledScene.cutoutCount).toBe(0);
+    expect(styledScene.shadowsCount).toBe(0);
+
+    // 2) Cheaper non-stylized fallback path (VoxelWebGLRenderer).
+    const fallbackScene = buildVoxelScene(views, mapPtr, 4, 3, 2, tileset, atlas, null, null, null, false);
+    const fbGrass = findUpQuadInCell(fallbackScene.solid, fallbackScene.solidCount, VERTEX_FLOATS, 0, 1);
+    const fbFlower = findUpQuadInCell(fallbackScene.solid, fallbackScene.solidCount, VERTEX_FLOATS, 1, 1);
+    expect(fbGrass).not.toBeNull();
+    expect(fbFlower).not.toBeNull();
+    expect(fbFlower![6]).toBeCloseTo(fbGrass![6], 5);
+    expect(fbFlower![7]).toBeCloseTo(fbGrass![7], 5);
+    // Cutout cross-tuft stays active and uses the flower metatile UV.
+    expect(fallbackScene.cutoutCount).toBeGreaterThan(0);
+    const flowerU0 = ((flowerMt & (ATLAS_COLS - 1)) * 16) / ATLAS_SIZE;
+    const flowerU1 = (((flowerMt & (ATLAS_COLS - 1)) * 16) + 16) / ATLAS_SIZE;
+    expect(fallbackScene.cutout[6]).toBeGreaterThan(flowerU0);
+    expect(fallbackScene.cutout[6]).toBeLessThan(flowerU1);
+    // Restrained fallback contact shadow sits just above the ground around (1.5, 1.5).
+    expect(fallbackScene.shadowsCount).toBe(6);
+    expect(fallbackScene.shadows[1]).toBeCloseTo(0.008, 4);
+    expect(fallbackScene.shadows[8]).toBeLessThanOrEqual(0.20);
+    expect(fallbackScene.shadows[8]).toBeGreaterThan(0.05);
+    expect(Math.abs(fallbackScene.shadows[0] - 1.5)).toBeLessThanOrEqual(0.32);
+  });
+
+  it('prefers nearby grass over adjacent sand paths when choosing flower ground and excludes flowers from defaultFloor', () => {
+    const grassMt = GENERAL_OUTDOOR_RULE.floor;
+    const sandMt = 0x020;
+    const flowerMt = [...GENERAL_OUTDOOR_RULE.flowers][0];
+    // 3x3 map with mostly flowers and sand, plus one grass tile at (0, 2).
+    const { views, mapPtr } = makeMap(3, 3, [
+      { x: 0, z: 0, mt: flowerMt, col: 0 },
+      { x: 1, z: 0, mt: flowerMt, col: 0 },
+      { x: 2, z: 0, mt: sandMt, col: 0 },
+      { x: 0, z: 1, mt: sandMt, col: 0 },
+      { x: 1, z: 1, mt: flowerMt, col: 0 },
+      { x: 2, z: 1, mt: sandMt, col: 0 },
+      { x: 0, z: 2, mt: grassMt, col: 0 },
+      { x: 1, z: 2, mt: sandMt, col: 0 },
+      { x: 2, z: 2, mt: sandMt, col: 0 },
+    ]);
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, grassMt, rgba(112, 178, 86));
+    fillTile(atlas, sandMt, rgba(212, 192, 118));
+    fillTile(atlas, flowerMt, rgba(36, 78, 34));
+    const scene = buildVoxelScene(views, mapPtr, 3, 3, 2, makeSyntheticTileset(), atlas, null, null, null, true);
+    const grassBuf = scene.stylized!.buffers.grass;
+    const grassCount = scene.stylized!.counts.grass;
+    const fullGrassCells = new Set<string>();
+    for (let i = 0; i < grassCount; i += 6) {
+      const o = i * STYLED_FLOATS;
+      const x0 = grassBuf[o];
+      const y0 = grassBuf[o + 1];
+      const z0 = grassBuf[o + 2];
+      const x1 = grassBuf[o + STYLED_FLOATS];
+      const z2 = grassBuf[o + STYLED_FLOATS * 2 + 2];
+      if (grassBuf[o + 4] > 0.9 && Math.abs(y0) < 1e-4 && x1 - x0 === 1 && z0 - z2 === 1) {
+        fullGrassCells.add(`${x0},${z2}`);
+      }
+    }
+    // All 3 flower cells resolve to grass even when surrounded mostly by sand.
+    expect(fullGrassCells).toEqual(new Set(['0,0', '1,0', '1,1', '0,2']));
+  });
+});

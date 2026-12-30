@@ -469,6 +469,38 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(renderer.getLoadedAssetCount()).toBe(22);
   });
 
+  it('replaces flower GLBs with procedural petaled blooms and non-owning restrained contact shadows', async () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const shadowTex = renderer['shadowBlobTex'];
+    const shadowTexDispose = vi.spyOn(shadowTex, 'dispose');
+    const flowerModel = makeModel();
+    const srcGeoDispose = vi.spyOn(flowerModel.geometry, 'dispose');
+    const srcMatDispose = vi.spyOn(flowerModel.material, 'dispose');
+
+    renderer.uploadScene(makePropScene([
+      { role: 'flowerRed', x: 1.5, y: 0, z: 2.5, yaw: 0.2, scale: 0.9, height: 0.34, cellX: 1, cellZ: 2 },
+      { role: 'flowerYellow', x: 3.5, y: 0, z: 4.5, yaw: 1.1, scale: 0.9, height: 0.34, cellX: 3, cellZ: 4 },
+    ]));
+    for (const request of requests) {
+      if (/\/flower_(red|yellow)A\.glb$/.test(request.url)) request.load(flowerModel.gltf);
+      else request.fail(new Error('Missing test asset'));
+    }
+    await renderer.whenAssetsReady();
+
+    expect(srcGeoDispose).toHaveBeenCalledTimes(2);
+    expect(srcMatDispose).toHaveBeenCalledTimes(2);
+    expect(renderer['propTextures'].has(shadowTex)).toBe(false);
+    const instances = renderer['propGroup'].children as THREE.InstancedMesh[];
+    expect(instances).toHaveLength(4);
+    for (const inst of instances) {
+      expect(inst.castShadow).toBe(false);
+      expect(inst.receiveShadow).toBe(true);
+    }
+    expect(instances.filter((m) => (m.material as THREE.MeshBasicMaterial).map === shadowTex)).toHaveLength(2);
+    renderer.dispose();
+    expect(shadowTexDispose).toHaveBeenCalledTimes(1);
+  });
+
   it('culls distant stands independently and shares geometry between them', () => {
     renderer = new ThreeHybridRenderer(document.createElement('canvas'));
     const trees: PropPlacement[] = [2, 5, 62, 63].map(x => ({
