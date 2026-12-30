@@ -49,7 +49,7 @@ vi.mock('three', async (importOriginal) => {
 
 vi.mock('./stylizedMaterials', () => ({
   STYLED_KEYS: [],
-  createStylizedMaterialSet: () => ({ particleTex: null, dispose: rendererMocks.stylizedDispose }),
+  createStylizedMaterialSet: () => ({ materials: {}, particleTex: null, dispose: rendererMocks.stylizedDispose }),
 }));
 
 interface ModelRequest {

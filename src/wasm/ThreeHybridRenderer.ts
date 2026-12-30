@@ -1,4 +1,5 @@
 import { FIELD_SKY } from './fieldSky';
+import { FieldLighting } from './fieldLighting';
 import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
@@ -443,6 +444,7 @@ export class ThreeHybridRenderer {
   private readonly shadowMat: THREE.MeshBasicMaterial;
   private readonly spriteMat: THREE.MeshBasicMaterial;
   private readonly stylizedMats: StylizedMaterialSet;
+  private readonly fieldLighting: FieldLighting;
   private readonly bg0Mesh: THREE.Mesh;
   private readonly minimapMesh: THREE.Mesh;
   private readonly vignetteMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -638,6 +640,7 @@ export class ThreeHybridRenderer {
       side: THREE.DoubleSide,
     });
     this.stylizedMats = createStylizedMaterialSet(192);
+    this.fieldLighting = new FieldLighting(this.stylizedMats.materials);
 
     this.scene.add(this.worldGroup);
     this.scene.add(this.propGroup);
@@ -1043,6 +1046,7 @@ export class ThreeHybridRenderer {
       this.worldGroup.add(staticShadowMesh);
     }
     if (scene.stylized) {
+      this.fieldLighting.update(scene);
       for (const key of STYLED_KEYS) {
         const count = scene.stylized.counts[key];
         if (count <= 0) continue;
@@ -1404,6 +1408,7 @@ export class ThreeHybridRenderer {
       this.shadowMat.dispose();
       this.spriteMat.dispose();
       this.stylizedMats.dispose();
+      this.fieldLighting.dispose();
       this.weatherGeo.dispose();
       this.weatherMat.dispose();
       this.billboardGeo.dispose();
