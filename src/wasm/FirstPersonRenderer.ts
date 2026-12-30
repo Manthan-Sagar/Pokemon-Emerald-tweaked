@@ -15,7 +15,7 @@ import {
   type DecodedAtlas,
 } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE } from './emeraldTilesetRules';
-import { buildVoxelScene, type BuiltVoxelScene, type HybridPropRole } from './voxelSceneBuilder';
+import { buildVoxelScene, type BuiltVoxelScene, type HybridPropRole, type IndoorActorCell } from './voxelSceneBuilder';
 import { resolveActiveConnectionStrips, type SeamTilesetStrip } from './voxelConnections';
 import { resolveSurfaceY } from './voxelProps';
 import { VoxelWebGLRenderer, type VoxelFrameParams } from './VoxelWebGLRenderer';
@@ -33,7 +33,9 @@ export type CardinalDir = 1 | 2 | 3 | 4; // DIR_SOUTH=1, DIR_NORTH=2, DIR_WEST=3
 
 export const WASM_VIEW_STORAGE_KEY = 'pokeemerald.wasm.view.v1';
 
+const OBJECT_EVENTS_COUNT = 16;
 const OBJECT_EVENT_SIZE = 0x24;
+const SPRITE_SIZE = 0x44;
 
 // Metatile behaviors used by classifyMetatile()
 const MB_SECRET_BASE_WALL = 0x01;
@@ -419,6 +421,7 @@ export class FirstPersonRenderer {
   private lastWasmExports: EmeraldWasmExports | null = null;
 
   private lastSceneKey = '';
+  private lastSolidActorKey = '';
   private lastMapBlocks = new Uint16Array(0);
   private lastAtlasSig = 0;
   private lastSpriteHash = 0;
@@ -513,6 +516,7 @@ export class FirstPersonRenderer {
     }
     this.webglFailed = false;
     this.lastSceneKey = '';
+    this.lastSolidActorKey = '';
     this.lastAssetRoleCount = -1;
     this.lastAtlasSig = 0;
     this.lastSpriteHash = 0;
@@ -613,6 +617,7 @@ export class FirstPersonRenderer {
     this.camYaw = dirToYaw(DIR_SOUTH);
     this.lastMapKey = -1;
     this.lastSceneKey = '';
+    this.lastSolidActorKey = '';
     this.lastAssetRoleCount = -1;
     this.lastAtlasSig = 0;
     this.lastSpriteHash = 0;
@@ -684,6 +689,46 @@ export class FirstPersonRenderer {
     return {
       amount: Math.min(1, y / denom),
       color: [(rgba & 0xff) / 255, ((rgba >> 8) & 0xff) / 255, ((rgba >> 16) & 0xff) / 255],
+    };
+  }
+
+  private collectSolidIndoorActorCells(
+    exports: EmeraldWasmExports,
+    views: WasmMemoryViews,
+    mapPtr: number,
+    width: number,
+    height: number,
+    playerObjId: number,
+  ): { cells: IndoorActorCell[]; key: string } {
+    const objectEventsAddr = globalAddr(exports.gObjectEvents);
+    const spritesAddr = globalAddr(exports.gSprites);
+    if (!objectEventsAddr || !spritesAddr || mapPtr === 0) return { cells: [], key: '' };
+
+    const { u8, u16 } = views;
+    const mapBase = mapPtr >>> 1;
+    const cells: IndoorActorCell[] = [];
+    for (let i = 0; i < OBJECT_EVENTS_COUNT; i++) {
+      if (i === playerObjId) continue;
+      const addr = objectEventsAddr + i * OBJECT_EVENT_SIZE;
+      if ((u8[addr] & 0x01) === 0) continue; // !active
+      if ((u8[addr + 1] & 0x20) !== 0) continue; // invisible
+      const spriteId = u8[addr + 4];
+      if (spriteId >= 64) continue;
+      const spFlags = u8[spritesAddr + spriteId * SPRITE_SIZE + 0x3e];
+      if ((spFlags & 0x01) === 0 || (spFlags & 0x04) !== 0) continue; // !inUse or sprite invisible
+
+      const gx = readS16(u16, addr + 0x10);
+      const gz = readS16(u16, addr + 0x12);
+      if (gx < 0 || gz < 0 || gx >= width || gz >= height) continue;
+      const raw = u16[mapBase + gz * width + gx];
+      if ((raw & 0x03ff) === 0x03ff || ((raw >> 10) & 0x03) === 0) continue;
+      cells.push({ x: gx, z: gz, elevation: u8[addr + 0x0b] & 0x0f });
+    }
+    if (cells.length === 0) return { cells, key: '' };
+    cells.sort((a, b) => a.z - b.z || a.x - b.x || a.elevation - b.elevation);
+    return {
+      cells,
+      key: cells.map((c) => `${c.x},${c.z},${c.elevation}`).join(';'),
     };
   }
 
@@ -814,11 +859,16 @@ export class FirstPersonRenderer {
         this.lastAtlasSig = this.atlas.signature;
       }
 
+      const isCaveOrUnderwater = mapType === 4 || mapType === 5;
+      const solidIndoorActors = !isOutdoor && !isCaveOrUnderwater
+        ? this.collectSolidIndoorActorCells(exports, views, mapPtr, width, height, playerObjId)
+        : { cells: [], key: '' };
       const skipRoles = this.webgl.getLoadedPropRoles?.() ?? null;
       const assetRoleCount = skipRoles ? skipRoles.size : 0;
       if (
         sceneKey !== this.lastSceneKey ||
         assetRoleCount !== this.lastAssetRoleCount ||
+        solidIndoorActors.key !== this.lastSolidActorKey ||
         mapBlocks.some((block, index) => block !== this.lastMapBlocks[index])
       ) {
         const borderBlocks = isOutdoor ? readMapBorderBlocks(views, mapLayoutPtr) : null;
@@ -848,9 +898,11 @@ export class FirstPersonRenderer {
           connectionStrips,
           skipRoles,
           this.webgl.usesStylizedMaterials?.() ?? false,
+          solidIndoorActors.cells.length > 0 ? solidIndoorActors.cells : null,
         );
         this.webgl.uploadScene(built);
         this.lastSceneKey = sceneKey;
+        this.lastSolidActorKey = solidIndoorActors.key;
         this.lastAssetRoleCount = assetRoleCount;
         this.lastMapBlocks = mapBlocks.slice();
       }

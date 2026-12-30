@@ -196,6 +196,12 @@ export interface StylizedSurfaceBuffers {
   counts: Record<StylizedSurfaceKey, number>;
 }
 
+export interface IndoorActorCell {
+  readonly x: number;
+  readonly z: number;
+  readonly elevation: number;
+}
+
 export interface BuiltVoxelScene {
   solid: Float32Array;
   solidCount: number;
@@ -1745,6 +1751,7 @@ export function buildVoxelScene(
   connectionStrips?: readonly SeamTilesetStrip[] | null,
   skipPropRoles?: ReadonlySet<HybridPropRole> | null,
   emitStylized = false,
+  occupiedIndoorActors?: readonly IndoorActorCell[] | null,
 ): BuiltVoxelScene {
   const isUnderwater = mapType === 5;
   const isCave = mapType === 4 || isUnderwater;
@@ -2845,6 +2852,101 @@ export function buildVoxelScene(
       },
     };
   };
+
+  // Reclassify solid indoor floor/platform tiles occupied by visible ground-level actors
+  // (plus any bounded contiguous same-base covered-layer platform connected to walkable steps)
+  // so actors are never occluded behind auto-classified wall or prop slabs.
+  if (!isOutdoor && !isCave && !isUnderwater && occupiedIndoorActors && occupiedIndoorActors.length > 0) {
+    const MAX_PLATFORM_CELLS = 24;
+    const isReclassifiable = (cell: SceneCell, idx: number): boolean =>
+      cell.mt !== 0x03ff &&
+      cell.beh === 0 &&
+      indoorColumnMask[idx] === 0 &&
+      indoorIceMask[idx] === 0 &&
+      (cell.kind === 'indoorWall' || (cell.kind === 'prop' && cell.propKind === null));
+    const getLayerType = (mt: number): number =>
+      (getMetatileAttr(views, mt, tileset.primaryAttrs, tileset.secondaryAttrs) >> 12) & 0x03;
+    const getLayer0Key = (mt: number): string | null => {
+      const ptr = mt < 512 ? tileset.primaryMetatiles : tileset.secondaryMetatiles;
+      const localMt = mt < 512 ? mt : mt - 512;
+      if (!ptr || localMt < 0 || localMt >= 512) return null;
+      const off = (ptr >>> 1) + localMt * 8;
+      if (off + 3 >= views.u16.length) return null;
+      const t0 = views.u16[off] & 0x03ff;
+      const t1 = views.u16[off + 1] & 0x03ff;
+      const t2 = views.u16[off + 2] & 0x03ff;
+      const t3 = views.u16[off + 3] & 0x03ff;
+      if (t0 === 0 && t1 === 0 && t2 === 0 && t3 === 0) return null;
+      return `${t0},${t1},${t2},${t3}`;
+    };
+
+    const expandedSeeds = new Set<number>();
+    const dirs4: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const actor of occupiedIndoorActors) {
+      if (actor.x < 0 || actor.z < 0 || actor.x >= w || actor.z >= h) continue;
+      const seedIdx = actor.z * w + actor.x;
+      const seed = cells[seedIdx];
+      if (seed.col === 0 || !isReclassifiable(seed, seedIdx)) continue;
+      const actorY = resolveSurfaceY(actor.elevation, false, false, false);
+      if (Math.abs(actorY - seed.surfaceY) > 0.12) continue;
+
+      seed.kind = 'floor';
+      seed.isSolid = false;
+
+      if (expandedSeeds.has(seedIdx) || getLayerType(seed.mt) !== 1) continue;
+      const baseKey = getLayer0Key(seed.mt);
+      if (!baseKey) continue;
+
+      const visited = new Uint8Array(w * h);
+      const queue: Array<[number, number]> = [[actor.x, actor.z]];
+      const component: number[] = [seedIdx];
+      visited[seedIdx] = 1;
+      expandedSeeds.add(seedIdx);
+      let touchesWalkableBase = false;
+      let overflow = false;
+
+      while (queue.length > 0 && !overflow) {
+        const [cx, cz] = queue.shift()!;
+        for (const [dx, dz] of dirs4) {
+          const nx = cx + dx;
+          const nz = cz + dz;
+          if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
+          const nIdx = nz * w + nx;
+          if (visited[nIdx]) continue;
+          const nc = cells[nIdx];
+          if (
+            nc.mt === 0x03ff ||
+            nc.beh !== 0 ||
+            Math.abs(nc.surfaceY - seed.surfaceY) > 0.01 ||
+            getLayerType(nc.mt) !== 1 ||
+            getLayer0Key(nc.mt) !== baseKey
+          ) {
+            continue;
+          }
+          visited[nIdx] = 1;
+          if (nc.col === 0) {
+            touchesWalkableBase = true;
+            continue;
+          }
+          if (!isReclassifiable(nc, nIdx) && nc.kind !== 'floor') continue;
+          component.push(nIdx);
+          expandedSeeds.add(nIdx);
+          if (component.length > MAX_PLATFORM_CELLS) {
+            overflow = true;
+            break;
+          }
+          queue.push([nx, nz]);
+        }
+      }
+
+      if (!overflow && touchesWalkableBase) {
+        for (const ci of component) {
+          cells[ci].kind = 'floor';
+          cells[ci].isSolid = false;
+        }
+      }
+    }
+  }
 
   // 1) Build terrain floor, water banks, grass tufts, flowers, ceilings & non-building props
   for (let z = 0; z < h; z++) {

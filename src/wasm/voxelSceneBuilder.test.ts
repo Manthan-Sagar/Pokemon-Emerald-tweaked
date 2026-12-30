@@ -1986,3 +1986,295 @@ describe('outdoor flower ground blending and fallback', () => {
     expect(fullGrassCells).toEqual(new Set(['0,0', '1,0', '1,1', '0,2']));
   });
 });
+
+describe('generic indoor actor platform occlusion', () => {
+  const COVERED_LAYER = 1 << 12;
+
+  function makeIndoorPlatformFixture(opts: {
+    w?: number;
+    h?: number;
+    extraTiles?: Array<{ x: number; z: number; mt: number; col: number }>;
+    props?: Array<[number, number]>;
+    walls?: number[];
+    attrs?: Array<[number, number]>;
+    bgTiles?: Array<[number, readonly [number, number, number, number]]>;
+  } = {}) {
+    const w = opts.w ?? 6;
+    const h = opts.h ?? 5;
+    const mem = new ArrayBuffer(0x10000);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(mem),
+      u16: new Uint16Array(mem),
+      u32: new Uint32Array(mem),
+    };
+    const primaryAttrs = 0x0040;
+    const secondaryAttrs = 0x0500;
+    const primaryMetatiles = 0x0a00;
+    const secondaryMetatiles = 0x4a00;
+    const mapPtr = 0x9000;
+
+    const writeBg = (mt: number, tiles: readonly [number, number, number, number]) => {
+      const base = mt < 512 ? primaryMetatiles : secondaryMetatiles;
+      const idx = mt < 512 ? mt : mt - 512;
+      const off = (base >>> 1) + idx * 8;
+      for (let i = 0; i < 4; i++) views.u16[off + i] = tiles[i];
+    };
+    const writeAttr = (mt: number, attr: number) => {
+      const base = mt < 512 ? primaryAttrs : secondaryAttrs;
+      const idx = mt < 512 ? mt : mt - 512;
+      views.u16[(base >>> 1) + idx] = attr;
+    };
+
+    const floorMt = 0x201;
+    const stepMt = 0x221;
+    const platformCenterMt = 0x219;
+    const platformRimMt = 0x218;
+    const wallMt = 0x215;
+    const sharedBase: readonly [number, number, number, number] = [0x230, 0x231, 0x231, 0x230];
+    const wallBase: readonly [number, number, number, number] = [0x222, 0x222, 0x232, 0x232];
+
+    writeBg(floorMt, [0x201, 0x201, 0x201, 0x201]);
+    writeBg(stepMt, sharedBase);
+    writeBg(platformCenterMt, sharedBase);
+    writeBg(platformRimMt, sharedBase);
+    writeBg(wallMt, wallBase);
+
+    writeAttr(floorMt, 0);
+    writeAttr(stepMt, COVERED_LAYER);
+    writeAttr(platformCenterMt, COVERED_LAYER);
+    writeAttr(platformRimMt, COVERED_LAYER);
+    writeAttr(wallMt, COVERED_LAYER);
+
+    for (const [mt, tiles] of opts.bgTiles ?? []) writeBg(mt, tiles);
+    for (const [mt, attr] of opts.attrs ?? []) writeAttr(mt, attr);
+
+    const gridIdx = mapPtr >>> 1;
+    for (let i = 0; i < w * h; i++) views.u16[gridIdx + i] = floorMt;
+    const setCell = (x: number, z: number, mt: number, col: number) => {
+      views.u16[gridIdx + z * w + x] = (col << 10) | mt;
+    };
+
+    // North wall (row 1), 4x2 platform (x=1..4, z=2..3) with walkable south steps at (2,3) and (3,3).
+    for (let x = 1; x <= 4; x++) setCell(x, 1, wallMt, 1);
+    setCell(1, 2, platformRimMt, 1);
+    setCell(2, 2, platformCenterMt, 1);
+    setCell(3, 2, platformCenterMt, 1);
+    setCell(4, 2, platformRimMt, 1);
+    setCell(1, 3, platformRimMt, 1);
+    setCell(2, 3, stepMt, 0);
+    setCell(3, 3, stepMt, 0);
+    setCell(4, 3, platformRimMt, 1);
+
+    for (const extra of opts.extraTiles ?? []) setCell(extra.x, extra.z, extra.mt, extra.col);
+
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, floorMt, rgba(200, 198, 206));
+    fillTile(atlas, stepMt, rgba(110, 148, 210));
+    fillTile(atlas, platformCenterMt, rgba(218, 178, 184));
+    fillTile(atlas, platformRimMt, rgba(92, 132, 198));
+    fillTile(atlas, wallMt, rgba(176, 168, 142));
+
+    const tileset: TilesetInfo = {
+      primaryPtr: 1,
+      secondaryPtr: 2,
+      primaryMetatiles,
+      secondaryMetatiles,
+      primaryAttrs,
+      secondaryAttrs,
+      primaryKey: 'building',
+      secondaryKey: 'synthetic_indoor',
+      outdoorRule: null,
+      interiorRule: {
+        floor: floorMt,
+        walls: new Set(opts.walls ?? [wallMt]),
+        props: new Map(opts.props ?? [[platformCenterMt, 1.13], [platformRimMt, 1.13]]),
+      },
+    };
+    return { views, mapPtr, w, h, atlas, tileset, floorMt, stepMt, platformCenterMt, platformRimMt, wallMt };
+  }
+
+  function findBlockingFaceInCell(buf: Float32Array, count: number, stride: number, cx: number, cz: number, minHeight = 0.2): string | null {
+    for (let i = 0; i < count; i += 3) {
+      let yMax = -Infinity;
+      let vertical = true;
+      let insideX = true;
+      let insideZ = true;
+      let xMin = Infinity;
+      let xMax = -Infinity;
+      let zMin = Infinity;
+      let zMax = -Infinity;
+      const nx = buf[i * stride + 3];
+      const nz = buf[i * stride + 5];
+      for (let k = 0; k < 3; k++) {
+        const o = (i + k) * stride;
+        const x = buf[o];
+        const y = buf[o + 1];
+        const z = buf[o + 2];
+        const ny = buf[o + 4];
+        if (Math.abs(ny) > 0.2) vertical = false;
+        if (x < cx - 0.01 || x > cx + 1.01) insideX = false;
+        if (z < cz - 0.01 || z > cz + 1.01) insideZ = false;
+        if (x < xMin) xMin = x;
+        if (x > xMax) xMax = x;
+        if (z < zMin) zMin = z;
+        if (z > zMax) zMax = z;
+        if (y > yMax) yMax = y;
+      }
+      if (!vertical || !insideX || !insideZ || yMax <= minHeight) continue;
+      // Ignore vertical faces and shallow molding strips owned by adjacent neighbor cells facing INTO (cx, cz).
+      if (zMax <= cz + 0.03 && nz > 0.5) continue;
+      if (zMin >= cz + 0.97 && nz < -0.5) continue;
+      if (xMax <= cx + 0.03 && nx > 0.5) continue;
+      if (xMin >= cx + 0.97 && nx < -0.5) continue;
+      return `cell=(${cx},${cz}) x=[${xMin.toFixed(3)},${xMax.toFixed(3)}] z=[${zMin.toFixed(3)},${zMax.toFixed(3)}] yMax=${yMax.toFixed(3)} n=(${nx.toFixed(2)},${nz.toFixed(2)})`;
+    }
+    return null;
+  }
+
+  function hasFloorQuadInCell(buf: Float32Array, count: number, stride: number, cx: number, cz: number): boolean {
+    for (let i = 0; i < count; i += 6) {
+      const o = i * stride;
+      if (
+        buf[o + 4] > 0.9 &&
+        Math.abs(buf[o + 1]) < 1e-4 &&
+        Math.abs(buf[o] - cx) < 1e-4 &&
+        Math.abs(buf[o + stride] - (cx + 1)) < 1e-4 &&
+        Math.abs(buf[o + 2] - (cz + 1)) < 1e-4 &&
+        Math.abs(buf[o + stride * 2 + 2] - cz) < 1e-4
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  it('flattens actor-occupied raised layer-1 indoor platform and matching rim tiles without touching back walls', () => {
+    const fx = makeIndoorPlatformFixture();
+    const actors = [
+      { x: 2, z: 2, elevation: 0 },
+      { x: 3, z: 2, elevation: 0 },
+    ];
+
+    // Without actors, the 1.13 prop slab still blocks the center cell (existing static behavior).
+    const staticScene = buildVoxelScene(fx.views, fx.mapPtr, fx.w, fx.h, 8, fx.tileset, fx.atlas, null, null, null, true);
+    expect(findBlockingFaceInCell(staticScene.stylized!.buffers.wall, staticScene.stylized!.counts.wall, STYLED_FLOATS, 2, 2)).not.toBeNull();
+    expect(staticScene.minimap[2 * fx.w + 2]).toBe(1);
+
+    // With adjacent ground-level actors, both stylized and fallback paths flatten all 6 solid platform tiles.
+    for (const emitStylized of [true, false]) {
+      const scene = buildVoxelScene(fx.views, fx.mapPtr, fx.w, fx.h, 8, fx.tileset, fx.atlas, null, null, null, emitStylized, actors);
+      const floorBuf = emitStylized ? scene.stylized!.buffers.interiorFloor : scene.solid;
+      const floorCount = emitStylized ? scene.stylized!.counts.interiorFloor : scene.solidCount;
+      const wallBuf = emitStylized ? scene.stylized!.buffers.wall : scene.solid;
+      const wallCount = emitStylized ? scene.stylized!.counts.wall : scene.solidCount;
+      const stride = emitStylized ? STYLED_FLOATS : VERTEX_FLOATS;
+
+      for (const [px, pz] of [[1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [4, 3]]) {
+        expect(scene.minimap[pz * fx.w + px]).toBe(0);
+        expect(hasFloorQuadInCell(floorBuf, floorCount, stride, px, pz)).toBe(true);
+        expect(findBlockingFaceInCell(wallBuf, wallCount, stride, px, pz)).toBeNull();
+      }
+
+      // Back wall cells (different layer-0 base) stay solid at full wall height.
+      for (const wx of [1, 2, 3, 4]) {
+        expect(scene.minimap[1 * fx.w + wx]).toBe(1);
+      }
+      expect(findBlockingFaceInCell(wallBuf, wallCount, stride, 2, 1, 1.8)).not.toBeNull();
+    }
+  });
+
+  it('ignores elevated objects and preserves semantic props such as bookshelves', () => {
+    const bookshelfMt = 0x240;
+    const fx = makeIndoorPlatformFixture({
+      extraTiles: [{ x: 2, z: 2, mt: bookshelfMt, col: 1 }],
+      attrs: [[bookshelfMt, 0xe1]], // MB_BOOKSHELF
+    });
+
+    // Elevated object on (3, 2) must not flatten the cell.
+    const elevScene = buildVoxelScene(
+      fx.views,
+      fx.mapPtr,
+      fx.w,
+      fx.h,
+      8,
+      fx.tileset,
+      fx.atlas,
+      null,
+      null,
+      null,
+      true,
+      [{ x: 3, z: 2, elevation: 8 }],
+    );
+    expect(elevScene.minimap[2 * fx.w + 3]).toBe(1);
+
+    // Bookshelf cell (2, 2) keeps its prop classification even with an actor overlapping it.
+    const propScene = buildVoxelScene(
+      fx.views,
+      fx.mapPtr,
+      fx.w,
+      fx.h,
+      8,
+      fx.tileset,
+      fx.atlas,
+      null,
+      null,
+      null,
+      true,
+      [{ x: 2, z: 2, elevation: 0 }],
+    );
+    expect(propScene.minimap[2 * fx.w + 2]).toBe(1);
+    expect((propScene.propPlacements ?? []).some((p) => p.role === 'bookshelf' && p.cellX === 2 && p.cellZ === 2)).toBe(true);
+  });
+
+  it('flattens only the occupied tile for layer-0 solid cells and oversized shared-base regions', () => {
+    // 1) Layer-0 solid cell occupied by a ground-level actor (e.g. behind a counter).
+    const l0 = makeIndoorPlatformFixture({
+      attrs: [[0x219, 0], [0x218, 0]],
+    });
+    const l0Scene = buildVoxelScene(
+      l0.views,
+      l0.mapPtr,
+      l0.w,
+      l0.h,
+      8,
+      l0.tileset,
+      l0.atlas,
+      null,
+      null,
+      null,
+      true,
+      [{ x: 2, z: 2, elevation: 0 }],
+    );
+    expect(l0Scene.minimap[2 * l0.w + 2]).toBe(0);
+    expect(l0Scene.minimap[2 * l0.w + 1]).toBe(1);
+    expect(l0Scene.minimap[2 * l0.w + 3]).toBe(1);
+
+    // 2) Oversized (>24 cells) contiguous shared-base solid region flattens only the occupied cell.
+    const bigExtras: Array<{ x: number; z: number; mt: number; col: number }> = [];
+    for (let z = 2; z <= 6; z++) {
+      for (let x = 1; x <= 6; x++) {
+        bigExtras.push({ x, z, mt: 0x218, col: 1 });
+      }
+    }
+    bigExtras.push({ x: 3, z: 2, mt: 0x219, col: 1 });
+    bigExtras.push({ x: 3, z: 1, mt: 0x221, col: 0 });
+    const big = makeIndoorPlatformFixture({ w: 8, h: 8, extraTiles: bigExtras });
+    const bigScene = buildVoxelScene(
+      big.views,
+      big.mapPtr,
+      big.w,
+      big.h,
+      8,
+      big.tileset,
+      big.atlas,
+      null,
+      null,
+      null,
+      true,
+      [{ x: 3, z: 2, elevation: 0 }],
+    );
+    expect(bigScene.minimap[2 * big.w + 3]).toBe(0);
+    expect(bigScene.minimap[2 * big.w + 2]).toBe(1);
+    expect(bigScene.minimap[5 * big.w + 5]).toBe(1);
+  });
+});
