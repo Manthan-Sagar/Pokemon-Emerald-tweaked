@@ -40,6 +40,7 @@ node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav -
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey "--maps=^(PetalburgCity|Route119)$"
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/balance_badge.sav --survey --paired "--maps=^(Route109|FortreeCity_Gym|EverGrandeCity_ChampionsRoom|EverGrandeCity_HallOfFame)$"
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/lilycove_city_b7.sav --survey --paired "--maps=^(LilycoveCity|AquaHideout_.*|MossdeepCity|MossdeepCity_Gym|Route124|Route125|ShoalCave_.*)$"
+node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/lilycove_city_b7.sav --survey --paired --ice-check "--maps=^SootopolisCity_Gym_1F$"
 ```
 
 Use `--paired` to save a native view alongside each first-person capture before any movement probe. Compare `<map>.native.png` with `<map>.png`. In `scenes.jsonl`, `arrival` records the position, facing and collision after entry scripts have run for 150 frames. The top-level coordinates are the requested warp target. Check `fieldSurvey.review` for arrivals on solid tiles or views with a featureless upper half. A plain wall or clear sky can trigger a review.
@@ -54,7 +55,9 @@ A previous run encountered a blocked step in Oldale Town House 1. Replaying the 
 
 On `fa9e162`, the checkpoint from the interrupted seventh-badge run loaded in Lilycove in a fresh Chrome profile. The survey rendered 18 scenes, including three unused hideout layouts. Eight turn-and-step probes passed, including three in unused layouts. Ten positions lacked a clear side tile. WebGL recovered after forced context loss. Direct loads do not establish normal access to Mossdeep or victory at the gym.
 
-The paired `ShoalCave_LowTideIceRoom` views exposed a brown floor where the native view shows ice. Compare it with the ordinary cave floor in `ShoalCave_HighTideInnerRoom` when checking changes to ice materials. For outdoor fog, inspect the horizon behind the houses at the Lilycove checkpoint and the bright strip below the hills at the summit checkpoint.
+Use a pre-puzzle save for `--ice-check`. After direct entry at (8, 13), the probe uses keyboard turns and steps to crack three tiles, revisit the center and fall into the basement. It checks tile behavior, coordinates and the active 3D view. Look for `ice-fall` in the movement report and inspect `SootopolisCity_Gym_1F.cracked.png` for visible fractures.
+
+After the ice material change, `ShoalCave_LowTideIceRoom` showed a pale frosted floor while `ShoalCave_HighTideInnerRoom` retained its brown floor. For outdoor fog, inspect the horizon behind the houses at the Lilycove checkpoint and the bright strip below the hills at the summit checkpoint.
 
 Use the same checkpoint and target for both captures. Compare the scene at its native resolution. The hybrid renderer uses a 720 × 480 buffer for viewports at least 800 CSS pixels wide and 480 × 320 on narrower screens. Native 2D keeps its original pixel scaling.
 

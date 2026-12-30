@@ -128,7 +128,45 @@ async function installSurvey(hasDetail) {
   };
   // Keep native calls synchronous so the CDP execution timeout covers them
   // even on the first map after an asynchronous save reload.
-  window.inspectField = ({ mapGroup, mapNum, x, y }, paired) => {
+  function checkIce(e) {
+    const press = (code, frames = 1, wait = 16) => {
+      key('keydown', code);
+      try { host.runFrames(frames); } finally { key('keyup', code); }
+      host.runFrames(wait);
+      host.renderFrame();
+    };
+    const check = (stage, x, floor, behavior) => {
+      const s = host.getState();
+      const tile = e.MapGridGetMetatileBehaviorAt(s.objectX, s.objectY);
+      if (s.mapGroup !== 15 || s.mapNum !== floor || s.x !== x || s.y !== 13 ||
+          (behavior !== undefined && behavior !== tile) || !host.isFirstPersonActive()) {
+        throw new Error(`Ice ${stage} failed at ${s.mapGroup},${s.mapNum} (${s.x},${s.y}) tile ${tile}`);
+      }
+    };
+    check('start', 8, 0, 0x26);
+    if (e.GetPlayerFacingDirection() !== 1) throw new Error('Ice probe must start facing south');
+    press('ArrowRight');
+    press('ArrowUp', 14, 30);
+    check('west', 7, 0, 0x27);
+    press('ArrowRight');
+    press('ArrowRight', 1, 30);
+    press('ArrowUp', 14, 28);
+    check('center', 8, 0, 0x27);
+    press('ArrowUp', 14, 30);
+    check('east', 9, 0, 0x27);
+    press('ArrowRight');
+    press('ArrowRight', 1, 30);
+    host.setViewMode('fp', false);
+    host.renderFrame();
+    const crackedPng = canvas.toDataURL('image/png').split(',')[1];
+    press('ArrowUp', 14, 12);
+    check('hole', 8, 0, 0x66);
+    host.runFrames(211);
+    host.renderFrame();
+    check('basement', 8, 1);
+    return crackedPng;
+  }
+  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired) => {
     reload = true;
     const e = window.pokeemerald.instance.exports;
     e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
@@ -164,13 +202,14 @@ async function installSurvey(hasDetail) {
       : visible && !hasDetail(upper, canvas.width, upperHeight) ? 'flat-upper-view' : null;
     const locked = !host.firstPerson.isFreeOverworldControl(e, host.views);
     const png = canvas.toDataURL('image/png').split(',')[1];
-    const movement = locked ? 'locked' : tryStep(e, current);
+    const crackedPng = iceCheck ? checkIce(e) : undefined;
+    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : tryStep(e, current);
     const error = gl.getError();
-    reload = !host.firstPerson.isFreeOverworldControl(e, host.views) || Boolean(error) || !visible;
+    reload = Boolean(iceCheck) || !host.firstPerson.isFreeOverworldControl(e, host.views) || Boolean(error) || !visible;
     return {
       backend, locked, visible, error, movement, assets: host.getLoaded3dAssetCount(),
       failure: error ? 'gl_error' : visible ? null : 'blank',
-      png, nativePng, arrival, review,
+      png, nativePng, crackedPng, arrival, review,
     };
   };
   return initialError;
@@ -178,6 +217,11 @@ async function installSurvey(hasDetail) {
 
 export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
   const targets = fieldTargets(pattern);
+  if (process.argv.includes('--ice-check')) {
+    const ice = targets.find(target => target.name === 'SootopolisCity_Gym_1F');
+    if (!ice) throw new Error('Include SootopolisCity_Gym_1F for --ice-check');
+    Object.assign(ice, { x: 8, y: 13, iceCheck: true });
+  }
   if (!targets.length) throw new Error('No matching maps');
   const directory = fs.mkdtempSync(path.join(output, 'field-'));
   const report = path.join(directory, 'scenes.jsonl');
@@ -210,7 +254,8 @@ export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
     } catch (err) {
       sample = { failure: err.message };
     }
-    const { png, nativePng, ...metrics } = sample;
+    const { png, nativePng, crackedPng, ...metrics } = sample;
+    if (crackedPng) fs.writeFileSync(path.join(directory, target.name + '.cracked.png'), Buffer.from(crackedPng, 'base64'));
     if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
     if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));
     if (nativePng) fs.writeFileSync(path.join(directory, target.name + '.native.png'), Buffer.from(nativePng, 'base64'));
