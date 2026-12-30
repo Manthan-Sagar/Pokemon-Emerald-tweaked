@@ -530,6 +530,11 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       const foe = base + 0x58;
       const types = [u8(foe + 0x21), u8(foe + 0x22)];
       const foeAbility = u8(foe + 0x20);
+      if (leagueMode && origin.mapGroup === 16) {
+        const turn = [u16(foe),u16(foe+0x28),u16(self+0x28),...pps].join(',');
+        log.turns ??= [];
+        if (log.turns.at(-1) !== turn) log.turns.push(turn);
+      }
       const surfIdx = moves.indexOf(57);
       const selfLv = u8(self + 0x2a);
       const foeLv = u8(foe + 0x2a);
@@ -544,9 +549,13 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         if (rainIdx >= 0 && pps[rainIdx] > 0 && !alreadyRaining) return rainIdx;
       }
       const priority = leagueMode && origin.mapGroup === 16 && !isDouble
-        ? (origin.mapNum === 1 ? [57,127,311,70,249]
-          : origin.mapNum === 2 ? [127,57,70,311,249]
+        ? (origin.mapNum === 4 && types.includes(4) ? [57,127,70,249]
+          : origin.mapNum === 4 && u16(foe+0x28) < 35 ? [249,70,57,127]
+          : origin.mapNum === 0 && types.includes(11) ? [249,127,70,57]
+          : origin.mapNum === 1 ? [57,127,311,70,249]
+          : origin.mapNum === 2 ? [249,127,57,70,311]
           : origin.mapNum === 3 && !types.includes(11) ? [127,57,70,311,249]
+          : origin.mapNum === 3 ? [70,57,127,249]
           : types.some(t => [11,12,16].includes(t)) ? [70,311,57,127,249] : [57,127,70,311,249])
         : sevenOrEightMode && isDouble
         ? [57, 330, 58, 59, 352, 55, 317, 263, 311, 249, 70, 36, 52, 33, 10, 1, 341, 189]
@@ -1618,6 +1627,26 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     return `mossdeep_gym_unexpected_pos=${s().x},${s().y}`;
   }
 
+  function restoreLead() {
+    if (party().hp === party().maxHP) return null;
+    if (!hasItem(19)) return 'no_restore';
+    const cb = () => u32(addr('gMain') + 4);
+    const field = cb();
+    const bag = e.FlagGet(0x860) + e.FlagGet(0x861);
+    tap('start',2,40);
+    for (let i=0;i<9 && e.Menu_GetCursorPos() !== bag;i++) tap('down',2,16);
+    if (e.Menu_GetCursorPos() !== bag) return 'bag_cursor';
+    tap('a',2,100);
+    const pos = addr('gBagPosition');
+    for(let i=0;i<5 && u8(pos+5);i++) tap('left',2,32);
+    if (cb() === field || u8(pos+5) || e.BagGetItemIdByPocketPosition(1,u16(pos+8)+u16(pos+18)) !== 19) return 'restore_cursor';
+    tap('a',2,35);
+    tap('a',2,110);
+    tap('a',2,220);
+    for(let i=0;i<12 && (cb() !== field || locked());i++) tap('b',2,50);
+    return cb() === field && !locked() && party().hp === party().maxHP ? null : 'restore_failed';
+  }
+
   function hasItem(itemId, count = 1) {
     return Boolean(e.CheckBagHasItem(itemId, count));
   }
@@ -2367,7 +2396,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     followCurrentSequence, followIceString, waitForIceStairs, solveSootopolisGymIce,
     answerWallaceAtCaveOfOrigin,
     healAtOldLady, rideCableCar, healFromMtChimney,
-    inspectExactBag, inspectLeagueState, dumpMapBehaviors, prepareWaterfall,
+    inspectExactBag, inspectLeagueState, dumpMapBehaviors, prepareWaterfall, restoreLead,
     returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
     recoverAfterLoss, drainShots: () => battleShots.splice(0),
   };
@@ -3960,8 +3989,10 @@ async function runAfterRainBadge() {
   }
   if (FINALS) {
     const cleared = new Set();
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const error = await campaign(`(() => {
+    const start = ['hall1','hall2','hall3','hall4'].findIndex(key =>
+      MAP[key][0] === probe.snapshot.mapGroup && MAP[key][1] === probe.snapshot.mapNum) + 1;
+    {
+      const error = start ? null : await campaign(`(() => {
         if(!h.at(map.pokemonLeague1F)) return 'expected_league_lobby';
         return h.navigate(null,{tiles:[[3,4]]}) ?? (() => {
           h.tap('up',2,10);
@@ -3973,14 +4004,44 @@ async function runAfterRainBadge() {
       if (error) {summary.blockers.push({stage:'lobby',reason:error});return;}
       let loss = false;
       for (const [index, room] of ['sidneysRoom','phoebesRoom','glaciasRoom','drakesRoom','championsRoom'].entries()) {
+        if (index < start) continue;
         const reason = await campaign(`(() => {
+          const heal = h.restoreLead();
+          if (heal) return heal;
           const enter = h.navigate(map.${room},{tiles:[[5,2]],door:true});
           if(enter || ${index} === 4) return enter;
           return h.interact(6,5) ?? h.navigate(map.hall${index + 1},{tiles:[[6,2]],door:true});
         })()`);
-        console.error('League', attempt, room, reason ?? 'passed', await campaign('h.party()'));
+        console.error('League', room, reason ?? 'passed', await campaign('h.party()'));
+        if (index === 4 && await campaign("h.stats.battles.at(-1)?.outcome === 'won' && h.stats.battles.at(-1)?.mapGroup === 16 && h.stats.battles.at(-1)?.mapNum === 4")) {
+          const before = await campaign('h.inspectLeagueState().saveCounter');
+          for (let i=0;i<18;i++) {
+            const state = await campaign(`(() => {
+              for(let j=0;j<40;j++) h.tap('a',2,24);
+              const s=h.inspectLeagueState();
+              return [s.snapshot.mapNum,s.snapshot.flags.gameClear,s.saveCounter,s.hasHofRecords,s.cb2];
+            })()`);
+            console.error('Ending',i,state);
+            if (i%3 === 0) writeShots(await campaign("h.capture('ending_" + i + "')"));
+            if (state[1] && state[2] > before && !summary.ending) {
+              const data = await campaign(`(() => {
+                let data = '';
+                for (const byte of window.__EMERALD_WASM__.getFlashBytes()) data+=String.fromCharCode(byte);
+                return btoa(data);
+              })()`);
+              const bytes = Buffer.from(data,'base64');
+              if (bytes.length !== 131072 || ![28,29].every(i => bytes.readUInt32LE(i*4096+0xff8) === 0x08012025)) {
+                throw new Error('missing Hall of Fame sectors');
+              }
+              fs.writeFileSync(path.join(SHOT_DIR,'ending.sav'),bytes);
+              summary.ending = {before,saveCounter:state[2]};
+            }
+          }
+          if (!summary.ending) throw new Error('missing automatic completion save');
+          return;
+        }
         if (reason === 'battle_lost') {loss = true; break;}
-        if (reason) {summary.blockers.push({stage:room,reason});return;}
+        if (reason) {writeShots(await campaign("h.capture('halt')"));summary.blockers.push({stage:room,reason});return;}
         if (index === 3 || (index < 4 && !cleared.has(room))) {
           await checkpoint('after_' + room, true);
           if (summary.blockers.length) return;
@@ -4734,7 +4795,12 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = LEAGUE && SUPPLIES && summary.saveDump?.name === 'stocked' ? {
+  const continueTarget = LEAGUE && FINALS && summary.ending ? {
+    stage: 'ending_reload', checkpoint: 'ending_continue', saveFile: 'ending.sav',
+    check: r => r.flags.badge8 && r.flags.gameClear && !r.fieldLocked && !r.inBattle &&
+      [MAP.brendansHouse2F,MAP.maysHouse2F].some(([g,n])=>r.mapGroup===g && r.mapNum===n),
+    extra: r => ({level:r.party.level,gameClear:r.flags.gameClear}),
+  } : LEAGUE && SUPPLIES && summary.saveDump?.name === 'stocked' ? {
     stage: 'stocked_reload', checkpoint: 'stocked_continue', saveFile: 'stocked.sav',
     check: r => r.flags.badge8 && summary.stockVerified,
     extra: r => ({level:r.party.level}),
@@ -4856,7 +4922,7 @@ try {
     summary.stats = await campaign('h.stats');
     summary.battleScreenshots = (await campaign('h.drainShots()')).map(writeShots);
     stage = continueTarget.stage;
-    const expected = summary.saveDump;
+    const expected = FINALS ? summary.ending : summary.saveDump;
     const targetSavePath = path.join(SHOT_DIR, continueTarget.saveFile);
     const savedB64 = fs.readFileSync(targetSavePath).toString('base64');
     await send('Page.addScriptToEvaluateOnNewDocument', {
@@ -4887,7 +4953,9 @@ try {
         await checkpoint(continueTarget.checkpoint, false);
         const reloaded = await campaign('h.snapshot()');
         if (SUPPLIES) summary.stockVerified = await campaign('h.hasItem(19,5)');
-        const ok = reloaded.mapGroup === expected.mapGroup
+        const ok = FINALS ? continueTarget.check(reloaded)
+          && await campaign('h.inspectLeagueState().saveCounter') === expected.saveCounter
+          : reloaded.mapGroup === expected.mapGroup
           && reloaded.mapNum === expected.mapNum
           && reloaded.x === expected.x
           && reloaded.y === expected.y
@@ -4904,6 +4972,16 @@ try {
             ...continueTarget.extra(reloaded),
           },
         };
+        if (ok && FINALS) {
+          const moved = await campaign(`(() => {
+            const before = h.snapshot();
+            h.tap('down',18,24);
+            const after = h.snapshot();
+            return after.y > before.y && !after.fieldLocked && after.flags.gameClear;
+          })()`);
+          if (!moved) throw new Error('postgame movement failed');
+          await checkpoint('postgame',true);
+        }
         if (!ok) {
           summary.blockers.push({ stage: continueTarget.checkpoint, reason: 'continue_state_mismatch', state: reloaded });
         }
