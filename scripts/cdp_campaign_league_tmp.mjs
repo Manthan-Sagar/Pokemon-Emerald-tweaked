@@ -3886,13 +3886,24 @@ async function runAfterMindBadge() {
 
 async function runAfterRainBadge() {
   const probe = await campaign('h.inspectLeagueState()');
-  console.error('LEAGUE_PROBE:', JSON.stringify(probe, null, 2));
   fs.writeFileSync(path.join(SHOT_DIR, 'league_probe.json'), JSON.stringify(probe, null, 2));
   await checkpoint('rain_badge_reload', false);
-  if (PROBE) {
-    summary.probe = probe;
+  summary.probe = probe;
+  if (!Array.from({ length: 8 }, (_, i) => probe.snapshot.flags['badge' + (i + 1)]).every(Boolean)) {
+    summary.blockers.push({ stage: 'rain_badge_reload', reason: 'missing_badges' });
     return;
   }
+  if (PROBE || summary.blockers.length) return;
+  if (!await campaign('h.at(map.sootopolisGym1F)')) {
+    summary.blockers.push({ stage: 'gym_exit', reason: 'expected_eighth_gym_save' });
+    return;
+  }
+  if (!await runStage('gym_ice_descent',
+    'h.navigate(map.sootopolisGymB1F, { tiles: [[8, 6]] }, 100)')) return;
+  if (!await runStage('gym_return_stairs',
+    'h.navigate(map.sootopolisGym1F, { tiles: [[11, 22]], door: true }, 320)')) return;
+  await runStage('gym_exit',
+    'h.navigate(map.sootopolis, { tiles: [[8, 25], [9, 25]], door: true }, 100)', { save: true });
 }
 
 async function runCampaign(events, resuming = false) {
@@ -4531,7 +4542,14 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = FIVE_BADGES && summary.saveDump?.name === 'balance_badge' ? {
+  const continueTarget = LEAGUE && summary.saveDump?.name === 'gym_exit' ? {
+    stage: 'gym_exit_continue_validation',
+    checkpoint: 'gym_exit_continue',
+    saveFile: 'gym_exit.sav',
+    check: r => Array.from({ length: 8 }, (_, i) => r.flags['badge' + (i + 1)]).every(Boolean)
+      && r.flags.receivedHmWaterfall && r.flags.defeatedSootopolisGym,
+    extra: r => ({ badge8: r.flags.badge8, waterfall: r.flags.receivedHmWaterfall }),
+  } : FIVE_BADGES && summary.saveDump?.name === 'balance_badge' ? {
     stage: 'balance_badge_continue_validation',
     checkpoint: 'balance_badge_continue',
     saveFile: 'balance_badge.sav',
@@ -4755,6 +4773,8 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.receivedTmWaterPulse
     || !summary.finalState?.flags.badge8
     || summary.continueValidation?.ok !== true))
-  || summary.saveDump?.name !== (EIGHT_BADGES ? 'rain_badge' : SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
+  || (LEAGUE && (!summary.probe || !summary.finalState?.flags.badge8
+    || (!PROBE && (summary.saveDump?.name !== 'gym_exit' || summary.continueValidation?.ok !== true))))
+  || (!LEAGUE && summary.saveDump?.name !== (EIGHT_BADGES ? 'rain_badge' : SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge'))) {
   process.exitCode = 1;
 }

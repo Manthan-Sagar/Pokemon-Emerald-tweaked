@@ -135,6 +135,16 @@ The JSON output lists the temporary screenshots directory. It contains paired PN
 
 The scene audit read 518 map headers referencing 406 distinct layouts. It exercised both geometry paths over all 441 layouts, including 35 alternate or unused layouts, for 882 builds. It checked vertex counts, finite values, prop placement data and minimap lengths. It uses synthetic colors and inferred environment types for layouts without headers. It cannot detect incorrect art, visual obstructions, broken scripts or missing encounters.
 
+## Outdoor camera and eighth gym exit
+
+On `549d5ba`, the Dewford arrival camera at (3, 0) framed the building from 1.67 tiles away instead of 0.51. All 13 arrival, turn and walk samples matched the original player coordinates and maps, including the crossing to Route 106. The window and ground are visible on arrival. A direct survey of Dewford, Ever Grande and Victory Road rendered 20 views without WebGL errors. Eleven accepted a turn and step, six had locked controls and three lacked a clear side.
+
+The following QA command currently checks only the trip from the eighth gym leader to the city outside. It takes 25 steps through the ice fall and basement stairs, captures five first-person views and checks Continue at (31, 33) with all eight badges. The verified run advanced the save counter from 99 to 100. Adding `--probe` stops after inspecting the input save.
+
+~~~sh
+node scripts/cdp_campaign_league_tmp.mjs --league --resume path/to/rain_badge.sav --shot-dir path/to/qa-output --port 4196
+~~~
+
 ## Remaining playability checks
 
 | Area | Pain point | Work and verification |
