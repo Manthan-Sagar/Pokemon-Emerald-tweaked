@@ -1,4 +1,5 @@
 import { FIELD_SKY } from './fieldSky';
+import { buildGallery } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
 import * as THREE from 'three';
@@ -435,6 +436,8 @@ export class ThreeHybridRenderer {
 
   private readonly solidMat: THREE.MeshStandardMaterial;
   private readonly indoorWallMats: IndoorWallMaterialSet;
+  private readonly galleryMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private hasGallery = false;
   private readonly cutoutMat: THREE.MeshStandardMaterial;
   private readonly waterMat: THREE.ShaderMaterial;
   private readonly shadowMat: THREE.MeshBasicMaterial;
@@ -956,9 +959,15 @@ export class ThreeHybridRenderer {
     if (this.disposed) return;
     this.invalidateShadowMap();
     this.clearGroupMeshes(this.worldGroup);
+    this.hasGallery = false;
 
     if (scene.solidCount > 0) {
       if (!scene.isOutdoor && !scene.isCave && !scene.isUnderwater) {
+        const gallery = buildGallery(scene, this.galleryMaterial);
+        if (gallery) {
+          this.worldGroup.add(gallery);
+          this.hasGallery = true;
+        }
         const partitioned = partitionIndoorSolidGeometry(scene.solid, scene.solidCount, {
           width: scene.width,
           height: scene.height,
@@ -1170,8 +1179,8 @@ export class ThreeHybridRenderer {
 
     // Weather and ceiling colors are sRGB; convert so Three.js fog matches sky and water shaders.
     this.fog.color.setRGB(fogColor[0], fogColor[1], fogColor[2], THREE.SRGBColorSpace);
-    this.fog.near = wp.fogStart;
-    this.fog.far = wp.fogEnd;
+    this.fog.near = this.hasGallery ? 11 : wp.fogStart;
+    this.fog.far = this.hasGallery ? 42 : wp.fogEnd;
 
     const ambScale = 1 - flashDarkness * 0.76;
     this.hemiLight.color.setRGB(
@@ -1389,6 +1398,7 @@ export class ThreeHybridRenderer {
       (this.skyMesh.material as THREE.Material).dispose();
       this.solidMat.dispose();
       this.indoorWallMats.dispose();
+      this.galleryMaterial.dispose();
       this.cutoutMat.dispose();
       this.waterMat.dispose();
       this.shadowMat.dispose();
