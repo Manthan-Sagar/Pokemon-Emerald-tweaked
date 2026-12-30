@@ -1,5 +1,5 @@
 import { FIELD_SKY } from './fieldSky';
-import { buildGallery } from './gallery';
+import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
 import * as THREE from 'three';
@@ -436,7 +436,7 @@ export class ThreeHybridRenderer {
 
   private readonly solidMat: THREE.MeshStandardMaterial;
   private readonly indoorWallMats: IndoorWallMaterialSet;
-  private readonly galleryMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private readonly galleryMaterial = galleryMaterial();
   private hasGallery = false;
   private readonly cutoutMat: THREE.MeshStandardMaterial;
   private readonly waterMat: THREE.ShaderMaterial;

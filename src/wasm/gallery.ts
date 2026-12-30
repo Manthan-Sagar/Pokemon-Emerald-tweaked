@@ -19,6 +19,35 @@ export function findGalleries({ width, height, minimap }: Plan) {
   return runs;
 }
 
+export function galleryMaterial() {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vGallery;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n vGallery = vec3(uv.x, position.y, uv.y);',
+    );
+    shader.fragmentShader = 'varying vec3 vGallery;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      float x = abs(vGallery.x);
+      float y = vGallery.y;
+      float z = abs(mod(vGallery.z+2.0,4.0)-2.0);
+      vec3 offset = vec3(x-1.24,y-1.16,z);
+      float lamp = 1.0 / (1.0 + 5.0*dot(offset,offset));
+      float wash = exp(-1.35*z*z);
+      float contact = smoothstep(0.65,1.42,x) * (1.0-smoothstep(0.0,0.5,y));
+      float grain = fract(sin(dot(floor(vGallery*96.0),vec3(12.71,3.11,7.87)))*4375.5);
+      vec3 light = vec3(0.46,0.5,0.63) + vec3(0.54,0.41,0.26)*wash;
+      light += vec3(1.1,0.7,0.31)*lamp;
+      light *= (1.0-0.6*contact)*(0.94+0.12*grain);
+      if (y<0.04) light *= 1.0-0.4*smoothstep(0.3,1.0,x);
+      diffuseColor.rgb *= light;
+      diffuseColor.rgb += vec3(0.48,0.31,0.11)*pow(lamp,3.0);`,
+    );
+  };
+  return material;
+}
+
 export function buildGallery(plan: Plan, material: THREE.Material) {
   const runs = findGalleries(plan);
   if (!runs.length) return null;
@@ -27,6 +56,8 @@ export function buildGallery(plan: Plan, material: THREE.Material) {
   const p = cube.getAttribute('position');
   const n = cube.getAttribute('normal');
   const positions: number[] = [], colors: number[] = [];
+  const uv: number[] = [];
+  let center = 0, firstLamp = 0;
   function box(x: number, y: number, z: number, w: number, h: number, d: number,
                tint: number, angle = 0, diamond = false) {
     const color = new THREE.Color(tint);
@@ -35,15 +66,18 @@ export function buildGallery(plan: Plan, material: THREE.Material) {
       const u = p.getX(i)*w, v = p.getY(i)*h, t = p.getZ(i)*d;
       if (diamond) positions.push(x + (u-t)*0.7071, y+v, z+(u+t)*0.7071);
       else positions.push(x+c*u-s*v, y+s*u+c*v, z+t);
-      const light = 0.79 + 0.21*n.getY(i) - 0.12*n.getZ(i);
+      uv.push(positions[positions.length-3]-center, positions[positions.length-1]-firstLamp);
+      const light = 0.74 + 0.26*n.getY(i) - 0.16*n.getZ(i);
       colors.push(color.r*light, color.g*light, color.b*light);
     }
   }
   const stone = 0xffe4b8, bronze = 0xba743b, gold = 0xffcd6f, ink = 0x293453;
   for (const {x,start,end} of runs) {
+    center = x;
+    firstLamp = end-2;
     const mid = (start+end)/2, length = end-start;
     box(x,0.005,mid,1.92,0.01,length,ink);
-    box(x,0.011,mid,1.72,0.006,length,0x315982);
+    box(x,0.011,mid,1.72,0.006,length,0x365681);
     for (const side of [-1,1]) {
       for (const offset of [0.77,0.89]) box(x+side*offset,0.016,mid,0.027,0.004,length,gold);
       const wall = x + side*1.46;
@@ -65,7 +99,8 @@ export function buildGallery(plan: Plan, material: THREE.Material) {
         for (const y of [0.31,1.53,1.64]) box(a,y,z,0.31,0.055,0.35,gold);
         box(x+side*1.1,1.75,z,0.61,0.12,0.22,stone,-side*0.57);
         const lamp = x+side*1.24;
-        box(lamp,1.16,z,0.15,0.38,0.18,0xfff4bc);
+        box(lamp,1.16,z,0.15,0.38,0.18,0xfffac7);
+        box(lamp,1.16,z,0.16,0.022,0.19,bronze);
         for (const y of [0.96,1.36]) box(lamp,y,z,0.2,0.055,0.24,bronze);
         box(lamp,1.42,z,0.1,0.08,0.12,gold);
       }
@@ -73,6 +108,7 @@ export function buildGallery(plan: Plan, material: THREE.Material) {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
   return new THREE.Mesh(geometry, material);
 }
