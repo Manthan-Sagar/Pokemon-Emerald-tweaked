@@ -82,11 +82,36 @@ const MAP = {
   route118: [0, 33],
   route119: [0, 34],
   route120: [0, 35],
+  route121: [0, 36],
+  route122: [0, 37],
+  route123: [0, 38],
+  route124: [0, 39],
   fortree: [0, 4],
   fortreeGym: [12, 1],
   fortreeCenter: [12, 2],
+  lilycove: [0, 5],
+  lilycoveCenter: [13, 6],
+  lilycoveDeptStore1F: [13, 16],
+  mossdeep: [0, 6],
+  mossdeepGym: [14, 0],
+  mossdeepCenter: [14, 3],
   weatherInstitute1F: [32, 0],
   weatherInstitute2F: [32, 1],
+  mtPyre1F: [24, 15],
+  mtPyreExterior: [24, 21],
+  mtPyreSummit: [24, 22],
+  magmaHideout1F: [24, 86],
+  magmaHideout2F1R: [24, 87],
+  magmaHideout2F2R: [24, 88],
+  magmaHideout3F1R: [24, 89],
+  magmaHideout3F2R: [24, 90],
+  magmaHideout4F: [24, 91],
+  magmaHideout3F3R: [24, 92],
+  magmaHideout2F3R: [24, 93],
+  slateportHarbor: [9, 9],
+  aquaHideout1F: [24, 23],
+  aquaHideoutB1F: [24, 24],
+  aquaHideoutB2F: [24, 25],
 };
 
 const resumeFlagIdx = process.argv.indexOf('--resume');
@@ -98,26 +123,29 @@ const TWO_BADGES = process.argv.includes('--two-badges');
 const FOUR_BADGES = process.argv.includes('--four-badges');
 const FIVE_BADGES = process.argv.includes('--five-badges');
 const SIX_BADGES = process.argv.includes('--six-badges');
-if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES].filter(Boolean).length > 1) {
-  throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, and --six-badges');
+const SEVEN_BADGES = process.argv.includes('--seven-badges');
+if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES].filter(Boolean).length > 1) {
+  throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, and --seven-badges');
 }
 const EFFECTIVE_RESUME_SAVE_PATH = RESUME_SAVE_PATH
-  ?? (SIX_BADGES ? path.join(SHOT_DIR, 'balance_badge.sav')
-    : FIVE_BADGES ? path.join(SHOT_DIR, 'heat_badge.sav')
-      : FOUR_BADGES ? path.join(SHOT_DIR, 'dynamo_badge.sav') : null);
+  ?? (SEVEN_BADGES ? path.join(SHOT_DIR, 'feather_badge.sav')
+    : SIX_BADGES ? path.join(SHOT_DIR, 'balance_badge.sav')
+      : FIVE_BADGES ? path.join(SHOT_DIR, 'heat_badge.sav')
+        : FOUR_BADGES ? path.join(SHOT_DIR, 'dynamo_badge.sav') : null);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Installed in Chrome. Only exported getters and read-only memory views observe
 // game state. All progression runs through host button and frame input.
-function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
+function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadgesMode = false) {
+  const highBadgeMode = sixBadgesMode || sevenBadgesMode;
   const host = window.__EMERALD_WASM__;
   const e = window.pokeemerald.instance.exports;
   const border = 7;
   const gymTargetLevel = 24;
   const directions = { up: [0, -1], left: [-1, 0], right: [1, 0], down: [0, 1] };
   const ledges = { right: 0x38, left: 0x39, up: 0x3a, down: 0x3b };
-  const arrowWarps = { 0x62: 'right', 0x63: 'left', 0x64: 'up', 0x65: 'down' };
+  const arrowWarps = { 0x62: 'right', 0x63: 'left', 0x64: 'up', 0x65: 'down', 0x6d: 'down' };
   const flags = {
     adventureStarted: 0x74,
     defeatedRivalRoute103: 0x82,
@@ -133,9 +161,11 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     badge4: 0x86a,
     badge5: 0x86b,
     badge6: 0x86c,
+    badge7: 0x86d,
     defeatedRustboroGym: 0x4f0,
     defeatedPetalburgGym: 0x4f4,
     defeatedFortreeGym: 0x4f5,
+    defeatedMossdeepGym: 0x4f6,
     devonGoodsStolen: 0x8e,
     recoveredDevonGoods: 0x8f,
     returnedDevonGoods: 0x90,
@@ -157,6 +187,14 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     kecleonFledFortree: 0x127,
     receivedTmAerialAce: 0xaa,
     winonaMatchCall: 0x1d7,
+    receivedRedOrBlueOrb: 0xd4,
+    beatMagmaGruntJaggedPass: 0x139,
+    groudonAwakenedMagmaHideout: 0x6f,
+    metTeamAquaHarbor: 0x61,
+    teamAquaEscapedInSubmarine: 0x70,
+    receivedHmStrength: 0x6a,
+    receivedTmCalmMind: 0xab,
+    tateAndLizaMatchCall: 0x1d8,
   };
   const battleOutcomes = { 1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
@@ -173,9 +211,11 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
   const at = (target, s = state()) => s.mapGroup === target[0] && s.mapNum === target[1];
   const mapName = (s = state()) => Object.entries(map).find(([, target]) => at(target, s))?.[0] ?? null;
   const grass = (behavior) => [2, 3, 9, 0x24].includes(behavior);
-  // 0x08 is ordinary cave floor. Exclude only warp behaviors (and Lavaridge B1F geysers 0x29) from through routes.
-  const door = (behavior) => (behavior >= 0x60 && behavior <= 0x6e) || behavior === 0x29;
-  const flag = (name) => Boolean(e.FlagGet(flags[name]));
+  // 0x08 is ordinary cave floor. Exclude only warp behaviors (and Lavaridge B1F geysers 0x29, Mossdeep Gym warps 0x0e) from through routes.
+  const door = (behavior) => (behavior >= 0x60 && behavior <= 0x6e) || behavior === 0x29 || (sevenBadgesMode && behavior === 0x0e);
+  function flag(name) {
+    return flags[name] !== undefined ? Boolean(e.FlagGet(flags[name])) : false;
+  }
   // wasm32 layout in gba/flash_internal.h. A premature redraw during Continue
   // can overwrite FlashType while leaving gFlash itself intact.
   const hasGlobal = (name) => e[name]?.value !== undefined;
@@ -223,6 +263,27 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
       pp: [17, 18, 19, 20].map((d) => e.GetMonData2(mon, d)),
     };
   };
+  const inspectParty = () => {
+    const base = addr('gPlayerParty');
+    const out = [];
+    // sizeof(struct Pokemon) == 100
+    for (let i = 0; i < 6; i++) {
+      const mon = base + i * 100;
+      const species = e.GetMonData2(mon, 11);
+      if (!species) continue;
+      out.push({
+        slot: i,
+        species,
+        level: e.GetMonData2(mon, 56),
+        hp: e.GetMonData2(mon, 57),
+        maxHP: e.GetMonData2(mon, 58),
+        heldItem: e.GetMonData2(mon, 12),
+        moves: [13, 14, 15, 16].map((d) => e.GetMonData2(mon, d)),
+        pp: [17, 18, 19, 20].map((d) => e.GetMonData2(mon, d)),
+      });
+    }
+    return out;
+  };
 
   function snapshot() {
     return {
@@ -240,8 +301,13 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
       route116State: e.VarGet(0x406f),
       route118State: e.VarGet(0x4071),
       route119State: e.VarGet(0x4072),
+      route121State: e.VarGet(0x4074),
       rusturfTunnelState: e.VarGet(0x409a),
+      slateportHarborState: e.VarGet(0x40a0),
       weatherInstituteState: e.VarGet(0x40b3),
+      mtPyreState: e.VarGet(0x40b9),
+      jaggedPassState: e.VarGet(0x40c8),
+      mossdeepCityState: e.VarGet(0x405d),
       surfing: Boolean(u8(addr('gPlayerAvatar')) & 0x08),
       hasFivePokeBalls: Boolean(e.CheckBagHasItem(4, 5)),
       party: party(),
@@ -312,36 +378,64 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     const wild = !trainer && !tutorial && !rescue;
     const log = { mapGroup: origin.mapGroup, mapNum: origin.mapNum, x: origin.x, y: origin.y,
       frame: origin.frame, typeFlags, kind: tutorial ? 'wally' : trainer ? 'trainer' : rescue ? 'rescue' : 'wild' };
+    if (sevenBadgesMode) {
+      log.partyStart = inspectParty().map((m) => ({ sp: m.species, lv: m.level, hp: m.hp, maxHP: m.maxHP, pp: m.pp }));
+    }
     stats.battles.push(log);
     const shotName = wild && at(map.route102, origin) ? 'route_102_wild'
       : trainer && at(map.route103, origin) ? 'route_103_rival_battle' : null;
-    const preferredMoveIdx = () => {
+    const preferredMoveIdx = (battler = 0) => {
       // struct BattlePokemon size is 0x58: moves[4] at +0x0C, pp[4] at +0x24.
+      const isDouble = Boolean(typeFlags & 1);
       const base = addr('gBattleMons');
+      const self = base + battler * 0x58;
       const moves = [];
       const pps = [];
       for (let m = 0; m < 4; m++) {
-        moves.push(u16(base + 0x0c + m * 2));
-        pps.push(u8(base + 0x24 + m));
+        moves.push(u16(self + 0x0c + m * 2));
+        pps.push(u8(self + 0x24 + m));
       }
       // Prefer Muddy Water (330), Mud Shot (341), Water Pulse (352), Water Gun (55), Mud-Slap (189), Ember (52), Absorb (71), Tackle (33), Scratch (10), Pound (1).
       const foe = base + 0x58;
       const types = [u8(foe + 0x21), u8(foe + 0x22)];
       const foeAbility = u8(foe + 0x20);
-      const priority = sixBadgesMode
-        ? (types.includes(12) ? [58, 59, 263, 57, 330, 317, 36, 52, 33, 10, 1, 341, 352, 55, 189]
-          : (types.includes(2) || foeAbility === 26) ? [58, 59, 57, 330, 317, 352, 55, 263, 36, 33, 10, 1, 52, 249]
-          : (types.includes(10) || types.includes(4) || types.includes(5)) ? [57, 330, 352, 55, 89, 341, 189, 249, 263, 33, 10, 1]
-          : [57, 89, 58, 330, 341, 352, 55, 317, 263, 52, 71, 33, 10, 1, 189])
-        : (types.includes(12) ? [52, 33, 10, 1, 341, 330, 352, 55, 189]
-          : (types.includes(2) || foeAbility === 26) ? [330, 352, 55, 33, 10, 1, 52, 249]
-          : (types.includes(10) || types.includes(4) || types.includes(5)) ? [330, 352, 55, 341, 189, 249, 33, 10, 1]
-          : [330, 341, 352, 55, 52, 71, 33, 10, 1, 189]);
+      const surfIdx = moves.indexOf(57);
+      const selfLv = u8(self + 0x2a);
+      const foeLv = u8(foe + 0x2a);
+      const isNormalResisted = types.includes(5) || types.includes(7) || types.includes(8);
+      const saveSurf = sevenBadgesMode && !isDouble && surfIdx >= 0 && pps[surfIdx] <= 10
+        && !isNormalResisted && foeAbility !== 22 && (selfLv >= foeLv + 10 || pps[surfIdx] <= 4);
+      // In double battles, let Castform open with Rain Dance (240) to boost Surf & Weather Ball
+      // and cut SolarBeam/Flamethrower damage.
+      if (sevenBadgesMode && isDouble && battler === 2) {
+        const rainIdx = moves.indexOf(240);
+        const alreadyRaining = hasGlobal('gBattleWeather') ? Boolean(u16(addr('gBattleWeather')) & 0x07) : pps[rainIdx] < 5;
+        if (rainIdx >= 0 && pps[rainIdx] > 0 && !alreadyRaining) return rainIdx;
+      }
+      const priority = sevenBadgesMode && isDouble
+        ? [57, 330, 58, 59, 352, 55, 317, 263, 311, 249, 70, 36, 52, 33, 10, 1, 341, 189]
+        : sevenBadgesMode
+          ? (saveSurf
+            ? (types.includes(2) ? [58, 59, 317, 70, 57, 330, 352, 55, 263, 36, 33, 10, 1, 52, 249]
+              : [70, 58, 59, 57, 330, 317, 352, 55, 263, 36, 33, 10, 1, 52, 249])
+            : types.includes(12) ? [58, 59, 70, 263, 57, 330, 317, 36, 52, 33, 10, 1, 341, 352, 55, 189]
+            : (types.includes(2) || foeAbility === 26) ? [58, 59, 57, 330, 317, 70, 352, 55, 263, 36, 33, 10, 1, 52, 249]
+            : (types.includes(10) || types.includes(4) || types.includes(5)) ? [57, 330, 352, 55, 89, 341, 189, 70, 249, 263, 33, 10, 1]
+            : [57, 89, 58, 330, 341, 352, 55, 70, 317, 263, 52, 71, 33, 10, 1, 189])
+          : highBadgeMode
+          ? (types.includes(12) ? [58, 59, 263, 57, 330, 317, 36, 52, 33, 10, 1, 341, 352, 55, 189]
+            : (types.includes(2) || foeAbility === 26) ? [58, 59, 57, 330, 317, 352, 55, 263, 36, 33, 10, 1, 52, 249]
+            : (types.includes(10) || types.includes(4) || types.includes(5)) ? [57, 330, 352, 55, 89, 341, 189, 249, 263, 33, 10, 1]
+            : [57, 89, 58, 330, 341, 352, 55, 317, 263, 52, 71, 33, 10, 1, 189])
+          : (types.includes(12) ? [52, 33, 10, 1, 341, 330, 352, 55, 189]
+            : (types.includes(2) || foeAbility === 26) ? [330, 352, 55, 33, 10, 1, 52, 249]
+            : (types.includes(10) || types.includes(4) || types.includes(5)) ? [330, 352, 55, 341, 189, 249, 33, 10, 1]
+            : [330, 341, 352, 55, 52, 71, 33, 10, 1, 189]);
       for (const id of priority) {
         const idx = moves.findIndex((mv, i) => mv === id && pps[i] > 0);
         if (idx >= 0) return idx;
       }
-      const anyDamaging = moves.findIndex((mv, i) => mv > 0 && mv !== 45 && mv !== 39 && mv !== 43 && pps[i] > 0);
+      const anyDamaging = moves.findIndex((mv, i) => mv > 0 && mv !== 45 && mv !== 39 && mv !== 43 && mv !== 182 && pps[i] > 0);
       if (anyDamaging >= 0) return anyDamaging;
       const anyPp = moves.findIndex((mv, i) => mv > 0 && pps[i] > 0);
       return anyPp >= 0 ? anyPp : 0;
@@ -360,25 +454,35 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     };
     const actionCursor = addr('gActionSelectionCursor');
     const moveCursor = addr('gMoveSelectionCursor');
-    // Controller 18 is CHOOSEACTION; 19 is YESNOBOX; 20 is CHOOSEMOVE. Wait for the battle menu before using its D-pad.
-    const battleCmd = () => ((u32(addr('gBattleControllerExecFlags')) & 1) !== 0 ? u8(addr('gBattleBufferA')) : -1);
+    // Controller 18 is CHOOSEACTION; 19 is YESNOBOX; 20 is CHOOSEMOVE; 22 is CHOOSEPOKEMON.
+    const activePlayerBattler = () => {
+      const flagsExec = u32(addr('gBattleControllerExecFlags'));
+      if (flagsExec & 1) return 0;
+      if (sevenBadgesMode && (flagsExec & 4)) return 2;
+      return -1;
+    };
+    const battleCmd = (battler) => (battler >= 0 ? u8(addr('gBattleBufferA') + battler * 0x200) : -1);
     const maxBattleSteps = trainer ? 2400 : 900;
     for (let i = 0; i < maxBattleSteps && inBattle(); i++) {
-      const cmd = battleCmd();
+      const battler = activePlayerBattler();
+      const cmd = battleCmd(battler);
       // Keep the core attack set when prompted to forget a move for lower-value level-up moves.
+      // In seven-badge mode, also decline Earthquake (89) since Tate & Liza's team is all Flying/Levitate
+      // and Strength/Rock Smash/Surf are HMs needed for navigation.
       const instr = u32(addr('gBattlescriptCurrInstr'));
-      if (instr && u8(instr) === 0x5a && [36, 117, 182, 193, 300].includes(u16(addr('gMoveToLearn')))) {
+      const declineMoves = sevenBadgesMode ? [36, 89, 117, 182, 193, 300] : [36, 117, 182, 193, 300];
+      if (instr && u8(instr) === 0x5a && declineMoves.includes(u16(addr('gMoveToLearn')))) {
         tap('b', 2, 16);
         continue;
       }
-      if (sixBadgesMode && cmd === 19) {
+      if (highBadgeMode && cmd === 19) {
         host.runFrames(18);
-        tap(u16(addr('gBattleMons') + 0x28) > 0 ? 'b' : 'a', 2, 16);
+        tap(u16(addr('gBattleMons') + battler * 0x58 + 0x28) > 0 ? 'b' : 'a', 2, 16);
         continue;
       }
-      if (sixBadgesMode && cmd === 22) {
+      if (highBadgeMode && cmd === 22) {
         host.runFrames(18);
-        if (u16(addr('gBattleMons') + 0x28) > 0) {
+        if (u16(addr('gBattleMons') + battler * 0x58 + 0x28) > 0) {
           tap('b', 2, 16);
         } else {
           tap('down', 2, 10);
@@ -393,10 +497,10 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
           battleShots.push(capture(shotName));
         }
         const wantRun = wild && (!tryWildVictory || party().hp <= 12 || i > 260);
-        moveCursorTo(actionCursor, wantRun ? 3 : 0);
+        moveCursorTo(actionCursor + battler, wantRun ? 3 : 0);
       } else if (cmd === 20) {
         host.runFrames(12);
-        moveCursorTo(moveCursor, preferredMoveIdx());
+        moveCursorTo(moveCursor + battler, preferredMoveIdx(battler));
       }
       tap('a', 2, 16);
     }
@@ -406,6 +510,9 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     }
     log.outcomeCode = u8(addr('gBattleOutcome'));
     log.outcome = battleOutcomes[log.outcomeCode] ?? 'other';
+    if (sevenBadgesMode) {
+      log.partyEnd = inspectParty().map((m) => ({ sp: m.species, lv: m.level, hp: m.hp, maxHP: m.maxHP, pp: m.pp }));
+    }
     settleFade();
     if (log.outcome === 'lost' || (log.outcome === 'drew' && party().hp === 0)) return 'battle_lost';
     if (trainer && log.outcome !== 'won') return 'trainer_outcome_not_won';
@@ -498,12 +605,13 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     const width = s16(layout);
     const height = s16(layout + 4);
     const mapPtr = u32(layout + 8);
-    const east = width - border - 1;
+    const east = sevenBadgesMode ? width - border : width - border - 1;
     const south = height - border;
     const inside = (x, y) => x >= border && x < east && y >= border && y < south;
     const elevAt = (x, y) => (x >= 0 && y >= 0 && x < width && y < height
       ? u16(mapPtr + (y * width + x) * 2) >> 12 : 0);
     const startElev = u8(addr('gObjectEvents') + start.objectEventId * 0x24 + 0x0b) & 0x0f;
+    const startSurfing = Boolean(u8(addr('gPlayerAvatar')) & 0x08);
     const isTileGoal = (x, y) => goal.tiles.some(([tx, ty]) => x === tx + border && y === ty + border);
     const isGoal = (x, y, dir) => {
       if (goal.edge) {
@@ -520,6 +628,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
       // Indoor exits activate on a direction press from the warp tile itself.
       const dir = arrowWarps[e.MapGridGetMetatileBehaviorAt(start.objectX, start.objectY)];
       if (dir) return { dir, key: `${start.objectX},${start.objectY}`, onArrowWarp: true };
+      if (sevenBadgesMode && goal.arrived) return {};
     }
 
     const occupied = occupiedTiles(start.objectEventId, startElev);
@@ -538,7 +647,9 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
         let x = cur.x + dx;
         let y = cur.y + dy;
         let behavior = e.MapGridGetMetatileBehaviorAt(x, y);
+        let ledgeElev = null;
         if (behavior === ledges[dir] && inside(x, y)) {
+          if (sevenBadgesMode) ledgeElev = elevAt(x, y);
           x += dx;
           y += dy;
           behavior = e.MapGridGetMetatileBehaviorAt(x, y);
@@ -550,20 +661,26 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
         if (e.MapGridGetCollisionAt(x, y) !== 0 && !(opensDoor && door(behavior))) continue;
         const rawElev = elevAt(x, y);
         const allowWater = Boolean(goal.allowSurf && behavior >= 0x10 && behavior <= 0x15);
+        if (sevenBadgesMode && goal.allowSurf && startSurfing && !allowWater && !done) continue;
         const waterElevTransition = Boolean(goal.allowSurf && ((cur.elev === 1 && rawElev === 3) || (cur.elev === 3 && rawElev === 1)));
-        if (inside(x, y) && cur.elev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== cur.elev && !waterElevTransition) continue;
+        const effElev = ledgeElev === 0 ? 0 : cur.elev;
+        if (inside(x, y) && effElev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== effElev && !waterElevTransition) continue;
         if (behavior >= 0x10 && behavior <= 0x15 && !allowWater) continue;
         if ((behavior >= 0x30 && behavior <= 0x3f) || (door(behavior) && !opensDoor)) continue;
-        if (sixBadgesMode && (behavior === 0xd0 || (behavior >= 0xd3 && behavior <= 0xd6))) continue;
+        if (highBadgeMode && (behavior === 0xd0 || (behavior >= 0xd3 && behavior <= 0xd6))) continue;
+        if (sevenBadgesMode && at(map.mossdeepGym, start) && !goal.tiles?.some(([tx, ty]) => tx === 21 && ty === 6) && x === border + 21 && y === border + 6) continue;
         // Avoid the optional grass-type trainer's sight line with a solo water starter,
         // and steer clear of the buried Selfdestruct Ninja Boy on Route 113.
         const detour = (at(map.route116, start) && (
           (x === border + 22 && y >= border + 13 && y <= border + 19)
           || (y === border + 13 && x > border + 36 && x < border + 42)
         )) || (at(map.route113, start) && Math.abs(x - (border + 29)) <= 1 && Math.abs(y - (border + 6)) <= 1)
-          || (sixBadgesMode && at(map.route119, start) && (
+          || (highBadgeMode && at(map.route119, start) && (
             (x === border + 7 && y >= border + 74 && y <= border + 77)
             || (y === border + 74 && x >= border + 7 && x <= border + 10)
+          ))
+          || (sevenBadgesMode && at(map.route118, start) && (
+            Math.abs(x - (border + 39)) <= 2 && y >= border + 13 && y <= border + 17
           ));
         const nextElev = (rawElev === 15 || prevTileElev === 15) ? cur.elev : rawElev;
         const stateKey = `${x},${y},${nextElev}`;
@@ -610,6 +727,10 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
       if (target && at(target, cur)) {
         host.runFrames(32);
         return resolve() ?? (at(target) ? null : 'unexpected_map_transition');
+      }
+      if (goal.arrived && goal.arrived(cur)) {
+        settleFade();
+        return resolve();
       }
       if (!at(origin, cur)) return 'unexpected_map_transition';
       const curElev = u8(addr('gObjectEvents') + cur.objectEventId * 0x24 + 0x0b) & 0x0f;
@@ -888,7 +1009,12 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
   }
 
   function startSurf(dir) {
-    if (u8(addr('gPlayerAvatar')) & 0x08) return null;
+    if (u8(addr('gPlayerAvatar')) & 0x08) {
+      if (sevenBadgesMode) {
+        for (let i = 0; i < 40 && locked(); i++) host.runFrames(12);
+      }
+      return null;
+    }
     if (!flag('badge5')) return 'badge5_missing_for_surf';
     if (!party().moves.includes(57)) return 'surf_move_missing';
     tap(dir, 2, 10);
@@ -896,8 +1022,116 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
     for (let i = 0; i < 60 && !(u8(addr('gPlayerAvatar')) & 0x08); i++) {
       tap('a', 2, 18);
     }
-    host.runFrames(20);
+    if (sevenBadgesMode) {
+      for (let i = 0; i < 40 && locked(); i++) host.runFrames(12);
+    } else {
+      host.runFrames(20);
+    }
     return (u8(addr('gPlayerAvatar')) & 0x08) ? null : `surf_mount_unverified_at=${state().x},${state().y}`;
+  }
+
+  function pushBoulder(dir) {
+    const pre = resolve();
+    if (pre) return pre;
+    host.setButton(dir, true);
+    host.runFrames(28);
+    host.setButton(dir, false);
+    host.runFrames(28);
+    return resolve();
+  }
+
+  function activateStrengthFacing(dir) {
+    if (!e.FlagGet(0x889)) {
+      tap(dir, 2, 10);
+      tap('a', 2, 18);
+      for (let i = 0; i < 120 && !e.FlagGet(0x889); i++) {
+        tap('a', 2, 20);
+      }
+    }
+    const r = resolve();
+    if (r) return r;
+    for (let i = 0; i < 20 && locked(); i++) tap('a', 2, 18);
+    return e.FlagGet(0x889) && !locked() ? null : `strength_activate_unverified_at=${state().x},${state().y}`;
+  }
+
+  function warpSameMap(tx, ty, isArrived, label) {
+    const err = navigate(null, { tiles: [[tx, ty]], door: true, arrived: isArrived }, 320);
+    if (err) return err;
+    for (let i = 0; i < 30 && !isArrived(state()); i++) {
+      host.runFrames(12);
+      const r = resolve();
+      if (r) return r;
+    }
+    settleFade();
+    return isArrived(state()) ? null : `${label}_unverified_at=${state().x},${state().y}`;
+  }
+
+  function stepOnMossdeepSwitch(tx, ty, times) {
+    for (let i = 0; i < times; i++) {
+      for (let tries = 0; state().x === tx && state().y === ty; tries++) {
+        if (tries >= 4) return `mossdeep_switch_stepoff_retries_exhausted:${tx},${ty}`;
+        const cur = state();
+        // Step off to any walkable non-switch neighbor, then back on.
+        const off = findStep(cur, { tiles: [[tx, ty + 1], [tx + 1, ty], [tx - 1, ty], [tx, ty - 1]] }, new Set());
+        if (!off || !off.dir) return `mossdeep_switch_stepoff_failed:${tx},${ty}`;
+        const stOff = step(off.dir);
+        if (stOff !== 'moved' && stOff !== 'locked') return `mossdeep_switch_stepoff_err:${stOff}`;
+        const rOff = resolve();
+        if (rOff) return rOff;
+      }
+      const err = navigate(null, { tiles: [[tx, ty]] }, 220) ?? resolve();
+      if (err) return err;
+      host.runFrames(40);
+      const r = resolve();
+      if (r) return r;
+    }
+    return null;
+  }
+
+  function mossdeepGymToTateAndLiza() {
+    // Verified rotating-tile waypoints from pokeemerald MossdeepCity_Gym layout & rotating_tile_puzzle.c.
+    // Entrance room -> W8(1,33) -> W9(20,24)
+    const s = () => state();
+    if (s().x <= 9 && s().y >= 28) {
+      const err = warpSameMap(1, 33, (p) => p.x >= 19 && p.y >= 20 && p.y <= 27, 'mossdeep_w8_to_w9');
+      if (err) return err;
+    }
+    // Purple room (arrive W9 at 20,24) -> P! x1 -> green corridor -> G! x2 -> back to purple room -> P! x2 -> W7(23,20)->W6(9,18)
+    if (s().x >= 19 && s().y >= 20 && s().y <= 27) {
+      const err = stepOnMossdeepSwitch(23, 24, 1)
+        ?? stepOnMossdeepSwitch(15, 34, 2)
+        ?? stepOnMossdeepSwitch(23, 21, 2)
+        ?? warpSameMap(23, 20, (p) => p.x >= 6 && p.x <= 10 && p.y >= 17 && p.y <= 20, 'mossdeep_w7_to_w6');
+      if (err) return err;
+    }
+    // Corridor between W6(9,18) and W4(7,18) -> W5(8,12)
+    if (s().x >= 6 && s().x <= 10 && s().y >= 17 && s().y <= 20) {
+      const err = warpSameMap(7, 18, (p) => p.x >= 4 && p.x <= 12 && p.y <= 12, 'mossdeep_w4_to_w5');
+      if (err) return err;
+    }
+    // North-west room (arrive W5 at 8,12): B!(8,10)x3, R!(8,6)x3, B!(6,7)x4, B!(8,10)x1 -> W10(11,3)->W11(11,35)
+    if (s().x >= 4 && s().x <= 12 && s().y <= 12) {
+      const err = stepOnMossdeepSwitch(8, 10, 3)
+        ?? stepOnMossdeepSwitch(8, 6, 3)
+        ?? stepOnMossdeepSwitch(6, 7, 4)
+        ?? stepOnMossdeepSwitch(8, 10, 1)
+        ?? warpSameMap(11, 3, (p) => p.x >= 11 && p.x <= 14 && p.y >= 31, 'mossdeep_w10_to_w11');
+      if (err) return err;
+    }
+    // Green exit room (arrive W11 at 11,35) -> W12(13,32)->W13(21,10)
+    if (s().x >= 11 && s().x <= 14 && s().y >= 31) {
+      const err = warpSameMap(13, 32, (p) => p.x >= 20 && p.y <= 11, 'mossdeep_w12_to_w13');
+      if (err) return err;
+    }
+    // Leader room (arrive W13 at 21,10) -> approach Tate & Liza at (23,7)/(24,7)
+    if (s().x >= 20 && s().y <= 11) {
+      return navigate(null, { tiles: [[23, 8], [24, 8]] }, 180);
+    }
+    return `mossdeep_gym_unexpected_pos=${s().x},${s().y}`;
+  }
+
+  function hasItem(itemId) {
+    return Boolean(e.CheckBagHasItem(itemId, 1));
   }
 
   function followFortreeGymPath() {
@@ -954,7 +1188,8 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
   }
 
   function inspectBagKeyItems() {
-    const items = [327, 330, 341, 344, 340, 288, 339, 342]; // TM39, TM42, HM03, HM06, HM02, Devon Scope, HM01, HM04
+    const items = [327, 328, 330, 341, 344, 340, 288, 339, 342, 375, 292, 312, 4, 3, 2, 19, 21, 24, 25];
+    // TM39, TM40, TM42, HM03, HM06, HM02, Devon Scope, HM01, HM04, Magma Emblem, TM04, TM24, PokeBall, GreatBall, UltraBall, HyperPotion, SuperPotion, Revive, FullRestore
     return Object.fromEntries(items.map((id) => [id, Boolean(e.CheckBagHasItem(id, 1))]));
   }
 
@@ -1338,11 +1573,36 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
             at(map.route118, s) ||
             at(map.route119, s) ||
             at(map.route120, s) ||
+            at(map.route121, s) ||
+            at(map.route122, s) ||
+            at(map.route123, s) ||
+            at(map.route124, s) ||
             at(map.fortree, s) ||
             at(map.fortreeGym, s) ||
             at(map.fortreeCenter, s) ||
+            at(map.lilycove, s) ||
+            at(map.lilycoveCenter, s) ||
+            at(map.lilycoveDeptStore1F, s) ||
+            at(map.mossdeep, s) ||
+            at(map.mossdeepGym, s) ||
+            at(map.mossdeepCenter, s) ||
             at(map.weatherInstitute1F, s) ||
             at(map.weatherInstitute2F, s) ||
+            at(map.mtPyre1F, s) ||
+            at(map.mtPyreExterior, s) ||
+            at(map.mtPyreSummit, s) ||
+            at(map.magmaHideout1F, s) ||
+            at(map.magmaHideout2F1R, s) ||
+            at(map.magmaHideout2F2R, s) ||
+            at(map.magmaHideout3F1R, s) ||
+            at(map.magmaHideout3F2R, s) ||
+            at(map.magmaHideout4F, s) ||
+            at(map.magmaHideout3F3R, s) ||
+            at(map.magmaHideout2F3R, s) ||
+            at(map.slateportHarbor, s) ||
+            at(map.aquaHideout1F, s) ||
+            at(map.aquaHideoutB1F, s) ||
+            at(map.aquaHideoutB2F, s) ||
             at(map.oldale, s) ||
             at(map.lab, s) ||
             at(map.route103, s)
@@ -1443,9 +1703,10 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false) {
   window.__CAMPAIGN_EXT__ = {
     opening, continueFromSave, inspectFlashDescriptor, navigate, resolve, interact, challengeLeader, healOldale, healPetalburg, healRustboro,
     navigateRoute102ToPetalburg, navigateRoute116ToTunnel, encounterRoute102, saveGame, capture,
-    snapshot, step, tap, at, flag, party, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
+    snapshot, step, tap, at, flag, party, inspectParty, stats, boardFerry, healAtCenter, trainInCave, gymTargetLevel,
     sailToSlateport, sailWithBriney, enterPetalburgGymDoor, petalburgGymToNorman,
     mauvilleGymPuzzle, teachRockSmash, teachMoveFromTmHm, startSurf, exitPetalburgGym,
+    pushBoulder, activateStrengthFacing, warpSameMap, mossdeepGymToTateAndLiza, hasItem,
     followFortreeGymPath, healAtWeatherInstituteBed, inspectBagKeyItems,
     healAtOldLady, rideCableCar, healFromMtChimney,
     returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
@@ -1919,7 +2180,504 @@ async function runAfterBalanceBadge() {
   }
 }
 
+async function runAfterFeatherBadge() {
+  const initialState = await campaign('({ snapshot: h.snapshot(), party: h.inspectParty(), bag: h.inspectBagKeyItems() })');
+  console.error('SEVEN_BADGES reload state:', JSON.stringify(initialState));
+  await checkpoint('feather_badge_reload', false);
+
+  const ensureFortreeToRoute121 = async (label) => {
+    if (await campaign('h.at(map.fortree)')) {
+      if (!await runStage(`fortree_heal_${label}`,
+        'h.healAtCenter(map.fortreeCenter, [[5, 6]], map.fortree, [[7, 8], [6, 8]], true)',
+        { capture: false })) return false;
+      if (!await runStage(`route_120_${label}`,
+        'h.navigate(map.route120, { edge: "right" }, 320)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route120)')) {
+      if (!await runStage(`route_121_${label}`,
+        'h.navigate(map.route121, { edge: "right" }, 900)', { capture: label === 'b7', save: label === 'b7' })) return false;
+    }
+    return true;
+  };
+
+  // 1. Exit Fortree Gym (3 south ledges down col 15) -> Route 120 -> Route 121 -> Route 122 -> Mt. Pyre Summit.
+  if (await campaign('h.at(map.fortreeGym)')) {
+    if (!await runStage('fortree_gym_exit_b7',
+      'h.navigate(map.fortree, { tiles: [[15, 24], [16, 24]], door: true }, 260)', { capture: false })) return;
+  }
+  if (await campaign('!h.flag("receivedRedOrBlueOrb")')) {
+    if (!await ensureFortreeToRoute121('b7')) return;
+    if (await campaign('h.at(map.route121)')) {
+      if (!await runStage('route_122_b7', `(() => {
+        if (h.snapshot().route121State === 0) {
+          const trig = h.navigate(null, { tiles: [[25, 5], [25, 6], [25, 7], [25, 8]] }, 320) ?? h.resolve();
+          if (trig) return trig;
+          for (let k = 0; k < 10 && (h.snapshot().fieldLocked || h.snapshot().route121State === 0); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const post = h.resolve();
+            if (post) return post;
+          }
+        }
+        const err = h.navigate(null, { tiles: [[30, 18], [31, 18]] }, 450)
+          ?? h.startSurf('down')
+          ?? h.navigate(map.route122, { edge: 'down', allowSurf: true }, 320);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route122)')) {
+      if (!await runStage('mt_pyre_1f_b7', `(() => {
+        const err = h.navigate(null, { tiles: [[22, 30], [23, 30]], allowSurf: true }, 450)
+          ?? h.navigate(map.mtPyre1F, { tiles: [[22, 29]], door: true }, 180);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtPyre1F)')) {
+      if (!await runStage('mt_pyre_exterior_b7',
+        'h.navigate(map.mtPyreExterior, { tiles: [[3, 6], [4, 6]], door: true }, 260)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtPyreExterior)')) {
+      if (!await runStage('mt_pyre_summit_b7',
+        'h.navigate(map.mtPyreSummit, { tiles: [[19, 10], [20, 10]], door: true }, 520)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.mtPyreSummit)')) {
+      if (!await runStage('mt_pyre_emblem_b7', `(() => {
+        const err = h.navigate(null, { tiles: [[22, 7], [23, 7], [24, 7]] }, 450) ?? h.resolve();
+        if (err) return err;
+        for (let k = 0; k < 10 && (h.snapshot().fieldLocked || !h.flag('receivedRedOrBlueOrb')); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const post = h.resolve();
+          if (post) return post;
+        }
+        if (!h.flag('receivedRedOrBlueOrb')) return 'mt_pyre_orb_flag_unverified';
+        if (!h.hasItem(375)) return 'magma_emblem_item_unverified';
+        return null;
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 2. Return from Mt. Pyre to Mauville -> Route 111 -> Route 112 Cable Car -> Mt. Chimney -> Jagged Pass -> Magma Hideout.
+  if (await campaign('h.flag("receivedRedOrBlueOrb") && !h.flag("groudonAwakenedMagmaHideout")')) {
+    if (await campaign('h.at(map.mtPyreSummit)')) {
+      if (!await runStage('mt_pyre_exit_summit_b7',
+        'h.navigate(map.mtPyreExterior, { tiles: [[22, 31], [23, 31], [24, 31]], door: true }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtPyreExterior)')) {
+      if (!await runStage('mt_pyre_exit_ext_b7',
+        'h.navigate(map.mtPyre1F, { tiles: [[10, 42]], door: true }, 520)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtPyre1F)')) {
+      if (!await runStage('route_122_return_b7',
+        'h.navigate(map.route122, { tiles: [[17, 18], [18, 18]], door: true }, 260)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route122)')) {
+      if (!await runStage('route_123_return_b7', `(() => {
+        const err = h.navigate(null, { tiles: [[25, 30]] }, 240)
+          ?? h.startSurf('right')
+          ?? h.navigate(null, { tiles: [[19, 37], [20, 37]], allowSurf: true }, 450)
+          ?? h.navigate(map.route123, { edge: 'down' }, 180);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route123)')) {
+      if (!await runStage('route_118_return_b7',
+        'h.navigate(map.route118, { edge: "left" }, 900)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.route118)')) {
+      if (!await runStage('mauville_from_118_b7', `(() => {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const s0 = h.snapshot();
+          const err = (s0.x > 18
+            ? (h.navigate(null, { tiles: [[28, 9]] }, 450)
+              ?? h.startSurf('left')
+              ?? h.navigate(null, { tiles: [[17, 9]], allowSurf: true }, 320))
+            : null) ?? h.navigate(map.mauville, { edge: 'left' }, 320);
+          if (!err) return null;
+          if (err !== 'battle_lost' || attempt === 2) return err;
+          const retry = h.recoverAfterLoss(map.fortreeCenter, map.fortree)
+            ?? h.navigate(map.route119, { edge: 'left' }, 320)
+            ?? h.navigate(map.route118, { edge: 'down' }, 900);
+          if (retry) return retry;
+        }
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mauville)')) {
+      if (!await runStage('mauville_heal_pre_magma_b7',
+        'h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]], true)', { capture: false })) return;
+      if (!await runStage('route_111_pre_magma_b7',
+        'h.navigate(map.route111, { edge: "up" }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route111)')) {
+      if (!await runStage('route_111_rock_smash_b7', `(() => {
+        if (h.snapshot().y <= 100) return null;
+        return h.interact(18, 101) ?? h.resolve();
+      })()`, { capture: false })) return;
+      if (!await runStage('route_112_pre_magma_b7',
+        'h.navigate(map.route112, { edge: "left" }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route112)')) {
+      if (!await runStage('cable_car_pre_magma_b7',
+        'h.navigate(map.route112CableCar, { tiles: [[28, 27], [29, 27]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route112CableCar)')) {
+      if (!await runStage('mt_chimney_station_b7',
+        'h.rideCableCar(6, 7, map.mtChimneyCableCar)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtChimneyCableCar)')) {
+      if (!await runStage('mt_chimney_pre_magma_b7',
+        'h.navigate(map.mtChimney, { tiles: [[6, 11], [7, 11]], door: true }, 260)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mtChimney)')) {
+      if (!await runStage('jagged_pass_pre_magma_b7',
+        'h.navigate(map.jaggedPass, { tiles: [[20, 41], [21, 41]], door: true }, 320)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.jaggedPass)')) {
+      if (!await runStage('magma_hideout_1f_b7', `(() => {
+        if (h.snapshot().jaggedPassState < 2) {
+          const trig = h.navigate(null, { tiles: [[13, 15], [14, 15], [21, 15]] }, 320);
+          if (trig) return trig;
+          for (let k = 0; k < 20 && h.snapshot().jaggedPassState < 2; k++) {
+            window.__EMERALD_WASM__.runFrames(16);
+            const r = h.resolve();
+            if (r) return r;
+          }
+          if (h.snapshot().jaggedPassState < 2) {
+            const trig2 = h.navigate(null, { tiles: [[14, 15]] }, 60);
+            if (trig2) return trig2;
+            for (let k = 0; k < 20 && h.snapshot().jaggedPassState < 2; k++) {
+              window.__EMERALD_WASM__.runFrames(16);
+              const r = h.resolve();
+              if (r) return r;
+            }
+          }
+          if (h.snapshot().jaggedPassState < 2) return 'magma_hideout_entrance_still_closed';
+        }
+        return h.navigate(map.magmaHideout1F, { tiles: [[16, 18]], door: true }, 320);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout1F)')) {
+      if (!await runStage('magma_hideout_2f1r_b7', `(() => {
+        // Teach HM04 Strength over Facade (263), keeping Rock Smash (249), Surf (57), Rock Tomb (317).
+        const teachErr = h.teachMoveFromTmHm(342, 70, [263, 189, 45, 33, 36], 'hm04_strength');
+        if (teachErr) return teachErr;
+        if (h.snapshot().y > 21) {
+          const pushErr = h.navigate(null, { tiles: [[7, 23]] }, 240)
+            ?? h.activateStrengthFacing('left')
+            ?? h.pushBoulder('left')
+            ?? h.navigate(null, { tiles: [[6, 22]] }, 120)
+            ?? h.pushBoulder('left');
+          if (pushErr) return pushErr;
+        }
+        return h.navigate(map.magmaHideout2F1R, { tiles: [[25, 34]], door: true }, 520);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout2F1R)')) {
+      if (!await runStage('magma_hideout_3f1r_b7',
+        'h.navigate(map.magmaHideout3F1R, { tiles: [[17, 33]], door: true }, 520)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout3F1R)')) {
+      if (!await runStage('magma_hideout_4f_b7',
+        'h.navigate(map.magmaHideout4F, { tiles: [[7, 21]], door: true }, 520)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout4F)')) {
+      if (!await runStage('magma_hideout_maxie_b7', `(() => {
+        const fight = h.interact(16, 21) ?? h.resolve();
+        if (fight) return fight;
+        for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('groudonAwakenedMagmaHideout')); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const post = h.resolve();
+          if (post) return post;
+        }
+        return h.flag('groudonAwakenedMagmaHideout') ? null : 'groudon_awakened_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 3. Exit Magma Hideout -> Slateport Harbor (Team Aqua steals submarine).
+  if (await campaign('h.flag("groudonAwakenedMagmaHideout") && !h.flag("metTeamAquaHarbor")')) {
+    if (await campaign('h.at(map.magmaHideout4F)')) {
+      if (!await runStage('magma_exit_4f_b7',
+        'h.navigate(map.magmaHideout3F1R, { tiles: [[46, 7]], door: true }, 520)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout3F1R)')) {
+      if (!await runStage('magma_exit_3f1r_b7',
+        'h.navigate(map.magmaHideout2F1R, { tiles: [[23, 3]], door: true }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout2F1R)')) {
+      if (!await runStage('magma_exit_2f1r_b7',
+        'h.navigate(map.magmaHideout1F, { tiles: [[8, 2]], door: true }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.magmaHideout1F)')) {
+      if (!await runStage('magma_exit_1f_b7', `(() => {
+        if (h.snapshot().y <= 21 || h.snapshot().x >= 13) {
+          const pushErr = h.navigate(null, { tiles: [[5, 21]] }, 520)
+            ?? h.activateStrengthFacing('down')
+            ?? h.pushBoulder('down')
+            ?? h.navigate(null, { tiles: [[6, 22]] }, 120)
+            ?? h.pushBoulder('right');
+          if (pushErr) return pushErr;
+        }
+        return h.navigate(map.jaggedPass, { tiles: [[10, 34]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.jaggedPass)')) {
+      if (!await runStage('route_112_after_magma_b7',
+        'h.navigate(map.route112, { tiles: [[14, 40], [15, 40]], door: true }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route112)')) {
+      if (!await runStage('route_111_after_magma_b7',
+        'h.navigate(map.route111, { edge: "right" }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route111)')) {
+      if (!await runStage('route_111_smash_after_magma_b7', `(() => {
+        if (h.snapshot().y >= 102) return null;
+        const first = h.interact(19, 100);
+        if (first && !first.startsWith('no_path_found')) return first;
+        return h.interact(18, 101) ?? h.resolve();
+      })()`, { capture: false })) return;
+      if (!await runStage('mauville_after_magma_b7',
+        'h.navigate(map.mauville, { edge: "down" }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mauville)')) {
+      if (!await runStage('mauville_heal_to_slateport_b7',
+        'h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]], true)', { capture: false })) return;
+      if (!await runStage('route_110_to_slateport_b7',
+        'h.navigate(map.route110, { edge: "down" }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route110)')) {
+      if (!await runStage('slateport_for_harbor_b7',
+        'h.navigate(map.slateport, { edge: "down" }, 450)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.slateport)')) {
+      if (!await runStage('slateport_harbor_b7', `(() => {
+        const err = h.healAtCenter(map.slateportCenter, [[19, 19]], map.slateport, [[7, 8], [6, 8]], true);
+        if (err) return err;
+        if (h.snapshot().slateportHarborState === 1 && !h.flag('metTeamAquaHarbor')) {
+          const talk = h.interact(28, 13) ?? h.resolve();
+          if (talk && !talk.startsWith('no_path_found')) return talk;
+          for (let k = 0; k < 12 && h.snapshot().fieldLocked; k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const r = h.resolve();
+            if (r) return r;
+          }
+        }
+        return h.at(map.slateportHarbor) ? null : h.navigate(map.slateportHarbor, { tiles: [[28, 12]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.slateportHarbor)')) {
+      if (!await runStage('slateport_harbor_scene_b7', `(() => {
+        const err = h.navigate(null, { tiles: [[8, 11], [8, 12], [8, 13], [8, 14]] }, 240) ?? h.resolve();
+        if (err) return err;
+        for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('metTeamAquaHarbor')); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const post = h.resolve();
+          if (post) return post;
+        }
+        return h.flag('metTeamAquaHarbor') ? null : 'slateport_harbor_scene_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 4. Slateport -> Mauville -> Route 118 -> Route 119 -> Fortree -> Route 120 -> Route 121 -> Lilycove -> Aqua Hideout.
+  if (await campaign('h.flag("metTeamAquaHarbor") && !h.flag("teamAquaEscapedInSubmarine")')) {
+    if (await campaign('h.at(map.slateportHarbor)')) {
+      if (!await runStage('slateport_harbor_exit_b7',
+        'h.navigate(map.slateport, { tiles: [[11, 14], [12, 14]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.slateport)')) {
+      if (!await runStage('route_110_to_lilycove_b7',
+        'h.navigate(map.route110, { edge: "up" }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route110)')) {
+      if (!await runStage('mauville_to_lilycove_b7',
+        'h.navigate(map.mauville, { edge: "up" }, 450)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mauville)')) {
+      if (!await runStage('mauville_heal_to_lilycove_b7',
+        'h.healAtCenter(map.mauvilleCenter, [[22, 5]], map.mauville, [[7, 8], [6, 8]], true)', { capture: false })) return;
+      if (!await runStage('route_118_to_lilycove_b7',
+        'h.navigate(map.route118, { edge: "right" }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route118)')) {
+      if (!await runStage('route_119_to_lilycove_b7', `(() => {
+        if (h.snapshot().x < 28) {
+          const err = h.navigate(null, { tiles: [[17, 9]] }, 320)
+            ?? h.startSurf('right')
+            ?? h.navigate(null, { tiles: [[28, 9]], allowSurf: true }, 320);
+          if (err) return err;
+        }
+        return h.navigate(map.route119, { edge: 'up' }, 450);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route119)')) {
+      if (!await runStage('fortree_to_lilycove_b7',
+        'h.navigate(map.fortree, { edge: "right" }, 900)', { capture: false })) return;
+    }
+    if (!await ensureFortreeToRoute121('lilycove')) return;
+    if (await campaign('h.at(map.route121)')) {
+      if (!await runStage('lilycove_city_b7',
+        'h.navigate(map.lilycove, { edge: "right" }, 900)', { save: true })) return;
+    }
+    if (await campaign('h.at(map.lilycove)')) {
+      if (!await runStage('aqua_hideout_1f_b7', `(() => {
+        const err = h.healAtCenter(map.lilycoveCenter, [[24, 14]], map.lilycove, [[7, 8], [6, 8]], true)
+          ?? (h.snapshot().surfing ? null : (h.navigate(null, { tiles: [[64, 33]] }, 650) ?? h.startSurf('right')))
+          ?? h.navigate(map.aquaHideout1F, { tiles: [[70, 5]], door: true, allowSurf: true }, 650);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.aquaHideout1F)')) {
+      if (!await runStage('aqua_hideout_b1f_b7', `(() => {
+        const land = h.snapshot().surfing
+          ? h.navigate(null, { tiles: [[13, 12], [14, 12]], allowSurf: true }, 260)
+          : null;
+        return land ?? h.navigate(map.aquaHideoutB1F, { tiles: [[22, 1]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.aquaHideoutB1F) || h.at(map.aquaHideoutB2F)')) {
+      if (!await runStage('aqua_hideout_matt_b7', `(() => {
+        const s = () => h.snapshot();
+        // B1F(29,1) -> 5:(27,4) -> 8:(3,15) -> 10:(32,19) -> 6:(20,4) -> 1:(18,1) -> B2F(18,1)
+        if (h.at(map.aquaHideoutB1F) && s().x >= 26 && s().y <= 5) {
+          const err = h.warpSameMap(27, 4, (p) => p.y >= 11, 'aqua_b1f_5_to_8');
+          if (err) return err;
+        }
+        if (h.at(map.aquaHideoutB1F) && s().y >= 11) {
+          const err = h.warpSameMap(32, 19, (p) => p.x >= 15 && p.x <= 25 && p.y <= 11, 'aqua_b1f_10_to_6');
+          if (err) return err;
+        }
+        if (h.at(map.aquaHideoutB1F) && s().x >= 15 && s().x <= 25 && s().y <= 11) {
+          const err = h.navigate(map.aquaHideoutB2F, { tiles: [[18, 1]], door: true }, 260);
+          if (err) return err;
+        }
+        // B2F(18,1) -> 3:(31,8) -> 5:(5,8) -> 2:(3,3) -> B1F(3,3)
+        if (h.at(map.aquaHideoutB2F) && s().x >= 15 && s().y <= 14) {
+          const err = h.warpSameMap(31, 8, (p) => p.x <= 6 && p.y <= 10, 'aqua_b2f_3_to_5');
+          if (err) return err;
+        }
+        if (h.at(map.aquaHideoutB2F) && s().x <= 6 && s().y <= 10) {
+          const err = h.navigate(map.aquaHideoutB1F, { tiles: [[3, 3]], door: true }, 240);
+          if (err) return err;
+        }
+        // B1F(3,3) -> 2:(12,1) -> B2F(12,1)
+        if (h.at(map.aquaHideoutB1F) && s().x <= 13 && s().y <= 11) {
+          const err = h.navigate(map.aquaHideoutB2F, { tiles: [[12, 1]], door: true }, 260);
+          if (err) return err;
+        }
+        // B2F(12,1) -> 4:(8,8) -> 8:(31,17) -> Matt(23,19)
+        if (h.at(map.aquaHideoutB2F) && s().x >= 7 && s().x <= 14 && s().y <= 10) {
+          const err = h.warpSameMap(8, 8, (p) => p.y >= 16, 'aqua_b2f_4_to_8');
+          if (err) return err;
+        }
+        if (h.at(map.aquaHideoutB2F) && s().y >= 16) {
+          const err = h.navigate(null, { tiles: [[28, 16], [28, 17]] }, 240)
+            ?? h.resolve()
+            ?? h.interact(23, 19)
+            ?? h.resolve();
+          if (err) return err;
+          for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('teamAquaEscapedInSubmarine')); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const post = h.resolve();
+            if (post) return post;
+          }
+          return h.flag('teamAquaEscapedInSubmarine') ? null : 'aqua_submarine_escape_unverified';
+        }
+        return 'aqua_hideout_unexpected_pos=' + s().mapGroup + ',' + s().mapNum + ':' + s().x + ',' + s().y;
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 5. Exit Aqua Hideout -> Lilycove -> Route 124 -> Mossdeep City -> Mossdeep Gym -> Mind Badge!
+  if (await campaign('h.flag("teamAquaEscapedInSubmarine") && !h.flag("badge7")')) {
+    if (await campaign('h.at(map.aquaHideoutB2F)')) {
+      if (!await runStage('aqua_exit_b2f_b7',
+        'h.navigate(map.aquaHideoutB1F, { tiles: [[32, 20]], door: true }, 260)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.aquaHideoutB1F)')) {
+      if (!await runStage('aqua_exit_b1f_b7',
+        'h.navigate(map.aquaHideout1F, { tiles: [[29, 1]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.aquaHideout1F)')) {
+      if (!await runStage('aqua_exit_1f_b7', `(() => {
+        const err = (h.snapshot().surfing ? null : (h.navigate(null, { tiles: [[13, 12], [14, 12]] }, 320) ?? h.startSurf('down')))
+          ?? h.navigate(map.lilycove, { tiles: [[13, 27]], door: true, allowSurf: true }, 320);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.lilycove)')) {
+      if (!await runStage('route_124_b7', `(() => {
+        const err = (h.snapshot().surfing ? h.navigate(null, { tiles: [[64, 33]], allowSurf: true }, 520) : null)
+          ?? h.healAtCenter(map.lilycoveCenter, [[24, 14]], map.lilycove, [[7, 8], [6, 8]], true)
+          ?? h.navigate(null, { tiles: [[64, 33]] }, 650)
+          ?? h.startSurf('right')
+          ?? h.navigate(map.route124, { edge: 'right', allowSurf: true }, 520);
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route124)')) {
+      if (!await runStage('mossdeep_city_b7', `(() => {
+        const err = h.navigate(null, { tiles: [[75, 56], [75, 58], [75, 60]], allowSurf: true }, 900)
+          ?? h.navigate(map.mossdeep, { edge: 'right', allowSurf: true }, 320)
+          ?? h.navigate(null, { tiles: [[0, 19], [1, 19], [2, 19], [3, 19]], allowSurf: true }, 320);
+        return err;
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.mossdeep)')) {
+      if (!await runStage('mossdeep_gym_b7',
+        'h.healAtCenter(map.mossdeepCenter, [[28, 16]], map.mossdeep, [[7, 8], [6, 8]], true) ?? h.navigate(map.mossdeepGym, { tiles: [[38, 9]], door: true }, 320)',
+        { save: true })) return;
+    }
+    if (await campaign('h.at(map.mossdeepGym)')) {
+      await runStage('mind_badge', `(() => {
+        if (h.flag('badge7')) return null;
+        let healedForTwo = false;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const err = h.mossdeepGymToTateAndLiza();
+          if (err) {
+            if (err !== 'battle_lost' || attempt === 5) return err;
+            const retry = h.recoverAfterLoss(map.mossdeepCenter, map.mossdeep)
+              ?? h.navigate(map.mossdeepGym, { tiles: [[38, 9]], door: true }, 320);
+            if (retry) return retry;
+            continue;
+          }
+          if (h.inspectParty().filter((m) => m.hp > 0).length < 2) {
+            if (healedForTwo) return 'tate_and_liza_need_two_able_mons';
+            healedForTwo = true;
+            attempt--;
+            const heal = h.warpSameMap(21, 6, (p) => p.x <= 9 && p.y >= 28, 'mossdeep_leader_to_entrance')
+              ?? h.navigate(map.mossdeep, { tiles: [[6, 35], [7, 35]], door: true }, 180)
+              ?? h.healAtCenter(map.mossdeepCenter, [[28, 16]], map.mossdeep, [[7, 8], [6, 8]], true)
+              ?? h.navigate(map.mossdeepGym, { tiles: [[38, 9]], door: true }, 320);
+            if (heal) return heal;
+            continue;
+          }
+          const fight = h.interact(23, 7);
+          if (!fight) {
+            for (let k = 0; k < 10 && (h.snapshot().fieldLocked || !h.flag('tateAndLizaMatchCall')); k++) {
+              window.__EMERALD_WASM__.runFrames(30);
+              const post = h.resolve();
+              if (post) return post;
+            }
+            if (!h.flag('badge7')) return 'tate_and_liza_victory_unverified';
+            if (!h.flag('defeatedMossdeepGym')) return 'mossdeep_gym_flag_unverified';
+            if (!h.flag('receivedTmCalmMind')) return 'tm_calm_mind_unverified';
+            return null;
+          }
+          if (fight !== 'battle_lost' || attempt === 5) return fight;
+          const retry = h.recoverAfterLoss(map.mossdeepCenter, map.mossdeep)
+            ?? h.navigate(map.mossdeepGym, { tiles: [[38, 9]], door: true }, 320);
+          if (retry) return retry;
+        }
+      })()`, { save: true });
+    }
+  }
+}
+
 async function runCampaign(events, resuming = false) {
+  if (SEVEN_BADGES) {
+    if (!await resumeFromSave()) return;
+    await runAfterFeatherBadge();
+    return;
+  }
   if (SIX_BADGES) {
     if (!await resumeFromSave()) return;
     await runAfterBalanceBadge();
@@ -2530,7 +3288,7 @@ try {
     await sleep(250);
   }
   if (!booted) throw new Error('pokeemerald.wasm did not boot at frame zero');
-  await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)})`);
+  await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)})`);
   helpersReady = true;
 
   const events = fs.readFileSync('pokeemerald/tools/wasm_replays/mudkip_starter.txt', 'utf8')
@@ -2582,6 +3340,26 @@ try {
         receivedTmAerialAce: r.flags.receivedTmAerialAce,
       },
     }),
+  } : SEVEN_BADGES && summary.saveDump?.name === 'mind_badge' ? {
+    stage: 'mind_badge_continue_validation',
+    checkpoint: 'mind_badge_continue',
+    saveFile: 'mind_badge.sav',
+    check: (r) => r.flags.badge1 && r.flags.badge2 && r.flags.badge3
+      && r.flags.badge4 && r.flags.badge5 && r.flags.badge6 && r.flags.badge7
+      && r.flags.receivedRedOrBlueOrb && r.flags.groudonAwakenedMagmaHideout
+      && r.flags.metTeamAquaHarbor && r.flags.teamAquaEscapedInSubmarine
+      && r.flags.defeatedMossdeepGym && r.flags.receivedTmCalmMind,
+    extra: (r) => ({
+      flags: {
+        badge7: r.flags.badge7,
+        receivedRedOrBlueOrb: r.flags.receivedRedOrBlueOrb,
+        groudonAwakenedMagmaHideout: r.flags.groudonAwakenedMagmaHideout,
+        metTeamAquaHarbor: r.flags.metTeamAquaHarbor,
+        teamAquaEscapedInSubmarine: r.flags.teamAquaEscapedInSubmarine,
+        defeatedMossdeepGym: r.flags.defeatedMossdeepGym,
+        receivedTmCalmMind: r.flags.receivedTmCalmMind,
+      },
+    }),
   } : null;
   if (continueTarget && summary.blockers.length === 0) {
     summary.stats = await campaign('h.stats');
@@ -2605,7 +3383,7 @@ try {
       await sleep(250);
     }
     if (!rebooted) throw new Error(`${continueTarget.saveFile} reload did not boot at frame zero`);
-    await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)})`);
+    await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)})`);
     const contErr = await campaign('h.continueFromSave()');
     if (contErr) {
       summary.continueValidation = { ok: false, reason: contErr };
@@ -2696,6 +3474,14 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.receivedTmAerialAce
     || !summary.finalState?.flags.badge6
     || summary.continueValidation?.ok !== true))
-  || summary.saveDump?.name !== (SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
+  || (SEVEN_BADGES && (!summary.finalState?.flags.receivedRedOrBlueOrb
+    || !summary.finalState?.flags.groudonAwakenedMagmaHideout
+    || !summary.finalState?.flags.metTeamAquaHarbor
+    || !summary.finalState?.flags.teamAquaEscapedInSubmarine
+    || !summary.finalState?.flags.defeatedMossdeepGym
+    || !summary.finalState?.flags.receivedTmCalmMind
+    || !summary.finalState?.flags.badge7
+    || summary.continueValidation?.ok !== true))
+  || summary.saveDump?.name !== (SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
   process.exitCode = 1;
 }
