@@ -1,4 +1,5 @@
 import { readS16, readU32 } from './gbaBios';
+import { FieldLook } from './fieldLook';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -456,6 +457,7 @@ export class FirstPersonRenderer {
   private camX = 0;
   private camY = EYE_HEIGHT;
   private camZ = 0;
+  readonly look = new FieldLook();
   private camYaw = dirToYaw(DIR_SOUTH);
   private lastCameraTimeMs: number | null = null;
   private facing: CardinalDir = DIR_SOUTH;
@@ -634,6 +636,7 @@ export class FirstPersonRenderer {
   }
 
   resetCamera(): void {
+    this.look.reset();
     this.initialized = false;
     this.lastCameraTimeMs = null;
     this.camY = EYE_HEIGHT;
@@ -781,6 +784,7 @@ export class FirstPersonRenderer {
       Math.abs(targetX - this.camX) > 3.5 || Math.abs(targetZ - this.camZ) > 3.5;
 
     if (mapChanged || teleported) {
+      this.look.reset();
       this.camX = targetX;
       this.camZ = targetZ;
       this.facing = gameDir;
@@ -861,6 +865,7 @@ export class FirstPersonRenderer {
     const mapKey = (views.u8[saveBlock1 + 4] << 8) | views.u8[saveBlock1 + 5];
 
     const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey, elapsedFrames);
+    this.look.tick(elapsedFrames);
 
     try {
       const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
@@ -1023,7 +1028,8 @@ export class FirstPersonRenderer {
           camX: framed.x,
           camY: this.camY + bobY,
           camZ: framed.z,
-          camYaw: this.camYaw,
+          camYaw: this.camYaw + this.look.yaw,
+          lookPitch: this.look.pitch,
           timeSec,
           weather,
           isFlashCave,

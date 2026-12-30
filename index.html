@@ -112,7 +112,10 @@
          fullscreen widths. Keep nearest-neighbor scaling on the 2D view. */
       #game-canvas-3d {
         image-rendering: auto;
+        touch-action: none;
+        cursor: grab;
       }
+      #game-canvas-3d:active { cursor: grabbing; }
 
       #game-canvas[hidden],
       #game-canvas-3d[hidden] {
@@ -516,6 +519,7 @@
         <span><kbd>Q</kbd>/<kbd>[</kbd> L</span>
         <span><kbd>E</kbd>/<kbd>]</kbd> R</span>
         <span><kbd>V</kbd> 2D/3D View</span>
+        <span>Drag in 3D to look around</span>
       </div>
 
       <div class="touch-controls" role="group" aria-label="Touch controls">

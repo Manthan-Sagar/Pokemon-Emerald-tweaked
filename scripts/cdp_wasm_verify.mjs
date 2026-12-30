@@ -519,6 +519,34 @@ try {
     })()`);
     const checkpointShot = await send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(SHOT_DIR, '07_imported_checkpoint.png'), Buffer.from(checkpointShot.data, 'base64'));
+    if (importedCheckpoint.active3d && process.argv.includes('--look')) {
+      const bounds = await evalJs("document.getElementById('game-canvas-3d').getBoundingClientRect().toJSON()");
+      const mouse = (type, u, v) => send('Input.dispatchMouseEvent', {
+        type, x: bounds.x + u*bounds.width, y: bounds.y + v*bounds.height,
+        button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+      });
+      const readLook = () => evalJs(`(() => {
+        const host = window.__EMERALD_WASM__;
+        host.renderFrame();
+        const {yaw, pitch} = host.firstPerson.look;
+        return { yaw, pitch, facing: host.firstPerson.getFacing(), active: host.isFirstPersonActive() };
+      })()`);
+      const before = await readLook();
+      await mouse('mousePressed',0.25,0.6);
+      await mouse('mouseMoved',0.75,0.42);
+      const during = await readLook();
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(SHOT_DIR, '08_look.png'), Buffer.from(shot.data,'base64'));
+      await mouse('mouseReleased',0.75,0.42);
+      await sleep(300);
+      for (let i=0;i<5;i++) { await readLook(); await sleep(70); }
+      const after = await readLook();
+      importedCheckpoint.look = { before, during, after };
+      if (!during.active || during.yaw < 1.4 || during.pitch < 0.25 ||
+          Math.abs(after.yaw) > 0.1 || before.facing !== during.facing || before.facing !== after.facing) {
+        throw new Error('Drag look failed ' + JSON.stringify(importedCheckpoint.look));
+      }
+    }
   }
 
   let fieldSurvey;

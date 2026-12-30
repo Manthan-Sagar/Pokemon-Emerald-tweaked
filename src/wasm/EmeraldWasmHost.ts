@@ -249,6 +249,7 @@ export class EmeraldWasmHost {
 
   private syncCanvasVisibility(show3d: boolean): void {
     if (!this.canvas3d) return;
+    if (!show3d && !this.canvas3d.hidden) this.firstPerson.look.reset();
     this.canvas3d.hidden = !show3d;
     this.canvas.hidden = show3d;
   }
@@ -1028,7 +1029,11 @@ export class EmeraldWasmHost {
       document.querySelectorAll<HTMLElement>('[data-gba-button]'),
     );
 
+    if (this.canvas3d) {
+      this.cleanups.push(this.firstPerson.look.attach(this.canvas3d, () => this.fpActive));
+    }
     const clearHeldInput = (): void => {
+      this.firstPerson.look.reset();
       const activePointerIds = new Set<number>(dpadPointerButtons.keys());
       for (const ids of pointersByButton.values()) {
         for (const id of ids) activePointerIds.add(id);

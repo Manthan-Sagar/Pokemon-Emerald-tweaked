@@ -21,6 +21,7 @@ export interface VoxelFrameParams {
   camY: number;
   camZ: number;
   camYaw: number;
+  lookPitch?: number;
   timeSec: number;
   weather: number;
   flashLevel?: number;
@@ -1098,7 +1099,7 @@ export class VoxelWebGLRenderer {
 
     // Camera basis in XZ (yaw: 0=east/+X, PI/2=south/+Z, PI=west/-X, -PI/2=north/-Z)
     const fx = Math.cos(params.camYaw);
-    const fy = -0.07; // slight downward trainer eye-level pitch frames close NPCs and counters cleanly
+    const fy = params.lookPitch ? Math.tan(Math.atan(-0.07) + params.lookPitch) : -0.07;
     const fz = Math.sin(params.camYaw);
     const fLen = Math.hypot(fx, fy, fz);
     const fnx = fx / fLen, fny = fy / fLen, fnz = fz / fLen;

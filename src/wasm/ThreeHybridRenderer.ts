@@ -1135,7 +1135,7 @@ export class ThreeHybridRenderer {
 
     // Match VoxelWebGLRenderer camera basis: yaw 0=+X east, PI/2=+Z south, -PI/2=-Z north
     const fx = Math.cos(params.camYaw);
-    const fy = -0.145;
+    const fy = params.lookPitch ? Math.tan(Math.atan(-0.145) + params.lookPitch) : -0.145;
     const fz = Math.sin(params.camYaw);
     const rLen = Math.hypot(-fz, fx) || 1;
     const rnx = -fz / rLen;
