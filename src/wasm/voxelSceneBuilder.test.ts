@@ -2,9 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { ATLAS_COLS, ATLAS_SIZE, type DecodedAtlas, type TilesetInfo } from './voxelAtlas';
 import { GENERAL_OUTDOOR_RULE, GENERAL_TREE_ART } from './emeraldTilesetRules';
 import type { WasmMemoryViews } from './types';
-import { buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } from './voxelSceneBuilder';
+import { blendMeadowCorners, buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } from './voxelSceneBuilder';
 import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
 import { isSlateportBeachPropTile, isSlateportParasolTile } from './beachProps';
+
+it('shares meadow edge colors across both triangles without tinting elevated tiles', () => {
+  const s = STYLED_FLOATS;
+  const buf = new Float32Array(18*s);
+  for (const [tile,x,y,color] of [[0,0,0,0.25],[1,1,0,0.75],[2,0,1,1]]) {
+    for (const [i,[dx,z]] of [[0,1],[1,1],[1,0],[0,1],[1,0],[0,0]].entries()) {
+      buf.set([x+dx,y,z,0,1,0,0,0,color,color,color],(tile*6+i)*s);
+    }
+  }
+  blendMeadowCorners(buf,2,[0,6*s,12*s]);
+  for (const i of [1,2,4,6,9,11]) expect(buf[i*s+8]).toBe(0.5);
+  expect(buf[8]).toBe(0.25);
+  expect(buf[13*s+8]).toBe(1);
+});
 
 function rgba(r: number, g: number, b: number, a = 255): number {
   return ((a & 0xff) << 24) | ((b & 0xff) << 16) | ((g & 0xff) << 8) | (r & 0xff);

@@ -215,6 +215,7 @@ export interface BuiltVoxelScene {
   width: number;
   height: number;
   ceilColor: [number, number, number];
+  residential?: boolean;
   isOutdoor: boolean;
   isCave: boolean;
   isUnderwater: boolean;
@@ -226,6 +227,37 @@ const srgbToLinear = (c255: number): number => {
   const s = Math.max(0, Math.min(1, c255 / 255));
   return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 };
+
+// Equal contribution per tile, independent of the diagonal used to triangulate
+// each quad. Skip blades, cliff faces and raised borders sharing the buffer.
+export function blendMeadowCorners(data: Float32Array, width: number, quads: number[]): void {
+  const stride = STYLED_FLOATS;
+  const corners = new Map<number, Map<number, number[]>>();
+  for (const i of quads) {
+    const height = data[i+1];
+    let layer = corners.get(height);
+    if (!layer) corners.set(height, layer = new Map());
+    for (const index of [0,1,2,5]) {
+      const o = i + index * stride;
+      const key = data[o+2]*(width+1)+data[o];
+      let group = layer.get(key);
+      if (!group) layer.set(key, group = []);
+      group.push(o+8);
+    }
+  }
+  for (const layer of corners.values()) for (const group of layer.values()) {
+    if (group.length < 2) continue;
+    for (let channel=0; channel<3; channel++) {
+      let sum = 0;
+      for (const o of group) sum += data[o+channel];
+      for (const o of group) data[o+channel] = sum/group.length;
+    }
+  }
+  for (const i of quads) {
+    data.copyWithin(i+3*stride+8,i+8,i+11);
+    data.copyWithin(i+4*stride+8,i+2*stride+8,i+2*stride+11);
+  }
+}
 
 class StyledBuf {
   data: Float32Array;
@@ -2385,6 +2417,7 @@ export function buildVoxelScene(
   const shadows = new MeshBuf(512);
   const minimap = new Uint8Array(w * h);
   const propPlacements: PropPlacement[] = [];
+  const meadowQuads: number[] = [];
   const styled: Record<StylizedSurfaceKey, StyledBuf> | null = emitStylized
     ? {
         grass: new StyledBuf(4096),
@@ -3108,6 +3141,7 @@ export function buildVoxelScene(
         const rug = residential && rugAt(x, z);
         const boards = residential && !rug && groundStyleKey === 'interiorFloor';
         const tint = boards ? [0.83, 0.49, 0.22] : groundTint;
+        if (groundStyleKey === 'grass') meadowQuads.push(styled.grass.len);
         styled[boards ? 'wall' : groundStyleKey].quad(
           x, ySurf, z + 1, ao01,
           x + 1, ySurf, z + 1, ao11,
@@ -4210,6 +4244,7 @@ export function buildVoxelScene(
   let stylizedOut: StylizedSurfaceBuffers | undefined;
   if (styled) {
     const g = styled.grass.finish();
+    if (meadowQuads.length) blendMeadowCorners(g.buf, w, meadowQuads);
     const s = styled.sand.finish();
     const st = styled.stone.finish();
     const cl = styled.cliff.finish();
@@ -4236,6 +4271,7 @@ export function buildVoxelScene(
     width: w,
     height: h,
     ceilColor,
+    residential,
     isOutdoor,
     isCave,
     isUnderwater,

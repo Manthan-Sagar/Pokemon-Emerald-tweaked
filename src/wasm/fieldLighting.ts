@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { StylizedMaterialSet } from './stylizedMaterials';
 
-type Field = { width: number; height: number; minimap: Uint8Array; isOutdoor: boolean; isCave: boolean; isUnderwater: boolean };
+type Field = { width: number; height: number; minimap: Uint8Array; isOutdoor: boolean; isCave: boolean; isUnderwater: boolean; residential?: boolean };
 
 // Distance to nearby walls and trunks, in map coordinates. Bake only on map
 // changes so the shadow stays anchored as the camera turns or changes height.
@@ -51,7 +51,25 @@ export class FieldLighting {
           float floorWeight = smoothstep(0.55,0.95,vField.w);
           float wallBase = (1.0-smoothstep(0.0,0.45,vField.y))*(1.0-abs(vField.w));
           diffuseColor.rgb *= 1.0-vec3(0.68,0.59,0.46)*contact*max(floorWeight,wallBase);
-          if (uField.z > 0.5) {
+          if (uField.z > 1.5) {
+            // Timber boards, cross beams and a warm circular glass shade.
+            vec2 local = mod(grid, 4.0)-2.0;
+            float radius = length(local);
+            float pool = exp(-0.86*radius*radius);
+            if (vField.w < -0.95 && vField.y > 1.9) {
+              float plank = fract(grid.x*3.0);
+              float grain = sin(grid.x*90.0 + 1.8*sin(grid.y*3.0));
+              float beam = abs(mod(grid.y, 2.0)-1.0);
+              vec3 timber = vec3(0.65,0.41,0.22)*(0.94+0.035*grain);
+              timber *= 0.7 + 0.3*smoothstep(0.0,0.06,min(plank,1.0-plank));
+              timber = mix(vec3(0.22,0.095,0.042),timber,smoothstep(0.08,0.11,beam));
+              diffuseColor.rgb = timber*(0.9+0.6*pool)*(1.0-0.5*contact);
+              diffuseColor.rgb = mix(vec3(0.18,0.075,0.028),diffuseColor.rgb,smoothstep(0.32,0.35,radius));
+              totalEmissiveRadiance += vec3(1.15,0.80,0.40)*(1.0-smoothstep(0.25,0.29,radius));
+            } else {
+              diffuseColor.rgb *= vec3(0.83,0.77,0.74)+vec3(0.47,0.37,0.23)*pool;
+            }
+          } else if (uField.z > 0.5) {
             // Recessed ceiling panels and matching pools of warm light.
             vec2 cell = abs(mod(grid,4.0)-2.0);
             float r = max(cell.x,cell.y);
@@ -78,7 +96,7 @@ export class FieldLighting {
     this.dispose();
     this.mask.value = contactMap(scene);
     this.field.value.set(1/scene.width,1/scene.height,
-      Number(!scene.isOutdoor && !scene.isCave && !scene.isUnderwater));
+      scene.isOutdoor || scene.isCave || scene.isUnderwater ? 0 : scene.residential ? 2 : 1);
   }
 
   dispose() {
