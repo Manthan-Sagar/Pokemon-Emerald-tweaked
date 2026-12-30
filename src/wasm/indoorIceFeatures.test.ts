@@ -4,15 +4,22 @@ import {
   ICE_MASK_EDGE,
   ICE_PLATFORM_HEIGHT,
   INDOOR_ICE_RULES,
+  SHOAL_CAVE_SNOW_FLOOR_TILES,
+  WALKABLE_ICE_PIT_DEPTH,
   classifyIndoorIceTile,
+  classifyWalkableIceTile,
   detectIndoorIceMask,
   emitIndoorIceBoulder,
   emitIndoorIceEdge,
+  emitWalkableIceTile,
   getIndoorIceEdgeRole,
+  getWalkableIceTint,
   resolveIndoorIceNeighbors,
   type IndoorIceCellInput,
   type IndoorIcePartRole,
   type IndoorIceQuadSink,
+  type WalkableIceLayer,
+  type WalkableIceSink,
 } from './indoorIceFeatures';
 
 interface RecordedVert {
@@ -342,5 +349,151 @@ describe('emitIndoorIceBoulder geometry', () => {
     expect(maxYA).toBeGreaterThanOrEqual(0.73);
     expect(maxYA).toBeLessThanOrEqual(0.86);
     expect(maxYA).not.toBeCloseTo(maxYB, 3);
+  });
+});
+
+interface RecordedWalkableFace {
+  verts: Array<{ x: number; y: number; z: number; ao: number }>;
+  nx: number;
+  ny: number;
+  nz: number;
+  r: number;
+  g: number;
+  b: number;
+  uvScale: number;
+  layer: WalkableIceLayer;
+}
+
+class RecordingWalkableIceSink implements WalkableIceSink {
+  faces: RecordedWalkableFace[] = [];
+
+  quad(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    x3: number, y3: number, z3: number, ao3: number,
+    nx: number, ny: number, nz: number,
+    r: number, g: number, b: number,
+    uvScale: number,
+    layer: WalkableIceLayer,
+  ): void {
+    this.faces.push({
+      verts: [
+        { x: x0, y: y0, z: z0, ao: ao0 },
+        { x: x1, y: y1, z: z1, ao: ao1 },
+        { x: x2, y: y2, z: z2, ao: ao2 },
+        { x: x3, y: y3, z: z3, ao: ao3 },
+      ],
+      nx, ny, nz, r, g, b, uvScale, layer,
+    });
+  }
+
+  tri(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    nx: number, ny: number, nz: number,
+    r: number, g: number, b: number,
+    uvScale: number,
+    layer: WalkableIceLayer,
+  ): void {
+    this.faces.push({
+      verts: [
+        { x: x0, y: y0, z: z0, ao: ao0 },
+        { x: x1, y: y1, z: z1, ao: ao1 },
+        { x: x2, y: y2, z: z2, ao: ao2 },
+      ],
+      nx, ny, nz, r, g, b, uvScale, layer,
+    });
+  }
+}
+
+function assertWalkableWinding(faces: readonly RecordedWalkableFace[]): void {
+  expect(faces.length).toBeGreaterThan(0);
+  for (const f of faces) {
+    expect(Math.hypot(f.nx, f.ny, f.nz)).toBeCloseTo(1, 4);
+    const [a, b, c] = f.verts;
+    const ax = b.x - a.x;
+    const ay = b.y - a.y;
+    const az = b.z - a.z;
+    const bx = c.x - a.x;
+    const by = c.y - a.y;
+    const bz = c.z - a.z;
+    const gx = ay * bz - az * by;
+    const gy = az * bx - ax * bz;
+    const gz = ax * by - ay * bx;
+    const glen = Math.hypot(gx, gy, gz);
+    expect(glen).toBeGreaterThan(1e-7);
+    expect((gx * f.nx + gy * f.ny + gz * f.nz) / glen).toBeGreaterThan(0.99);
+  }
+}
+
+describe('walkable ice classification and geometry', () => {
+  it('classifies only verified Sootopolis Gym and Shoal Cave ice tiles while excluding stairs, exits, water, foreign tiles, and ordinary caves', () => {
+    // Sootopolis Gym 1F walkable ice states
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x20d, 0, 0x26, false, false)).toBe('intact');
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x215, 0, 0x26, false, false)).toBe('intact');
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x20f, 0, 0x47, false, false)).toBe('bridge');
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x20e, 0, 0x27, false, false)).toBe('cracked');
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x206, 0, 0x66, false, false)).toBe('broken');
+    // Solid, foreign, stairs, exits, B1F marble floor stay excluded
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x20d, 1, 0x26, false, false)).toBeNull();
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x20d, 0, 0x26, true, false)).toBeNull();
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x207, 0, 0x00, false, false)).toBeNull();
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x21c, 0, 0x61, false, false)).toBeNull();
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x006, 0, 0x65, false, false)).toBeNull();
+    expect(classifyWalkableIceTile('sootopolis_gym', 0x211, 0, 0x00, false, false)).toBeNull();
+
+    // Shoal Cave ice room
+    expect(classifyWalkableIceTile('cave', 0x38d, 0, 0x20, false, true)).toBe('intact');
+    for (const snowMt of SHOAL_CAVE_SNOW_FLOOR_TILES) {
+      const beh = snowMt === 0x28f ? 0x00 : 0x08;
+      expect(classifyWalkableIceTile('cave', snowMt, 0, beh, false, true)).toBe('snow');
+      expect(classifyWalkableIceTile('cave', snowMt, 1, beh, false, true)).toBeNull();
+    }
+    // Ordinary caves, water, ladders, and other tilesets stay untouched
+    expect(classifyWalkableIceTile('cave', 0x201, 0, 0x08, false, true)).toBeNull();
+    expect(classifyWalkableIceTile('cave', 0x211, 0, 0x08, false, true)).toBeNull();
+    expect(classifyWalkableIceTile('cave', 0x37f, 0, 0x61, false, true)).toBeNull();
+    expect(classifyWalkableIceTile('cave', 0x19e, 0, 0x17, false, true)).toBeNull();
+    expect(classifyWalkableIceTile('cable_club', 0x2c7, 0, 0x20, false, false)).toBeNull();
+    expect(classifyWalkableIceTile('fortree_gym', 0x20d, 0, 0x26, false, false)).toBeNull();
+  });
+
+  it('emits visually distinct intact, bridge, cracked, broken, and cave snow geometry with outward CCW normals', () => {
+    const intact = new RecordingWalkableIceSink();
+    const bridge = new RecordingWalkableIceSink();
+    const cracked = new RecordingWalkableIceSink();
+    const broken = new RecordingWalkableIceSink();
+    const snow = new RecordingWalkableIceSink();
+
+    emitWalkableIceTile(intact, 'intact', 1, 0, 2, 1, 1, 1, 1, false);
+    emitWalkableIceTile(bridge, 'bridge', 2, 0, 2, 1, 1, 1, 1, false);
+    emitWalkableIceTile(cracked, 'cracked', 3, 0, 2, 1, 1, 1, 1, false);
+    emitWalkableIceTile(broken, 'broken', 4, 0, 2, 1, 1, 1, 1, false);
+    emitWalkableIceTile(snow, 'snow', 5, 0, 2, 1, 1, 1, 1, true);
+
+    for (const s of [intact, bridge, cracked, broken, snow]) {
+      assertWalkableWinding(s.faces);
+    }
+
+    // Distinct cool cyan tints separating intact, brighter bridge, cooler cracked, and paler snow.
+    expect(getWalkableIceTint('bridge', false)[0]).toBeGreaterThan(getWalkableIceTint('intact', false)[0]);
+    expect(getWalkableIceTint('intact', false)[1]).toBeGreaterThan(getWalkableIceTint('cracked', false)[1]);
+    expect(getWalkableIceTint('snow', true)[0]).toBeGreaterThan(getWalkableIceTint('intact', true)[0]);
+
+    // Cracked emits matte dark fissures above the ice base; broken opens a recessed pit below y=0.
+    expect(cracked.faces.some((f) => f.layer === 'matte' && f.r < 0.08 && f.verts[0].y > 0.002)).toBe(true);
+    expect(broken.faces.some((f) => f.layer === 'matte' && f.verts.some((v) => v.y <= -WALKABLE_ICE_PIT_DEPTH + 1e-4))).toBe(true);
+    // Inward pit wall normals point toward hole center (4.5, 2.5).
+    for (const f of broken.faces.filter((face) => Math.abs(face.ny) < 0.1)) {
+      const mx = f.verts.reduce((s, v) => s + v.x, 0) / f.verts.length;
+      const mz = f.verts.reduce((s, v) => s + v.z, 0) / f.verts.length;
+      expect(f.nx * (4.5 - mx) + f.nz * (2.5 - mz)).toBeGreaterThan(0);
+    }
+    // Cave snow stays continuous (1 quad) without indoor puzzle pane borders.
+    expect(snow.faces).toHaveLength(1);
+    expect(bridge.faces).toHaveLength(5);
+    expect(intact.faces).toHaveLength(5);
   });
 });

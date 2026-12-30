@@ -48,15 +48,19 @@ import {
   ICE_MASK_BOULDER,
   ICE_MASK_EDGE,
   classifyIndoorIceTile,
+  classifyWalkableIceTile,
   detectIndoorIceMask,
   emitIndoorIceBoulder,
   emitIndoorIceEdge,
+  emitWalkableIceTile,
   getIndoorIceEdgeRole,
   getIndoorIceRule,
+  getWalkableIceTint,
   resolveIndoorIceNeighbors,
   type IndoorIceKind,
   type IndoorIcePartRole,
   type IndoorIceQuadSink,
+  type WalkableIceSink,
 } from './indoorIceFeatures';
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import type { WasmMemoryViews } from './types';
@@ -2376,6 +2380,38 @@ export function buildVoxelScene(
         roof: new StyledBuf(2048),
         wall: new StyledBuf(2048),
         interiorFloor: new StyledBuf(2048),
+        ice: new StyledBuf(1024),
+      }
+    : null;
+  const walkableIceSink: WalkableIceSink | null = styled
+    ? {
+        quad(
+          x0, y0, z0, ao0,
+          x1, y1, z1, ao1,
+          x2, y2, z2, ao2,
+          x3, y3, z3, ao3,
+          nx, ny, nz,
+          r, g, b,
+          uvScale,
+          layer,
+        ) {
+          const out = layer === 'ice' ? styled.ice : styled.wall;
+          const uScale = layer === 'ice' ? uvScale : 0;
+          out.quad(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, x3, y3, z3, ao3, nx, ny, nz, r, g, b, uScale);
+        },
+        tri(
+          x0, y0, z0, ao0,
+          x1, y1, z1, ao1,
+          x2, y2, z2, ao2,
+          nx, ny, nz,
+          r, g, b,
+          uvScale,
+          layer,
+        ) {
+          const out = layer === 'ice' ? styled.ice : styled.wall;
+          const uScale = layer === 'ice' ? uvScale : 0;
+          out.tri(x0, y0, z0, ao0, x1, y1, z1, ao1, x2, y2, z2, ao2, nx, ny, nz, r, g, b, uScale);
+        },
       }
     : null;
   const sampleLinTint = (mt: number, boost = 1.04): [number, number, number] => {
@@ -2913,16 +2949,53 @@ export function buildVoxelScene(
             : c.kind === 'floor' || c.kind === 'warp' || c.kind === 'grass' || c.kind === 'longGrass' || c.kind === 'flower'
               ? c.mt
               : c.floorMt;
+      const gBeh =
+        gMt === c.mt
+          ? c.beh
+          : getMetatileAttr(views, gMt, tileset.primaryAttrs, tileset.secondaryAttrs) & 0xff;
+      const gRawIceState =
+        styled && !isOutdoor && !isUnderwater
+          ? classifyWalkableIceTile(
+              tileset.secondaryKey,
+              gMt,
+              gMt === c.mt ? c.col : 0,
+              gBeh,
+              isForeignTile[z * w + x] !== 0,
+              isCave,
+            )
+          : null;
+      // Never place a broken pit or cracked fracture underneath a solid boulder/wall/edge.
+      const gIceState =
+        gMt !== c.mt && (gRawIceState === 'cracked' || gRawIceState === 'broken')
+          ? 'intact'
+          : gRawIceState;
       const ySurf = c.surfaceY;
       const [gu0, gv0, gu1, gv1] = mtUv(gMt);
       const ao00 = cornerAo(x, z);
       const ao10 = cornerAo(x + 1, z);
       const ao11 = cornerAo(x + 1, z + 1);
       const ao01 = cornerAo(x, z + 1);
-      const groundStyleKey = styled ? classifyGroundStyle(gMt) : null;
-      const groundTint = !styled ? null : isCave && !isUnderwater
-        ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
-      if (styled && groundStyleKey && groundTint) {
+      const groundStyleKey = styled ? (gIceState !== null ? 'ice' : classifyGroundStyle(gMt)) : null;
+      const iceGroundTint = gIceState !== null ? getWalkableIceTint(gIceState, isCave) : null;
+      const groundTint = !styled ? null : iceGroundTint
+        ? ([iceGroundTint[0], iceGroundTint[1], iceGroundTint[2]] as [number, number, number])
+        : isCave && !isUnderwater
+          ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
+      if (styled && walkableIceSink && gIceState !== null) {
+        emitWalkableIceTile(
+          walkableIceSink,
+          gIceState,
+          x,
+          ySurf,
+          z,
+          ao00,
+          ao10,
+          ao11,
+          ao01,
+          isCave,
+          gMt !== c.mt,
+        );
+      } else if (styled && groundStyleKey && groundTint) {
         const rug = residential && rugAt(x, z);
         const boards = residential && !rug && groundStyleKey === 'interiorFloor';
         const tint = boards ? [0.83, 0.49, 0.22] : groundTint;
@@ -4033,9 +4106,10 @@ export function buildVoxelScene(
     const rf = styled.roof.finish();
     const wl = styled.wall.finish();
     const fl = styled.interiorFloor.finish();
+    const ic = styled.ice.finish();
     stylizedOut = {
-      buffers: { grass: g.buf, sand: s.buf, stone: st.buf, cliff: cl.buf, roof: rf.buf, wall: wl.buf, interiorFloor: fl.buf },
-      counts: { grass: g.count, sand: s.count, stone: st.count, cliff: cl.count, roof: rf.count, wall: wl.count, interiorFloor: fl.count },
+      buffers: { grass: g.buf, sand: s.buf, stone: st.buf, cliff: cl.buf, roof: rf.buf, wall: wl.buf, interiorFloor: fl.buf, ice: ic.buf },
+      counts: { grass: g.count, sand: s.count, stone: st.count, cliff: cl.count, roof: rf.count, wall: wl.count, interiorFloor: fl.count, ice: ic.count },
     };
   }
 

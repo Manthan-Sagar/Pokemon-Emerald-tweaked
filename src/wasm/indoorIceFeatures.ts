@@ -5,6 +5,32 @@
 
 export type IndoorIceKind = 'edge' | 'boulder';
 
+export type WalkableIceState = 'intact' | 'bridge' | 'cracked' | 'broken' | 'snow';
+
+export type WalkableIceLayer = 'ice' | 'matte';
+
+export interface WalkableIceSink {
+  quad(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    x3: number, y3: number, z3: number, ao3: number,
+    nx: number, ny: number, nz: number,
+    r: number, g: number, b: number,
+    uvScale: number,
+    layer: WalkableIceLayer,
+  ): void;
+  tri(
+    x0: number, y0: number, z0: number, ao0: number,
+    x1: number, y1: number, z1: number, ao1: number,
+    x2: number, y2: number, z2: number, ao2: number,
+    nx: number, ny: number, nz: number,
+    r: number, g: number, b: number,
+    uvScale: number,
+    layer: WalkableIceLayer,
+  ): void;
+}
+
 export type IndoorIceEdgeRole =
   | 'rim'
   | 'bevelS'
@@ -176,6 +202,320 @@ const SOOTOPOLIS_GYM_EDGE_ROLES = new Map<number, IndoorIceEdgeRole>([
   [0x23b, 'pierE'],
   [0x243, 'pierE'],
 ]);
+
+// Verified metatile behaviors for walkable ice states (include/constants/metatile_behaviors.h).
+const MB_CAVE_BEH = 0x08;
+const MB_ICE_BEH = 0x20;
+const MB_THIN_ICE_BEH = 0x26;
+const MB_CRACKED_ICE_BEH = 0x27;
+const MB_SLIDE_SOUTH_BEH = 0x47;
+const MB_CRACKED_FLOOR_HOLE_BEH = 0x66;
+
+// Verified exclusive floor tiles of ShoalCave_LowTideIceRoom_Layout within gTileset_Cave
+// (absent from all other cave layouts, keeping ordinary caves and water untouched).
+// 0x38d (beh=0x20 MB_ICE) is handled via behavior check above; these cover the room's
+// frosty packed-snow floor (beh=0x08) and the 5 ice-field stop patches (0x28f, beh=0x00).
+export const SHOAL_CAVE_SNOW_FLOOR_TILES: ReadonlySet<number> = new Set([
+  0x28f,
+  0x379,
+  0x381,
+  0x383,
+  0x385,
+  0x387,
+  0x38c,
+  0x38e,
+  0x38f,
+]);
+
+const WALKABLE_ICE_TINTS: Readonly<Record<'indoor' | 'cave', Readonly<Record<WalkableIceState, LinearPaint>>>> = {
+  indoor: {
+    intact: [0.66, 0.92, 0.99],
+    bridge: [0.84, 0.98, 1.00],
+    cracked: [0.42, 0.70, 0.84],
+    broken: [0.34, 0.60, 0.76],
+    snow: [0.76, 0.92, 1.00],
+  },
+  cave: {
+    // Deeper cool cyan-blue offsets the warm cave lantern so ice stays visibly icy.
+    intact: [0.48, 0.84, 1.00],
+    bridge: [0.68, 0.94, 1.00],
+    cracked: [0.34, 0.64, 0.82],
+    broken: [0.28, 0.56, 0.76],
+    snow: [0.76, 0.92, 1.00],
+  },
+};
+
+export const WALKABLE_ICE_PIT_DEPTH = 0.34;
+
+export function classifyWalkableIceTile(
+  secondaryKey: string,
+  mt: number,
+  col: number,
+  beh: number,
+  isForeign: boolean,
+  isCave: boolean,
+): WalkableIceState | null {
+  if (isForeign || col !== 0) return null;
+  const id = mt & 0x3ff;
+  if (!isCave && secondaryKey === 'sootopolis_gym') {
+    if (beh === MB_THIN_ICE_BEH) return 'intact';
+    if (beh === MB_SLIDE_SOUTH_BEH) return 'bridge';
+    if (beh === MB_CRACKED_ICE_BEH) return 'cracked';
+    if (beh === MB_CRACKED_FLOOR_HOLE_BEH) return 'broken';
+    return null;
+  }
+  if (isCave && secondaryKey === 'cave') {
+    if (beh === MB_ICE_BEH) return 'intact';
+    if (
+      SHOAL_CAVE_SNOW_FLOOR_TILES.has(id) &&
+      (beh === MB_CAVE_BEH || (beh === 0 && id === 0x28f))
+    ) {
+      return 'snow';
+    }
+    return null;
+  }
+  return null;
+}
+
+export function getWalkableIceTint(state: WalkableIceState, isCave: boolean): LinearPaint {
+  return WALKABLE_ICE_TINTS[isCave ? 'cave' : 'indoor'][state];
+}
+
+function projectSquareRadius(angle: number): number {
+  const c = Math.abs(Math.cos(angle));
+  const s = Math.abs(Math.sin(angle));
+  return 0.5 / Math.max(c, s, 1e-5);
+}
+
+function emitRibbonQuad(
+  sink: WalkableIceSink,
+  ax: number, az: number,
+  bx: number, bz: number,
+  halfW: number,
+  y: number,
+  paint: LinearPaint,
+  ao: number,
+  layer: WalkableIceLayer,
+): void {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  if (len <= 1e-5) return;
+  // Right-hand perpendicular in X-right / Z-down space gives +Y normal for (a-p, b-p, b+p, a+p).
+  const px = (dz / len) * halfW;
+  const pz = (-dx / len) * halfW;
+  sink.quad(
+    ax - px, y, az - pz, ao,
+    bx - px, y, bz - pz, ao,
+    bx + px, y, bz + pz, ao,
+    ax + px, y, az + pz, ao,
+    0, 1, 0,
+    paint[0], paint[1], paint[2],
+    layer === 'ice' ? 0.55 : 0,
+    layer,
+  );
+}
+
+/**
+ * Emits original procedural walkable ice surface geometry inside `[x, x+1] x [z, z+1]`,
+ * distinguishing intact panes, narrow bridge chutes, cracked fracture webs, open broken pits,
+ * and continuous frosted cave snow-ice without altering collision or navigation.
+ */
+export function emitWalkableIceTile(
+  sink: WalkableIceSink,
+  state: WalkableIceState,
+  x: number,
+  ySurf: number,
+  z: number,
+  ao00: number,
+  ao10: number,
+  ao11: number,
+  ao01: number,
+  isCave: boolean,
+  skipSurfaceDetail = false,
+): void {
+  const base = getWalkableIceTint(state, isCave);
+  const uvScale = state === 'snow' ? 0.34 : 0.5;
+
+  if (state !== 'broken') {
+    sink.quad(
+      x, ySurf, z + 1, ao01,
+      x + 1, ySurf, z + 1, ao11,
+      x + 1, ySurf, z, ao10,
+      x, ySurf, z, ao00,
+      0, 1, 0,
+      base[0], base[1], base[2],
+      uvScale,
+      'ice',
+    );
+  }
+  if (skipSurfaceDetail) return;
+
+  const avgAo = (ao00 + ao10 + ao11 + ao01) * 0.25;
+  const cx = x + 0.5;
+  const cz = z + 0.5;
+
+  if (state === 'intact' && !isCave) {
+    // Whisper-subtle pane bevel framing individual crackable thin-ice squares in the gym.
+    const yRim = ySurf + 0.0025;
+    const edge = 0.018;
+    const rimPaint: LinearPaint = [0.22, 0.58, 0.74];
+    sink.quad(x, yRim, z + edge, avgAo, x + 1, yRim, z + edge, avgAo, x + 1, yRim, z, avgAo, x, yRim, z, avgAo, 0, 1, 0, rimPaint[0], rimPaint[1], rimPaint[2], 0.5, 'ice');
+    sink.quad(x, yRim, z + 1, avgAo, x + 1, yRim, z + 1, avgAo, x + 1, yRim, z + 1 - edge, avgAo, x, yRim, z + 1 - edge, avgAo, 0, 1, 0, rimPaint[0], rimPaint[1], rimPaint[2], 0.5, 'ice');
+    sink.quad(x, yRim, z + 1 - edge, avgAo, x + edge, yRim, z + 1 - edge, avgAo, x + edge, yRim, z + edge, avgAo, x, yRim, z + edge, avgAo, 0, 1, 0, rimPaint[0], rimPaint[1], rimPaint[2], 0.5, 'ice');
+    sink.quad(x + 1 - edge, yRim, z + 1 - edge, avgAo, x + 1, yRim, z + 1 - edge, avgAo, x + 1, yRim, z + edge, avgAo, x + 1 - edge, yRim, z + edge, avgAo, 0, 1, 0, rimPaint[0], rimPaint[1], rimPaint[2], 0.5, 'ice');
+    return;
+  }
+
+  if (state === 'bridge') {
+    // Twin frosted side curbs keep narrow corridor ice bridges clearly legible against thin ice.
+    const yRail = ySurf + 0.003;
+    const railW = 0.07;
+    const railPaint: LinearPaint = [0.76, 0.94, 1.00];
+    const linePaint: LinearPaint = [0.24, 0.62, 0.80];
+    sink.quad(x, yRail, z + 1, avgAo, x + railW, yRail, z + 1, avgAo, x + railW, yRail, z, avgAo, x, yRail, z, avgAo, 0, 1, 0, railPaint[0], railPaint[1], railPaint[2], 0.5, 'ice');
+    sink.quad(x + 1 - railW, yRail, z + 1, avgAo, x + 1, yRail, z + 1, avgAo, x + 1, yRail, z, avgAo, x + 1 - railW, yRail, z, avgAo, 0, 1, 0, railPaint[0], railPaint[1], railPaint[2], 0.5, 'ice');
+    sink.quad(x + railW, yRail, z + 1, avgAo, x + railW + 0.022, yRail, z + 1, avgAo, x + railW + 0.022, yRail, z, avgAo, x + railW, yRail, z, avgAo, 0, 1, 0, linePaint[0], linePaint[1], linePaint[2], 0.5, 'ice');
+    sink.quad(x + 1 - railW - 0.022, yRail, z + 1, avgAo, x + 1 - railW, yRail, z + 1, avgAo, x + 1 - railW, yRail, z, avgAo, x + 1 - railW - 0.022, yRail, z, avgAo, 0, 1, 0, linePaint[0], linePaint[1], linePaint[2], 0.5, 'ice');
+    return;
+  }
+
+  if (state === 'cracked') {
+    const s0 = hashCell(x, z, 71);
+    const s1 = hashCell(x, z, 113);
+    const ox = cx + (s0 - 0.5) * 0.14;
+    const oz = cz + (s1 - 0.5) * 0.14;
+    const crackDark: LinearPaint = [0.035, 0.125, 0.255];
+    const chipLight: LinearPaint = [0.76, 0.94, 1.00];
+    const yCrack = ySurf + 0.004;
+    const yChip = ySurf + 0.003;
+    const clampX = (v: number) => Math.max(x + 0.03, Math.min(x + 0.97, v));
+    const clampZ = (v: number) => Math.max(z + 0.03, Math.min(z + 0.97, v));
+
+    const spokes = 5;
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * Math.PI * 2 + s0 * Math.PI * 2;
+      const midR = 0.21 + hashCell(x + i, z, 131) * 0.08;
+      const endR = 0.42 + hashCell(x, z + i, 157) * 0.07;
+      const kink = (hashCell(x + i, z + i, 179) - 0.5) * 0.45;
+      const mx = clampX(ox + Math.cos(a + kink) * midR);
+      const mz = clampZ(oz + Math.sin(a + kink) * midR);
+      const ex = clampX(ox + Math.cos(a - kink * 0.35) * endR);
+      const ez = clampZ(oz + Math.sin(a - kink * 0.35) * endR);
+
+      emitRibbonQuad(sink, ox, oz, mx, mz, 0.032, yChip, chipLight, 1.0, 'ice');
+      emitRibbonQuad(sink, mx, mz, ex, ez, 0.024, yChip, chipLight, 1.0, 'ice');
+      emitRibbonQuad(sink, ox, oz, mx, mz, 0.017, yCrack, crackDark, 0.95, 'matte');
+      emitRibbonQuad(sink, mx, mz, ex, ez, 0.012, yCrack, crackDark, 0.95, 'matte');
+
+      if (i % 2 === 0) {
+        const ba = a + (i === 0 ? 0.65 : -0.68);
+        const bx = clampX(mx + Math.cos(ba) * 0.17);
+        const bz = clampZ(mz + Math.sin(ba) * 0.17);
+        emitRibbonQuad(sink, mx, mz, bx, bz, 0.019, yChip, chipLight, 1.0, 'ice');
+        emitRibbonQuad(sink, mx, mz, bx, bz, 0.009, yCrack, crackDark, 0.95, 'matte');
+      }
+    }
+    return;
+  }
+
+  if (state === 'broken') {
+    // Open jagged ice hole: fractured collar ring + vertical ice-thickness pit walls + abyssal cap.
+    const sides = 8;
+    const yPit = ySurf - WALKABLE_ICE_PIT_DEPTH;
+    const rimPaint: LinearPaint = [0.84, 0.96, 1.00];
+    const wallPaint: LinearPaint = [0.06, 0.21, 0.38];
+    const pitPaint: LinearPaint = [0.015, 0.035, 0.075];
+    const outerPts: Vec2[] = [];
+    const innerPts: Vec2[] = [];
+    const lipPts: Vec2[] = [];
+    const outerAo: number[] = [];
+
+    for (let i = 0; i < sides; i++) {
+      // Decreasing angle sweeps CCW around +Y in X-right / Z-down space so normals face +Y.
+      const angle = -(i / sides) * Math.PI * 2;
+      const rSq = projectSquareRadius(angle);
+      const ox = cx + Math.cos(angle) * rSq;
+      const oz = cz + Math.sin(angle) * rSq;
+      outerPts.push([ox, oz]);
+      outerAo.push(
+        mix(
+          mix(ao00, ao10, ox - x),
+          mix(ao01, ao11, ox - x),
+          oz - z,
+        ),
+      );
+      const rHole = 0.31 + hashCell(x + i * 3, z - i, 193) * 0.075;
+      innerPts.push([cx + Math.cos(angle) * rHole, cz + Math.sin(angle) * rHole]);
+      lipPts.push([cx + Math.cos(angle) * (rHole + 0.042), cz + Math.sin(angle) * (rHole + 0.042)]);
+    }
+
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      const o0 = outerPts[i];
+      const o1 = outerPts[j];
+      const l0 = lipPts[i];
+      const l1 = lipPts[j];
+      const p0 = innerPts[i];
+      const p1 = innerPts[j];
+
+      // Outer fractured ice collar
+      sink.quad(
+        o0[0], ySurf, o0[1], outerAo[i],
+        o1[0], ySurf, o1[1], outerAo[j],
+        l1[0], ySurf, l1[1], avgAo * 0.92,
+        l0[0], ySurf, l0[1], avgAo * 0.92,
+        0, 1, 0,
+        base[0], base[1], base[2],
+        0.5,
+        'ice',
+      );
+      // Pale broken ice lip bevel right at the hole rim (true sloped normal catches glancing light)
+      const lipY0 = ySurf + 0.002;
+      const lipY1 = ySurf - 0.012;
+      const eax = l1[0] - l0[0];
+      const eaz = l1[1] - l0[1];
+      const ebx = p0[0] - l0[0];
+      const eby = lipY1 - lipY0;
+      const ebz = p0[1] - l0[1];
+      const ln = normalize3(-eaz * eby, eaz * ebx - eax * ebz, eax * eby);
+      sink.quad(
+        l0[0], lipY0, l0[1], 1.0,
+        l1[0], lipY0, l1[1], 1.0,
+        p1[0], lipY1, p1[1], 0.96,
+        p0[0], lipY1, p0[1], 0.96,
+        ln[0], ln[1], ln[2],
+        rimPaint[0], rimPaint[1], rimPaint[2],
+        0.5,
+        'ice',
+      );
+
+      // Inward-facing vertical ice wall descending into the hole
+      const wn = normalize3(p1[1] - p0[1], 0, p0[0] - p1[0]);
+      sink.quad(
+        p1[0], yPit, p1[1], 0.35,
+        p0[0], yPit, p0[1], 0.35,
+        p0[0], ySurf - 0.012, p0[1], 0.95,
+        p1[0], ySurf - 0.012, p1[1], 0.95,
+        wn[0], wn[1], wn[2],
+        wallPaint[0], wallPaint[1], wallPaint[2],
+        0,
+        'matte',
+      );
+
+      // Dark abyssal hole floor sealing the bottom cleanly
+      sink.tri(
+        cx, yPit, cz, 1.0,
+        p0[0], yPit, p0[1], 1.0,
+        p1[0], yPit, p1[1], 1.0,
+        0, 1, 0,
+        pitPaint[0], pitPaint[1], pitPaint[2],
+        0,
+        'matte',
+      );
+    }
+  }
+}
 
 export const INDOOR_ICE_RULES: Readonly<Record<string, IndoorIceTilesetRule>> = {
   sootopolis_gym: {

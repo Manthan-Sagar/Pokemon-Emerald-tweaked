@@ -1695,5 +1695,166 @@ describe('indoor ice platform edges and ice boulders', () => {
     const otherScene = buildVoxelScene(other.views, other.mapPtr, 5, 5, 8, other.tileset, other.atlas, null, null, null, true);
     expect(otherScene.shadowsCount).toBe(0);
     expect(otherScene.stylized!.counts.wall).toBe(0);
+    expect(otherScene.stylized!.counts.ice).toBe(0);
+  });
+
+  it('routes Sootopolis Gym intact, bridge, cracked, and broken ice to styled.ice while preserving stairs, exits, crystals, and minimap', () => {
+    const entries = [
+      { x: 1, z: 1, mt: 0x20d, col: 0, beh: 0x26 }, // intact thin ice
+      { x: 2, z: 1, mt: 0x215, col: 0, beh: 0x26 }, // shadow-edge intact thin ice
+      { x: 3, z: 1, mt: 0x20f, col: 0, beh: 0x47 }, // bridge
+      { x: 4, z: 1, mt: 0x20e, col: 0, beh: 0x27 }, // cracked ice
+      { x: 5, z: 1, mt: 0x206, col: 0, beh: 0x66 }, // broken ice hole
+      { x: 6, z: 1, mt: 0x207, col: 0, beh: 0x00 }, // stairs (non-ice cue)
+      { x: 6, z: 2, mt: 0x21c, col: 0, beh: 0x61 }, // ladder (non-ice cue)
+      { x: 6, z: 3, mt: 0x006, col: 0, beh: 0x65 }, // exit arrow warp
+      { x: 2, z: 3, mt: 0x203, col: 1, beh: 0x00 }, // ice boulder crystal
+    ];
+    const { views, mapPtr, tileset, atlas } = makeIceGymFixture(8, 5, entries);
+    const scene = buildVoxelScene(views, mapPtr, 8, 5, 8, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    expect(st.counts.ice).toBeGreaterThan(0);
+    // Navigation/minimap flags stay intact across every tile
+    expect(scene.minimap[1 * 8 + 1]).toBe(0);
+    expect(scene.minimap[1 * 8 + 4]).toBe(0);
+    expect(scene.minimap[1 * 8 + 5]).toBe(0);
+    expect(scene.minimap[2 * 8 + 6]).toBe(5);
+    expect(scene.minimap[3 * 8 + 6]).toBe(5);
+    expect(scene.minimap[3 * 8 + 2]).toBe(1);
+
+    const floorBuf = st.buffers.interiorFloor;
+    const iceBuf = st.buffers.ice;
+    const wallBuf = st.buffers.wall;
+    const hasFloorQuadAt = (buf: Float32Array, count: number, tx: number, tz: number, yMax = 0.01) => {
+      for (let i = 0; i < count; i += 3) {
+        const o = i * STYLED_FLOATS;
+        const ax = (buf[o] + buf[o + STYLED_FLOATS] + buf[o + STYLED_FLOATS * 2]) / 3;
+        const ay = (buf[o + 1] + buf[o + STYLED_FLOATS + 1] + buf[o + STYLED_FLOATS * 2 + 1]) / 3;
+        const az = (buf[o + 2] + buf[o + STYLED_FLOATS + 2] + buf[o + STYLED_FLOATS * 2 + 2]) / 3;
+        if (ax >= tx && ax <= tx + 1 && az >= tz && az <= tz + 1 && ay <= yMax) return true;
+      }
+      return false;
+    };
+
+    // Walkable ice tiles land in styled.ice, not styled.interiorFloor
+    for (const tx of [1, 2, 3, 4, 5]) {
+      expect(hasFloorQuadAt(iceBuf, st.counts.ice, tx, 1)).toBe(true);
+      expect(hasFloorQuadAt(floorBuf, st.counts.interiorFloor, tx, 1)).toBe(false);
+    }
+    // Stairs, ladder, and exit warp stay on styled.interiorFloor
+    expect(hasFloorQuadAt(floorBuf, st.counts.interiorFloor, 6, 1)).toBe(true);
+    expect(hasFloorQuadAt(floorBuf, st.counts.interiorFloor, 6, 2)).toBe(true);
+    expect(hasFloorQuadAt(floorBuf, st.counts.interiorFloor, 6, 3)).toBe(true);
+    expect(hasFloorQuadAt(iceBuf, st.counts.ice, 6, 1)).toBe(false);
+    // Cracked tile emits dark fracture quads in styled.wall above y=0
+    expect(hasFloorQuadAt(wallBuf, st.counts.wall, 4, 1, 0.01)).toBe(true);
+    // Broken hole opens a recessed dark pit below y=-0.30 in styled.wall
+    expect(hasFloorQuadAt(wallBuf, st.counts.wall, 5, 1, -0.30)).toBe(true);
+    // Intact/cracked/broken vertices on styled.ice keep cool cyan balance (b > g > r)
+    let meanR = 0;
+    let meanG = 0;
+    let meanB = 0;
+    for (let i = 0; i < st.counts.ice; i++) {
+      const o = i * STYLED_FLOATS;
+      meanR += iceBuf[o + 8];
+      meanG += iceBuf[o + 9];
+      meanB += iceBuf[o + 10];
+    }
+    expect(meanB).toBeGreaterThan(meanG);
+    expect(meanG).toBeGreaterThan(meanR);
+  });
+});
+
+describe('Shoal Cave ice floor regression', () => {
+  it('renders verified ice cave tiles on styled.ice with icy cyan tint while keeping ordinary cave floors brown and water untouched', () => {
+    const buf = new ArrayBuffer(8192);
+    const views: WasmMemoryViews = {
+      u8: new Uint8Array(buf),
+      u16: new Uint16Array(buf),
+      u32: new Uint32Array(buf),
+    };
+    const mapPtr = 64;
+    const primaryAttrs = 1024;
+    const secondaryAttrs = 2048;
+    const mapIdx = mapPtr >>> 1;
+    const w = 5;
+    const h = 3;
+
+    // Default tile: ordinary cave floor 0x211 (beh=0x08)
+    for (let i = 0; i < w * h; i++) {
+      views.u16[mapIdx + i] = 0x211;
+    }
+    views.u16[(secondaryAttrs >>> 1) + (0x211 - 0x200)] = 0x08; // MB_CAVE (ordinary)
+    views.u16[(secondaryAttrs >>> 1) + (0x38d - 0x200)] = 0x20; // MB_ICE (Shoal Cave)
+    views.u16[(secondaryAttrs >>> 1) + (0x381 - 0x200)] = 0x08; // Shoal Cave packed snow
+    views.u16[(secondaryAttrs >>> 1) + (0x28f - 0x200)] = 0x00; // Shoal Cave ice-field stop tile
+    views.u16[(primaryAttrs >>> 1) + 0x19e] = 0x17; // MB_SHALLOW_WATER
+
+    // Row 1: sliding ice, snow plateau (elev=4), ice-field stop, ordinary cave floor, water
+    views.u16[mapIdx + 1 * w + 0] = (3 << 12) | 0x38d;
+    views.u16[mapIdx + 1 * w + 1] = (4 << 12) | 0x381;
+    views.u16[mapIdx + 1 * w + 2] = (3 << 12) | 0x28f;
+    views.u16[mapIdx + 1 * w + 3] = (3 << 12) | 0x211;
+    views.u16[mapIdx + 1 * w + 4] = (3 << 12) | 0x19e;
+
+    const atlas = makeSyntheticAtlas();
+    fillTile(atlas, 0x38d, rgba(168, 224, 248));
+    fillTile(atlas, 0x381, rgba(196, 232, 250));
+    fillTile(atlas, 0x28f, rgba(188, 226, 248));
+    fillTile(atlas, 0x211, rgba(124, 98, 76));
+    fillTile(atlas, 0x19e, rgba(64, 152, 224));
+
+    const tileset: TilesetInfo = {
+      ...makeSyntheticTileset(),
+      primaryKey: 'general',
+      secondaryKey: 'cave',
+      primaryAttrs,
+      secondaryAttrs,
+    };
+
+    const scene = buildVoxelScene(views, mapPtr, w, h, 4, tileset, atlas, null, null, null, true);
+    const st = scene.stylized!;
+
+    const hasCell = (bufData: Float32Array, count: number, tx: number, tz: number) => {
+      for (let i = 0; i < count; i += 3) {
+        const o = i * STYLED_FLOATS;
+        const ax = (bufData[o] + bufData[o + STYLED_FLOATS] + bufData[o + STYLED_FLOATS * 2]) / 3;
+        const az = (bufData[o + 2] + bufData[o + STYLED_FLOATS + 2] + bufData[o + STYLED_FLOATS * 2 + 2]) / 3;
+        if (ax >= tx && ax < tx + 1 && az >= tz && az < tz + 1 && bufData[o + 4] > 0.9) return bufData.subarray(o, o + STYLED_FLOATS);
+      }
+      return null;
+    };
+
+    // Ice, snow, and stop tile render on styled.ice with cool blue-dominant vertex tint
+    for (const tx of [0, 1, 2]) {
+      const v = hasCell(st.buffers.ice, st.counts.ice, tx, 1);
+      expect(v).not.toBeNull();
+      expect(v![10]).toBeGreaterThan(v![9]);
+      expect(v![9]).toBeGreaterThan(v![8]);
+      expect(hasCell(st.buffers.sand, st.counts.sand, tx, 1)).toBeNull();
+    }
+    // Ordinary cave floor (3,1) remains brown on styled.sand
+    const ordinary = hasCell(st.buffers.sand, st.counts.sand, 3, 1);
+    expect(ordinary).not.toBeNull();
+    expect(ordinary![8]).toBeGreaterThan(ordinary![10]);
+    expect(hasCell(st.buffers.ice, st.counts.ice, 3, 1)).toBeNull();
+    // Water tile (4,1) remains on water mesh and never enters styled.ice
+    expect(scene.waterCount).toBeGreaterThan(0);
+    expect(hasCell(st.buffers.ice, st.counts.ice, 4, 1)).toBeNull();
+    expect(scene.minimap[1 * w + 4]).toBe(2);
+    // Elevated snow plateau riser stays icy blue rather than brown dirt
+    let checkedRiser = false;
+    for (let i = 0; i < st.counts.cliff; i++) {
+      const o = i * STYLED_FLOATS;
+      const x = st.buffers.cliff[o];
+      const z = st.buffers.cliff[o + 2];
+      const ny = st.buffers.cliff[o + 4];
+      if (Math.abs(ny) < 0.1 && x >= 1 && x <= 2 && z >= 1 && z <= 2) {
+        expect(st.buffers.cliff[o + 10]).toBeGreaterThan(st.buffers.cliff[o + 8]);
+        checkedRiser = true;
+      }
+    }
+    expect(checkedRiser).toBe(true);
   });
 });

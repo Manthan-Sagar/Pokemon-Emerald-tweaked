@@ -7,7 +7,8 @@ export type StylizedSurfaceKey =
   | 'cliff'
   | 'roof'
   | 'wall'
-  | 'interiorFloor';
+  | 'interiorFloor'
+  | 'ice';
 
 export const STYLED_KEYS: readonly StylizedSurfaceKey[] = [
   'grass',
@@ -17,6 +18,7 @@ export const STYLED_KEYS: readonly StylizedSurfaceKey[] = [
   'roof',
   'wall',
   'interiorFloor',
+  'ice',
 ];
 
 export interface StylizedMaterialSet {
@@ -703,6 +705,7 @@ function buildSurfaceTexture(
   normalStrength: number,
   roughness: number,
   normalScale: number,
+  metalness = 0.02,
 ): { mat: THREE.MeshStandardMaterial; textures: THREE.Texture[] } {
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
@@ -735,7 +738,7 @@ function buildSurfaceTexture(
     normalScale: new THREE.Vector2(normalScale, normalScale),
     vertexColors: true,
     roughness,
-    metalness: 0.02,
+    metalness,
     side: THREE.FrontSide,
   });
   return { mat, textures: [map, normalMap] };
@@ -1489,6 +1492,55 @@ function buildCliffSurfaceTexture(size: number): {
   return { mat, textures: [map, normalMap] };
 }
 
+// Original seamless procedural ice surface: cool cyan-white glacial body with
+// restrained diagonal frost-glint ribbons and faint crystalline subsurface grain.
+export function sampleIceSurface(u: number, v: number): [number, number, number, number] {
+  const uw = wrap01(u);
+  const vw = wrap01(v);
+
+  const driftX = (gradNoiseTileable(uw, vw, 2, 1409) - 0.5) * 0.06;
+  const driftY = (gradNoiseTileable(uw, vw, 2, 1423) - 0.5) * 0.06;
+  const wu = wrap01(uw + driftX);
+  const wv = wrap01(vw + driftY);
+
+  const broad = gradFbmTileable(wu, wv, 2, 1433);
+  const crystal = gradNoiseTileable(wu, wv, 6, 1447);
+  const fine = gradNoiseTileable(uw, vw, 14, 1459);
+
+  // Periodic diagonal sheen coordinate with gentle glacial warp so glints break up naturally.
+  const diag = wrap01(uw + vw + (broad - 0.5) * 0.06);
+  const ribbonDist = (phase: number, center: number): number => {
+    const d = Math.abs(phase - center);
+    return Math.min(d, 1 - d);
+  };
+  const glintEnv = 0.58 + 0.42 * gradNoiseTileable(wrap01(uw + 0.19), wrap01(vw + 0.53), 2, 1471);
+  const wideGlint = (1 - smoothstep01(0.025, 0.135, ribbonDist(diag, 0.24))) * 0.52 * glintEnv;
+  const sharpGlint = (1 - smoothstep01(0.008, 0.044, ribbonDist(diag, 0.215))) * 0.72 * glintEnv;
+  const secGlint = (1 - smoothstep01(0.014, 0.072, ribbonDist(diag, 0.73))) * 0.38 * glintEnv;
+  const sheen = clamp01(wideGlint + sharpGlint * 0.72 + secGlint);
+
+  // Subtle internal frost vein keeps close-up walkable ice tactile without stone/tile grids.
+  const veinWave = Math.abs(gradNoiseTileable(wu, wv, 5, 1483) - 0.5);
+  const frostVein = (1 - smoothstep01(0.01, 0.075, veinWave)) * 0.22;
+
+  let r = 0.625 + (broad - 0.5) * 0.115 + (crystal - 0.5) * 0.055 + (fine - 0.5) * 0.025;
+  let g = 0.855 + (broad - 0.5) * 0.072 + (crystal - 0.5) * 0.036 + (fine - 0.5) * 0.018;
+  let b = 0.948 + (broad - 0.5) * 0.040 + (crystal - 0.5) * 0.020 + (fine - 0.5) * 0.010;
+  let h = 0.44 + (broad - 0.5) * 0.14 + (crystal - 0.5) * 0.10 + (fine - 0.5) * 0.06;
+
+  r = lerp(r, 0.91, sheen * 0.80);
+  g = lerp(g, 0.98, sheen * 0.80);
+  b = lerp(b, 0.996, sheen * 0.80);
+  h += sheen * 0.18;
+
+  r = lerp(r, 0.86, frostVein * 0.60);
+  g = lerp(g, 0.955, frostVein * 0.60);
+  b = lerp(b, 0.99, frostVein * 0.60);
+  h += frostVein * 0.08;
+
+  return [clamp01(r), clamp01(g), clamp01(b), clamp01(h)];
+}
+
 export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
   const allTextures: THREE.Texture[] = [];
   const register = (built: { mat: THREE.MeshStandardMaterial; textures: THREE.Texture[] }) => {
@@ -1599,6 +1651,18 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     ),
   );
 
+  // Walkable glacial ice: bright icy cyan body, restrained directional frost glints, satin-gloss sheen
+  const ice = register(
+    buildSurfaceTexture(
+      size,
+      sampleIceSurface,
+      1.8,
+      0.28,
+      0.20,
+      0.02,
+    ),
+  );
+
   const materials: Record<StylizedSurfaceKey, THREE.MeshStandardMaterial> = {
     grass,
     sand,
@@ -1607,6 +1671,7 @@ export function createStylizedMaterialSet(size = 192): StylizedMaterialSet {
     roof,
     wall,
     interiorFloor,
+    ice,
   };
   const particleTex = buildSoftParticleTexture();
   allTextures.push(particleTex);

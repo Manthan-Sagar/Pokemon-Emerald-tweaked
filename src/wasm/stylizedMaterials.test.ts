@@ -3,6 +3,7 @@ import {
   CLIFF_TILE_REPEAT,
   createStylizedMaterialSet,
   sampleCliffRock,
+  sampleIceSurface,
   sampleMeadow,
   sampleSandPath,
   sampleStonePath,
@@ -151,6 +152,48 @@ describe('cliff rock texture', () => {
       expect(cliff.normalMap!.repeat.x).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
       expect(cliff.normalMap!.repeat.y).toBeCloseTo(CLIFF_TILE_REPEAT, 6);
       expect(CLIFF_TILE_REPEAT).toBeLessThan(0.65);
+    } finally {
+      context.mockRestore();
+      set?.dispose();
+    }
+  });
+});
+
+describe('ice surface texture', () => {
+  it('tiles cleanly across positive and negative UVs', () => {
+    assertSeamlessTiling(sampleIceSurface);
+  });
+
+  it('is deterministic with icy cyan balance, restrained diagonal sheen, and unclipped highlights', () => {
+    expect(sampleIceSurface(0.29, 0.71)).toEqual(sampleIceSurface(0.29, 0.71));
+    const samples = sampleGrid(sampleIceSurface, 48);
+    const mean = (k: number) => samples.reduce((acc, p) => acc + p[k], 0) / samples.length;
+    const meanR = mean(0);
+    const meanG = mean(1);
+    const meanB = mean(2);
+    const lumas = samples.map(p => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]);
+    const heights = samples.map(p => p[3]);
+
+    // Cool icy cyan balance (B >= G > R).
+    expect(meanB).toBeGreaterThanOrEqual(meanG);
+    expect(meanG).toBeGreaterThan(meanR + 0.10);
+    // Restrained sheen glints span visible contrast without blowing out to white.
+    expect(Math.max(...lumas) - Math.min(...lumas)).toBeGreaterThan(0.14);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.16);
+    expect(lumas.filter(l => l >= 0.99).length).toBeLessThan(samples.length / 10);
+  });
+
+  it('builds a glossy low-roughness ice material inside the stylized set', () => {
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    let set: ReturnType<typeof createStylizedMaterialSet> | undefined;
+    try {
+      set = createStylizedMaterialSet(32);
+      const ice = set.materials.ice;
+      expect(ice.map).not.toBeNull();
+      expect(ice.normalMap).not.toBeNull();
+      expect(ice.roughness).toBeLessThan(0.4);
+      expect(ice.metalness).toBeLessThanOrEqual(0.05);
+      expect(ice.vertexColors).toBe(true);
     } finally {
       context.mockRestore();
       set?.dispose();
