@@ -14,7 +14,15 @@ if (!Number.isInteger(PREVIEW_PORT) || PREVIEW_PORT < 1 || PREVIEW_PORT > 65535)
   throw new Error(`Invalid preview port: ${PREVIEW_PORT}`);
 }
 const PREVIEW_URL = `http://127.0.0.1:${PREVIEW_PORT}/`;
-const SHOT_DIR = path.join(os.tmpdir(), 'emerald_campaign_ext_shots');
+const shotDirFlagIdx = process.argv.indexOf('--shot-dir');
+const SHOT_DIR = shotDirFlagIdx >= 0
+  ? path.resolve(process.argv[shotDirFlagIdx + 1])
+  : process.env.SHOT_DIR
+    ? path.resolve(process.env.SHOT_DIR)
+    : path.join(os.tmpdir(), 'emerald_campaign_ext_shots');
+if (shotDirFlagIdx >= 0 && (!process.argv[shotDirFlagIdx + 1] || process.argv[shotDirFlagIdx + 1].startsWith('--'))) {
+  throw new Error('Missing directory path after --shot-dir');
+}
 
 // mapGroup, mapNum from pokeemerald/include/constants/map_groups.h.
 const MAP = {
@@ -95,6 +103,49 @@ const MAP = {
   mossdeep: [0, 6],
   mossdeepGym: [14, 0],
   mossdeepCenter: [14, 3],
+  mossdeepStevensHouse: [14, 7],
+  mossdeepSpaceCenter1F: [14, 9],
+  mossdeepSpaceCenter2F: [14, 10],
+  route125: [0, 40],
+  route126: [0, 41],
+  route127: [0, 42],
+  route128: [0, 43],
+  route129: [0, 44],
+  route130: [0, 45],
+  route131: [0, 46],
+  pacifidlog: [0, 15],
+  underwaterRoute124: [0, 50],
+  underwaterRoute126: [0, 51],
+  underwaterRoute127: [0, 52],
+  underwaterRoute128: [0, 53],
+  underwaterRoute129: [0, 54],
+  underwaterSootopolis: [24, 5],
+  underwaterSeafloorCavern: [24, 26],
+  seafloorCavernEntrance: [24, 27],
+  seafloorCavernRoom1: [24, 28],
+  seafloorCavernRoom2: [24, 29],
+  seafloorCavernRoom3: [24, 30],
+  seafloorCavernRoom4: [24, 31],
+  seafloorCavernRoom5: [24, 32],
+  seafloorCavernRoom6: [24, 33],
+  seafloorCavernRoom7: [24, 34],
+  seafloorCavernRoom8: [24, 35],
+  seafloorCavernRoom9: [24, 36],
+  sootopolis: [0, 7],
+  sootopolisCenter: [15, 2],
+  sootopolisGym1F: [15, 0],
+  sootopolisGymB1F: [15, 1],
+  caveOfOriginEntrance: [24, 37],
+  caveOfOrigin1F: [24, 38],
+  caveOfOriginB1F: [24, 42],
+  skyPillarEntrance: [24, 77],
+  skyPillarOutside: [24, 78],
+  skyPillar1F: [24, 79],
+  skyPillar2F: [24, 80],
+  skyPillar3F: [24, 81],
+  skyPillar4F: [24, 82],
+  skyPillar5F: [24, 84],
+  skyPillarTop: [24, 85],
   weatherInstitute1F: [32, 0],
   weatherInstitute2F: [32, 1],
   mtPyre1F: [24, 15],
@@ -124,11 +175,13 @@ const FOUR_BADGES = process.argv.includes('--four-badges');
 const FIVE_BADGES = process.argv.includes('--five-badges');
 const SIX_BADGES = process.argv.includes('--six-badges');
 const SEVEN_BADGES = process.argv.includes('--seven-badges');
-if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES].filter(Boolean).length > 1) {
-  throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, and --seven-badges');
+const EIGHT_BADGES = process.argv.includes('--eight-badges');
+if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES, EIGHT_BADGES].filter(Boolean).length > 1) {
+  throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, --seven-badges, and --eight-badges');
 }
 const EFFECTIVE_RESUME_SAVE_PATH = RESUME_SAVE_PATH
-  ?? (SEVEN_BADGES ? path.join(SHOT_DIR, 'feather_badge.sav')
+  ?? (EIGHT_BADGES ? path.join(SHOT_DIR, 'mind_badge.sav')
+    : SEVEN_BADGES ? path.join(SHOT_DIR, 'feather_badge.sav')
     : SIX_BADGES ? path.join(SHOT_DIR, 'balance_badge.sav')
       : FIVE_BADGES ? path.join(SHOT_DIR, 'heat_badge.sav')
         : FOUR_BADGES ? path.join(SHOT_DIR, 'dynamo_badge.sav') : null);
@@ -137,8 +190,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Installed in Chrome. Only exported getters and read-only memory views observe
 // game state. All progression runs through host button and frame input.
-function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadgesMode = false) {
-  const highBadgeMode = sixBadgesMode || sevenBadgesMode;
+function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadgesMode = false, eightBadgesMode = false) {
+  const sevenOrEightMode = sevenBadgesMode || eightBadgesMode;
+  const highBadgeMode = sixBadgesMode || sevenOrEightMode;
   const host = window.__EMERALD_WASM__;
   const e = window.pokeemerald.instance.exports;
   const border = 7;
@@ -162,10 +216,12 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     badge5: 0x86b,
     badge6: 0x86c,
     badge7: 0x86d,
+    badge8: 0x86e,
     defeatedRustboroGym: 0x4f0,
     defeatedPetalburgGym: 0x4f4,
     defeatedFortreeGym: 0x4f5,
     defeatedMossdeepGym: 0x4f6,
+    defeatedSootopolisGym: 0x4f7,
     devonGoodsStolen: 0x8e,
     recoveredDevonGoods: 0x8f,
     returnedDevonGoods: 0x90,
@@ -195,6 +251,19 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     receivedHmStrength: 0x6a,
     receivedTmCalmMind: 0xab,
     tateAndLizaMatchCall: 0x1d8,
+    defeatedGruntSpaceCenter1F: 0xbf,
+    interactedWithStevenSpaceCenter: 0xcd,
+    defeatedMagmaSpaceCenter: 0x75,
+    receivedHmDive: 0x7b,
+    kyogreEscapedSeafloorCavern: 0x81,
+    stevenGuidesToCaveOfOrigin: 0x133,
+    wallaceGoesToSkyPillar: 0x137,
+    metArchieSootopolis: 0x134,
+    metMaxieSootopolis: 0x135,
+    sootopolisArchieMaxieLeave: 0x9e,
+    receivedHmWaterfall: 0x138,
+    receivedTmWaterPulse: 0xac,
+    juanMatchCall: 0x1d9,
   };
   const battleOutcomes = { 1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 6: 'wild_fled', 7: 'caught', 10: 'wild_teleported' };
   const stats = { stepsTaken: 0, cutscenesCleared: 0, battles: [] };
@@ -212,7 +281,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
   const mapName = (s = state()) => Object.entries(map).find(([, target]) => at(target, s))?.[0] ?? null;
   const grass = (behavior) => [2, 3, 9, 0x24].includes(behavior);
   // 0x08 is ordinary cave floor. Exclude only warp behaviors (and Lavaridge B1F geysers 0x29, Mossdeep Gym warps 0x0e) from through routes.
-  const door = (behavior) => (behavior >= 0x60 && behavior <= 0x6e) || behavior === 0x29 || (sevenBadgesMode && behavior === 0x0e);
+  const door = (behavior) => (behavior >= 0x60 && behavior <= 0x6e) || behavior === 0x29 || (sevenOrEightMode && behavior === 0x0e);
   function flag(name) {
     return flags[name] !== undefined ? Boolean(e.FlagGet(flags[name])) : false;
   }
@@ -308,7 +377,18 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       mtPyreState: e.VarGet(0x40b9),
       jaggedPassState: e.VarGet(0x40c8),
       mossdeepCityState: e.VarGet(0x405d),
+      mossdeepSpaceCenterStairGuardState: e.VarGet(0x409e),
+      mossdeepSpaceCenterState: e.VarGet(0x409f),
+      stevensHouseState: e.VarGet(0x40c6),
+      seafloorCavernState: e.VarGet(0x40a2),
+      route128State: e.VarGet(0x407b),
+      sootopolisCityState: e.VarGet(0x405e),
+      sootopolisWallaceState: e.VarGet(0x40d8),
+      skyPillarState: e.VarGet(0x40ca),
+      skyPillarRayquazaCryDone: e.VarGet(0x40d7),
+      iceStepCount: e.VarGet(0x4022),
       surfing: Boolean(u8(addr('gPlayerAvatar')) & 0x08),
+      underwater: Boolean(u8(addr('gPlayerAvatar')) & 0x10),
       hasFivePokeBalls: Boolean(e.CheckBagHasItem(4, 5)),
       party: party(),
     };
@@ -378,7 +458,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     const wild = !trainer && !tutorial && !rescue;
     const log = { mapGroup: origin.mapGroup, mapNum: origin.mapNum, x: origin.x, y: origin.y,
       frame: origin.frame, typeFlags, kind: tutorial ? 'wally' : trainer ? 'trainer' : rescue ? 'rescue' : 'wild' };
-    if (sevenBadgesMode) {
+    if (sevenOrEightMode) {
       log.partyStart = inspectParty().map((m) => ({ sp: m.species, lv: m.level, hp: m.hp, maxHP: m.maxHP, pp: m.pp }));
     }
     stats.battles.push(log);
@@ -403,18 +483,30 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       const selfLv = u8(self + 0x2a);
       const foeLv = u8(foe + 0x2a);
       const isNormalResisted = types.includes(5) || types.includes(7) || types.includes(8);
-      const saveSurf = sevenBadgesMode && !isDouble && surfIdx >= 0 && pps[surfIdx] <= 10
+      const saveSurf = sevenOrEightMode && !isDouble && surfIdx >= 0 && pps[surfIdx] <= 10
         && !isNormalResisted && foeAbility !== 22 && (selfLv >= foeLv + 10 || pps[surfIdx] <= 4);
       // In double battles, let Castform open with Rain Dance (240) to boost Surf & Weather Ball
       // and cut SolarBeam/Flamethrower damage.
-      if (sevenBadgesMode && isDouble && battler === 2) {
+      if (sevenOrEightMode && isDouble && battler === 2) {
         const rainIdx = moves.indexOf(240);
         const alreadyRaining = hasGlobal('gBattleWeather') ? Boolean(u16(addr('gBattleWeather')) & 0x07) : pps[rainIdx] < 5;
         if (rainIdx >= 0 && pps[rainIdx] > 0 && !alreadyRaining) return rainIdx;
       }
-      const priority = sevenBadgesMode && isDouble
+      const priority = sevenOrEightMode && isDouble
         ? [57, 330, 58, 59, 352, 55, 317, 263, 311, 249, 70, 36, 52, 33, 10, 1, 341, 189]
-        : sevenBadgesMode
+        : eightBadgesMode
+          ? (types.includes(11) && types.includes(16)
+            ? [351, 70, 249, 311, 317, 263, 58, 59, 57, 291, 33, 10, 1]
+            : types.includes(11)
+              ? [351, 70, 249, 311, 317, 263, 58, 59, 57, 291, 33, 10, 1]
+              : (saveSurf
+                ? (types.includes(2) ? [351, 58, 59, 317, 70, 57, 291, 330, 352, 55, 263, 36, 33, 10, 1, 52, 249]
+                  : [70, 351, 58, 59, 57, 291, 330, 317, 352, 55, 263, 36, 33, 10, 1, 52, 249])
+                : types.includes(12) ? [58, 59, 70, 263, 57, 291, 330, 317, 36, 52, 33, 10, 1, 341, 352, 55, 189]
+                : (types.includes(2) || foeAbility === 26) ? [351, 58, 59, 57, 291, 330, 317, 70, 352, 55, 263, 36, 33, 10, 1, 52, 249]
+                : (types.includes(10) || types.includes(4) || types.includes(5)) ? [57, 291, 330, 352, 55, 89, 341, 189, 70, 249, 263, 33, 10, 1]
+                : [57, 89, 58, 351, 330, 341, 352, 55, 70, 291, 317, 263, 52, 71, 33, 10, 1, 189]))
+          : sevenBadgesMode
           ? (saveSurf
             ? (types.includes(2) ? [58, 59, 317, 70, 57, 330, 352, 55, 263, 36, 33, 10, 1, 52, 249]
               : [70, 58, 59, 57, 330, 317, 352, 55, 263, 36, 33, 10, 1, 52, 249])
@@ -458,7 +550,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     const activePlayerBattler = () => {
       const flagsExec = u32(addr('gBattleControllerExecFlags'));
       if (flagsExec & 1) return 0;
-      if (sevenBadgesMode && (flagsExec & 4)) return 2;
+      if (sevenOrEightMode && (flagsExec & 4)) return 2;
       return -1;
     };
     const battleCmd = (battler) => (battler >= 0 ? u8(addr('gBattleBufferA') + battler * 0x200) : -1);
@@ -470,7 +562,8 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       // In seven-badge mode, also decline Earthquake (89) since Tate & Liza's team is all Flying/Levitate
       // and Strength/Rock Smash/Surf are HMs needed for navigation.
       const instr = u32(addr('gBattlescriptCurrInstr'));
-      const declineMoves = sevenBadgesMode ? [36, 89, 117, 182, 193, 300] : [36, 117, 182, 193, 300];
+      const declineMoves = eightBadgesMode ? [36, 89, 117, 182, 193, 283, 300]
+        : sevenBadgesMode ? [36, 89, 117, 182, 193, 300] : [36, 117, 182, 193, 300];
       if (instr && u8(instr) === 0x5a && declineMoves.includes(u16(addr('gMoveToLearn')))) {
         tap('b', 2, 16);
         continue;
@@ -510,7 +603,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     }
     log.outcomeCode = u8(addr('gBattleOutcome'));
     log.outcome = battleOutcomes[log.outcomeCode] ?? 'other';
-    if (sevenBadgesMode) {
+    if (sevenOrEightMode) {
       log.partyEnd = inspectParty().map((m) => ({ sp: m.species, lv: m.level, hp: m.hp, maxHP: m.maxHP, pp: m.pp }));
     }
     settleFade();
@@ -605,13 +698,14 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     const width = s16(layout);
     const height = s16(layout + 4);
     const mapPtr = u32(layout + 8);
-    const east = sevenBadgesMode ? width - border : width - border - 1;
+    const east = sevenOrEightMode ? width - border : width - border - 1;
     const south = height - border;
     const inside = (x, y) => x >= border && x < east && y >= border && y < south;
     const elevAt = (x, y) => (x >= 0 && y >= 0 && x < width && y < height
       ? u16(mapPtr + (y * width + x) * 2) >> 12 : 0);
     const startElev = u8(addr('gObjectEvents') + start.objectEventId * 0x24 + 0x0b) & 0x0f;
     const startSurfing = Boolean(u8(addr('gPlayerAvatar')) & 0x08);
+    const startUnderwater = Boolean(u8(addr('gPlayerAvatar')) & 0x10);
     const isTileGoal = (x, y) => goal.tiles.some(([tx, ty]) => x === tx + border && y === ty + border);
     const isGoal = (x, y, dir) => {
       if (goal.edge) {
@@ -621,14 +715,17 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         return x === (dir === 'left' ? border - 1 : east) && y >= border && y < south;
       }
       if (goal.grass) return inside(x, y) && grass(e.MapGridGetMetatileBehaviorAt(x, y));
+      if (eightBadgesMode && goal.deepWater) return inside(x, y) && e.MapGridGetMetatileBehaviorAt(x, y) === 0x12;
+      if (eightBadgesMode && goal.surfaceSpot) return inside(x, y) && ![0x19, 0x2a].includes(e.MapGridGetMetatileBehaviorAt(x, y));
       return isTileGoal(x, y);
     };
+    if (eightBadgesMode && (goal.deepWater || goal.surfaceSpot) && isGoal(start.objectX, start.objectY)) return {};
     if (goal.tiles && isTileGoal(start.objectX, start.objectY)) {
       if (!goal.door) return {};
       // Indoor exits activate on a direction press from the warp tile itself.
       const dir = arrowWarps[e.MapGridGetMetatileBehaviorAt(start.objectX, start.objectY)];
       if (dir) return { dir, key: `${start.objectX},${start.objectY}`, onArrowWarp: true };
-      if (sevenBadgesMode && goal.arrived) return {};
+      if (sevenOrEightMode && goal.arrived) return {};
     }
 
     const occupied = occupiedTiles(start.objectEventId, startElev);
@@ -649,7 +746,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         let behavior = e.MapGridGetMetatileBehaviorAt(x, y);
         let ledgeElev = null;
         if (behavior === ledges[dir] && inside(x, y)) {
-          if (sevenBadgesMode) ledgeElev = elevAt(x, y);
+          if (sevenOrEightMode) ledgeElev = elevAt(x, y);
           x += dx;
           y += dy;
           behavior = e.MapGridGetMetatileBehaviorAt(x, y);
@@ -660,15 +757,16 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         const opensDoor = done && goal.door;
         if (e.MapGridGetCollisionAt(x, y) !== 0 && !(opensDoor && door(behavior))) continue;
         const rawElev = elevAt(x, y);
-        const allowWater = Boolean(goal.allowSurf && behavior >= 0x10 && behavior <= 0x15);
-        if (sevenBadgesMode && goal.allowSurf && startSurfing && !allowWater && !done) continue;
-        const waterElevTransition = Boolean(goal.allowSurf && ((cur.elev === 1 && rawElev === 3) || (cur.elev === 3 && rawElev === 1)));
+        const allowWater = Boolean((goal.allowSurf || (eightBadgesMode && startUnderwater)) && behavior >= 0x10 && behavior <= 0x15 && !(eightBadgesMode && behavior === 0x13));
+        if (sevenOrEightMode && goal.allowSurf && startSurfing && !allowWater && !done) continue;
+        const waterElevTransition = Boolean((goal.allowSurf || (eightBadgesMode && startUnderwater)) && ((cur.elev === 1 && rawElev === 3) || (cur.elev === 3 && rawElev === 1)));
         const effElev = ledgeElev === 0 ? 0 : cur.elev;
         if (inside(x, y) && effElev !== 0 && rawElev !== 0 && rawElev !== 15 && rawElev !== effElev && !waterElevTransition) continue;
         if (behavior >= 0x10 && behavior <= 0x15 && !allowWater) continue;
         if ((behavior >= 0x30 && behavior <= 0x3f) || (door(behavior) && !opensDoor)) continue;
         if (highBadgeMode && (behavior === 0xd0 || (behavior >= 0xd3 && behavior <= 0xd6))) continue;
-        if (sevenBadgesMode && at(map.mossdeepGym, start) && !goal.tiles?.some(([tx, ty]) => tx === 21 && ty === 6) && x === border + 21 && y === border + 6) continue;
+        if (eightBadgesMode && !goal.allowCurrents && behavior >= 0x50 && behavior <= 0x53) continue;
+        if (sevenOrEightMode && at(map.mossdeepGym, start) && !goal.tiles?.some(([tx, ty]) => tx === 21 && ty === 6) && x === border + 21 && y === border + 6) continue;
         // Avoid the optional grass-type trainer's sight line with a solo water starter,
         // and steer clear of the buried Selfdestruct Ninja Boy on Route 113.
         const detour = (at(map.route116, start) && (
@@ -684,7 +782,8 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
           ));
         const nextElev = (rawElev === 15 || prevTileElev === 15) ? cur.elev : rawElev;
         const stateKey = `${x},${y},${nextElev}`;
-        const cost = cur.cost + (grass(behavior) && !goal.grass ? 18 : 1) + (detour ? 200 : 0);
+        const isWildSeaweed = eightBadgesMode && (behavior === 0x22 || behavior === 0x2a);
+        const cost = cur.cost + ((grass(behavior) || isWildSeaweed) && !goal.grass ? 18 : 1) + (detour ? 200 : 0);
         if (cost >= (costs.get(stateKey) ?? Infinity)) continue;
         costs.set(stateKey, cost);
         queue.push({
@@ -1008,9 +1107,316 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     return cb2() === fieldCb && !locked() ? null : 'bag_exit_unverified';
   }
 
+  function teachMoveFromTmHmToSlot(slotIdx, itemId, moveId, replaceOrder, label) {
+    const monBefore = inspectParty()[slotIdx];
+    if (!monBefore) return `${label}_slot_missing_${slotIdx}`;
+    if (monBefore.moves.includes(moveId)) return null;
+    if (!e.CheckBagHasItem(itemId, 1)) return `${label}_item_missing`;
+    if (locked() || inBattle()) return 'field_locked_before_bag';
+    const cb2 = () => u32(addr('gMain') + 4);
+    const fieldCb = cb2();
+    const bagIndex = e.FlagGet(0x860) + e.FlagGet(0x861);
+    tap('start', 2, 40);
+    for (let i = 0; i < 9 && e.Menu_GetCursorPos() !== bagIndex; i++) tap('down', 2, 16);
+    if (e.Menu_GetCursorPos() !== bagIndex) return 'bag_menu_cursor_unverified';
+    tap('a', 2, 90);
+    settleFade();
+    const bagCb = cb2();
+    if (bagCb === fieldCb) return 'bag_did_not_open';
+    const bagPos = addr('gBagPosition');
+    for (let i = 0; i < 6 && u8(bagPos + 5) !== 2; i++) tap(u8(bagPos + 5) > 2 ? 'left' : 'right', 2, 24);
+    if (u8(bagPos + 5) !== 2) return 'tmhm_pocket_unverified';
+    host.runFrames(20);
+    const slotItem = () => e.BagGetItemIdByPocketPosition(3, u16(bagPos + 12) + u16(bagPos + 22));
+    for (const dir of ['down', 'up']) {
+      for (let i = 0; i < 64 && slotItem() !== itemId; i++) {
+        const before = u16(bagPos + 12) + u16(bagPos + 22);
+        tap(dir, 2, 14);
+        if (u16(bagPos + 12) + u16(bagPos + 22) === before) break;
+      }
+      if (slotItem() === itemId) break;
+    }
+    if (slotItem() !== itemId) return `${label}_cursor_unverified_got=${slotItem()}`;
+    tap('a', 2, 24);
+    tap('a', 2, 32);
+    for (let i = 0; i < 40 && cb2() === bagCb; i++) tap('a', 2, 24);
+    settleFade();
+    const partyCb = cb2();
+    if (partyCb === bagCb || partyCb === fieldCb) return 'party_menu_did_not_open';
+    for (let i = 0; i < slotIdx; i++) tap('down', 2, 20);
+    const moves = monBefore.moves;
+    const needsForget = !moves.includes(0);
+    const forgetIdx = replaceOrder.map((m) => moves.indexOf(m)).find((idx) => idx >= 0) ?? -1;
+    tap('a', 2, 36);
+    if (needsForget) {
+      if (forgetIdx < 0) return `no_safe_move_to_forget_moves=${moves.join(',')}`;
+      for (let i = 0; i < 40 && cb2() === partyCb; i++) tap('a', 2, 24);
+      settleFade();
+      host.runFrames(60);
+      for (let i = 0; i < forgetIdx; i++) tap('down', 2, 20);
+      tap('a', 2, 36);
+    }
+    for (let i = 0; i < 60 && !inspectParty()[slotIdx].moves.includes(moveId); i++) tap('a', 2, 28);
+    if (!inspectParty()[slotIdx].moves.includes(moveId)) {
+      return `teach_${label}_unverified_moves=${inspectParty()[slotIdx].moves.join(',')}`;
+    }
+    for (let i = 0; i < 40 && cb2() !== fieldCb; i++) {
+      if (cb2() === bagCb) tap('b', 2, 32);
+      else tap('a', 2, 28);
+    }
+    settleFade();
+    for (let i = 0; i < 12 && locked(); i++) tap('b', 2, 24);
+    return cb2() === fieldCb && !locked() ? null : 'bag_exit_unverified';
+  }
+
+  function useDive() {
+    const startMap = [state().mapGroup, state().mapNum];
+    const startMode = u8(addr('gPlayerAvatar')) & 0x18;
+    if (!flag('receivedHmDive')) return 'hm_dive_missing';
+    const r = resolve();
+    if (r) return r;
+    tap(startMode === 0x10 ? 'b' : 'a', 2, 24);
+    for (let i = 0; i < 120; i++) {
+      const cur = state();
+      const modeNow = u8(addr('gPlayerAvatar')) & 0x18;
+      if (!at(startMap, cur) && modeNow !== startMode && !locked()) {
+        settleFade();
+        host.runFrames(32);
+        return resolve();
+      }
+      if (i > 12 && at(startMap, cur) && !locked() && !inBattle()) {
+        const beh = e.MapGridGetMetatileBehaviorAt(cur.objectX, cur.objectY);
+        if (i > 30) return `dive_no_transition_at=${cur.mapGroup},${cur.mapNum}@${cur.x},${cur.y}:beh=0x${beh.toString(16)}:av=0x${u8(addr('gPlayerAvatar')).toString(16)}`;
+      }
+      if (locked() || at(startMap, cur)) tap('a', 2, 18);
+      else host.runFrames(12);
+    }
+    settleFade();
+    const end = state();
+    return (!at(startMap, end)) ? resolve() : `dive_timeout_at=${end.mapGroup},${end.mapNum}@${end.x},${end.y}`;
+  }
+
+  function chooseHalfPartyForMultiBattle() {
+    const cb2 = () => u32(addr('gMain') + 4);
+    const fieldCb = cb2();
+    for (let i = 0; i < 60 && cb2() === fieldCb && !inBattle(); i++) tap('a', 2, 24);
+    settleFade();
+    if (inBattle()) return finishBattle();
+    if (cb2() === fieldCb) return 'multi_party_menu_did_not_open';
+    const partyNow = inspectParty();
+    const eligibleCount = partyNow.filter((m) => m.hp > 0).length;
+    const targetPick = Math.min(3, eligibleCount);
+    if (targetPick < 1) return 'no_eligible_mon_for_multi_battle';
+    // Cursor starts at slot 0. Walk down through filled slots and select each eligible mon.
+    let picked = 0;
+    for (let i = 0; i < partyNow.length && picked < targetPick; i++) {
+      if (partyNow[i].hp > 0) {
+        tap('a', 2, 24);
+        tap('a', 2, 28);
+        picked++;
+      }
+      if (picked < targetPick) tap('down', 2, 18);
+    }
+    // In PARTY_LAYOUT_SINGLE with fewer than 3 mons, pressing UP from slot 0 reaches CANCEL (7),
+    // and UP again reaches CONFIRM (6). Fall back cleanly if gPartyMenu is absent.
+    const slotIdAddr = hasGlobal('gPartyMenu') ? addr('gPartyMenu') + 0x0c : null;
+    if (picked < 3) {
+      if (hasGlobal('gSelectedOrderFromParty') && u8(addr('gSelectedOrderFromParty')) === 0) {
+        return 'multi_party_order_empty';
+      }
+      // From last picked slot, press down once to hit CONFIRM (on 2-mon party: 0 -> 1 -> CONFIRM).
+      tap('down', 2, 18);
+    }
+    const waitForBattleOrField = (maxTicks = 80) => {
+      for (let i = 0; i < maxTicks && !inBattle(); i++) {
+        host.runFrames(12);
+        if (cb2() === fieldCb && !locked() && i > 6) break;
+      }
+    };
+    tap('a', 2, 32);
+    waitForBattleOrField(80);
+    if (!inBattle() && cb2() !== fieldCb) {
+      // Try stepping down once more or up twice to hit CONFIRM regardless of starting slot.
+      tap('down', 2, 18);
+      tap('a', 2, 32);
+      waitForBattleOrField(80);
+    }
+    if (!inBattle() && cb2() !== fieldCb) {
+      tap('up', 2, 18);
+      tap('up', 2, 18);
+      tap('a', 2, 32);
+      waitForBattleOrField(80);
+    }
+    if (!inBattle()) return `multi_battle_did_not_start_cb2=${cb2().toString(16)}_field=${fieldCb.toString(16)}_locked=${locked()}_slot=${slotIdAddr ? u8(slotIdAddr) : 'na'}`;
+    const bErr = finishBattle();
+    if (bErr) return bErr;
+    return resolve();
+  }
+
+  function pushBoulderSteps(dir, count, label) {
+    for (let i = 0; i < count; i++) {
+      const r = resolve();
+      if (r) return r;
+      const before = state();
+      host.setButton(dir, true);
+      for (let f = 0; f < 60; f += 4) {
+        host.runFrames(4);
+        const cur = state();
+        if (cur.x !== before.x || cur.y !== before.y) {
+          host.runFrames(12);
+          break;
+        }
+        if (inBattle()) break;
+      }
+      host.setButton(dir, false);
+      host.runFrames(24);
+      const post = resolve();
+      if (post) return post;
+      const after = state();
+      if (after.x === before.x && after.y === before.y) {
+        return `${label}_push_blocked_idx=${i}_dir=${dir}_at=${after.x},${after.y}`;
+      }
+    }
+    return null;
+  }
+
+  function followCurrentSequence(dirs, label) {
+    const landings = [];
+    for (let i = 0; i < dirs.length; i++) {
+      const r = resolve();
+      if (r) return r;
+      const startMap = [state().mapGroup, state().mapNum];
+      const before = state();
+      const btn = dirs[i];
+      // Hold direction until a tile move starts (like step()), since a 4-frame tap can just turn.
+      const st = step(btn);
+      if (st === 'map_change') return resolve();
+      let stillCount = 0;
+      let prev = state();
+      for (let k = 0; k < 200; k++) {
+        if (inBattle() || (locked() && !(u8(addr('gPlayerAvatar')) & 0x40))) {
+          const br = resolve();
+          if (br) return br;
+          stillCount = 0;
+          prev = state();
+          continue;
+        }
+        const cur = state();
+        if (!at(startMap, cur)) {
+          settleFade();
+          return resolve();
+        }
+        host.runFrames(6);
+        const nxt = state();
+        const forced = Boolean(u8(addr('gPlayerAvatar')) & 0x40);
+        if (nxt.x === prev.x && nxt.y === prev.y && !forced && !locked()) {
+          if (++stillCount >= 6) break;
+        } else {
+          stillCount = 0;
+          prev = nxt;
+        }
+      }
+      const after = state();
+      landings.push(`${btn}:${before.x},${before.y}->${after.x},${after.y}`);
+      if (after.x === before.x && after.y === before.y && st === 'blocked') {
+        return `${label}_blocked_idx=${i}_log=${landings.join('|')}`;
+      }
+    }
+    return resolve();
+  }
+
+  function followIceString(pathStr, label) {
+    const dirMap = { U: 'up', D: 'down', L: 'left', R: 'right' };
+    for (let i = 0; i < pathStr.length; i++) {
+      const r = resolve();
+      if (r) return r;
+      const before = state();
+      const btn = dirMap[pathStr[i]];
+      const st = step(btn);
+      if (st === 'locked') {
+        const r2 = resolve();
+        if (r2) return r2;
+      }
+      if (at(map.sootopolisGymB1F)) return `${label}_fell_to_b1f_at_idx=${i}`;
+      const after = state();
+      if (after.x === before.x && after.y === before.y) {
+        return `${label}_blocked_idx=${i}_dir=${btn}_at=${after.x},${after.y}`;
+      }
+    }
+    return resolve();
+  }
+
+  function waitForIceStairs(minStepCount, label) {
+    for (let i = 0; i < 40; i++) {
+      if (e.VarGet(0x4022) >= minStepCount && !locked()) return null;
+      host.runFrames(12);
+      const r = resolve();
+      if (r) return r;
+    }
+    return e.VarGet(0x4022) >= minStepCount ? null : `${label}_ice_count=${e.VarGet(0x4022)}_expected>=${minStepCount}`;
+  }
+
+  function solveSootopolisGymIce() {
+    const s = () => state();
+    if (s().y >= 20) {
+      const err = navigate(null, { tiles: [[8, 20]] }, 180)
+        ?? followIceString('U', 'sooto_enter_r1')
+        ?? followIceString('LURRUL', 'sooto_r1')
+        ?? waitForIceStairs(9, 'sooto_r1_stairs')
+        ?? followIceString('UUU', 'sooto_r1_to_r2');
+      if (err) return err;
+    }
+    if (s().y >= 14 && s().y <= 16) {
+      const err = navigate(null, { tiles: [[8, 14]] }, 120)
+        ?? followIceString('LLLUURRDRRDRRUULLL', 'sooto_r2')
+        ?? waitForIceStairs(29, 'sooto_r2_stairs')
+        ?? followIceString('UUU', 'sooto_r2_to_r3');
+      if (err) return err;
+    }
+    if (s().y >= 9 && s().y <= 11) {
+      const err = navigate(null, { tiles: [[8, 9]] }, 120)
+        ?? followIceString('LLULDLLUUURDRRURDRDRDRUURDRDRUUULLLLL', 'sooto_r3')
+        ?? waitForIceStairs(68, 'sooto_r3_stairs')
+        ?? followIceString('UUU', 'sooto_r3_to_juan');
+      if (err) return err;
+    }
+    if (s().y <= 5) return navigate(null, { tiles: [[8, 3]] }, 120);
+    return `sooto_gym_unexpected_pos=${s().x},${s().y}`;
+  }
+
+  function answerWallaceAtCaveOfOrigin() {
+    const moveErr = navigate(null, { tiles: [[9, 14], [8, 13], [10, 13]] }, 180);
+    if (moveErr) return moveErr;
+    const cur = state();
+    const dir = Object.keys(directions).find((k) => {
+      const [dx, dy] = directions[k];
+      return cur.objectX + dx === 9 + border && cur.objectY + dy === 13 + border;
+    });
+    if (!dir) return 'wallace_out_of_reach';
+    tap(dir, 2, 10);
+    tap('a', 2, 18);
+    // Advance story text and pick option 2 (Sky Pillar) whenever the 4-choice prompt appears.
+    for (let i = 0; i < 200; i++) {
+      if (flag('wallaceGoesToSkyPillar') && !locked()) return null;
+      if (locked()) {
+        const pos = e.Menu_GetCursorPos();
+        if (pos === 0 || pos === 1) {
+          tap('down', 2, 14);
+          tap('down', 2, 14);
+          tap('a', 2, 22);
+        } else {
+          tap('a', 2, 20);
+        }
+      } else {
+        host.runFrames(12);
+      }
+    }
+    return flag('wallaceGoesToSkyPillar') ? null : 'wallace_sky_pillar_flag_unverified';
+  }
+
   function startSurf(dir) {
     if (u8(addr('gPlayerAvatar')) & 0x08) {
-      if (sevenBadgesMode) {
+      if (sevenOrEightMode) {
         for (let i = 0; i < 40 && locked(); i++) host.runFrames(12);
       }
       return null;
@@ -1022,7 +1428,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     for (let i = 0; i < 60 && !(u8(addr('gPlayerAvatar')) & 0x08); i++) {
       tap('a', 2, 18);
     }
-    if (sevenBadgesMode) {
+    if (sevenOrEightMode) {
       for (let i = 0; i < 40 && locked(); i++) host.runFrames(12);
     } else {
       host.runFrames(20);
@@ -1188,9 +1594,23 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
   }
 
   function inspectBagKeyItems() {
-    const items = [327, 328, 330, 341, 344, 340, 288, 339, 342, 375, 292, 312, 4, 3, 2, 19, 21, 24, 25];
-    // TM39, TM40, TM42, HM03, HM06, HM02, Devon Scope, HM01, HM04, Magma Emblem, TM04, TM24, PokeBall, GreatBall, UltraBall, HyperPotion, SuperPotion, Revive, FullRestore
+    const items = [327, 328, 330, 341, 344, 340, 288, 339, 342, 345, 346, 375, 291, 292, 301, 312, 314, 317, 318, 4, 3, 2, 19, 21, 22, 24, 25, 34, 35, 36, 37, 83, 84, 86];
+    // TM39, TM40, TM42, HM03, HM06, HM02, Devon Scope, HM01, HM04, HM07, HM08, Magma Emblem, TM03, TM04, TM13, TM24, TM26, TM29, TM30, PokeBall, GreatBall, UltraBall, FullRestore, HyperPotion, SuperPotion, Revive, ...
     return Object.fromEntries(items.map((id) => [id, Boolean(e.CheckBagHasItem(id, 1))]));
+  }
+
+  function inspectAllBagItems() {
+    const out = {};
+    for (let id = 1; id < 377; id++) {
+      if (e.CheckBagHasItem(id, 1)) {
+        let qty = 1;
+        for (const q of [2, 3, 5, 10, 20, 50]) {
+          if (e.CheckBagHasItem(id, q)) qty = q;
+        }
+        out[id] = qty === 50 ? '50+' : qty + '+';
+      }
+    }
+    return out;
   }
 
   function teachRockSmash() {
@@ -1586,6 +2006,23 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
             at(map.mossdeep, s) ||
             at(map.mossdeepGym, s) ||
             at(map.mossdeepCenter, s) ||
+            at(map.mossdeepStevensHouse, s) ||
+            at(map.mossdeepSpaceCenter1F, s) ||
+            at(map.mossdeepSpaceCenter2F, s) ||
+            at(map.sootopolis, s) ||
+            at(map.sootopolisCenter, s) ||
+            at(map.sootopolisGym1F, s) ||
+            at(map.sootopolisGymB1F, s) ||
+            at(map.caveOfOriginB1F, s) ||
+            at(map.seafloorCavernEntrance, s) ||
+            at(map.seafloorCavernRoom3, s) ||
+            at(map.seafloorCavernRoom9, s) ||
+            at(map.route126, s) ||
+            at(map.route127, s) ||
+            at(map.route128, s) ||
+            at(map.route131, s) ||
+            at(map.skyPillarTop, s) ||
+            at(map.skyPillarEntrance, s) ||
             at(map.weatherInstitute1F, s) ||
             at(map.weatherInstitute2F, s) ||
             at(map.mtPyre1F, s) ||
@@ -1707,7 +2144,10 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     sailToSlateport, sailWithBriney, enterPetalburgGymDoor, petalburgGymToNorman,
     mauvilleGymPuzzle, teachRockSmash, teachMoveFromTmHm, startSurf, exitPetalburgGym,
     pushBoulder, activateStrengthFacing, warpSameMap, mossdeepGymToTateAndLiza, hasItem,
-    followFortreeGymPath, healAtWeatherInstituteBed, inspectBagKeyItems,
+    followFortreeGymPath, healAtWeatherInstituteBed, inspectBagKeyItems, inspectAllBagItems,
+    teachMoveFromTmHmToSlot, useDive, chooseHalfPartyForMultiBattle, pushBoulderSteps,
+    followCurrentSequence, followIceString, waitForIceStairs, solveSootopolisGymIce,
+    answerWallaceAtCaveOfOrigin,
     healAtOldLady, rideCableCar, healFromMtChimney,
     returnFromFallarborToMtChimney, lavaridgeGymToFlannery,
     recoverAfterLoss, drainShots: () => battleShots.splice(0),
@@ -2672,7 +3112,605 @@ async function runAfterFeatherBadge() {
   }
 }
 
+async function runAfterMindBadge() {
+  await checkpoint('eighth_badge_segment_reload', false);
+
+  const surfToRoute126FromSkyPillar = async (label) => {
+    if (await campaign('h.at(map.skyPillarTop)')) {
+      if (!await runStage(`sky_exit_top_${label}`, 'h.navigate(map.skyPillar5F, { tiles: [[16, 14]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillar5F)')) {
+      if (!await runStage(`sky_exit_5f_${label}`, 'h.navigate(map.skyPillar4F, { tiles: [[3, 1]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillar4F)')) {
+      if (!await runStage(`sky_exit_4f_${label}`, 'h.navigate(map.skyPillar3F, { tiles: [[1, 3]] }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillar3F)')) {
+      if (!await runStage(`sky_exit_3f_${label}`, 'h.navigate(map.skyPillar2F, { tiles: [[3, 1]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillar2F)')) {
+      if (!await runStage(`sky_exit_2f_${label}`, 'h.navigate(map.skyPillar1F, { tiles: [[10, 1]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillar1F)')) {
+      if (!await runStage(`sky_exit_1f_${label}`, 'h.navigate(map.skyPillarOutside, { tiles: [[6, 13], [7, 13]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillarOutside)')) {
+      if (!await runStage(`sky_exit_out_${label}`, 'h.navigate(map.skyPillarEntrance, { tiles: [[17, 13]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.skyPillarEntrance)')) {
+      if (!await runStage(`sky_exit_ent_${label}`, 'h.navigate(map.route131, { tiles: [[6, 16]], door: true }, 260)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route131)')) {
+      if (!await runStage(`route_130_${label}`, `(() => {
+        const s0 = h.snapshot();
+        return (s0.surfing ? null : (h.navigate(null, { tiles: [[36, 8]] }, 260) ?? h.startSurf('down')))
+          ?? h.navigate(map.route130, { edge: 'right', allowSurf: true }, 900);
+      })()`, { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route130)')) {
+      if (!await runStage(`route_129_${label}`, 'h.navigate(map.route129, { edge: "right", allowSurf: true }, 900)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route129)')) {
+      if (!await runStage(`route_128_${label}`, 'h.navigate(map.route128, { edge: "up", allowSurf: true }, 900)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route128)')) {
+      if (!await runStage(`route_127_${label}`, 'h.navigate(map.route127, { edge: "up", allowSurf: true }, 900)', { capture: false })) return false;
+    }
+    if (await campaign('h.at(map.route127)')) {
+      if (!await runStage(`route_126_${label}`, 'h.navigate(map.route126, { edge: "left", allowSurf: true }, 900)', { capture: false })) return false;
+    }
+    return true;
+  };
+
+  // 1. Exit Mossdeep Gym -> trigger Team Magma -> heal & teach Shock Wave -> Space Center 1F & 2F.
+  if (await campaign('h.at(map.mossdeepGym)')) {
+    if (!await runStage('mossdeep_gym_exit_b8', `(() => {
+      const s = h.snapshot();
+      if (s.x >= 20 && s.y <= 11) {
+        const wErr = h.warpSameMap(21, 6, (p) => p.x <= 9 && p.y >= 28, 'mossdeep_leader_to_entrance');
+        if (wErr) return wErr;
+      }
+      return h.navigate(map.mossdeep, { tiles: [[6, 35], [7, 35]], door: true }, 180);
+    })()`, { capture: false })) return;
+  }
+  if (await campaign('h.snapshot().mossdeepSpaceCenterState < 3')) {
+    if (await campaign('h.at(map.mossdeep)')) {
+      if (!await runStage('mossdeep_space_center_b8', `(() => {
+        const healErr = h.healAtCenter(map.mossdeepCenter, [[28, 16]], map.mossdeep, [[7, 8], [6, 8]], true);
+        if (healErr) return healErr;
+        if (h.inspectBagKeyItems()[322] && h.inspectParty().length > 1) {
+          const swErr = h.teachMoveFromTmHmToSlot(1, 322, 351, [258, 241], 'tm34_shock_wave');
+          if (swErr) return swErr;
+        }
+        if (h.snapshot().mossdeepCityState < 2) {
+          const trig = h.navigate(null, { tiles: [[41, 23], [41, 24], [40, 25], [42, 21]] }, 320) ?? h.resolve();
+          if (trig) return trig;
+          for (let k = 0; k < 20 && (h.snapshot().fieldLocked || h.snapshot().mossdeepCityState < 2); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const post = h.resolve();
+            if (post) return post;
+          }
+          if (h.snapshot().mossdeepCityState < 2) return 'mossdeep_magma_trigger_unverified';
+        }
+        return h.navigate(map.mossdeepSpaceCenter1F, { tiles: [[64, 15]], door: true }, 450);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.mossdeepSpaceCenter1F)')) {
+      if (!await runStage('space_center_2f_b8', `(() => {
+        if (!h.flag('defeatedGruntSpaceCenter1F')) {
+          const gErr = h.interact(13, 2) ?? h.resolve();
+          if (gErr && !h.flag('defeatedGruntSpaceCenter1F')) return gErr;
+          for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('defeatedGruntSpaceCenter1F')); k++) {
+            window.__EMERALD_WASM__.runFrames(20);
+            const post = h.resolve();
+            if (post) return post;
+          }
+        }
+        return h.navigate(map.mossdeepSpaceCenter2F, { tiles: [[13, 1]], door: true }, 260);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mossdeepSpaceCenter2F)')) {
+      if (!await runStage('space_center_done_b8', `(() => {
+        const pre = h.resolve();
+        if (pre) return pre;
+        for (let k = 0; k < 10 && (h.snapshot().fieldLocked || h.snapshot().mossdeepSpaceCenterState < 2); k++) {
+          window.__EMERALD_WASM__.runFrames(20);
+          const post = h.resolve();
+          if (post) return post;
+        }
+        if (h.snapshot().mossdeepSpaceCenterState < 2) return 'space_center_three_grunts_unverified';
+        if (!h.flag('interactedWithStevenSpaceCenter')) {
+          const st1 = h.interact(1, 8) ?? h.resolve();
+          if (st1) return st1;
+          for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('interactedWithStevenSpaceCenter')); k++) {
+            window.__EMERALD_WASM__.runFrames(20);
+            const post = h.resolve();
+            if (post) return post;
+          }
+        }
+        // Talk to Steven a second time to launch the multi battle against Maxie & Tabitha.
+        const st2 = h.navigate(null, { tiles: [[1, 7], [2, 8]] }, 200);
+        if (st2) return st2;
+        const cur = h.snapshot();
+        h.tap(cur.x === 1 ? 'down' : 'left', 2, 10);
+        h.tap('a', 2, 18);
+        // Advance dialogue until YES/NO prompt ("Are you ready?"), press A, then pick party.
+        const mp = h.chooseHalfPartyForMultiBattle();
+        if (mp) return mp;
+        const post = h.resolve();
+        if (post) return post;
+        for (let k = 0; k < 16 && (h.snapshot().fieldLocked || !h.flag('defeatedMagmaSpaceCenter')); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p2 = h.resolve();
+          if (p2) return p2;
+        }
+        return h.flag('defeatedMagmaSpaceCenter') ? null : 'space_center_maxie_tabitha_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 2. Exit Space Center -> Steven's House (HM08 Dive) -> teach Dive -> Route 127 -> Route 128 -> Seafloor Cavern.
+  if (await campaign('h.snapshot().mossdeepSpaceCenterState >= 3 && !h.flag("receivedHmDive")')) {
+    if (await campaign('h.at(map.mossdeepSpaceCenter2F)')) {
+      if (!await runStage('space_center_exit_2f_b8', 'h.navigate(map.mossdeepSpaceCenter1F, { tiles: [[13, 1]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mossdeepSpaceCenter1F)')) {
+      if (!await runStage('space_center_exit_1f_b8', 'h.navigate(map.mossdeep, { tiles: [[7, 9], [8, 9]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mossdeep)')) {
+      if (!await runStage('stevens_house_b8', `h.healAtCenter(map.mossdeepCenter, [[28, 16]], map.mossdeep, [[7, 8], [6, 8]], true)
+        ?? h.navigate(map.mossdeepStevensHouse, { tiles: [[19, 10]], door: true }, 320)`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mossdeepStevensHouse)')) {
+      if (!await runStage('stevens_house_dive_b8', `(() => {
+        const err = h.resolve();
+        if (err) return err;
+        for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('receivedHmDive')); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return h.flag('receivedHmDive') ? null : 'hm_dive_flag_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+  if (await campaign('h.flag("receivedHmDive") && !h.flag("kyogreEscapedSeafloorCavern")')) {
+    if (await campaign('h.at(map.mossdeepStevensHouse)')) {
+      if (!await runStage('stevens_house_exit_b8', 'h.navigate(map.mossdeep, { tiles: [[3, 7], [4, 7]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.mossdeep)')) {
+      if (!await runStage('route_127_b8', `(() => {
+        const hErr = h.healAtCenter(map.mossdeepCenter, [[28, 16]], map.mossdeep, [[7, 8], [6, 8]], true);
+        if (hErr) return hErr;
+        if (h.inspectBagKeyItems()[322] && h.inspectParty().length > 1) {
+          const swErr = h.teachMoveFromTmHmToSlot(1, 322, 351, [258, 241], 'tm34_shock_wave');
+          if (swErr) return swErr;
+        }
+        const dErr = h.teachMoveFromTmHmToSlot(0, 346, 291, [317, 263, 189], 'hm08_dive');
+        if (dErr) return dErr;
+        return h.navigate(null, { tiles: [[17, 28], [16, 28]] }, 450)
+          ?? h.startSurf('down')
+          ?? h.navigate(map.route127, { edge: 'down', allowSurf: true }, 650);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.route127)')) {
+      if (!await runStage('route_128_b8', 'h.navigate(map.route128, { edge: "down", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route128)')) {
+      if (!await runStage('dive_route_128_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[35, 34], [34, 34], [36, 34], [35, 35], [36, 35], [35, 29], [35, 30]], allowSurf: true }, 900)
+          ?? h.useDive();
+        if (err && err.startsWith('no_path_found')) {
+          return h.navigate(null, { deepWater: true, allowSurf: true }, 650) ?? h.useDive();
+        }
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterRoute128)')) {
+      if (!await runStage('underwater_seafloor_cavern_b8',
+        'h.navigate(map.underwaterSeafloorCavern, { tiles: [[38, 26]], door: true }, 650)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterSeafloorCavern)')) {
+      if (!await runStage('seafloor_cavern_b8',
+        'h.navigate(null, { tiles: [[6, 5], [7, 5], [5, 5], [6, 6]] }, 180) ?? h.useDive()',
+        { save: true })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernEntrance)')) {
+      if (!await runStage('seafloor_cavern_r1_b8', `(() => {
+        const land = h.snapshot().surfing
+          ? h.navigate(null, { tiles: [[10, 10], [9, 10], [11, 10]], allowSurf: true }, 240)
+          : null;
+        return land ?? h.navigate(map.seafloorCavernRoom1, { tiles: [[10, 1]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom1)')) {
+      if (!await runStage('seafloor_cavern_r2_b8', `(() => {
+        const s = h.snapshot();
+        if (s.y >= 11) {
+          const rockErr = h.interact(5, 10) ?? h.resolve();
+          if (rockErr && !rockErr.startsWith('no_path_found')) return rockErr;
+          const pushErr = h.navigate(null, { tiles: [[5, 12]] }, 240)
+            ?? h.activateStrengthFacing('up')
+            ?? h.pushBoulderSteps('up', 1, 'sc_r1_b5_11')
+            ?? h.navigate(null, { tiles: [[11, 11]] }, 240)
+            ?? h.pushBoulderSteps('right', 1, 'sc_r1_b12_11');
+          if (pushErr) return pushErr;
+        }
+        return h.navigate(map.seafloorCavernRoom2, { tiles: [[6, 2]], door: true }, 450);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom2)')) {
+      if (!await runStage('seafloor_cavern_r6_b8', `(() => {
+        const rockErr = h.interact(8, 7) ?? h.resolve();
+        if (rockErr && !rockErr.startsWith('no_path_found')) return rockErr;
+        const pushErr = h.navigate(null, { tiles: [[4, 6]] }, 240)
+          ?? h.activateStrengthFacing('up')
+          ?? h.pushBoulderSteps('up', 3, 'sc_r2_b4_5');
+        if (pushErr) return pushErr;
+        return h.navigate(map.seafloorCavernRoom6, { tiles: [[6, 1]], door: true }, 240);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom6)')) {
+      if (!await runStage('seafloor_cavern_r3_b8', `(() => {
+        const s = h.snapshot();
+        if (!s.surfing && s.y >= 20) {
+          const m = h.navigate(null, { tiles: [[11, 20]] }, 180) ?? h.startSurf('up');
+          if (m) return m;
+        }
+        const cErr = h.followCurrentSequence(['up', 'down', 'up', 'left', 'up', 'up', 'up', 'up', 'up', 'up', 'up'], 'sc_r6_currents');
+        if (cErr) return cErr;
+        if (h.at(map.seafloorCavernRoom3)) return null;
+        return h.navigate(map.seafloorCavernRoom3, { tiles: [[4, 1]], door: true, allowSurf: true }, 240);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom3)')) {
+      if (!await runStage('seafloor_cavern_r8_b8', `(() => {
+        const pErr = h.navigate(null, { tiles: [[13, 11]] }, 240)
+          ?? h.activateStrengthFacing('left')
+          ?? h.pushBoulderSteps('left', 1, 'sc_r3_1')
+          ?? h.navigate(null, { tiles: [[12, 10]] }, 180)
+          ?? h.pushBoulderSteps('up', 1, 'sc_r3_2')
+          ?? h.navigate(null, { tiles: [[13, 9]] }, 180)
+          ?? h.pushBoulderSteps('up', 1, 'sc_r3_3')
+          ?? h.navigate(null, { tiles: [[11, 9]] }, 180)
+          ?? h.pushBoulderSteps('up', 1, 'sc_r3_4')
+          ?? h.navigate(null, { tiles: [[11, 8]] }, 180)
+          ?? h.pushBoulderSteps('right', 1, 'sc_r3_5')
+          ?? h.navigate(null, { tiles: [[12, 8]] }, 180)
+          ?? h.pushBoulderSteps('up', 2, 'sc_r3_6');
+        if (pErr) return pErr;
+        return h.navigate(map.seafloorCavernRoom8, { tiles: [[8, 1]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom8)')) {
+      if (!await runStage('seafloor_cavern_r9_b8', `(() => {
+        const pErr = h.navigate(null, { tiles: [[5, 8]] }, 240)
+          ?? h.activateStrengthFacing('up')
+          ?? h.pushBoulderSteps('up', 1, 'sc_r8_1')
+          ?? h.pushBoulderSteps('left', 1, 'sc_r8_2')
+          ?? h.navigate(null, { tiles: [[4, 6]] }, 180)
+          ?? h.pushBoulderSteps('right', 1, 'sc_r8_3')
+          ?? h.navigate(null, { tiles: [[5, 6]] }, 180)
+          ?? h.pushBoulderSteps('up', 1, 'sc_r8_4')
+          ?? h.pushBoulderSteps('left', 1, 'sc_r8_5')
+          ?? h.pushBoulderSteps('up', 1, 'sc_r8_6')
+          ?? h.navigate(null, { tiles: [[5, 5]] }, 180)
+          ?? h.pushBoulderSteps('right', 1, 'sc_r8_7')
+          ?? h.pushBoulderSteps('up', 1, 'sc_r8_8')
+          ?? h.navigate(null, { tiles: [[4, 4]] }, 180)
+          ?? h.pushBoulderSteps('right', 1, 'sc_r8_9');
+        if (pErr) return pErr;
+        return h.navigate(map.seafloorCavernRoom9, { tiles: [[5, 2]], door: true }, 240);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.seafloorCavernRoom9)')) {
+      if (!await runStage('kyogre_awakened_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[17, 42]] }, 650);
+        if (err && err !== 'unexpected_map_transition') return err;
+        const post0 = h.resolve();
+        if (post0) return post0;
+        for (let k = 0; k < 40 && (h.snapshot().fieldLocked || !h.flag('kyogreEscapedSeafloorCavern') || h.at(map.seafloorCavernRoom9) || h.snapshot().route128State < 2); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return (h.flag('kyogreEscapedSeafloorCavern') && h.at(map.route128) && h.snapshot().route128State >= 2)
+          ? null : 'kyogre_scene_unverified_r128=' + h.snapshot().route128State + '_at=' + h.snapshot().mapGroup + ',' + h.snapshot().mapNum + '@' + h.snapshot().x + ',' + h.snapshot().y;
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 3. Route 128 -> Route 127 -> Route 126 -> Dive -> Sootopolis -> Cave of Origin (Wallace).
+  if (await campaign('h.flag("kyogreEscapedSeafloorCavern") && !h.flag("wallaceGoesToSkyPillar")')) {
+    if (await campaign('h.at(map.route128)')) {
+      if (!await runStage('route_127_to_sooto_b8', `(() => {
+        for (let k = 0; k < 20 && (h.snapshot().fieldLocked || h.snapshot().route128State === 1); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        const s0 = h.snapshot();
+        // The north shore leads into an enclosed pool. Launch from the outer shore.
+        return (s0.surfing ? null : (h.navigate(null, { tiles: [[38, 23]] }, 180) ?? h.startSurf('down')))
+          ?? h.navigate(map.route127, { edge: 'up', allowSurf: true }, 900);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route127)')) {
+      if (!await runStage('route_126_to_sooto_b8', 'h.navigate(map.route126, { edge: "left", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route126)')) {
+      if (!await runStage('dive_route_126_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[45, 68], [46, 68], [44, 68], [45, 69]], allowSurf: true }, 900)
+          ?? h.useDive();
+        if (err && err.startsWith('no_path_found')) {
+          return h.navigate(null, { deepWater: true, allowSurf: true }, 900) ?? h.useDive();
+        }
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterRoute126)')) {
+      if (!await runStage('underwater_sootopolis_b8',
+        'h.navigate(map.underwaterSootopolis, { tiles: [[45, 65]], door: true }, 650)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterSootopolis)')) {
+      if (!await runStage('sootopolis_crisis_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[9, 6], [10, 6], [9, 5], [10, 5]] }, 180) ?? h.useDive();
+        if (err) return err;
+        for (let k = 0; k < 20 && (h.snapshot().fieldLocked || h.snapshot().sootopolisCityState < 2); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return h.at(map.sootopolis) && h.snapshot().sootopolisCityState >= 2 ? null : 'sootopolis_crisis_unverified';
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.sootopolis)')) {
+      if (!await runStage('sootopolis_steven_b8', `(() => {
+        if (!h.flag('stevenGuidesToCaveOfOrigin')) {
+          const sErr = h.navigate(null, { tiles: [[22, 36], [21, 36], [20, 37]], allowSurf: true }, 450)
+            ?? h.interact(20, 36)
+            ?? h.resolve();
+          if (sErr) return sErr;
+          for (let k = 0; k < 20 && (h.snapshot().fieldLocked || h.at(map.sootopolis)); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const p = h.resolve();
+            if (p) return p;
+          }
+          if (h.at(map.caveOfOriginEntrance)) return null;
+        }
+        return h.navigate(map.caveOfOriginEntrance, { tiles: [[31, 16]], door: true }, 450);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.caveOfOriginEntrance)')) {
+      if (!await runStage('cave_of_origin_1f_b8', 'h.navigate(map.caveOfOrigin1F, { tiles: [[9, 5]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.caveOfOrigin1F)')) {
+      if (!await runStage('cave_of_origin_b1f_b8', 'h.navigate(map.caveOfOriginB1F, { tiles: [[14, 5]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.caveOfOriginB1F)')) {
+      if (!await runStage('cave_of_origin_wallace_b8', 'h.answerWallaceAtCaveOfOrigin()', { save: true })) return;
+    }
+  }
+
+  // 4. Exit Cave of Origin -> heal at Sootopolis -> surf to Sky Pillar -> awaken Rayquaza.
+  if (await campaign('h.flag("wallaceGoesToSkyPillar") && h.snapshot().skyPillarState < 1')) {
+    if (await campaign('h.at(map.caveOfOriginB1F)')) {
+      if (!await runStage('coo_exit_b1f_b8', 'h.navigate(map.caveOfOrigin1F, { tiles: [[9, 3]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.caveOfOrigin1F)')) {
+      if (!await runStage('coo_exit_1f_b8', 'h.navigate(map.caveOfOriginEntrance, { tiles: [[11, 17]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.caveOfOriginEntrance)')) {
+      if (!await runStage('coo_exit_ent_b8', 'h.navigate(map.sootopolis, { tiles: [[9, 20]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.sootopolis)')) {
+      if (!await runStage('sooto_exit_to_r126_b8', `(() => {
+        // Go to Sootopolis Center if hurt, otherwise dive straight south.
+        if (h.party().hp < Math.ceil(h.party().maxHP * 0.9) || h.inspectParty().some((m) => m.hp === 0)) {
+          const goCenter = h.navigate(null, { tiles: [[22, 37]] }, 320) ?? h.startSurf('down')
+            ?? h.navigate(null, { tiles: [[40, 38]], allowSurf: true }, 650)
+            ?? h.healAtCenter(map.sootopolisCenter, [[43, 31]], map.sootopolis, [[7, 8], [6, 8]], true);
+          if (goCenter && !goCenter.startsWith('no_path_found')) return goCenter;
+        }
+        const s0 = h.snapshot();
+        return (s0.surfing ? null : (h.navigate(null, { tiles: [[22, 37], [40, 38]] }, 450) ?? h.startSurf(h.snapshot().x === 40 ? 'left' : 'down')))
+          ?? h.navigate(null, { deepWater: true, allowSurf: true }, 650)
+          ?? h.useDive();
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterSootopolis)')) {
+      if (!await runStage('uw_sooto_exit_b8', 'h.navigate(map.underwaterRoute126, { tiles: [[9, 8], [10, 8]], door: true }, 240)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterRoute126)')) {
+      if (!await runStage('surface_r126_b8',
+        'h.navigate(null, { surfaceSpot: true }, 240) ?? h.useDive()', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route126)')) {
+      if (!await runStage('r127_to_sky_b8', 'h.navigate(map.route127, { edge: "right", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route127)')) {
+      if (!await runStage('r128_to_sky_b8', 'h.navigate(map.route128, { edge: "down", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route128)')) {
+      if (!await runStage('r129_to_sky_b8', 'h.navigate(map.route129, { edge: "down", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route129)')) {
+      if (!await runStage('r130_to_sky_b8', 'h.navigate(map.route130, { edge: "left", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route130)')) {
+      if (!await runStage('r131_to_sky_b8', 'h.navigate(map.route131, { edge: "left", allowSurf: true }, 900)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.route131)')) {
+      if (!await runStage('sky_pillar_entrance_b8', `(() => {
+        const land = h.snapshot().surfing
+          ? h.navigate(null, { tiles: [[36, 8]], allowSurf: true }, 900)
+          : null;
+        return land ?? h.navigate(map.skyPillarEntrance, { tiles: [[36, 6]], door: true }, 320);
+      })()`, { save: true })) return;
+    }
+    if (await campaign('h.at(map.skyPillarEntrance)')) {
+      if (!await runStage('sky_pillar_outside_b8', 'h.navigate(map.skyPillarOutside, { tiles: [[14, 4]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillarOutside)')) {
+      if (!await runStage('sky_pillar_1f_b8', `(() => {
+        const pre = h.resolve();
+        if (pre) return pre;
+        for (let k = 0; k < 20 && (h.snapshot().fieldLocked || h.snapshot().sootopolisCityState < 4); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return h.navigate(map.skyPillar1F, { tiles: [[14, 5]], door: true }, 320);
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillar1F)')) {
+      if (!await runStage('sky_pillar_2f_b8', 'h.navigate(map.skyPillar2F, { tiles: [[10, 1]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillar2F)')) {
+      if (!await runStage('sky_pillar_3f_b8', 'h.navigate(map.skyPillar3F, { tiles: [[3, 1]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillar3F)')) {
+      if (!await runStage('sky_pillar_4f_b8', 'h.navigate(map.skyPillar4F, { tiles: [[11, 1], [7, 1]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillar4F)')) {
+      if (!await runStage('sky_pillar_drop_b8', 'h.navigate(map.skyPillar3F, { tiles: [[6, 4]] }, 320)', { capture: false })) return;
+      if (!await runStage('sky_pillar_inner_stairs_b8', 'h.navigate(map.skyPillar4F, { tiles: [[7, 1]], door: true }, 320)', { capture: false })) return;
+      if (!await runStage('sky_pillar_5f_b8', 'h.navigate(map.skyPillar5F, { tiles: [[3, 1]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillar5F)')) {
+      if (!await runStage('sky_pillar_top_b8', 'h.navigate(map.skyPillarTop, { tiles: [[10, 1]], door: true }, 320)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.skyPillarTop)')) {
+      if (!await runStage('rayquaza_awakened_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[14, 9]] }, 320) ?? h.resolve();
+        if (err) return err;
+        for (let k = 0; k < 24 && (h.snapshot().fieldLocked || h.snapshot().skyPillarState < 1 || h.snapshot().sootopolisCityState < 5); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return (h.snapshot().skyPillarState >= 1 && h.snapshot().sootopolisCityState >= 5)
+          ? null : 'rayquaza_awakened_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+
+  // 5. Return from Sky Pillar -> Sootopolis (Rayquaza calms legendaries) -> Archie/Maxie -> Wallace (HM07) -> Sootopolis Gym -> Rain Badge!
+  if (await campaign('h.snapshot().skyPillarState === 1 && !h.flag("badge8")')) {
+    if (!await surfToRoute126FromSkyPillar('calm')) return;
+    if (await campaign('h.at(map.route126)')) {
+      if (!await runStage('dive_r126_calm_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[45, 68], [46, 68], [44, 68], [45, 69]], allowSurf: true }, 900)
+          ?? h.useDive();
+        if (err && err.startsWith('no_path_found')) {
+          return h.navigate(null, { deepWater: true, allowSurf: true }, 900) ?? h.useDive();
+        }
+        return err;
+      })()`, { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterRoute126)')) {
+      if (!await runStage('uw_sooto_calm_b8', 'h.navigate(map.underwaterSootopolis, { tiles: [[45, 65]], door: true }, 650)', { capture: false })) return;
+    }
+    if (await campaign('h.at(map.underwaterSootopolis)')) {
+      if (!await runStage('sootopolis_calmed_b8', `(() => {
+        const err = h.navigate(null, { tiles: [[9, 6], [10, 6], [9, 5], [10, 5]] }, 180) ?? h.useDive();
+        if (err) return err;
+        for (let k = 0; k < 28 && (h.snapshot().fieldLocked || h.snapshot().skyPillarState < 2); k++) {
+          window.__EMERALD_WASM__.runFrames(30);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        return (h.at(map.sootopolis) && h.snapshot().skyPillarState >= 2) ? null : 'rayquaza_sootopolis_scene_unverified';
+      })()`, { save: true })) return;
+    }
+  }
+  if (await campaign('h.at(map.sootopolis) && h.snapshot().skyPillarState >= 2 && !h.flag("receivedHmWaterfall")')) {
+    if (!await runStage('sootopolis_waterfall_b8', `(() => {
+      if (!h.flag('sootopolisArchieMaxieLeave')) {
+        const goLand = h.navigate(null, { tiles: [[31, 36], [32, 36], [33, 36]], allowSurf: true }, 450);
+        if (goLand) return goLand;
+        if (!h.flag('metMaxieSootopolis')) {
+          const mErr = h.interact(33, 35) ?? h.resolve();
+          if (mErr) return mErr;
+        }
+        if (!h.flag('metArchieSootopolis')) {
+          const aErr = h.interact(34, 35) ?? h.resolve();
+          if (aErr) return aErr;
+        }
+        for (let k = 0; k < 16 && (h.snapshot().fieldLocked || !h.flag('sootopolisArchieMaxieLeave')); k++) {
+          window.__EMERALD_WASM__.runFrames(24);
+          const p = h.resolve();
+          if (p) return p;
+        }
+        if (!h.flag('sootopolisArchieMaxieLeave')) return 'maxie_archie_leave_unverified';
+      }
+      const wErr = h.interact(31, 33) ?? h.resolve();
+      if (wErr) return wErr;
+      for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('receivedHmWaterfall')); k++) {
+        window.__EMERALD_WASM__.runFrames(24);
+        const p = h.resolve();
+        if (p) return p;
+      }
+      return h.flag('receivedHmWaterfall') ? null : 'hm_waterfall_unverified';
+    })()`, { save: true })) return;
+  }
+  if (await campaign('h.at(map.sootopolis) && h.flag("receivedHmWaterfall") && !h.flag("badge8")')) {
+    if (!await runStage('sootopolis_gym_b8',
+      'h.navigate(map.sootopolisGym1F, { tiles: [[31, 32]], door: true }, 240)', { save: true })) return;
+  }
+  if (await campaign('(h.at(map.sootopolisGym1F) || h.at(map.sootopolisGymB1F)) && !h.flag("badge8")')) {
+    await runStage('rain_badge', `(() => {
+      if (h.flag('badge8')) return null;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (h.at(map.sootopolisGymB1F)) {
+          const exErr = h.navigate(map.sootopolisGym1F, { tiles: [[11, 22]], door: true }, 320);
+          if (exErr) {
+            if (exErr !== 'battle_lost' || attempt === 5) return exErr;
+            const retry = h.recoverAfterLoss(map.sootopolisCenter, map.sootopolis)
+              ?? h.navigate(null, { tiles: [[40, 38]] }, 180)
+              ?? h.startSurf('left')
+              ?? h.navigate(null, { tiles: [[31, 36], [32, 36]], allowSurf: true }, 450)
+              ?? h.navigate(map.sootopolisGym1F, { tiles: [[31, 32]], door: true }, 240);
+            if (retry) return retry;
+            continue;
+          }
+        }
+        const pErr = h.solveSootopolisGymIce();
+        if (pErr) {
+          if (pErr.includes('_fell_to_b1f')) continue;
+          return pErr;
+        }
+        const fight = h.interact(8, 2);
+        if (!fight) {
+          for (let k = 0; k < 12 && (h.snapshot().fieldLocked || !h.flag('juanMatchCall')); k++) {
+            window.__EMERALD_WASM__.runFrames(30);
+            const post = h.resolve();
+            if (post) return post;
+          }
+          if (!h.flag('badge8')) return 'juan_victory_unverified';
+          if (!h.flag('defeatedSootopolisGym')) return 'sootopolis_gym_flag_unverified';
+          if (!h.flag('receivedTmWaterPulse')) return 'tm_water_pulse_unverified';
+          if (h.snapshot().sootopolisCityState !== 6) return 'sootopolis_state_not_6:' + h.snapshot().sootopolisCityState;
+          return null;
+        }
+        if (fight !== 'battle_lost' || attempt === 5) return fight;
+        const retry = h.recoverAfterLoss(map.sootopolisCenter, map.sootopolis)
+          ?? h.navigate(null, { tiles: [[40, 38]] }, 180)
+          ?? h.startSurf('left')
+          ?? h.navigate(null, { tiles: [[31, 36], [32, 36], [33, 36]], allowSurf: true }, 450)
+          ?? h.navigate(map.sootopolisGym1F, { tiles: [[31, 32]], door: true }, 240);
+        if (retry) return retry;
+      }
+    })()`, { save: true });
+  }
+}
+
 async function runCampaign(events, resuming = false) {
+  if (EIGHT_BADGES) {
+    if (!await resumeFromSave()) return;
+    await runAfterMindBadge();
+    return;
+  }
   if (SEVEN_BADGES) {
     if (!await resumeFromSave()) return;
     await runAfterFeatherBadge();
@@ -3288,7 +4326,7 @@ try {
     await sleep(250);
   }
   if (!booted) throw new Error('pokeemerald.wasm did not boot at frame zero');
-  await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)})`);
+  await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)}, ${Boolean(EIGHT_BADGES)})`);
   helpersReady = true;
 
   const events = fs.readFileSync('pokeemerald/tools/wasm_replays/mudkip_starter.txt', 'utf8')
@@ -3360,6 +4398,34 @@ try {
         receivedTmCalmMind: r.flags.receivedTmCalmMind,
       },
     }),
+  } : EIGHT_BADGES && summary.saveDump?.name === 'rain_badge' ? {
+    stage: 'rain_badge_continue_validation',
+    checkpoint: 'rain_badge_continue',
+    saveFile: 'rain_badge.sav',
+    check: (r) => r.flags.badge1 && r.flags.badge2 && r.flags.badge3
+      && r.flags.badge4 && r.flags.badge5 && r.flags.badge6 && r.flags.badge7 && r.flags.badge8
+      && r.mossdeepCityState >= 3 && r.mossdeepSpaceCenterState >= 3 && r.stevensHouseState >= 2
+      && r.flags.receivedHmDive
+      && r.flags.kyogreEscapedSeafloorCavern && r.flags.wallaceGoesToSkyPillar
+      && r.flags.sootopolisArchieMaxieLeave && r.flags.receivedHmWaterfall
+      && r.flags.defeatedSootopolisGym && r.flags.receivedTmWaterPulse
+      && r.sootopolisCityState === 6,
+    extra: (r) => ({
+      mossdeepCityState: r.mossdeepCityState,
+      mossdeepSpaceCenterState: r.mossdeepSpaceCenterState,
+      stevensHouseState: r.stevensHouseState,
+      sootopolisCityState: r.sootopolisCityState,
+      flags: {
+        badge8: r.flags.badge8,
+        receivedHmDive: r.flags.receivedHmDive,
+        kyogreEscapedSeafloorCavern: r.flags.kyogreEscapedSeafloorCavern,
+        wallaceGoesToSkyPillar: r.flags.wallaceGoesToSkyPillar,
+        sootopolisArchieMaxieLeave: r.flags.sootopolisArchieMaxieLeave,
+        receivedHmWaterfall: r.flags.receivedHmWaterfall,
+        defeatedSootopolisGym: r.flags.defeatedSootopolisGym,
+        receivedTmWaterPulse: r.flags.receivedTmWaterPulse,
+      },
+    }),
   } : null;
   if (continueTarget && summary.blockers.length === 0) {
     summary.stats = await campaign('h.stats');
@@ -3383,7 +4449,7 @@ try {
       await sleep(250);
     }
     if (!rebooted) throw new Error(`${continueTarget.saveFile} reload did not boot at frame zero`);
-    await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)})`);
+    await evaluate(`(${installCampaign.toString()})(${JSON.stringify(MAP)}, ${hasSceneDetail.toString()}, ${Boolean(SIX_BADGES)}, ${Boolean(SEVEN_BADGES)}, ${Boolean(EIGHT_BADGES)})`);
     const contErr = await campaign('h.continueFromSave()');
     if (contErr) {
       summary.continueValidation = { ok: false, reason: contErr };
@@ -3482,6 +4548,18 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.receivedTmCalmMind
     || !summary.finalState?.flags.badge7
     || summary.continueValidation?.ok !== true))
-  || summary.saveDump?.name !== (SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
+  || (EIGHT_BADGES && ((summary.finalState?.mossdeepCityState ?? 0) < 3
+    || (summary.finalState?.mossdeepSpaceCenterState ?? 0) < 3
+    || (summary.finalState?.stevensHouseState ?? 0) < 2
+    || !summary.finalState?.flags.receivedHmDive
+    || !summary.finalState?.flags.kyogreEscapedSeafloorCavern
+    || !summary.finalState?.flags.wallaceGoesToSkyPillar
+    || !summary.finalState?.flags.sootopolisArchieMaxieLeave
+    || !summary.finalState?.flags.receivedHmWaterfall
+    || !summary.finalState?.flags.defeatedSootopolisGym
+    || !summary.finalState?.flags.receivedTmWaterPulse
+    || !summary.finalState?.flags.badge8
+    || summary.continueValidation?.ok !== true))
+  || summary.saveDump?.name !== (EIGHT_BADGES ? 'rain_badge' : SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge')) {
   process.exitCode = 1;
 }

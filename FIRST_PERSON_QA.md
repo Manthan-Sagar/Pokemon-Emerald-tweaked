@@ -104,6 +104,8 @@ All six captures reported an active hybrid renderer. Visual review failed both `
 
 On `a74bdf2`, a fresh build resumed `mossdeep_gym_b7.sav` at (6, 35). The occupied platform rendered as floor. Both badge captures passed the stricter camera check from `8eabf53` and produced identical PNG hashes before and after Continue at (23, 8). The right actor remained partially outside the frame. This rerun covered the gym only.
 
+The eighth-badge checks used separate saves on Route 128, in the Cave of Origin, at Sky Pillar, in Sootopolis and inside the gym. On the previous runtime the final trainer dialogue stalled even with double the timeout. With the WASM text buffer change in `b2161a5` and the original timeout, the gym replay from (8, 25) lost once, returned and won. Continue restored all eight badges at (8, 3), save counter 99. The actor was visible as a flat sprite. The full seventh-to-eighth segment has not been verified in one run.
+
 The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
 
 ~~~sh
@@ -117,6 +119,7 @@ node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/heat_badge
 node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/petalburg_gym_b5.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --six-badges --resume path/to/balance_badge.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --seven-badges --resume path/to/lilycove_city_b7.sav --port 4188
+node scripts/cdp_campaign_extended.mjs --eight-badges --resume path/to/sootopolis_gym_b8.sav --port 4188
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/heat_badge.sav
 npm run test:scenes
 ~~~
@@ -133,7 +136,7 @@ The scene audit read 518 map headers referencing 406 distinct layouts. It exerci
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | Continuous replay ends at badge two. Verified segments reach badge seven. | Check badge eight, the League, credits and postgame with real inputs and save/Continue checks. |
+| Progression and saves | Continuous replay ends at badge two. Verified segments reach badge eight. | Check the League, credits and postgame with real inputs and save/Continue checks. |
 | Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
 | Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
