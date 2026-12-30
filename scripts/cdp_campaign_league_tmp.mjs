@@ -206,7 +206,8 @@ const EIGHT_BADGES = process.argv.includes('--eight-badges');
 const LEAGUE = process.argv.includes('--league');
 const TRAVEL = process.argv.includes('--travel');
 const ROAD = process.argv.includes('--road');
-const leagueSave = ROAD ? 'road_entry' : TRAVEL ? 'waterfall_ready' : 'gym_exit';
+const CAVE = process.argv.includes('--cave');
+const leagueSave = CAVE ? 'league_lobby' : ROAD ? 'road_entry' : TRAVEL ? 'waterfall_ready' : 'gym_exit';
 const PROBE = process.argv.includes('--probe');
 if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES, EIGHT_BADGES, LEAGUE].filter(Boolean).length > 1) {
   throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, --seven-badges, --eight-badges, and --league');
@@ -539,7 +540,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       }
       const priority = sevenOrEightMode && isDouble
         ? [57, 330, 58, 59, 352, 55, 317, 263, 311, 249, 70, 36, 52, 33, 10, 1, 341, 189]
-        : eightBadgesMode
+        : highEightMode
           ? (types.includes(11) && types.includes(16)
             ? [351, 70, 249, 311, 317, 263, 58, 59, 57, 291, 33, 10, 1]
             : types.includes(11)
@@ -607,7 +608,7 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       // In seven-badge mode, also decline Earthquake (89) since Tate & Liza's team is all Flying/Levitate
       // and Strength/Rock Smash/Surf are HMs needed for navigation.
       const instr = u32(addr('gBattlescriptCurrInstr'));
-      const declineMoves = eightBadgesMode ? [36, 89, 117, 182, 193, 283, 300]
+      const declineMoves = highEightMode ? [36, 89, 117, 182, 193, 283, 300]
         : sevenBadgesMode ? [36, 89, 117, 182, 193, 300] : [36, 117, 182, 193, 300];
       if (instr && u8(instr) === 0x5a && declineMoves.includes(u16(addr('gMoveToLearn')))) {
         tap('b', 2, 16);
@@ -3923,6 +3924,51 @@ async function runAfterRainBadge() {
     return;
   }
   if (PROBE || summary.blockers.length) return;
+  if (CAVE) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await crossVictoryRoad();
+      if (summary.blockers.at(-1)?.reason !== 'battle_lost' || attempt === 4) return;
+      const loss = summary.blockers.pop();
+      console.error('Retry after loss at ' + loss.stage);
+      if (!await runStage('road_return', `(() => h.recoverAfterLoss(map.everGrandeCenter,map.everGrande)
+        ?? h.navigate(map.victoryRoad1F,{tiles:[[18,41]],door:true},300))()`, {save:true})) return;
+    }
+    return;
+  }
+  async function crossVictoryRoad() {
+    if (await campaign('h.at(map.victoryRoad1F) && h.snapshot().y >= 38')) {
+      if (!await runStage('upper_bridge', 'h.navigate(map.victoryRoadB1F,{tiles:[[9,14]],door:true},650)', {save:true})) return;
+    }
+    if (await campaign('h.at(map.victoryRoadB1F) && h.snapshot().x < 16')) {
+      if (!await runStage('lower_pool', `(() => h.navigate(null,{tiles:[[5,7]]})
+        ?? h.activateStrengthFacing('left') ?? h.pushBoulderSteps('left',1,'west')
+        ?? h.navigate(null,{tiles:[[8,10]]}) ?? h.pushBoulderSteps('right',1,'east')
+        ?? h.interact(18,12) ?? h.navigate(map.victoryRoadB2F,{tiles:[[30,25]],door:true},550))()`, {save:true})) return;
+    }
+    if (await campaign('h.at(map.victoryRoadB2F)')) {
+
+      if (!await runStage('pool_exit', `(() => h.navigate(null,{tiles:[[34,17]]},240)
+        ?? h.startSurf('up') ?? h.navigate(null,{tiles:[[33,13]],allowSurf:true},300) ?? h.navigate(null,{tiles:[[6,6]]},450) ?? h.startSurf('right')
+        ?? h.navigate(null,{tiles:[[8,10]],allowSurf:true},200)
+        ?? (() => {h.tap('down',16,100);return h.resolve();})()
+        ?? h.navigate(null,{tiles:[[19,13]],allowSurf:true},250)
+        ?? h.navigate(map.victoryRoadB1F,{tiles:[[19,12]],door:true},100))()`, {save:true})) return;
+    }
+    if (await campaign('h.at(map.victoryRoadB1F) && h.snapshot().x >= 16')) {
+      if (!await runStage('last_stairs', `(() => h.interact(20,25)
+        ?? h.navigate(null,{tiles:[[19,26]]}) ?? h.activateStrengthFacing('right')
+        ?? h.navigate(null,{tiles:[[20,25]]}) ?? h.pushBoulderSteps('down',1,'last')
+        ?? h.interact(21,26)
+        ?? h.navigate(map.victoryRoad1F,{tiles:[[20,21]],door:true},160))()`, {save:true})) return;
+    }
+    if (await campaign('h.at(map.victoryRoad1F)')) {
+      if (!await runStage('summit', 'h.navigate(map.everGrande,{tiles:[[39,5]],door:true},800)', {save:true})) return;
+    }
+    if (await campaign('h.at(map.everGrande)')) {
+      await runStage('league_lobby','h.navigate(map.pokemonLeague1F,{tiles:[[18,5]],door:true},300)',{save:true});
+    }
+    return;
+  }
   if (ROAD) {
     if (await campaign('h.at(map.lilycoveMoveDeleter)')) {
       if (!await runStage('sea_return', `(() => h.navigate(map.lilycove,{tiles:[[3,7],[4,7]],door:true})
@@ -4618,7 +4664,11 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = LEAGUE && ROAD && summary.saveDump?.name === 'road_entry' ? {
+  const continueTarget = LEAGUE && CAVE && summary.saveDump?.name === 'league_lobby' ? {
+    stage: 'lobby_reload', checkpoint: 'lobby_continue', saveFile: 'league_lobby.sav',
+    check: r => r.flags.badge8 && r.mapGroup === MAP.pokemonLeague1F[0] && r.mapNum === MAP.pokemonLeague1F[1],
+    extra: r => ({level:r.party.level}),
+  } : LEAGUE && ROAD && summary.saveDump?.name === 'road_entry' ? {
     stage: 'road_entry_reload',
     checkpoint: 'road_entry_continue',
     saveFile: 'road_entry.sav',
