@@ -1,5 +1,6 @@
 import { FIELD_SKY } from './fieldSky';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
+import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
@@ -400,6 +401,10 @@ export class ThreeHybridRenderer {
     uSkyTop: { value: THREE.Color };
     uSkyMid: { value: THREE.Color };
     uSkyBot: { value: THREE.Color };
+    uFogColor: { value: THREE.Color };
+    uFogVeilFull: { value: number };
+    uFogVeilFade: { value: number };
+    uFogVeilStrength: { value: number };
     uTime: { value: number };
     uIsOutdoor: { value: number };
   };
@@ -517,11 +522,15 @@ export class ThreeHybridRenderer {
 
     this.scene.fog = this.fog;
 
-    // Sky dome centered on player camera
+    // Sky dome centered on player camera, drawn first so far terrain never clips against the sphere.
     this.skyUniforms = {
       uSkyTop: { value: new THREE.Color(0.16, 0.42, 0.78) },
       uSkyMid: { value: new THREE.Color(0.32, 0.60, 0.86) },
       uSkyBot: { value: new THREE.Color(0.58, 0.75, 0.86) },
+      uFogColor: { value: new THREE.Color(0.58, 0.75, 0.86) },
+      uFogVeilFull: { value: 0.024 },
+      uFogVeilFade: { value: 0.098 },
+      uFogVeilStrength: { value: 1 },
       uTime: { value: 0 },
       uIsOutdoor: { value: 1 },
     };
@@ -530,12 +539,14 @@ export class ThreeHybridRenderer {
       new THREE.ShaderMaterial({
         uniforms: this.skyUniforms,
         vertexShader: SKY_DOME_VS,
-        fragmentShader: FIELD_SKY,
+        fragmentShader: composeHybridSkyShader(FIELD_SKY),
         side: THREE.BackSide,
+        depthTest: false,
         depthWrite: false,
         fog: false,
       }),
     );
+    this.skyMesh.renderOrder = -1;
     this.scene.add(this.skyMesh);
 
     // Lighting rig with snapping directional shadow frustum
@@ -1139,14 +1150,20 @@ export class ThreeHybridRenderer {
       fogColor = [meta.ceilColor[0] * 0.88, meta.ceilColor[1] * 0.85, meta.ceilColor[2] * 0.80];
     }
 
+    const horizonFog = computeSkyHorizonFog(wp.fogEnd);
     this.skyMesh.position.set(params.camX, params.camY, params.camZ);
     this.skyUniforms.uSkyTop.value.setRGB(skyTop[0], skyTop[1], skyTop[2]);
     this.skyUniforms.uSkyMid.value.setRGB(skyMid[0], skyMid[1], skyMid[2]);
     this.skyUniforms.uSkyBot.value.setRGB(skyBot[0], skyBot[1], skyBot[2]);
+    this.skyUniforms.uFogColor.value.setRGB(fogColor[0], fogColor[1], fogColor[2]);
+    this.skyUniforms.uFogVeilFull.value = horizonFog.fullHeight;
+    this.skyUniforms.uFogVeilFade.value = horizonFog.fadeHeight;
+    this.skyUniforms.uFogVeilStrength.value = horizonFog.strength;
     this.skyUniforms.uTime.value = params.timeSec;
     this.skyUniforms.uIsOutdoor.value = meta.isOutdoor ? 1 : 0;
 
-    this.fog.color.setRGB(fogColor[0], fogColor[1], fogColor[2]);
+    // Weather and ceiling colors are sRGB; convert so Three.js fog matches sky and water shaders.
+    this.fog.color.setRGB(fogColor[0], fogColor[1], fogColor[2], THREE.SRGBColorSpace);
     this.fog.near = wp.fogStart;
     this.fog.far = wp.fogEnd;
 

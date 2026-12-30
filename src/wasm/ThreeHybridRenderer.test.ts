@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThreeHybridRenderer } from './ThreeHybridRenderer';
 import { STYLIZED_TREE_ROLES } from './stylizedTrees';
 import { VERTEX_FLOATS, type BuiltVoxelScene, type PropPlacement } from './voxelSceneBuilder';
+import {
+  WEATHER_FOG_HORIZONTAL,
+  WEATHER_NONE,
+  WEATHER_UNDERWATER,
+  getWeatherProfile,
+} from './voxelWeather';
 
 const rendererMocks = vi.hoisted(() => ({
   getContext: () => null as { isContextLost: () => boolean } | null,
@@ -1061,5 +1067,96 @@ describe('ThreeHybridRenderer sun shadow caching', () => {
     } finally {
       tracker.cleanup();
     }
+  });
+});
+
+describe('ThreeHybridRenderer sky and fog color-space compositing', () => {
+  let renderer: ThreeHybridRenderer;
+
+  const baseFrame = {
+    camX: 0,
+    camY: 0.72,
+    camZ: 0,
+    camYaw: 0,
+    timeSec: 0,
+    weather: WEATHER_NONE,
+    fadeAmount: 0,
+    fadeColor: [0, 0, 0] as [number, number, number],
+    hasBg0: false,
+    playerGridX: 0,
+    playerGridZ: 0,
+    facingDir: 1,
+  };
+
+  beforeEach(() => {
+    rendererMocks.getContext = () => null;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.stubGlobal('ImageBitmap', class {
+      close = vi.fn();
+    });
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    renderer?.dispose();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function expectFogMatchesProfile(expectedSrgb: [number, number, number]): void {
+    const out = { r: 0, g: 0, b: 0 };
+    renderer['fog'].color.getRGB(out, THREE.SRGBColorSpace);
+    expect(out.r).toBeCloseTo(expectedSrgb[0], 4);
+    expect(out.g).toBeCloseTo(expectedSrgb[1], 4);
+    expect(out.b).toBeCloseTo(expectedSrgb[2], 4);
+
+    // ShaderMaterial uniforms receive raw sRGB because sky/water shaders skip linearToOutputTexel.
+    expect(renderer['skyUniforms'].uFogColor.value.r).toBeCloseTo(expectedSrgb[0], 4);
+    expect(renderer['skyUniforms'].uFogColor.value.g).toBeCloseTo(expectedSrgb[1], 4);
+    expect(renderer['skyUniforms'].uFogColor.value.b).toBeCloseTo(expectedSrgb[2], 4);
+    expect(renderer['waterMat'].uniforms.uFogColor.value.r).toBeCloseTo(expectedSrgb[0], 4);
+    expect(renderer['waterMat'].uniforms.uFogColor.value.g).toBeCloseTo(expectedSrgb[1], 4);
+    expect(renderer['waterMat'].uniforms.uFogColor.value.b).toBeCloseTo(expectedSrgb[2], 4);
+  }
+
+  it('draws the sky dome first without depth clipping distant terrain', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const skyMat = renderer['skyMesh'].material as THREE.ShaderMaterial;
+    expect(renderer['skyMesh'].renderOrder).toBe(-1);
+    expect(skyMat.depthTest).toBe(false);
+    expect(skyMat.depthWrite).toBe(false);
+    expect(skyMat.fog).toBe(false);
+  });
+
+  it('keeps fog colors in matching sRGB space across clear outdoor, fog weather, indoor, and underwater scenes', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+
+    // Clear outdoor
+    renderer.uploadScene(makeScene());
+    renderer.render(baseFrame, []);
+    const clearProfile = getWeatherProfile(WEATHER_NONE, true, false, false);
+    expectFogMatchesProfile(clearProfile.fogColor);
+    expect(renderer['skyUniforms'].uIsOutdoor.value).toBe(1);
+    const clearVeilFade = renderer['skyUniforms'].uFogVeilFade.value;
+
+    // Dense horizontal fog lifts the sky horizon veil to match fogged far geometry.
+    renderer.render({ ...baseFrame, weather: WEATHER_FOG_HORIZONTAL }, []);
+    const fogProfile = getWeatherProfile(WEATHER_FOG_HORIZONTAL, true, false, false);
+    expectFogMatchesProfile(fogProfile.fogColor);
+    expect(renderer['skyUniforms'].uFogVeilFade.value).toBeGreaterThan(clearVeilFade);
+
+    // Indoor uses ceiling-tinted fog without outdoor sky compositing.
+    const ceilColor: [number, number, number] = [0.8, 0.72, 0.64];
+    renderer.uploadScene({ ...makeScene(), isOutdoor: false, ceilColor });
+    renderer.render(baseFrame, []);
+    expectFogMatchesProfile([ceilColor[0] * 0.88, ceilColor[1] * 0.85, ceilColor[2] * 0.8]);
+    expect(renderer['skyUniforms'].uIsOutdoor.value).toBe(0);
+
+    // Underwater keeps deep blue-teal fog without double-gamma brightening.
+    renderer.uploadScene({ ...makeScene(), isOutdoor: false, isUnderwater: true });
+    renderer.render({ ...baseFrame, weather: WEATHER_UNDERWATER }, []);
+    const uwProfile = getWeatherProfile(WEATHER_UNDERWATER, false, false, true);
+    expectFogMatchesProfile(uwProfile.fogColor);
+    expect(renderer['skyUniforms'].uIsOutdoor.value).toBe(0);
   });
 });
