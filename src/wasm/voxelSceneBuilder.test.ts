@@ -98,6 +98,28 @@ function makeMap(
   return { views, mapPtr };
 }
 
+it('keeps lobby furniture within solid tiles and below the ceiling', () => {
+  const {views,mapPtr} = makeMap(5,4,[
+    {x:1,z:1,mt:0x23d},{x:2,z:1,mt:0x23e},
+    {x:1,z:2,mt:0x245},{x:2,z:2,mt:0x246},
+    {x:3,z:1,mt:0x266},{x:3,z:2,mt:0x266,col:0},
+  ]);
+  const tileset = {...makeSyntheticTileset(),secondaryKey:'pokemon_center'};
+  const scene = buildVoxelScene(views,mapPtr,5,4,8,tileset,makeSyntheticAtlas(),null,null,null,true);
+  const buffer = scene.stylized!.buffers.interiorFloor;
+  const tops = new Map<number,number>();
+  for (let i=0;i<buffer.length;i+=STYLED_FLOATS) {
+    const [x,y,z] = buffer.subarray(i,i+3);
+    if (y<=0.05 || y>=2) continue;
+    const cell = Math.floor(x)*10 + Math.floor(z);
+    tops.set(cell,Math.max(tops.get(cell) ?? 0,y));
+  }
+  for (const cell of [11,12,21,22]) expect(tops.get(cell)).toBeCloseTo(0.605);
+  expect(tops.get(31)).toBeGreaterThan(1);
+  expect(tops.has(32)).toBe(false);
+  expect(scene.minimap[13]).toBe(0);
+});
+
 it('finishes empty room boundaries on all exposed sides without covering painted walls', () => {
   const { views, mapPtr } = makeMap(3, 3, [{ x: 1, z: 1, mt: 12 }]);
   const atlas = makeSyntheticAtlas();

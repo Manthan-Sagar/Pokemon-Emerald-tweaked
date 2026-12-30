@@ -369,6 +369,44 @@ function facadeBox(buf: StyledBuf, cx: number, cz: number, nx: number, nz: numbe
   buf.quad(...b, 0.77, ...f, 0.56, ...g, 0.72, ...c, 0.88, nz, 0, -nx, ...tint, 0);
 }
 
+// The four solid quadrants of a lounge table share one frame. The seats
+// around it are walkable and remain outside this footprint.
+function loungePiece(mt: number): 'table' | 'fern' | null {
+  if (mt === 0x266) return 'fern';
+  return [0x23d, 0x23e, 0x245, 0x246].includes(mt) ? 'table' : null;
+}
+
+function emitLoungePiece(buf: StyledBuf, x: number, y: number, z: number, mt: number): void {
+  const box = (cx: number, cz: number, w: number, d: number, base: number, top: number, color: Paint) => {
+    for (const side of [1,-1]) {
+      facadeBox(buf,x+cx,z+cz,0,side,-w/2,w/2,y+base,y+top,d/2,color);
+    }
+  };
+  if (loungePiece(mt) === 'fern') {
+    box(0.5,0.5,0.46,0.46,0,0.37,[0.51,0.16,0.07]);
+    box(0.5,0.5,0.55,0.55,0.32,0.41,[0.89,0.36,0.12]);
+    box(0.5,0.5,0.46,0.46,0.41,0.42,[0.12,0.052,0.03]);
+    for (let i=0;i<15;i++) {
+      const a = i*2.4, dx = Math.cos(a), dz = Math.sin(a);
+      const reach = 0.43-i*0.018, height = 0.74+i*0.034;
+      const point = (r: number, h: number, s: number): FacadePoint =>
+        [x+0.5+dx*r-dz*s,y+h,z+0.5+dz*r+dx*s];
+      for (const side of [-1,1]) {
+        buf.quad(...point(0,0.41,0),0.32,...point(reach*0.62,height,0.095*side),0.86,
+          ...point(reach,height-0.19+0.018*i,0),1.15,...point(reach*0.62,height,-0.095*side),0.92,
+          dx*0.8*side,0.6,dz*0.8*side,0.12+0.02*(i%4),0.56,0.095,0);
+      }
+    }
+    return;
+  }
+  const east = mt === 0x23e || mt === 0x246, south = mt >= 0x245;
+  const cx = east ? 0.45 : 0.55, cz = south ? 0.45 : 0.55;
+  box(east?0.7:0.3,south?0.7:0.3,0.13,0.13,0,0.53,[0.29,0.12,0.055]);
+  box(cx,cz,0.9,0.9,0.48,0.56,[0.37,0.16,0.055]);
+  box(cx,cz,0.9,0.9,0.56,0.595,[0.95,0.65,0.27]);
+  box(east?0.4:0.6,south?0.4:0.6,0.8,0.8,0.595,0.605,[0.19,0.59,0.59]);
+}
+
 function emitFlowerBox(buf: StyledBuf, cx: number, cz: number, nx: number, nz: number): void {
   facadeBox(buf, cx, cz, nx, nz, -0.32, 0.32, 0.31, 0.45, 0.155, [0.58, 0.20, 0.085]);
   facadeBox(buf, cx, cz, nx, nz, -0.345, 0.345, 0.425, 0.47, 0.18, [0.92, 0.4, 0.16]);
@@ -1980,7 +2018,10 @@ export function buildVoxelScene(
         // blocks movement, but the person seated across it must remain visible.
         const officeDesk = tileset.secondaryKey === 'facility' && col !== 0 &&
           ((mt >= 0x3b8 && mt <= 0x3bd) || (mt >= 0x3c0 && mt <= 0x3c5));
-        if (officeDesk || behaviorProp === 'counter') {
+        if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
+          kind = 'prop';
+          propHeight = mt === 0x266 ? 1.24 : 0.605;
+        } else if (officeDesk || behaviorProp === 'counter') {
           kind = 'prop';
           propKind = 'counter';
           propHeight = officeDesk ? 0.37 : 0.56;
@@ -3575,6 +3616,10 @@ export function buildVoxelScene(
         addTexturedBox(solid, x + 0.02, ySurf + 0.06, z + 0.06, x + 0.98, ySurf + 1.28, z + 0.94, c.mt, 0.78, 1.0);
       } else if (c.kind === 'prop') {
         addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.54, 0.54, 0.24);
+        if (styled && secKey === 'pokemon_center' && !isForeignTile[z*w+x] && c.col && loungePiece(c.mt)) {
+          emitLoungePiece(styled.interiorFloor,x,ySurf,z,c.mt);
+          continue;
+        }
         const resolvedProp = c.propKind ?? classifyPropBehavior(c.beh);
         const hybridRole: HybridPropRole | null =
           resolvedProp === 'bookshelf'
@@ -3674,7 +3719,12 @@ export function buildVoxelScene(
           nz < h &&
           (cells[nz * w + nx].kind !== 'indoorWall' || indoorColumnMask[nz * w + nx] !== 0 || indoorIceMask[nz * w + nx] !== 0);
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
-        if (styled && roomDecor && c.mt === 0x03ff) {
+        // The corner tiles contain black triangles outside the top-down room.
+        // Finish their exposed sides like the adjacent perimeter, without
+        // stretching that unused half of the tile up a full wall.
+        const lobbyCorner = secKey === 'pokemon_center' && !isForeignTile[z*w+x] &&
+          (c.mt === 0x228 || c.mt === 0x237) && c.col !== 0;
+        if (styled && roomDecor && (c.mt === 0x03ff || lobbyCorner)) {
           if (!hasOpenNeighbor) continue;
           const bay = (nx: number, nz: number, warp: number) => {
             if (!open(x + nx, z + nz)) return;
@@ -3692,7 +3742,7 @@ export function buildVoxelScene(
               const left = matches(-1), right = matches(1);
               const join = left && !right && !matches(-2) ? -1 : right && !left && !matches(2) ? 1 : 0;
               emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent, join);
-            } else if (neighbor.kind === 'floor') {
+            } else if (!lobbyCorner && neighbor.kind === 'floor') {
               const slot = (nx ? z : x) % 6;
               if (slot === 1 || slot === 4) emitRoomBay(styled.wall, cx, cz, nx, nz,
                 slot === 1 ? 'window' : 'shelf', accent);
