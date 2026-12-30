@@ -6,9 +6,9 @@ The user wants a polished first-person world across the full existing game. Keep
 
 **Incomplete.** The browser runs a WASM game with a hybrid Three.js field renderer. Battles and special callbacks can still use native 2D. Segmented inputs reached postgame, mostly in 2D. No continuous first-person clear, full visual coverage or hardware release validation. Do not spend another session replaying the League to judge art.
 
-**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state. Latest renderer checkpoint here is `9cbf85a`.
+**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state. Latest renderer checkpoint here is `c412c43`.
 
-**Next visual work.** Look at Route101's straight grass color seams, exposed map edges and repeated trees, GraniteCave_1F's flat rock turns, and identical office-style lights in houses and public rooms. Improve shared surface transitions, geometry and room-specific lighting. Compare matching positions and turns in multiple locations. Check doors, actor visibility and collision. Keep the 2D fallback working.
+**Next visual work.** Look at Route101's exposed map edges and repeated trees, GraniteCave_1F's flat rock turns and fixtures still using flat art. Compare matching positions and turns in multiple locations. Check doors, actor visibility and collision. Keep the 2D fallback working.
 
 Stop reading here for routine work. Details below replace the need to reload the long chat.
 
@@ -24,9 +24,12 @@ Stop reading here for routine work. Details below replace the need to reload the
 
 ## Recent evidence
 
+- `4e990ac` blends adjacent meadow colors and gives homes timber ceilings and round lamps. `728c214` adds drag-to-look across the 3D field. Releasing the pointer returns the camera to the unchanged game heading. Add `--look` to the checkpoint command for a 90-degree mouse drag and pitch test. Real touch hardware remains untested.
+- `c412c43` fixes lounge tables, potted plants and a black perimeter triangle exposed by the drag test. Local comparisons live at `%LOCALAPPDATA%/T3CampaignQA/basics/visual-review/index.html`. The 20-map run preceded the final corner fix. A separate lobby drag verified that fix.
+
 - `549d5ba` addressed a camera obstruction. `886f0c7` and `a84d0fc` added runner, arches and lanterns to long, straight three-wide passages. The hallway example alone covers a small fraction of the game.
 - `9cbf85a` bakes a map-space contact texture for walls, buildings and trees on scene upload. The styled material shader also lights indoor floors and ceilings. One light pattern currently covers all ordinary interiors. Check upper floors, elevated surfaces and props misclassified as walls.
-- Production Vite build and typecheck passed. 47 tests passed in fieldLighting, gallery, indoorWallMaterial, FirstPersonRenderer and ThreeHybridRenderer. The 20-map paired Chromium survey rendered 20, walked 14, found no clear side in six and reported zero GL failures or review flags. These are automated checks. They miss visible texture seams, repetition and camera framing.
+- Production build, typecheck and 250 tests across 25 WASM test files passed. The 20-map paired Chromium survey rendered 20, walked 14, found no clear side in six and reported zero GL failures or review flags. These are automated checks. They miss visible texture seams, repetition and camera framing.
 - `3bd2ddd` verified five battles from a trained lobby save through credits, automatic save, Continue and movement. The lead was level 100 after retries. Save counters advanced 178 → 179 → 180. Continuous replay from new game reaches badge two. Later evidence comes from separate checkpoints. See [FIRST_PERSON_QA.md](FIRST_PERSON_QA.md) for exact stages, limitations and commands.
 
 ## Reproduce the visual check
