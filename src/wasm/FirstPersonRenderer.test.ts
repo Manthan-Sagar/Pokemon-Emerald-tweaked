@@ -3,6 +3,7 @@ import {
   FirstPersonRenderer,
   classifyMetatile,
   computeOutdoorDoorCamZ,
+  frameOutdoorFacade,
   dirToButton,
   dirToVector,
   dirToYaw,
@@ -135,6 +136,32 @@ function makeSyntheticOverworld() {
 
   return { exports, views, mainAddr, objectEventsAddr, saveBlock1Addr };
 }
+
+describe('outdoor facade framing', () => {
+  it('backs away from siding only along the viewing axis and leaves turns clear', () => {
+    const grid = new Uint8Array(25);
+    grid[17] = grid[11] = 4;
+    const view = (yaw: number) => frameOutdoorFacade(2.5, 2.5, yaw, 5, grid, () => true);
+    expect(view(Math.PI / 2)).toEqual({ x: 2.5, z: 1.35 });
+    expect(view(Math.PI)).toEqual({ x: 3.65, z: 2.5 });
+    expect(view(0)).toEqual({ x: 2.5, z: 2.5 });
+    expect(view(Math.PI / 4)).toEqual({ x: 2.5, z: 2.5 });
+  });
+
+  it('respects blocked space, map edges and the existing door camera', () => {
+    const grid = new Uint8Array(25);
+    grid[13] = 4;
+    const view = () => frameOutdoorFacade(2.5, 2.5, 0, 5, grid, () => true);
+    expect(frameOutdoorFacade(2.5, 2.5, 0, 5, grid, () => false).x).toBe(2.5);
+    grid[11] = 3;
+    expect(view().x).toBe(2.5);
+    grid[11] = 0;
+    grid[13] = 5;
+    expect(view().x).toBe(2.5);
+    grid[15] = 4;
+    expect(frameOutdoorFacade(4.5, 2.5, 0, 5, grid, () => true).x).toBe(4.5);
+  });
+});
 
 function makeCameraRenderer() {
   const renderer = new FirstPersonRenderer();

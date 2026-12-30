@@ -160,6 +160,29 @@ export function computeOutdoorDoorCamZ(input: DoorCameraInput): number {
   return Math.max(camZ, targetZ);
 }
 
+// Frame nearby siding without moving the player or looking through the wall behind them.
+export function frameOutdoorFacade(
+  x: number, z: number, yaw: number, width: number, cells: Uint8Array,
+  clear: (x: number, z: number) => boolean,
+) {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  const align = Math.max(Math.abs(cos), Math.abs(sin));
+  const unchanged = { x, z };
+  if (align <= Math.sqrt(0.75)) return unchanged;
+  const dx = Math.round(cos), dz = Math.round(sin);
+  const gx = Math.floor(x), gz = Math.floor(z);
+  const at = (n: number) => gx + n * dx < 0 || gx + n * dx >= width
+    ? undefined : cells[(gz + n * dz) * width + gx + n * dx];
+  const steps = at(1) === 4 ? 1 : at(1) === 0 && at(2) === 4 ? 2 : 0;
+  if (!steps) return unchanged;
+  const behind = gx - dx, backZ = gz - dz;
+  if (behind < 0 || behind >= width || cells[backZ * width + behind] !== 0 || !clear(behind, backZ)) return unchanged;
+  const distance = (gx + 0.5 - x) * dx + (gz + 0.5 - z) * dz + steps - 0.5;
+  const weight = (align * align - 0.75) * 4;
+  const offset = Math.min(1.15, (2 - distance) * 0.77) * weight * (2 - weight);
+  return { x: x - dx * offset, z: z - dz * offset };
+}
+
 function callZeroArg(exp: WebAssembly.ExportValue | undefined): number {
   return typeof exp === 'function' ? Number((exp as () => number)()) : 0;
 }
@@ -423,6 +446,7 @@ export class FirstPersonRenderer {
   private lastSceneKey = '';
   private lastSolidActorKey = '';
   private lastMapBlocks = new Uint16Array(0);
+  private sceneCells: Uint8Array = new Uint8Array(0);
   private lastAtlasSig = 0;
   private lastSpriteHash = 0;
   private lastBg0Hash = 0;
@@ -901,6 +925,7 @@ export class FirstPersonRenderer {
           solidIndoorActors.cells.length > 0 ? solidIndoorActors.cells : null,
         );
         this.webgl.uploadScene(built);
+        this.sceneCells = built.minimap;
         this.lastSceneKey = sceneKey;
         this.lastSolidActorKey = solidIndoorActors.key;
         this.lastAssetRoleCount = assetRoleCount;
@@ -961,6 +986,13 @@ export class FirstPersonRenderer {
       });
 
       const playerCell = readCellAt(gx, gz);
+      const framed = isOutdoor && renderCamZ === this.camZ && !isDoorBehavior(playerCell?.beh ?? 0)
+        ? frameOutdoorFacade(this.camX, this.camZ, this.camYaw, width, this.sceneCells, (x, z) => {
+            const cell = readCellAt(x, z);
+            return !!cell && cell.mt !== 0x03ff && cell.col === 0 &&
+              !sprites.some(sprite => Math.floor(sprite.wx) === x && Math.floor(sprite.wz) === z);
+          })
+        : { x: this.camX, z: renderCamZ };
       const playerBeh = playerCell?.beh ?? 0;
       const isPlayerBridge = playerBeh === 0x70 || playerBeh === 0x78 || playerBeh === 0x7f;
       const isPlayerWater =
@@ -988,9 +1020,9 @@ export class FirstPersonRenderer {
 
       this.webgl.render(
         {
-          camX: this.camX,
+          camX: framed.x,
           camY: this.camY + bobY,
-          camZ: renderCamZ,
+          camZ: framed.z,
           camYaw: this.camYaw,
           timeSec,
           weather,
