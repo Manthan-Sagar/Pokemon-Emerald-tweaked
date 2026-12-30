@@ -205,6 +205,8 @@ const SEVEN_BADGES = process.argv.includes('--seven-badges');
 const EIGHT_BADGES = process.argv.includes('--eight-badges');
 const LEAGUE = process.argv.includes('--league');
 const TRAVEL = process.argv.includes('--travel');
+const ROAD = process.argv.includes('--road');
+const leagueSave = ROAD ? 'road_entry' : TRAVEL ? 'waterfall_ready' : 'gym_exit';
 const PROBE = process.argv.includes('--probe');
 if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES, EIGHT_BADGES, LEAGUE].filter(Boolean).length > 1) {
   throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, --seven-badges, --eight-badges, and --league');
@@ -3921,6 +3923,32 @@ async function runAfterRainBadge() {
     return;
   }
   if (PROBE || summary.blockers.length) return;
+  if (ROAD) {
+    if (await campaign('h.at(map.lilycoveMoveDeleter)')) {
+      if (!await runStage('sea_return', `(() => h.navigate(map.lilycove,{tiles:[[3,7],[4,7]],door:true})
+        ?? h.healAtCenter(map.lilycoveCenter, [[24,14]], map.lilycove, [[7,8],[6,8]], true)
+        ?? h.navigate(null,{tiles:[[64,33]]},650) ?? h.startSurf('right')
+        ?? h.navigate(map.route124,{edge:'right',allowSurf:true},520))()`)) return;
+    }
+    for (const [from, to, edge] of [['route124','route126','down'],['route126','route127','right'],
+      ['route127','route128','down'],['route128','everGrande','right']]) {
+      if (await campaign(`h.at(map.${from})`)) {
+        if (!await runStage('road_' + to, `h.navigate(map.${to},{edge:"${edge}",allowSurf:true},900)`, {capture:false})) return;
+      }
+    }
+    if (await campaign('h.at(map.everGrande)')) {
+      if (!await runStage('falls_base', 'h.navigate(null,{tiles:[[21,68]],allowSurf:true},600)', {save:true})) return;
+      if (!await runStage('falls_climb', `(() => {
+        if (h.snapshot().facing !== 2) h.tap('up',1,8);
+        for(let i=0;i<60 && h.snapshot().y>=60;i++) h.tap('a',2,22);
+        if(h.snapshot().y>=60) return 'waterfall_failed_' + h.snapshot().facing;
+        return h.resolve() ?? h.navigate(null,{tiles:[[21,55]],allowSurf:true},150);
+      })()`)) return;
+      await runStage('road_entry', `(() => h.healAtCenter(map.everGrandeCenter,[[27,48]],map.everGrande,[[7,8],[6,8]],true)
+        ?? h.navigate(map.victoryRoad1F,{tiles:[[18,41]],door:true},300))()`, {save:true});
+    }
+    return;
+  }
   if (TRAVEL) {
     if (await campaign('h.at(map.sootopolis)')) {
       if (!await runStage('outer_sea', `(() => h.navigate(null, {tiles:[[31,36]]}, 120)
@@ -4590,7 +4618,13 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = LEAGUE && TRAVEL && summary.saveDump?.name === 'waterfall_ready' ? {
+  const continueTarget = LEAGUE && ROAD && summary.saveDump?.name === 'road_entry' ? {
+    stage: 'road_entry_reload',
+    checkpoint: 'road_entry_continue',
+    saveFile: 'road_entry.sav',
+    check: r => r.flags.badge8 && r.party.moves.includes(127) && r.mapGroup === MAP.victoryRoad1F[0] && r.mapNum === MAP.victoryRoad1F[1],
+    extra: r => ({moves:r.party.moves}),
+  } : LEAGUE && TRAVEL && summary.saveDump?.name === 'waterfall_ready' ? {
     stage: 'waterfall_reload',
     checkpoint: 'waterfall_continue',
     saveFile: 'waterfall_ready.sav',
@@ -4828,7 +4862,7 @@ if (summary.blockers.length || summary.consoleErrors.length
     || !summary.finalState?.flags.badge8
     || summary.continueValidation?.ok !== true))
   || (LEAGUE && (!summary.probe || !summary.finalState?.flags.badge8
-    || (!PROBE && (summary.saveDump?.name !== (TRAVEL ? 'waterfall_ready' : 'gym_exit') || summary.continueValidation?.ok !== true))))
+    || (!PROBE && (summary.saveDump?.name !== leagueSave || summary.continueValidation?.ok !== true))))
   || (!LEAGUE && summary.saveDump?.name !== (EIGHT_BADGES ? 'rain_badge' : SEVEN_BADGES ? 'mind_badge' : SIX_BADGES ? 'feather_badge' : FIVE_BADGES ? 'balance_badge' : FOUR_BADGES ? 'heat_badge' : TWO_BADGES ? 'knuckle_badge' : 'dynamo_badge'))) {
   process.exitCode = 1;
 }
