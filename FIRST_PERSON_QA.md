@@ -39,6 +39,7 @@ Run the following against a local test save. The survey uses direct map loads in
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/dynamo_badge.sav --survey "--maps=^(PetalburgCity|Route119)$"
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/balance_badge.sav --survey --paired "--maps=^(Route109|FortreeCity_Gym|EverGrandeCity_ChampionsRoom|EverGrandeCity_HallOfFame)$"
+node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/lilycove_city_b7.sav --survey --paired "--maps=^(LilycoveCity|AquaHideout_.*|MossdeepCity|MossdeepCity_Gym|Route124|Route125|ShoalCave_.*)$"
 ```
 
 Use `--paired` to save a native view alongside each first-person capture before any movement probe. Compare `<map>.native.png` with `<map>.png`. In `scenes.jsonl`, `arrival` records the position, facing and collision after entry scripts have run for 150 frames. The top-level coordinates are the requested warp target. Check `fieldSurvey.review` for arrivals on solid tiles or views with a featureless upper half. A plain wall or clear sky can trigger a review.
@@ -50,6 +51,10 @@ The three-badge checkpoint run on `765f0d5` rendered 516 of 518 maps with no rep
 A previous run encountered a blocked step in Oldale Town House 1. Replaying the first 63 maps in order showed that a wandering character occupied the destination during that input. The survey reports those cases as `blocked-by-actor` and fails on unexplained blocks.
 
 ## Reviewing first-person art
+
+On `fa9e162`, the checkpoint from the interrupted seventh-badge run loaded in Lilycove in a fresh Chrome profile. The survey rendered 18 scenes, including three unused hideout layouts. Eight turn-and-step probes passed, including three in unused layouts. Ten positions lacked a clear side tile. WebGL recovered after forced context loss. Direct loads do not establish normal access to Mossdeep or victory at the gym.
+
+The paired `ShoalCave_LowTideIceRoom` views exposed a brown floor where the native view shows ice. Compare it with the ordinary cave floor in `ShoalCave_HighTideInnerRoom` when checking changes to ice materials. For outdoor fog, inspect the horizon behind the houses at the Lilycove checkpoint and the bright strip below the hills at the summit checkpoint.
 
 Use the same checkpoint and target for both captures. Compare the scene at its native resolution. The hybrid renderer uses a 720 × 480 buffer for viewports at least 800 CSS pixels wide and 480 × 320 on narrower screens. Native 2D keeps its original pixel scaling.
 
