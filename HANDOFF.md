@@ -1,3 +1,5 @@
+> **Start with [the compact handoff](START_HERE.md).** This file is historical.
+
 # Pokémon Emerald Web Edition — Project Handoff & Architecture Guide
 
 > **Target Audience:** Incoming developer / Gemini 4 Hydrogen  
@@ -6,7 +8,7 @@
 > **Git Head:** `08f78cf` on `main` (Clean working tree, 0 uncommitted changes)  
 > **Verification Status:** **71 / 71 Vitest unit & E2E tests passing**, `tsc --noEmit` **0 errors**, production build `vite build` **succeeds cleanly** (~1.4s).
 >
-> **Looking for the latest state?** This document describes the repo at `08f78cf` (Wave 3). For everything after it — Waves 4–6, current test counts, dirty-tree state, and subagent rules — read **[PROGRESS_LOG.md](PROGRESS_LOG.md)**.
+> This document describes the repo at `08f78cf` (Wave 3). [PROGRESS_LOG.md](PROGRESS_LOG.md) covers later historical work.
 
 ---
 

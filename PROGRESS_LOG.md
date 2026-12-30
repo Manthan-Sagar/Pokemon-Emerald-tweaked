@@ -1,3 +1,5 @@
+> **Current context is in [START_HERE.md](START_HERE.md).** Earlier task assignments and completion claims below are historical.
+
 # Pokémon Emerald Web — Post-Handoff Progress Log
 
 > **Purpose:** Track everything that happened **after** [HANDOFF.md](HANDOFF.md) was written, so the next human or subagent can pick up without re-reading the whole thread history.
