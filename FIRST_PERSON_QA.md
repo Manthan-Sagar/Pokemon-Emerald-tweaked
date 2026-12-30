@@ -98,6 +98,10 @@ Resuming from `petalburg_gym_b5.sav` previously timed out at `balance_badge_save
 
 The sixth-badge segment resumed the fifth-badge save in Wally's house. It took 1,790 steps and recorded 35 battles. All 12 field checkpoints rendered in first person. The final 128 KiB save reloaded in Fortree Gym at (15, 3) with counter 68, six badges, Fly and the Devon Scope.
 
+On `c0d2495`, the seventh-badge segment resumed in Lilycove, crossed the hideout and Route 124, and reached Mossdeep Gym in 851 steps with 21 battle encounters. Continue restored the 128 KiB save at (23, 8), counter 83, with the seventh badge and reward flags set. The browser logged one aborted request and no console errors or warnings.
+
+All six captures reported an active hybrid renderer. Visual review failed both `mind_badge` and `mind_badge_continue`. A pink surface hid the two adjacent actors visible in 2D. The hideout also showed a pixel sprite at close range, and the city shoreline had a square green edge.
+
 The driver moves with normal button inputs in 2D, switches to first person for each field capture, and returns to 2D. The shorter WebGL smoke test separately checks first-person turns and walking. These runs do not establish continuous first-person play through the campaign.
 
 ~~~sh
@@ -110,6 +114,7 @@ node scripts/cdp_campaign_extended.mjs --four-badges --resume path/to/dynamo_bad
 node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/heat_badge.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --five-badges --resume path/to/petalburg_gym_b5.sav --port 4188
 node scripts/cdp_campaign_extended.mjs --six-badges --resume path/to/balance_badge.sav --port 4188
+node scripts/cdp_campaign_extended.mjs --seven-badges --resume path/to/lilycove_city_b7.sav --port 4188
 node scripts/cdp_wasm_verify.mjs --webgl --checkpoint path/to/heat_badge.sav
 npm run test:scenes
 ~~~
@@ -126,7 +131,7 @@ The scene audit read 518 map headers referencing 406 distinct layouts. It exerci
 
 | Area | Pain point | Work and verification |
 | --- | --- | --- |
-| Progression and saves | Continuous replay ends at badge two. Verified segments reach badge six, including restarts inside the fifth and sixth gyms. | Check badges seven and eight, the League, credits and postgame with real inputs and save/Continue checks. |
+| Progression and saves | Continuous replay ends at badge two. Verified segments reach badge seven. | Check badge eight, the League, credits and postgame with real inputs and save/Continue checks. |
 | Terrain and camera | The camera and actors use a shared height resolver. Bridges, slopes and caves can still hide the path. | Verify ascent, descent and underpasses in both directions. |
 | Neighboring scenes | The renderer uses connection strips, and some boundary tiles can be misclassified. | Inspect crossings in motion and check for blank frames, stalls and geometry covering walkable lanes. |
 | Scene appearance | Tileset heuristics and fixed-size props work unevenly across scene types. A clean capture of one town says little about caves, narrow interiors, or water. | Review representative daylight, low-light, interior, rocky, coastal, underwater, and effects-heavy scenes. For each, review the view in motion and at close range for scale, silhouette, lighting, sorting, and readability. Use reusable geometry and materials for original environments. |
