@@ -207,7 +207,9 @@ const LEAGUE = process.argv.includes('--league');
 const TRAVEL = process.argv.includes('--travel');
 const ROAD = process.argv.includes('--road');
 const CAVE = process.argv.includes('--cave');
-const leagueSave = CAVE ? 'league_lobby' : ROAD ? 'road_entry' : TRAVEL ? 'waterfall_ready' : 'gym_exit';
+const FINALS = process.argv.includes('--finals');
+const SUPPLIES = process.argv.includes('--supplies');
+const leagueSave = SUPPLIES ? 'stocked' : FINALS ? 'postgame' : CAVE ? 'league_lobby' : ROAD ? 'road_entry' : TRAVEL ? 'waterfall_ready' : 'gym_exit';
 const PROBE = process.argv.includes('--probe');
 if ([TWO_BADGES, FOUR_BADGES, FIVE_BADGES, SIX_BADGES, SEVEN_BADGES, EIGHT_BADGES, LEAGUE].filter(Boolean).length > 1) {
   throw new Error('Cannot combine --two-badges, --four-badges, --five-badges, --six-badges, --seven-badges, --eight-badges, and --league');
@@ -517,9 +519,12 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
       const self = base + battler * 0x58;
       const moves = [];
       const pps = [];
+      const tormented = leagueMode && (u32(self + 0x50) >>> 31);
+      const last = tormented ? u16(addr('gLastMoves') + 2 * battler) : 0;
+      const disabled = leagueMode && battler === 0 ? u16(addr('gDisableStructs') + 4) : 0;
       for (let m = 0; m < 4; m++) {
         moves.push(u16(self + 0x0c + m * 2));
-        pps.push(u8(self + 0x24 + m));
+        pps.push(moves[m] === last || moves[m] === disabled ? 0 : u8(self + 0x24 + m));
       }
       // Prefer Muddy Water (330), Mud Shot (341), Water Pulse (352), Water Gun (55), Mud-Slap (189), Ember (52), Absorb (71), Tackle (33), Scratch (10), Pound (1).
       const foe = base + 0x58;
@@ -538,7 +543,12 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
         const alreadyRaining = hasGlobal('gBattleWeather') ? Boolean(u16(addr('gBattleWeather')) & 0x07) : pps[rainIdx] < 5;
         if (rainIdx >= 0 && pps[rainIdx] > 0 && !alreadyRaining) return rainIdx;
       }
-      const priority = sevenOrEightMode && isDouble
+      const priority = leagueMode && origin.mapGroup === 16 && !isDouble
+        ? (origin.mapNum === 1 ? [57,127,311,70,249]
+          : origin.mapNum === 2 ? [127,57,70,311,249]
+          : origin.mapNum === 3 && !types.includes(11) ? [127,57,70,311,249]
+          : types.some(t => [11,12,16].includes(t)) ? [70,311,57,127,249] : [57,127,70,311,249])
+        : sevenOrEightMode && isDouble
         ? [57, 330, 58, 59, 352, 55, 317, 263, 311, 249, 70, 36, 52, 33, 10, 1, 341, 189]
         : highEightMode
           ? (types.includes(11) && types.includes(16)
@@ -1608,8 +1618,8 @@ function installCampaign(map, hasSceneDetail, sixBadgesMode = false, sevenBadges
     return `mossdeep_gym_unexpected_pos=${s().x},${s().y}`;
   }
 
-  function hasItem(itemId) {
-    return Boolean(e.CheckBagHasItem(itemId, 1));
+  function hasItem(itemId, count = 1) {
+    return Boolean(e.CheckBagHasItem(itemId, count));
   }
 
   function followFortreeGymPath() {
@@ -3924,6 +3934,66 @@ async function runAfterRainBadge() {
     return;
   }
   if (PROBE || summary.blockers.length) return;
+  if (SUPPLIES) {
+    const reason = await campaign(`(() => {
+      if (!h.at(map.pokemonLeague1F)) return 'expected_league_lobby';
+      const err = h.navigate(null,{tiles:[[16,4]]});
+      if (err) return err;
+      h.tap('up',2,12);
+      h.tap('a',2,180);
+      h.tap('a',2,130);
+      h.tap('a',2,130);
+      for(let i=0;i<3;i++) h.tap('down',2,20);
+      h.tap('a',2,180);
+      h.tap('a',2,100);
+      for(let i=0;i<4;i++) h.tap('up',2,20);
+      h.tap('a',2,200);
+      h.tap('a',2,180);
+      h.tap('a',2,120);
+      return h.hasItem(19,5) ? null : 'purchase_failed';
+    })()`);
+    writeShots(await campaign("h.capture('store')"));
+    if(reason) {summary.blockers.push({stage:'store',reason});return;}
+    await campaign("Array.from({length:14},()=>h.tap('b',2,40))");
+    await checkpoint('stocked',true);
+    return;
+  }
+  if (FINALS) {
+    const cleared = new Set();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const error = await campaign(`(() => {
+        if(!h.at(map.pokemonLeague1F)) return 'expected_league_lobby';
+        return h.navigate(null,{tiles:[[3,4]]}) ?? (() => {
+          h.tap('up',2,10);
+          h.tap('a',2,16);
+          return h.resolve() ?? (h.party().hp === h.party().maxHP ? null : 'lobby_heal_failed');
+        })() ?? (h.flag('enteredEliteFour') ? null : h.interact(9,2))
+          ?? h.navigate(map.hall5,{tiles:[[9,1],[10,1]],door:true});
+      })()`);
+      if (error) {summary.blockers.push({stage:'lobby',reason:error});return;}
+      let loss = false;
+      for (const [index, room] of ['sidneysRoom','phoebesRoom','glaciasRoom','drakesRoom','championsRoom'].entries()) {
+        const reason = await campaign(`(() => {
+          const enter = h.navigate(map.${room},{tiles:[[5,2]],door:true});
+          if(enter || ${index} === 4) return enter;
+          return h.interact(6,5) ?? h.navigate(map.hall${index + 1},{tiles:[[6,2]],door:true});
+        })()`);
+        console.error('League', attempt, room, reason ?? 'passed', await campaign('h.party()'));
+        if (reason === 'battle_lost') {loss = true; break;}
+        if (reason) {summary.blockers.push({stage:room,reason});return;}
+        if (index === 3 || (index < 4 && !cleared.has(room))) {
+          await checkpoint('after_' + room, true);
+          if (summary.blockers.length) return;
+          cleared.add(room);
+        }
+      }
+      if (!loss) return;
+      if (!await runStage('lobby_retry', 'h.recoverAfterLoss(map.pokemonLeague1F,map.everGrande) ?? h.navigate(map.pokemonLeague1F,{tiles:[[18,5]],door:true})', {save:true})) return;
+      if (summary.blockers.length) return;
+    }
+    summary.blockers.push({stage:'league',reason:'attempt_limit'});
+    return;
+  }
   if (CAVE) {
     for (let attempt = 0; attempt < 5; attempt++) {
       await crossVictoryRoad();
@@ -4664,7 +4734,11 @@ try {
     .map(([frame, , button, value]) => ({ frame: Number(frame), button, held: value === 'on' }))
     .sort((a, b) => a.frame - b.frame);
   await runCampaign(events, Boolean(preloadSaveB64));
-  const continueTarget = LEAGUE && CAVE && summary.saveDump?.name === 'league_lobby' ? {
+  const continueTarget = LEAGUE && SUPPLIES && summary.saveDump?.name === 'stocked' ? {
+    stage: 'stocked_reload', checkpoint: 'stocked_continue', saveFile: 'stocked.sav',
+    check: r => r.flags.badge8 && summary.stockVerified,
+    extra: r => ({level:r.party.level}),
+  } : LEAGUE && CAVE && summary.saveDump?.name === 'league_lobby' ? {
     stage: 'lobby_reload', checkpoint: 'lobby_continue', saveFile: 'league_lobby.sav',
     check: r => r.flags.badge8 && r.mapGroup === MAP.pokemonLeague1F[0] && r.mapNum === MAP.pokemonLeague1F[1],
     extra: r => ({level:r.party.level}),
@@ -4812,6 +4886,7 @@ try {
       } else {
         await checkpoint(continueTarget.checkpoint, false);
         const reloaded = await campaign('h.snapshot()');
+        if (SUPPLIES) summary.stockVerified = await campaign('h.hasItem(19,5)');
         const ok = reloaded.mapGroup === expected.mapGroup
           && reloaded.mapNum === expected.mapNum
           && reloaded.x === expected.x
