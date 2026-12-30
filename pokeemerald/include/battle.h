@@ -624,7 +624,13 @@ extern u16 gBattle_WIN0H;
 extern u16 gBattle_WIN0V;
 extern u16 gBattle_WIN1H;
 extern u16 gBattle_WIN1V;
-extern u8 gDisplayedStringBattle[300];
+// Expanded trainer messages can exceed 300 bytes before the final pause and EOS.
+#ifdef __wasm__
+#define BATTLE_DISPLAY_CAPACITY 512
+#else
+#define BATTLE_DISPLAY_CAPACITY 300
+#endif
+extern u8 gDisplayedStringBattle[BATTLE_DISPLAY_CAPACITY];
 extern u8 gBattleTextBuff1[TEXT_BUFF_ARRAY_COUNT];
 extern u8 gBattleTextBuff2[TEXT_BUFF_ARRAY_COUNT];
 extern u8 gBattleTextBuff3[TEXT_BUFF_ARRAY_COUNT];
