@@ -3417,6 +3417,21 @@ export function buildVoxelScene(
         const tz = z + 0.5;
         const scale = pairRight ? 1.18 : 0.92;
         const treeRole = pickTreeRole(x, z);
+        // Break up the straight line of visible trunks with a low understorey.
+        // Keep the entire root patch on blocked ground, away from walkable
+        // grass, signs, doorsteps and shorelines.
+        const understory = tileHash(x + 17, z - 19);
+        if (styled && c.col && !isDesertBiome && treeRole !== 'treePalm' &&
+            shouldSkipRole('bush') && understory < (pairRight ? 0.55 : 0.25)) {
+          const angle = tileHash(x - 19, z + 7) * Math.PI * 2;
+          const s = pairRight ? 0.52 + 0.31 * understory : 0.43;
+          const offset = pairRight ? 0.07 : 0.19;
+          propPlacements.push({
+            role: 'bush', x: x + 0.5 + offset * Math.cos(angle), y: ySurf,
+            z: tz + offset * Math.sin(angle), yaw: angle, scale: s,
+            height: 0.68 * s, cellX: x, cellZ: z,
+          });
+        }
         propPlacements.push({
           role: treeRole,
           x: tx,

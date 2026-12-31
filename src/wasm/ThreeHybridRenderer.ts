@@ -4,6 +4,7 @@ import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
 import * as THREE from 'three';
+import { createFieldPlant, FIELD_PLANTS, isFieldPlant, plantVariation } from './fieldPlants';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   ATLAS_SIZE,
@@ -289,23 +290,11 @@ function normalizeLoadedModel(
       m.roughness = 0.88;
       m.metalness = 0.04;
       m.envMapIntensity = 0.35;
-      // Harmonize Kenney Nature Kit mint/tan palette closer to Hoenn's emerald greens and slate boulders.
       if (role === 'rock') {
         applyStylizedRockStyle(geo, m, spec.targetHeight, spec.targetWidth);
       } else if (role === 'counter') {
         // Warm bright ORAS Poké Center ivory/coral-trimmed counter styling instead of dark taupe cabinet.
         m.color.lerp(new THREE.Color(0.95, 0.92, 0.88), 0.55);
-      } else if (
-        (role === 'treeOak' || role === 'treeDetailed' || role === 'treePine' || role === 'treePalm' || role === 'bush' || role === 'grass') &&
-        m.color.g > m.color.r * 1.05 &&
-        m.color.g > m.color.b * 0.9
-      ) {
-        m.color.multiply(
-          role === 'treePalm'
-            ? new THREE.Color(0.68, 1.16, 0.44)
-            : new THREE.Color(0.56, 1.04, 0.40),
-        );
-        m.roughness = 0.78;
       }
       if (m.map) {
         m.map.colorSpace = THREE.SRGBColorSpace;
@@ -734,6 +723,10 @@ export class ThreeHybridRenderer {
     this.overlayScene.add(this.minimapMesh);
 
     this.registerStylizedTrees();
+    for (const role of FIELD_PLANTS) {
+      this.assetTemplates.set(role, { spec: PROP_ASSET_SPECS[role], parts: [createFieldPlant(role)] });
+      this.loadedRoles.add(role);
+    }
     this.loadPropAssets();
   }
 
@@ -760,7 +753,7 @@ export class ThreeHybridRenderer {
     this.assetLoadStarted = true;
     const loader = new GLTFLoader();
     const entries = (Object.entries(PROP_ASSET_SPECS) as Array<[HybridPropRole, PropAssetSpec]>).filter(
-      ([role]) => !isStylizedTreeRole(role),
+      ([role]) => !this.loadedRoles.has(role),
     );
     let pending = entries.length;
     if (pending === 0) {
@@ -914,7 +907,7 @@ export class ThreeHybridRenderer {
     const batches = new Map<string, PropPlacement[]>();
     for (const p of placements) {
       if (!this.assetTemplates.has(p.role)) continue;
-      const key = isStylizedTreeRole(p.role)
+      const key = isStylizedTreeRole(p.role) || isFieldPlant(p.role)
         ? `${p.role}:${Math.floor(p.x / 12)}:${Math.floor(p.z / 12)}` : p.role;
       let list = batches.get(key);
       if (!list) {
@@ -942,6 +935,11 @@ export class ThreeHybridRenderer {
             if (part.partKind === 'canopy') {
               inst.setColorAt(i, xf.canopyTint);
             }
+          } else if (isFieldPlant(role)) {
+            const plant = plantVariation(p);
+            this.instDummy.rotation.set(0, plant.yaw, 0);
+            this.instDummy.scale.set(plant.width * p.scale, plant.height * p.scale, plant.width * p.scale);
+            inst.setColorAt(i, plant.tint);
           } else {
             this.instDummy.rotation.set(0, p.yaw, 0);
             this.instDummy.scale.setScalar(p.scale);

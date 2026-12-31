@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThreeHybridRenderer } from './ThreeHybridRenderer';
 import { STYLIZED_TREE_ROLES } from './stylizedTrees';
+import { FIELD_PLANTS } from './fieldPlants';
 import { VERTEX_FLOATS, type BuiltVoxelScene, type PropPlacement } from './voxelSceneBuilder';
 import {
   WEATHER_FOG_HORIZONTAL,
@@ -452,21 +453,39 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     expect(rendererMocks.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('replaces all tree roles immediately without fetching placeholder tree GLBs and preserves total asset count', async () => {
+  it('starts with trees and ground plants ready and skips their placeholder downloads', async () => {
     renderer = new ThreeHybridRenderer(document.createElement('canvas'));
     const loadedUrls = requests.map((r) => r.url);
-    expect(loadedUrls).toHaveLength(18);
-    expect(loadedUrls.some((url) => /\/tree_/.test(url))).toBe(false);
-    for (const role of STYLIZED_TREE_ROLES) {
+    expect(loadedUrls).toHaveLength(15);
+    expect(loadedUrls.some((url) => /\/(tree_|plant_bush|grass_|hedge)/.test(url))).toBe(false);
+    for (const role of [...STYLIZED_TREE_ROLES, ...FIELD_PLANTS]) {
       expect(renderer.getLoadedPropRoles().has(role)).toBe(true);
     }
-    expect(renderer.getLoadedAssetCount()).toBe(STYLIZED_TREE_ROLES.length);
+    expect(renderer.getLoadedAssetCount()).toBe(STYLIZED_TREE_ROLES.length + FIELD_PLANTS.length);
 
     for (const request of requests) {
       request.load(makeModel().gltf);
     }
     await renderer.whenAssetsReady();
     expect(renderer.getLoadedAssetCount()).toBe(22);
+  });
+
+  it('groups nearby ground plants and keeps their appearance stable between uploads', () => {
+    renderer = new ThreeHybridRenderer(document.createElement('canvas'));
+    const patches: PropPlacement[] = [2, 3, 35].map(x => ({
+      role: 'grass', x, y: 0.42, z: 1, yaw: 0.45, scale: 1, height: 0.38, cellX: x, cellZ: 1,
+    }));
+    const upload = () => {
+      renderer.uploadScene(makePropScene(patches));
+      const meshes = renderer!['propGroup'].children as THREE.InstancedMesh[];
+      expect(meshes.map(m => m.count)).toEqual([2, 1]);
+      expect(meshes[0].geometry).toBe(meshes[1].geometry);
+      const tint = meshes[0].instanceColor!.array;
+      expect(tint.slice(0, 3)).not.toEqual(tint.slice(3, 6));
+      expect(meshes[0].instanceMatrix.array[13]).toBeCloseTo(0.42);
+      return [tint.slice(), meshes[0].instanceMatrix.array.slice()];
+    };
+    expect(upload()).toEqual(upload());
   });
 
   it('replaces flower GLBs with procedural petaled blooms and non-owning restrained contact shadows', async () => {
