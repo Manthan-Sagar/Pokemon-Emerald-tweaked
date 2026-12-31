@@ -458,7 +458,7 @@ export class EmeraldWasmHost {
     if (!this.frameImage) return;
     if (this.viewMode === 'fp') {
       try {
-        if (this.firstPerson.render(this.exports, this.views, this.frameImage)) {
+        if (this.firstPerson.render(this.exports, this.views)) {
           this.fpActive = true;
           this.syncCanvasVisibility(true);
           return;
@@ -1030,7 +1030,7 @@ export class EmeraldWasmHost {
     );
 
     if (this.canvas3d) {
-      this.cleanups.push(this.firstPerson.look.attach(this.canvas3d, () => this.fpActive && this.isFpFreeControl()));
+      this.cleanups.push(this.firstPerson.look.attach(this.canvas3d, () => this.fpActive));
     }
     const clearHeldInput = (): void => {
       this.firstPerson.look.reset();
