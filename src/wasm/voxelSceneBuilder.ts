@@ -63,6 +63,7 @@ import {
   type WalkableIceSink,
 } from './indoorIceFeatures';
 import type { StylizedSurfaceKey } from './stylizedMaterials';
+import { emitFieldHorizon } from './fieldHorizon';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -451,6 +452,43 @@ function emitMeadowTuft(buf: StyledBuf, x: number, y: number, z: number, scale: 
         -side * dx * 0.6, 0.8, -side * dz * 0.6, 0.28, 0.76, 0.081, 0.36);
     }
   }
+}
+
+// Low polygon crowns for the distant tree line. Bake them into the terrain
+// buffer, avoiding hundreds of high-detail trees and additional shadow passes.
+function emitDistantGrove(buf: StyledBuf, x: number, y: number, z: number, size: number, seed: number) {
+  const angle = seed * 23.6;
+  const crown = (cx: number, cz: number, radius: number, height: number, phase: number) => {
+    type Leaf = Parameters<StyledBuf['vert']>;
+    const warmth = 0.5 + 0.5 * Math.sin(phase * 5);
+    const peak: Leaf = [cx, y + height, cz, 0, 1, 0, 0, 0, 0.18 + warmth * 0.12, 0.48, 0.16];
+    // Smooth normals are shared between facets. Roll the shoulders off before
+    // the crown so overlapping bushes don't read as a line of straight walls.
+    const ring = (r: number, h: number, ny: number, tint: Paint, twist: number): Leaf[] => {
+      const side = Math.sqrt(1 - ny * ny);
+      return Array.from({ length: 6 }, (_, i) => {
+        const a = phase + i * Math.PI / 3 + twist;
+        const dx = Math.cos(a), dz = Math.sin(a);
+        const span = radius * r * (1 + 0.12 * Math.sin(a * 3 + phase));
+        return [cx + span * dx, y + height * (h + 0.05 * Math.cos(a * 2)), cz + span * dz,
+          side * dx, ny, side * dz, 0, 0, ...tint];
+      });
+    };
+    const base = ring(0.85, -0.43, -0.28, [0.035, 0.10, 0.095], 0);
+    const waist = ring(1, 0.38, 0.08, [0.063, 0.23, 0.115], 0);
+    const rim = ring(0.69, 0.83, 0.70, [0.116 + warmth * 0.09, 0.34 + warmth * 0.08, 0.14], 0.32);
+    const tri = (a: Leaf, b: Leaf, c: Leaf) => { buf.vert(...a); buf.vert(...b); buf.vert(...c); };
+    for (let i = 0; i < 6; i++) {
+      const j = (i + 1) % 6;
+      tri(base[j], base[i], waist[i]);
+      tri(base[j], waist[i], waist[j]);
+      tri(waist[j], waist[i], rim[i]);
+      tri(waist[j], rim[i], rim[j]);
+      tri(rim[j], rim[i], peak);
+    }
+  };
+  crown(x, z, size * 1.08, size * (1.02 + 0.18 * Math.cos(angle)), angle);
+  crown(x + size * Math.cos(angle), z + size * Math.sin(angle), size * 0.79, size * 0.66, angle + 1.5);
 }
 
 // Only decorate the blank room perimeter. Interior partitions and furniture
@@ -4272,6 +4310,35 @@ export function buildVoxelScene(
         emitBeachTowel(makeBeachSink(null), addBeachShadow, bp.x, bp.z);
       }
     }
+  }
+
+  // The live map includes seven rows of padding. Never fill holes *inside*
+  // that map or change any pathfinding, actor or minimap data.
+  if (styled && isOutdoor && w >= 16 && h >= 15) {
+    emitFieldHorizon(w, h, (x,z) => {
+      const cell = cells[z*w+x];
+      const tile = cell.mt === 0x03ff ? defaultFloor :
+        cell.isWater || cell.kind === 'floor' ? cell.mt : cell.floorMt;
+      const sand = classifyGroundStyle(tile) === 'sand';
+      return {
+        tile, y: cell.isWater ? -0.09 : cell.surfaceY, water: cell.isWater, sand,
+        tint: sampleLinTint(tile,1.18),
+      };
+    }, {
+      ground(a,b,c,d,sand,tint) {
+        styled[sand ? 'sand' : 'grass'].quad(...a,1,...b,1,...c,0.94,...d,0.94,0,1,0,...tint,0.36);
+      },
+      water(a,b,c,d,tile) {
+        const [u0,v0,u1,v1] = mtUv(tile);
+        water.quad(...a,u0,v0,1,0,...b,u1,v0,1,0,...c,u1,v1,1,0,...d,u0,v1,1,0,0,1,0);
+      },
+      bank(a,b,c,normal) {
+        styled.cliff.tri(...a,0.95,...b,0.78,...c,1,...normal,0.39,0.32,0.20,0.36);
+      },
+      grove(x,y,z,size,seed) {
+        emitDistantGrove(styled.grass,x,y,z,size,seed);
+      },
+    });
   }
 
   const sOut = solid.finish();

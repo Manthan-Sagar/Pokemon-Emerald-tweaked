@@ -47,7 +47,9 @@ export class FieldLighting {
         ` + shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
           vec2 grid = vField.xz;
-          float contact = texture2D(uFieldMask,grid*uField.xy).r;
+          vec2 fieldUv = grid*uField.xy;
+          vec2 beyond = max(abs(fieldUv-0.5)-0.5,vec2(0.0))/uField.xy;
+          float contact = texture2D(uFieldMask,fieldUv).r*(1.0-smoothstep(0.0,0.8,length(beyond)));
           float floorWeight = smoothstep(0.55,0.95,vField.w);
           float wallBase = (1.0-smoothstep(0.0,0.45,vField.y))*(1.0-abs(vField.w));
           diffuseColor.rgb *= 1.0-vec3(0.68,0.59,0.46)*contact*max(floorWeight,wallBase);
