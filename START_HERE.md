@@ -4,9 +4,9 @@
 
 The user wants a polished first-person world across the full existing game. Keep the original view switchable with V or View. The art reference is the warm, colorful, modeled look of the 3DS Hoenn games. Use original geometry and materials. Work solo, commit small changes locally, keep updates brief. Show actual in-game views from several places. The user rejected repeated campaign testing and single-room screenshots as proof of a visual overhaul.
 
-**Incomplete.** The browser runs a WASM game with a hybrid Three.js field renderer. Battles and special callbacks can still use native 2D. Segmented inputs reached postgame, mostly in 2D. No continuous first-person clear, full visual coverage or hardware release validation. Do not spend another session replaying the League to judge art.
+**Incomplete.** The browser runs a WASM game with a hybrid Three.js field renderer. Single-battle decisions have a 3D arena with original stand-ins. Attack sequences, party and item screens, doubles and special callbacks still use native 2D. Segmented inputs reached postgame, mostly in 2D. No continuous first-person clear, full visual coverage or hardware release validation. Do not spend another session replaying the League to judge art.
 
-**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state. Latest renderer checkpoint here is `c412c43`.
+**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state. Latest renderer checkpoint here is `3161155`.
 
 **Next visual work.** Look at Route101's exposed map edges and repeated trees, GraniteCave_1F's flat rock turns and fixtures still using flat art. Compare matching positions and turns in multiple locations. Check doors, actor visibility and collision. Keep the 2D fallback working.
 
@@ -23,6 +23,8 @@ Stop reading here for routine work. Details below replace the need to reload the
 | Other paths | VoxelWebGLRenderer.ts, voxelWeather.ts | Check the reported backend before tuning shaders. The independent WebGL path has separate materials. |
 
 ## Recent evidence
+
+- `3161155` uses `battleView.ts` to read battle controller state and `duelStage.ts` to render an over-the-shoulder arena. The two original clay guardians use type colors and share a silhouette. The status panels and command strip are cropped from the live frame. Inspect unusual HUD layouts before expanding coverage. The opening battle smoke test switched modes without changing move selection, won the fight and passed save/Continue with WebGL on and off. Typecheck and 263 tests in 26 WASM files passed.
 
 - `4e990ac` blends adjacent meadow colors and gives homes timber ceilings and round lamps. `728c214` adds drag-to-look across the 3D field. Releasing the pointer returns the camera to the unchanged game heading. Add `--look` to the checkpoint command for a 90-degree mouse drag and pitch test. Real touch hardware remains untested.
 - `c412c43` fixes lounge tables, potted plants and a black perimeter triangle exposed by the drag test. Local comparisons live at `%LOCALAPPDATA%/T3CampaignQA/basics/visual-review/index.html`. The 20-map run preceded the final corner fix. A separate lobby drag verified that fix.
