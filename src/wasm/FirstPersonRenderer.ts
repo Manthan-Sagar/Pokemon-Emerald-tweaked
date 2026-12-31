@@ -1,5 +1,6 @@
 import { readS16, readU32 } from './gbaBios';
 import { FieldLook } from './fieldLook';
+import { readDuel, type Duel } from './battleView';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -406,6 +407,7 @@ interface VoxelBackend {
   uploadSprites(pixels: Uint32Array): void;
   uploadBg0(pixels: Uint32Array): void;
   render(params: VoxelFrameParams, sprites: readonly SpriteAtlasEntry[]): void;
+  renderDuel?(duel: Duel, frame: ImageData): void;
   dispose(): void;
   getLoadedPropRoles?: () => ReadonlySet<HybridPropRole>;
   usesStylizedMaterials?: () => boolean;
@@ -826,9 +828,18 @@ export class FirstPersonRenderer {
   render(
     exports: EmeraldWasmExports,
     views: WasmMemoryViews,
+    frame?: ImageData,
   ): boolean {
     if (!this.isInOverworld(exports, views)) {
       this.lastCameraTimeMs = null;
+      if (frame && this.webgl?.renderDuel && this.hasActiveWebGL()) {
+        const duel = readDuel(exports,views);
+        if (duel) {
+          exports.WasmRenderFrame();
+          this.webgl.renderDuel(duel,frame);
+          return true;
+        }
+      }
       return false;
     }
 

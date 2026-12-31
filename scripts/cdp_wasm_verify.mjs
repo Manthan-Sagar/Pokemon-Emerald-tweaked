@@ -286,8 +286,14 @@ try {
     const { gMain, memory } = window.pokeemerald.instance.exports;
     const inBattle = (new Uint8Array(memory.buffer)[Number(gMain.value) + 0x439] & 0x02) !== 0;
 
+    const cursor = () => new Uint8Array(memory.buffer)[window.pokeemerald.instance.exports.gMoveSelectionCursor.value];
+    const selected = cursor();
+    host.setViewMode('2d', false);
+    const battle2d = !host.isFirstPersonActive() && !document.getElementById('game-canvas').hidden;
+    host.setViewMode('fp', false);
+    const battle3d = host.isFirstPersonActive() && !document.getElementById('game-canvas-3d').hidden;
     return { outside, clockAfter, overworldView, overworldPng, captures, contextRecovery, mudkipBattle, inBattle,
-      battle2d: !host.isFirstPersonActive() && !document.getElementById('game-canvas').hidden };
+      battle2d, battle3d, movePreserved: selected === cursor() };
   })()`);
   const { overworldPng, captures, ...replaySummary } = replayState;
   fs.writeFileSync(path.join(SHOT_DIR, '04_overworld.png'), Buffer.from(overworldPng, 'base64'));
@@ -593,7 +599,8 @@ try {
   if (titleCheck.rtcMinutes <= 0) {
     throw new Error(`RTC appears frozen: rtcMinutes=${titleCheck.rtcMinutes}`);
   }
-  if (!replayState?.inBattle || !replayState.battle2d || replayState.mudkipBattle?.starterMon !== 2) {
+  if (!replayState?.inBattle || !replayState.battle2d || replayState.battle3d !== requireWebGL
+    || !replayState.movePreserved || replayState.mudkipBattle?.starterMon !== 2) {
     throw new Error(`Expected Mudkip starter battle (starterMon=2), got ${JSON.stringify(replaySummary)}`);
   }
   if (!firstVictory.finished || firstVictory.outcome !== 1) {

@@ -1,4 +1,6 @@
 import { FIELD_SKY } from './fieldSky';
+import { DuelStage } from './duelStage';
+import type { Duel } from './battleView';
 import { FieldLighting } from './fieldLighting';
 import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
@@ -1370,6 +1372,13 @@ export class ThreeHybridRenderer {
     this.renderer.render(this.overlayScene, this.overlayCam);
   }
 
+  private duelStage?: DuelStage;
+
+  renderDuel(duel: Duel, frame: ImageData): void {
+    this.duelStage ??= new DuelStage();
+    this.duelStage.draw(this.renderer,duel,frame);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -1378,6 +1387,8 @@ export class ThreeHybridRenderer {
 
     // Three keeps pre-loss handles behind dispose listeners after context restore.
     const disposeGpuResources = !this.isContextInvalidated();
+    if (disposeGpuResources) this.duelStage?.dispose();
+    this.duelStage = undefined;
     this.clearGroupMeshes(this.worldGroup, disposeGpuResources);
     this.clearGroupMeshes(this.propGroup, disposeGpuResources);
     this.villagerLibrary.dispose(disposeGpuResources);
