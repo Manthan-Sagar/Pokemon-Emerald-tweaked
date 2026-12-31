@@ -296,6 +296,53 @@ describe('FirstPersonRenderer', () => {
     }
   });
 
+  it.each([30, 60, 120])('follows live signed step offsets and comes to rest at %i Hz', rate => {
+    const { exports, views, objectEventsAddr } = makeSyntheticOverworld();
+    const camera = 0x00106200;
+    exports.gFieldCamera = new WebAssembly.Global({ value: 'i32', mutable: false }, camera);
+    writeS32(views.u16, camera, 1);
+    const { renderer, draw } = makeCameraRenderer();
+    let nowMs = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const drawFrame = () => {
+      nowMs += 1000 / rate;
+      renderer.render(exports, views);
+      return draw.mock.lastCall![0];
+    };
+    const move = (x: number, z: number, dx: number, dz: number, offset: number) => {
+      writeS16(views.u16, objectEventsAddr + 0x10, x);
+      writeS16(views.u16, objectEventsAddr + 0x12, z);
+      writeS16(views.u16, objectEventsAddr + 0x14, x - dx);
+      writeS16(views.u16, objectEventsAddr + 0x16, z - dz);
+      writeS32(views.u16, camera + 0x10, dx * offset);
+      writeS32(views.u16, camera + 0x14, dz * offset);
+      return drawFrame();
+    };
+    try {
+      let x = 11, z = 11;
+      const rest = move(x, z, 0, 0, 0);
+      for (const [dx, dz] of [[1, 0], [0, -1], [-1, 0], [0, 1]]) {
+        x += dx;
+        z += dz;
+        for (let i = 1; i < 16 * rate / 60; i++) {
+          const px = Math.ceil(i * 60 / rate);
+          if (px >= 16) break;
+          const frame = move(x, z, dx, dz, px);
+          expect(frame.camX).toBeCloseTo(x + 0.5 - dx * (1 - px / 16));
+          expect(frame.camZ).toBeCloseTo(z + 0.5 - dz * (1 - px / 16));
+          if (px === 8) expect(frame.camY).toBeCloseTo(rest.camY - 0.021, 5);
+        }
+        expect(move(x, z, 0, 0, 0).camY).toBeCloseTo(rest.camY, 6);
+      }
+      for (let i = 0; i < 15; i++) expect(drawFrame().camY).toBe(rest.camY);
+      // An unrelated camera pan cannot drag a standing player.
+      writeS32(views.u16, camera + 0x10, -12);
+      expect(drawFrame().camX).toBe(rest.camX);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('holds the input facing for ten emulated frames even when rendering extra frames', () => {
     const { exports, views } = makeSyntheticOverworld();
     const { renderer } = makeCameraRenderer();

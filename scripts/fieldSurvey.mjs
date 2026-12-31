@@ -56,7 +56,7 @@ async function installSurvey(hasDetail) {
   host.runFrames(100);
   const initialError = gl.getError();
   const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
-  function tryStep(e, before) {
+  function tryStep(e, before, record) {
     const facing = [null, [0, 1], [0, -1], [-1, 0], [1, 0]][e.GetPlayerFacingDirection()];
     if (!facing) return 'no-facing';
     const [fx, fy] = facing;
@@ -85,6 +85,7 @@ async function installSurvey(hasDetail) {
     key('keyup', code);
     host.runFrames(8);
     host.renderFrame();
+    record?.('turn');
     const turned = host.getState();
     if (turned.objectX !== objectX || turned.objectY !== objectY) return 'turn-moved';
     if (e.GetPlayerFacingDirection() !== (dy > 0 ? 1 : dy < 0 ? 2 : dx < 0 ? 3 : 4)) return 'wrong-direction';
@@ -92,10 +93,19 @@ async function installSurvey(hasDetail) {
     // so a transient reservation never hides a successful movement.
     const takenAfterTurn = occupied(objectX + dx, objectY + dy);
     key('keydown', 'ArrowUp');
-    try { host.runFrames(16); } finally { key('keyup', 'ArrowUp'); }
+    try {
+      if (record) {
+        for (let step = 4; step <= 16; step += 4) {
+          host.runFrames(4);
+          host.renderFrame();
+          record('step' + step);
+        }
+      } else host.runFrames(16);
+    } finally { key('keyup', 'ArrowUp'); }
     const takenDuringStep = occupied(objectX + dx, objectY + dy);
     host.runFrames(12);
     host.renderFrame();
+    record?.('rest');
     const after = host.getState();
     if (after.mapGroup !== before.mapGroup || after.mapNum !== before.mapNum) return 'transition';
     if (after.objectX === objectX && after.objectY === objectY) {
@@ -166,12 +176,15 @@ async function installSurvey(hasDetail) {
     check('basement', 8, 1);
     return crackedPng;
   }
-  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired) => {
+  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired, walkViews) => {
     reload = true;
     const e = window.pokeemerald.instance.exports;
     e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
     e.DoWarp();
     host.runFrames(150);
+    if (walkViews && !iceCheck && host.firstPerson.isFreeOverworldControl(e, host.views)) {
+      host.runFrames(140); // let the location banner leave before looking around
+    }
     const current = host.getState();
     if (current.mapGroup !== mapGroup || current.mapNum !== mapNum) {
       return { failure: 'redirect', destination: [current.mapGroup, current.mapNum] };
@@ -203,13 +216,54 @@ async function installSurvey(hasDetail) {
     const locked = !host.firstPerson.isFreeOverworldControl(e, host.views);
     const png = canvas.toDataURL('image/png').split(',')[1];
     const crackedPng = iceCheck ? checkIce(e) : undefined;
-    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : tryStep(e, current);
+    const views = [], frames = {};
+    const record = walkViews ? label => {
+      const fp = host.firstPerson, state = host.getState();
+      const active = host.isFirstPersonActive();
+      const camera = Number(e.gFieldCamera.value);
+      const ram = new DataView(e.memory.buffer);
+      views.push({ label, active, facing: e.GetPlayerFacingDirection(),
+        cell: [state.objectX, state.objectY], position: [fp.camX, fp.camY, fp.camZ], yaw: fp.camYaw,
+        step: [ram.getInt32(camera + 16, true), ram.getInt32(camera + 20, true)] });
+      if (active) frames[label] = canvas.toDataURL('image/png').split(',')[1];
+    } : null;
+    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : tryStep(e, current, record);
+    let turnFailure = null;
+    if (movement === 'walked' && record) {
+      for (const { active, cell, position, step } of views) {
+        if (!active) { turnFailure = 'lost-field-during-step'; break; }
+        if (step[0] === 0 && step[1] === 0) continue;
+        for (let axis = 0; axis < 2; axis++) {
+          const expected = cell[axis] + 0.5 - Math.sign(step[axis]) + step[axis] / 16;
+          if (Math.abs(position[2 * axis] - expected) > 0.001) turnFailure = 'step-camera-offset';
+        }
+      }
+    }
+    if (record && !iceCheck && !locked && ['no-clear-side', 'occupied', 'walked'].includes(movement)) {
+      const start = host.getState();
+      let facing = e.GetPlayerFacingDirection();
+      for (let i = 1; i <= 4; i++) {
+        if (!host.firstPerson.isFreeOverworldControl(e, host.views)) break;
+        key('keydown', 'ArrowRight');
+        key('keyup', 'ArrowRight');
+        host.runFrames(18);
+        host.renderFrame();
+        record('right' + i);
+        const after = host.getState();
+        facing = [0, 3, 4, 2, 1][facing];
+        if (!host.isFirstPersonActive() || after.objectX !== start.objectX || after.objectY !== start.objectY ||
+            e.GetPlayerFacingDirection() !== facing) {
+          turnFailure = 'turn-' + i;
+          break;
+        }
+      }
+    }
     const error = gl.getError();
     reload = Boolean(iceCheck) || !host.firstPerson.isFreeOverworldControl(e, host.views) || Boolean(error) || !visible;
     return {
       backend, locked, visible, error, movement, assets: host.getLoaded3dAssetCount(),
-      failure: error ? 'gl_error' : visible ? null : 'blank',
-      png, nativePng, crackedPng, arrival, review,
+      failure: error ? 'gl_error' : visible ? turnFailure : 'blank',
+      png, nativePng, crackedPng, arrival, review, frames, views: walkViews ? views : undefined,
     };
   };
   return initialError;
@@ -217,6 +271,7 @@ async function installSurvey(hasDetail) {
 
 export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
   const targets = fieldTargets(pattern);
+  const walkViews = process.argv.includes('--walk-views');
   if (process.argv.includes('--ice-check')) {
     const ice = targets.find(target => target.name === 'SootopolisCity_Gym_1F');
     if (!ice) throw new Error('Include SootopolisCity_Gym_1F for --ice-check');
@@ -250,11 +305,15 @@ export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
     attempted++;
     try {
       await evalJs('window.prepareField()', 15000);
-      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ', ' + paired + ')', 15000);
+      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ', ' + paired + ', ' + walkViews + ')',
+        walkViews ? 60000 : 15000);
     } catch (err) {
       sample = { failure: err.message };
     }
-    const { png, nativePng, crackedPng, ...metrics } = sample;
+    const { png, nativePng, crackedPng, frames, ...metrics } = sample;
+    for (const [label, image] of Object.entries(frames ?? {})) {
+      fs.writeFileSync(path.join(directory, target.name + '.' + label + '.png'), Buffer.from(image, 'base64'));
+    }
     if (crackedPng) fs.writeFileSync(path.join(directory, target.name + '.cracked.png'), Buffer.from(crackedPng, 'base64'));
     if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
     if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));

@@ -462,7 +462,6 @@ export class FirstPersonRenderer {
   private lastCameraTimeMs: number | null = null;
   private facing: CardinalDir = DIR_SOUTH;
   private turnGraceFrames = 0;
-  private bobPhase = 0;
   private lastMapKey = -1;
   private initialized = false;
   private readonly npcSmooth = new Map<number, { x: number; z: number }>();
@@ -650,7 +649,6 @@ export class FirstPersonRenderer {
     this.lastSpriteHash = 0;
     this.lastBg0Hash = 0;
     this.turnGraceFrames = 0;
-    this.bobPhase = 0;
     this.npcSmooth.clear();
   }
 
@@ -764,7 +762,7 @@ export class FirstPersonRenderer {
     views: WasmMemoryViews,
     mapKey: number,
     elapsedFrames: number,
-  ): { gx: number; gz: number; playerObjId: number } {
+  ): { gx: number; gz: number; playerObjId: number; snap: boolean } {
     const playerAvatar = globalAddr(exports.gPlayerAvatar);
     const objectEvents = globalAddr(exports.gObjectEvents);
     const playerObjId = views.u8[playerAvatar + 5];
@@ -777,8 +775,29 @@ export class FirstPersonRenderer {
     const gameDir: CardinalDir =
       gameDirRaw >= 1 && gameDirRaw <= 4 ? (gameDirRaw as CardinalDir) : DIR_SOUTH;
 
-    const targetX = gx + 0.5;
-    const targetZ = gz + 0.5;
+    let targetX = gx + 0.5;
+    let targetZ = gz + 0.5;
+    // The destination tile changes at the start of a step. The field camera
+    // still has the signed pixel offset within that step (s32 x, y). Follow
+    // it only when it agrees with the player's own motion. A scripted pan,
+    // a multi-tile jump or a build without these exports keeps eased motion.
+    const camera = globalAddr(exports.gFieldCamera);
+    let tracked = false;
+    if (camera && readU32(views.u16, camera) !== 0) {
+      const dx = gx - readS16(views.u16, pAddr + 0x14);
+      const dz = gz - readS16(views.u16, pAddr + 0x16);
+      const px = readU32(views.u16, camera + 0x10) | 0;
+      const pz = readU32(views.u16, camera + 0x14) | 0;
+      if (Math.abs(dx) + Math.abs(dz) === 1 && Math.sign(px) === dx && Math.sign(pz) === dz &&
+          Math.abs(px) < 16 && Math.abs(pz) < 16) {
+        targetX += px / 16 - dx;
+        targetZ += pz / 16 - dz;
+        tracked = true;
+      } else if (dx === 0 && dz === 0 && px === 0 && pz === 0 &&
+          Math.hypot(targetX - this.camX, targetZ - this.camZ) < 0.51) {
+        tracked = true;
+      }
+    }
     const mapChanged = !this.initialized || mapKey !== this.lastMapKey;
     const teleported =
       Math.abs(targetX - this.camX) > 3.5 || Math.abs(targetZ - this.camZ) > 3.5;
@@ -789,7 +808,6 @@ export class FirstPersonRenderer {
       this.camZ = targetZ;
       this.facing = gameDir;
       this.camYaw = dirToYaw(gameDir);
-      this.bobPhase = 0;
       this.turnGraceFrames = 0;
       this.lastMapKey = mapKey;
       this.initialized = true;
@@ -798,15 +816,9 @@ export class FirstPersonRenderer {
       const dx = targetX - this.camX;
       const dz = targetZ - this.camZ;
       // Apply the same fraction of remaining distance per 60 Hz interval.
-      const positionBlend = 1 - 0.76 ** elapsedFrames;
+      const positionBlend = tracked ? 1 : 1 - 0.76 ** elapsedFrames;
       this.camX += dx * positionBlend;
       this.camZ += dz * positionBlend;
-      const speed = Math.hypot(dx, dz);
-      if (speed > 0.015) {
-        this.bobPhase += 0.34 * elapsedFrames;
-      } else {
-        this.bobPhase *= 0.85 ** elapsedFrames;
-      }
 
       if (this.turnGraceFrames === 0) {
         this.facing = gameDir;
@@ -820,7 +832,7 @@ export class FirstPersonRenderer {
       }
     }
 
-    return { gx, gz, playerObjId };
+    return { gx, gz, playerObjId, snap: mapChanged || teleported };
   }
 
   render(
@@ -864,7 +876,7 @@ export class FirstPersonRenderer {
     const mapPtr = readU32(views.u16, layoutAddr + 8);
     const mapKey = (views.u8[saveBlock1 + 4] << 8) | views.u8[saveBlock1 + 5];
 
-    const { gx, gz, playerObjId } = this.updateCamera(exports, views, mapKey, elapsedFrames);
+    const { gx, gz, playerObjId, snap } = this.updateCamera(exports, views, mapKey, elapsedFrames);
     this.look.tick(elapsedFrames);
 
     try {
@@ -1013,7 +1025,7 @@ export class FirstPersonRenderer {
       const targetCamY =
         resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge) +
         EYE_HEIGHT;
-      if (this.frameCounter <= 1 || Math.abs(targetCamY - this.camY) > 1.2) {
+      if (snap || Math.abs(targetCamY - this.camY) > 1.2) {
         this.camY = targetCamY;
       } else {
         this.camY += (targetCamY - this.camY) * (1 - 0.78 ** elapsedFrames);
@@ -1021,7 +1033,10 @@ export class FirstPersonRenderer {
 
       const fade = this.readFadeState(exports, views);
       const timeSec = ((nowMs ?? 0) - this.startTimeMs) * 0.001;
-      const bobY = Math.sin(this.bobPhase) * 0.024;
+      // A single shallow dip per tile returns to rest with zero slope. There
+      // is no accumulated phase to unwind after a long walk or a pause.
+      const stride = Math.hypot(this.camX % 1 - 0.5, this.camZ % 1 - 0.5);
+      const bobY = isPlayerWater ? 0 : -0.021 * Math.sin(Math.PI * stride) ** 2;
 
       this.webgl.render(
         {
