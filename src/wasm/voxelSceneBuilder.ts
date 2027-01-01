@@ -65,6 +65,7 @@ import {
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
 import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
+import { emitPassage } from './fieldPassage';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
 import type { WasmMemoryViews } from './types';
@@ -100,6 +101,7 @@ const MB_ANIMATED_DOOR = 0x69;
 const MB_UP_ESCALATOR = 0x6a;
 const MB_DOWN_ESCALATOR = 0x6b;
 const MB_WATER_DOOR = 0x6c;
+const MB_WATER_SOUTH_ARROW_WARP = 0x6d;
 const MB_BRIDGE_OVER_OCEAN = 0x70;
 const MB_FORTREE_BRIDGE = 0x78;
 const MB_BIKE_BRIDGE_OVER_BARRIER = 0x7f;
@@ -825,6 +827,7 @@ function isWarpBeh(b: number): boolean {
     b === MB_WEST_ARROW_WARP ||
     b === MB_NORTH_ARROW_WARP ||
     b === MB_SOUTH_ARROW_WARP ||
+    b === MB_WATER_SOUTH_ARROW_WARP ||
     b === MB_LADDER ||
     b === MB_UP_ESCALATOR ||
     b === MB_DOWN_ESCALATOR
@@ -3049,7 +3052,7 @@ export function buildVoxelScene(
       const c = cells[z * w + x];
 
       // Minimap classification
-      if (c.isDoor || c.kind === 'warp') minimap[z * w + x] = 5;
+      if (c.isDoor || c.kind === 'warp' || c.beh === MB_WATER_SOUTH_ARROW_WARP) minimap[z * w + x] = 5;
       else if (c.isWater) minimap[z * w + x] = 2;
       else if (c.kind === 'tree' || c.kind === 'treePart') minimap[z * w + x] = 3;
       else if (c.buildingId >= 0) minimap[z * w + x] = 4;
@@ -3198,8 +3201,8 @@ export function buildVoxelScene(
       const iceGroundTint = gIceState !== null ? getWalkableIceTint(gIceState, isCave) : null;
       const groundTint: Paint | null = !styled ? null : iceGroundTint
         ? ([iceGroundTint[0], iceGroundTint[1], iceGroundTint[2]] as [number, number, number])
-        : isUnderwater ? (secKey === 'inside_ship' ? [0.36, 0.53, 0.60]
-          : c.isWater ? [0.51, 0.77, 0.68] : [0.38, 0.63, 0.56])
+        : isUnderwater ? (c.beh === 0x19 || c.beh === MB_SEAWEED_NO_SURFACING
+          ? [0.14, 0.32, 0.38] : secKey === 'inside_ship' ? [0.41, 0.62, 0.67] : [0.51, 0.77, 0.68])
         : isCave ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
       if (styled && walkableIceSink && gIceState !== null) {
         emitWalkableIceTile(
@@ -3346,6 +3349,15 @@ export function buildVoxelScene(
       }
 
       if (isUnderwater && c.mt !== 0x03ff) {
+        if (styled && (c.isDoor || c.beh === MB_WATER_SOUTH_ARROW_WARP)) {
+          if (x === 0 || cells[z * w + x - 1].beh !== c.beh) {
+            let end = x + 1;
+            while (end < w && cells[z * w + end].beh === c.beh) end++;
+            emitPassage(styled.wall, (x + end) / 2, ySurf, z + 1, 0, c.isDoor ? 1 : -1,
+              end - x, wallH, secKey === 'inside_ship' ? 'wreck' : 'reef');
+          }
+          continue;
+        }
         const kelp = c.beh === MB_SEAWEED || c.beh === MB_SEAWEED_NO_SURFACING;
         if (styled && !c.isSolid && !isWarpBeh(c.beh)) {
           const seed = tileHash(x, z);
@@ -3865,6 +3877,8 @@ export function buildVoxelScene(
         const aoTop = 0.98;
         const aoBot = 0.82;
         const emitIndoorFace = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => {
+          // Leave a real recess in the hull or reef behind a southbound exit.
+          if (styled && isUnderwater && nz === -1 && cells[(z - 1) * w + x].beh === MB_WATER_SOUTH_ARROW_WARP) return;
           if (styled && isUnderwater && secKey === 'inside_ship') {
             emitHullPlate(styled.wall, (x0 + x1) / 2, (z0 + z1) / 2, nx, nz, wallH, (nx ? z : x) % 2 === 0);
             return;

@@ -1,23 +1,4 @@
-// Original small-scale field geometry. The faces join the existing static
-// buffers so a reef does not add any extra draw calls or texture assets.
-type P = [number, number, number];
-type Ink = [number, number, number];
-interface Surface {
-  tri(...v: number[]): void;
-}
-
-function triangle(s: Surface, a: P, b: P, c: P, shade: Ink, l = 1, m = 1, h = 1) {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-  const len = Math.hypot(x, y, z);
-  if (len > 0.000001) s.tri(...a, l, ...b, m, ...c, h, x / len, y / len, z / len, ...shade, 0);
-}
-
-function strip(s: Surface, a: P, b: P, c: P, d: P, tint: Ink, base = 1, top = 1) {
-  triangle(s, a, b, c, tint, base, base, top);
-  triangle(s, a, c, d, tint, base, top, top);
-}
+import { strip, triangle, type Ink, type P, type Surface } from './fieldGeometry';
 
 // Place the face in the local coordinate system of an exposed wall. A
 // raised bronze ring, shadowed inner rim and inset glass give depth even

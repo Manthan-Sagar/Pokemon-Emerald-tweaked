@@ -664,6 +664,25 @@ it('joins all four current directions to deep water and marks only the exposed b
 });
 
 describe('submerged fields', () => {
+  it('opens one recessed passage across both southbound warp tiles and marks both on the map', () => {
+    const { views, mapPtr } = makeMap(4, 3, [1, 2].flatMap(x => [
+      { x, z: 1, mt: 12, col: 0 }, { x, z: 2, mt: 13, col: 1 },
+    ]));
+    views.u16[128 + 12] = 0x6d;
+    const tiles = { ...makeSyntheticTileset(), primaryAttrs: 256, secondaryKey: 'inside_ship' };
+    const scene = buildVoxelScene(views, mapPtr, 4, 3, 5, tiles, makeSyntheticAtlas(), null, null, null, true);
+    expect([...scene.minimap.slice(5, 7)]).toEqual([5, 5]);
+    const wall = scene.stylized!.buffers.wall;
+    let back = 0, blocked = 0;
+    for (let i = 0; i < wall.length; i += STYLED_FLOATS) {
+      if (Math.abs(wall[i] - 2) > 0.12 || wall[i + 1] < 0.35 || wall[i + 1] > 1.20) continue;
+      if (Math.abs(wall[i + 2] - 2.72) < 0.01) back++;
+      if (Math.abs(wall[i + 2] - 2) < 0.08) blocked++;
+    }
+    expect(back).toBeGreaterThan(0);
+    expect(blocked).toBe(0);
+  });
+
   const build = (type: number, secondaryKey: string) => {
     const { views, mapPtr } = makeMap(4, 4, [
       { x: 1, z: 0, mt: 0x3ff }, { x: 2, z: 0, mt: 0x3ff },
