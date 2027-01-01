@@ -74,6 +74,7 @@ import { emitFurniture, locateFurniture } from './fieldFurniture';
 import { emitFitting, fitting } from './fieldInteriors';
 import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
 import { wallFrame } from './fieldGeometry';
+import { identifyBuildings, type BuildingLot } from './fieldBuildings';
 import { board, outlook, publicAccent, publicStyle, publicWall } from './fieldPublicRooms';
 import { emitMosaic, gate, hallPlan, hallWall, recordConsole } from './fieldHalls';
 import { cliffBuilder, terrace } from './fieldCliffs';
@@ -2242,6 +2243,9 @@ export function buildVoxelScene(
     }
   }
 
+  // Resolve the waterfront before searching for water by colour. The blue
+  // glass row in a pier building can have more blue pixels than the sea.
+  const lots = emitStylized && isOutdoor ? identifyBuildings(cells,w,isForeignTile,tileset.secondaryKey) : undefined;
   // Reclassify outdoor water-surface ripples (e.g. Route 103 0x150/151/158/159) and coastal sea boulders
   // (e.g. 0x164/165/16c/16d/175/176/17d/17e) so ocean rocks never extrude into vertical blue-water cliff walls.
   let defaultWaterMt = -1;
@@ -2279,7 +2283,7 @@ export function buildVoxelScene(
         for (let x = 0; x < w; x++) {
           const idx = z * w + x;
           const c = cells[idx];
-          if (c.isWater || c.mt === 0x03ff || explicitWallFlags[idx] === 1 || isForeignTile[idx] === 1) continue;
+          if (c.isWater || c.mt === 0x03ff || explicitWallFlags[idx] === 1 || isForeignTile[idx] === 1 || lots?.has(idx)) continue;
           if (c.kind !== 'cliff' && c.kind !== 'rock' && c.kind !== 'wall') continue;
 
           let touchesWater = false;
@@ -2436,6 +2440,7 @@ export function buildVoxelScene(
 
   // Detect outdoor multi-tile buildings (contiguous roof+wall+door clusters)
   interface BuildingCluster {
+    lot?: BuildingLot;
     minX: number;
     maxX: number;
     minZ: number;
@@ -2456,6 +2461,7 @@ export function buildVoxelScene(
         if (k !== 'roof' && k !== 'wall' && k !== 'door') continue;
 
         const q = [{ x, z }];
+        const lot = lots?.get(idx);
         const tiles: Array<{ x: number; z: number }> = [];
         visited[idx] = 1;
         let minX = x, maxX = x, minZ = z, maxZ = z;
@@ -2489,6 +2495,7 @@ export function buildVoxelScene(
             if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
             const nIdx = nz * w + nx;
             if (visited[nIdx]) continue;
+            if (lots?.get(nIdx) !== lot) continue;
             const nk = cells[nIdx].kind;
             if (nk === 'roof' || nk === 'wall' || nk === 'door') {
               visited[nIdx] = 1;
@@ -2499,7 +2506,7 @@ export function buildVoxelScene(
 
         const bw = maxX - minX + 1;
         const bh = maxZ - minZ + 1;
-        if (!hasDoor && bw <= 3 && bh <= 2 && blueTruck >= 2) {
+        if (!lot && !hasDoor && bw <= 3 && bh <= 2 && blueTruck >= 2) {
           for (const t of tiles) cells[t.z * w + t.x].kind = 'truck';
           continue;
         }
@@ -2507,13 +2514,13 @@ export function buildVoxelScene(
           // Preserve standalone outdoor entrances (cave mouths, station doors, gates) without cottage geometry.
           continue;
         }
-        if (!hasDoor && !hasRoof && !hasExplicitWall) {
+        if (!lot && !hasDoor && !hasRoof && !hasExplicitWall) {
           // Fallback-only outdoor solids lacking roof, explicit wall, or door are terrain rock/cliff formations.
           const fallbackKind: CellKind = tiles.length <= 2 ? 'rock' : 'cliff';
           for (const t of tiles) cells[t.z * w + t.x].kind = fallbackKind;
           continue;
         }
-        if (tiles.length <= 2 && !hasDoor) {
+        if (!lot && tiles.length <= 2 && !hasDoor) {
           for (const t of tiles) cells[t.z * w + t.x].kind = 'sign';
           continue;
         }
@@ -2530,6 +2537,7 @@ export function buildVoxelScene(
           }
         }
         buildings.push({
+          lot,
           minX, maxX, minZ, maxZ,
           roofRows: Math.max(1, roofMaxZ - roofMinZ + 1),
           wallRows: Math.max(1, maxZ - roofMaxZ),
@@ -4167,6 +4175,11 @@ export function buildVoxelScene(
   // 2) Build cohesive multi-tile Outdoor Pixel-Voxel Buildings with real Emerald roof art & pitched eaves!
   for (let bId = 0; bId < buildings.length; bId++) {
     const b = buildings[bId];
+    // The lintel, eaves, soffits, foundation and its shadow must travel
+    // together. A door's own elevation is often the transition marker 0.
+    const baseY = b.lot?.base ?? 0;
+    const pieces = baseY && styled ? [solid, shadows, styled.wall, styled.stone, styled.roof]
+      .map(buf => ({ buf, start:buf.len, stride:buf instanceof StyledBuf ? STYLED_FLOATS : VERTEX_FLOATS })) : [];
     const wallTop = 1.56;
     const ridgeRise = styled ? Math.min(1.36, 0.77 + b.roofRows * 0.18)
       : Math.min(1.08, Math.max(0.72, b.roofRows * 0.36));
@@ -4435,6 +4448,9 @@ export function buildVoxelScene(
         solid.quad(x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yEave - 0.02, zEnd, rtuc, rtvc, 0.82, 0, x1, yEave + 0.02, zEnd, rtuc, rtvc, 0.90, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 1.00, 0, 1, 0, 0);
         solid.quad(x1, yEave - 0.02, zStart, rtuc, rtvc, 0.80, 0, x1, yRidge - 0.03, midZ, rtuc, rtvc, 0.92, 0, x1, yRidge + 0.02, midZ, rtuc, rtvc, 0.98, 0, x1, yEave + 0.02, zStart, rtuc, rtvc, 0.88, 0, 1, 0, 0);
       }
+    }
+    for (const {buf,start,stride} of pieces) {
+      for (let i=start+1; i<buf.len; i+=stride) buf.data[i]+=baseY;
     }
   }
 

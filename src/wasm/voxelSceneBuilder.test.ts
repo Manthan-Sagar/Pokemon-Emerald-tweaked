@@ -421,6 +421,51 @@ it('marks a porch at the real entrance and keeps its trim clear of the next walk
   expect(threshold).toBe(true);
 });
 
+it('keeps blue pier windows next to the ocean inside the same roof span', () => {
+  const {views,mapPtr}=makeMap(8,7,[0,1,2,3,4,5].flatMap(z=>Array.from({length:8},(_,x)=>({
+    x,z,mt:x===7 ? 0x170 : z===5 && x===3 ? 0x2c6 : z===4 && x===3 ? 0x2be : 0x2ad,
+    col:x===7 || z===5 && x===3 ? 0 : 1,
+  }))));
+  const tiles = {...makeSyntheticTileset(),secondaryKey:'slateport',primaryAttrs:128,secondaryAttrs:512,
+    outdoorRule:{...GENERAL_OUTDOOR_RULE,rock:new Set([0x2ad,0x2be])}};
+  views.u16[64+0x170]=0x11;
+  views.u16[256+0xc6]=0x60;
+  const atlas=makeSyntheticAtlas();
+  for (const mt of [0x170,0x2be,0x2ad]) fillTile(atlas,mt,rgba(10,91,243));
+  const scene=buildVoxelScene(views,mapPtr,8,7,1,tiles,atlas,null,null,null,true);
+  expect([...scene.minimap.slice(32,40)]).toEqual([4,4,4,4,4,4,4,2]);
+  expect(scene.minimap[43]).toBe(5);
+});
+
+it('anchors the roof, foot of a double doorway and its shadow to the raised street even when the wall looks like rock', () => {
+  const { views, mapPtr } = makeMap(6, 5, [0,1,2].flatMap(z=>[0,1,2,3,4,5].map(x=>{
+    const center=x===2 || x===3;
+    return { x,z,mt:center && z>0 ? (z===2 ? 0x32a : 0x322) : 0x328, col:z===2 && center ? 0 : 1 };
+  })));
+  const tileset = { ...makeSyntheticTileset(), secondaryKey:'slateport', secondaryAttrs:256,
+    outdoorRule:{ ...GENERAL_OUTDOOR_RULE, rock:new Set([0x328,0x322]) } };
+  views.u16[128+0x12a]=0x69;
+  const build = () => buildVoxelScene(views,mapPtr,6,5,1,tileset,makeSyntheticAtlas(),null,null,null,true);
+  const low=build();
+  for (let i=18; i<30; i++) views.u16[(mapPtr>>1)+i] |= 9<<12;
+  const raised=build();
+  const lift=1.32;
+  expect([...raised.minimap.slice(12,18)]).toEqual([4,4,5,5,4,4]);
+  expect(floorAt(raised.floors,2.5,2.5,0)).toBeCloseTo(lift);
+  expect(floorAt(raised.floors,2.5,3.5,9)).toBeCloseTo(lift);
+  for (const [a,b,stride] of [
+    [low.stylized!.buffers.wall,raised.stylized!.buffers.wall,STYLED_FLOATS],
+    [low.stylized!.buffers.roof,raised.stylized!.buffers.roof,STYLED_FLOATS],
+    [low.shadows,raised.shadows,VERTEX_FLOATS],
+  ] as const) {
+    expect(b.length).toBeGreaterThan(0);
+    expect(a.length).toBe(b.length);
+    let maxError=0;
+    for (let i=1; i<a.length; i+=stride) maxError=Math.max(maxError,Math.abs(b[i]-a[i]-lift));
+    expect(maxError).toBeLessThan(0.00001);
+  }
+});
+
 it('adds a narrow verge only on the shared grass and sand boundary', () => {
   const { views, mapPtr } = makeMap(2, 1, [{ x: 1, z: 0, mt: 12, col: 0 }]);
   const atlas = makeSyntheticAtlas();
