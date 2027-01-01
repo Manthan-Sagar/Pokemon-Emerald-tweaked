@@ -981,13 +981,16 @@ export class ThreeHybridRenderer {
     this.clearGroupMeshes(this.worldGroup);
     this.hasGallery = false;
 
+    const indoors = !scene.isOutdoor && !scene.isCave && !scene.isUnderwater;
+    if (indoors) {
+      const gallery = buildGallery(scene, this.galleryMaterial);
+      if (gallery) {
+        this.worldGroup.add(gallery);
+        this.hasGallery = true;
+      }
+    }
     if (scene.solidCount > 0) {
-      if (!scene.isOutdoor && !scene.isCave && !scene.isUnderwater) {
-        const gallery = buildGallery(scene, this.galleryMaterial);
-        if (gallery) {
-          this.worldGroup.add(gallery);
-          this.hasGallery = true;
-        }
+      if (indoors) {
         const partitioned = partitionIndoorSolidGeometry(scene.solid, scene.solidCount, {
           width: scene.width,
           height: scene.height,

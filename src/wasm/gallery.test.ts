@@ -27,4 +27,14 @@ describe('indoor gallery trim', () => {
     }
     expect(blocked).toEqual([]);
   });
+
+  it('trims short formal approaches without spanning a break or spilling into ordinary rooms', () => {
+    const floor = plan();
+    const short = {...floor, height:8, minimap:floor.minimap.slice(0,40)};
+    expect(findGalleries(short)).toEqual([]);
+    const hall = {...short, ceremonial:true};
+    expect(findGalleries(hall)).toEqual([{x:2.5,start:1,end:7}]);
+    hall.minimap[5*4+2] = 5;
+    expect(findGalleries(hall)).toEqual([]);
+  });
 });

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-type Plan = { width: number; height: number; minimap: Uint8Array };
+type Plan = { width: number; height: number; minimap: Uint8Array; ceremonial?: boolean };
 
 // Only decorate straight, uninterrupted three-wide runs. Leave junctions,
 // door cells and the first and last steps clear.
-export function findGalleries({ width, height, minimap }: Plan) {
+export function findGalleries({ width, height, minimap, ceremonial }: Plan) {
   const runs: { x: number; start: number; end: number }[] = [];
   for (let x = 2; x < width - 2; x++) {
     let start = 0;
@@ -12,7 +12,9 @@ export function findGalleries({ width, height, minimap }: Plan) {
       const i = z * width + x;
       if (minimap[i-2] === 1 && minimap[i+2] === 1 &&
           !minimap[i-1] && !minimap[i] && !minimap[i+1]) continue;
-      if (z - start >= 12) runs.push({ x: x + 0.5, start: start + 1, end: z - 1 });
+      // Short approach halls share the same three clear lanes. Keep the
+      // longer cutoff elsewhere to avoid archways across ordinary rooms.
+      if (z - start >= (ceremonial ? 7 : 12)) runs.push({ x: x + 0.5, start: start + 1, end: z - 1 });
       start = z + 1;
     }
   }

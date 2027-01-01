@@ -75,6 +75,7 @@ import { emitFitting, fitting } from './fieldInteriors';
 import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
 import { wallFrame } from './fieldGeometry';
 import { board, outlook, publicAccent, publicStyle, publicWall } from './fieldPublicRooms';
+import { emitMosaic, gate, hallPlan, hallWall } from './fieldHalls';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -228,6 +229,7 @@ export interface BuiltVoxelScene {
   height: number;
   ceilColor: [number, number, number];
   residential?: boolean;
+  ceremonial?: boolean;
   isOutdoor: boolean;
   isCave: boolean;
   isUnderwater: boolean;
@@ -2196,6 +2198,11 @@ export function buildVoxelScene(
     }
   }
 
+  const hall = emitStylized && !isOutdoor && !isCave ? hallPlan(cells,w,tileset.secondaryKey) : undefined;
+  if (hall) for (const c of cells) {
+    // The stepped border of the central hall is one continuous wall.
+    if (c.col && c.kind==='prop') c.kind='indoorWall';
+  }
   const furniture = emitStylized && !isOutdoor && !isCave && !isUnderwater
     ? locateFurniture(cells, w, tileset.secondaryKey, isForeignTile) : undefined;
   if (emitStylized && !isOutdoor && !isCave) {
@@ -2651,7 +2658,8 @@ export function buildVoxelScene(
     return hVal < 0.5 ? 'treeOak' : 'treeDetailed';
   };
 
-  const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
+  const wallH = hall?.height ?? (isCave ? 1.95 : isOutdoor ? 1.48 : 2.02);
+  if (styled && hall) emitMosaic(styled.interiorFloor,hall);
   const roomDecor = !isOutdoor && !isCave && secKey!=='inside_of_truck';
   const residential = roomDecor && ['brendans_mays_house', 'generic_building', 'seashore_house'].includes(secKey);
   const style = roomDecor ? publicStyle(secKey) : undefined;
@@ -3321,7 +3329,8 @@ export function buildVoxelScene(
       } else if (styled && groundStyleKey && groundTint) {
         const rug = residential && rugAt(x, z);
         const boards = residential && !rug && groundStyleKey === 'interiorFloor';
-        const tint = boards ? [0.83, 0.49, 0.22] : groundTint;
+        const tint = hall ? hall.color.map((value,i)=>0.268+0.52*value+0.14*groundTint[i]) :
+          boards ? [0.83, 0.49, 0.22] : groundTint;
         if (groundStyleKey === 'grass') meadowQuads.push(styled.grass.len);
         styled[boards ? 'wall' : groundStyleKey].quad(
           x, ySurf, z + 1, ao01,
@@ -3918,6 +3927,19 @@ export function buildVoxelScene(
           nz < h &&
           (cells[nz * w + nx].kind !== 'indoorWall' || indoorColumnMask[nz * w + nx] !== 0 || indoorIceMask[nz * w + nx] !== 0);
         const hasOpenNeighbor = open(x, z + 1) || open(x, z - 1) || open(x + 1, z) || open(x - 1, z);
+        if (styled && hall) {
+          const wall = (nx:number,nz:number) => {
+            if (!open(x+nx,z+nz)) return;
+            // The inner trim must not protrude into an open passage.
+            if (nz===1 && x===hall.center && z===hall.front-1 && cells[(z+1)*w+x].isDoor) return;
+            const p = wallFrame(x+0.5+nx*0.5,0,z+0.5+nz*0.5,nx,nz);
+            if (x===hall.center && z===hall.front && nz===1) gate(styled.wall,p,hall,false);
+            else if (c.mt===0x20e && nz===-1) gate(styled.wall,p,hall,false);
+            else hallWall(styled.wall,p,hall,nx?z:x,!nx);
+          };
+          wall(1,0); wall(-1,0); wall(0,1); wall(0,-1);
+          continue;
+        }
         // The corner tiles contain black triangles outside the top-down room.
         // Finish their exposed sides like the adjacent perimeter, without
         // stretching that unused half of the tile up a full wall.
@@ -4054,6 +4076,8 @@ export function buildVoxelScene(
         } else {
           solid.quad(x, wallH, z + 1, wu0, wv1, 0.88, 0, x + 1, wallH, z + 1, wu1, wv1, 0.88, 0, x + 1, wallH, z, wu1, wv0, 0.88, 0, x, wallH, z, wu0, wv0, 0.88, 0, 0, 1, 0);
         }
+      } else if (styled && hall && c.isDoor) {
+        gate(styled.wall,wallFrame(x+0.5,0,z+1,0,1),hall,true);
       } else if (!isOutdoor && c.isDoor) {
         // Framed interior door with closed top lintel & side jambs (no open cavity above!)
         const [du0, dv0, du1, dv1] = mtUv(c.mt);
@@ -4585,6 +4609,7 @@ export function buildVoxelScene(
     height: h,
     ceilColor,
     residential,
+    ceremonial: !!hall,
     isOutdoor,
     isCave,
     isUnderwater,

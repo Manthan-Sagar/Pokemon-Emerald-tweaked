@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { StylizedMaterialSet } from './stylizedMaterials';
 
-type Field = { width: number; height: number; minimap: Uint8Array; isOutdoor: boolean; isCave: boolean; isUnderwater: boolean; residential?: boolean };
+type Field = { width: number; height: number; minimap: Uint8Array; isOutdoor: boolean; isCave: boolean; isUnderwater: boolean; residential?: boolean; ceremonial?: boolean };
 
 // Distance to nearby walls and trunks, in map coordinates. Bake only on map
 // changes so the shadow stays anchored as the camera turns or changes height.
@@ -70,6 +70,19 @@ export class FieldLighting {
             diffuseColor.rgb *= vec3(0.82, 0.95, 1.07) * (0.85 + 0.23 * sun);
             totalEmissiveRadiance += vec3(0.081, 0.26, 0.27) * reach * (0.22 + 0.78 * sun)
               * (0.17 + 0.83 * light) * (0.30 + 0.70 * floorWeight) * (1.0 - 0.76 * contact);
+          } else if (uField.z > 2.5) {
+            vec2 pane = abs(mod(grid, 3.0)-1.5);
+            float seam = max(pane.x, pane.y);
+            if (vField.w < -0.96 && vField.y > 2.25) {
+              float lens = 1.0-smoothstep(0.34,0.386,pane.x+pane.y);
+              float inlay = 1.0-smoothstep(0.022,0.046,abs(seam-1.33));
+              diffuseColor.rgb = mix(vec3(0.039,0.057,0.119),vec3(1.1,0.54,0.126),inlay);
+              totalEmissiveRadiance += vec3(0.92,0.67,0.32)*(lens+inlay*0.14);
+            } else {
+              float glow = smoothstep(1.29,1.77,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b));
+              totalEmissiveRadiance += glow*diffuseColor.rgb*0.66;
+              diffuseColor.rgb *= 0.81+0.41*exp(-0.83*dot(pane,pane));
+            }
           } else if (uField.z > 1.5) {
             // Timber boards, cross beams and a warm circular glass shade.
             vec2 local = mod(grid, 4.0)-2.0;
@@ -115,7 +128,7 @@ export class FieldLighting {
     this.dispose();
     this.mask.value = contactMap(scene);
     this.field.value.set(1/scene.width,1/scene.height,
-      scene.isUnderwater ? -1 : scene.isOutdoor || scene.isCave ? 0 : scene.residential ? 2 : 1);
+      scene.isUnderwater ? -1 : scene.isOutdoor || scene.isCave ? 0 : scene.ceremonial ? 3 : scene.residential ? 2 : 1);
   }
 
   dispose() {
