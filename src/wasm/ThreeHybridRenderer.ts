@@ -1,6 +1,7 @@
 import { FIELD_SKY } from './fieldSky';
 import { FieldLighting } from './fieldLighting';
 import { fieldLiftAt, type FieldRelief } from './fieldRelief';
+import { floorAt, type FieldFloors } from './fieldDecks';
 import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
@@ -114,6 +115,7 @@ interface PropAssetTemplate {
 
 interface SceneMeta {
   relief?: FieldRelief;
+  floors?: FieldFloors;
   width: number;
   height: number;
   minimap: Uint8Array;
@@ -1072,6 +1074,7 @@ export class ThreeHybridRenderer {
 
     this.sceneMeta = {
       relief: scene.relief,
+      floors: scene.floors,
       width: scene.width,
       height: scene.height,
       minimap: scene.minimap,
@@ -1250,7 +1253,8 @@ export class ThreeHybridRenderer {
 
     for (let i = 0; i < spriteCount; i++) {
       const sp = sprites[i];
-      const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave) +
+      const spY = (floorAt(meta.floors, sp.wx, sp.wz, sp.elevation) ??
+        resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave)) +
         fieldLiftAt(meta.relief, sp.wx, sp.wz);
       if (
         this.villagerLibrary.syncAndAnimate(

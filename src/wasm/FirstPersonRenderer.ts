@@ -2,6 +2,7 @@ import { readS16, readU32 } from './gbaBios';
 import { FieldLook } from './fieldLook';
 import { isSurfaceWater } from './fieldSurface';
 import { fieldLiftAt, type FieldRelief } from './fieldRelief';
+import { floorAt, type FieldFloors } from './fieldDecks';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -434,6 +435,7 @@ export class FirstPersonRenderer {
   private lastMapBlocks = new Uint16Array(0);
   private sceneCells: Uint8Array = new Uint8Array(0);
   private relief?: FieldRelief;
+  private floors?: FieldFloors;
   private lastAtlasSig = 0;
   private lastSpriteHash = 0;
   private lastBg0Hash = 0;
@@ -623,6 +625,7 @@ export class FirstPersonRenderer {
   resetCamera(): void {
     this.look.reset();
     this.relief = undefined;
+    this.floors = undefined;
     this.initialized = false;
     this.lastCameraTimeMs = null;
     this.camY = EYE_HEIGHT;
@@ -931,6 +934,7 @@ export class FirstPersonRenderer {
         this.webgl.uploadScene(built);
         this.sceneCells = built.minimap;
         this.relief = built.relief;
+        this.floors = built.floors;
         this.lastSceneKey = sceneKey;
         this.lastSolidActorKey = solidIndoorActors.key;
         this.lastAssetRoleCount = assetRoleCount;
@@ -1003,9 +1007,14 @@ export class FirstPersonRenderer {
       const isPlayerWater = isSurfaceWater(playerBeh);
       const playerElev = playerCell ? (views.u16[(mapPtr >>> 1) + gz * width + gx] >> 12) & 0x0f : 3;
       const diving = mapType === 5 && this.webgl.usesStylizedMaterials?.();
-      const targetCamY = diving ? EYE_HEIGHT :
-        resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge) + EYE_HEIGHT;
-      if (snap || Math.abs(targetCamY - this.camY) > 1.2) {
+      const objectLevels = views.u8[globalAddr(exports.gObjectEvents) + playerObjId * OBJECT_EVENT_SIZE + 0x0b];
+      const actorElevation = (objectLevels & 15) || (objectLevels >> 4);
+      const liveFloor = floorAt(this.floors, this.camX, this.camZ, actorElevation);
+      const targetCamY = EYE_HEIGHT + (liveFloor ?? (diving ? 0 :
+        resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge)));
+      const onDeck = this.floors?.crossings && Number.isFinite(this.floors.crossings[
+        3 * (Math.floor(this.camX) + width * Math.floor(this.camZ))]);
+      if (snap || onDeck || Math.abs(targetCamY - this.camY) > 1.2) {
         this.camY = targetCamY;
       } else {
         this.camY += (targetCamY - this.camY) * (1 - 0.78 ** elapsedFrames);

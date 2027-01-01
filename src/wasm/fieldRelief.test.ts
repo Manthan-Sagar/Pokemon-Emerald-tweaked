@@ -46,4 +46,17 @@ describe('shared river and bank elevations', () => {
     expect(fieldLiftAt(ridge, 0.5, 0.5)).toBe(1);
     expect(fieldLiftAt(ridge, 0.75, 0.75)).toBe(0.5);
   });
+
+  it('keeps the river level on both sides of a bridge between successive drops', () => {
+    const cells = [...'~vv~==~~vvv~'].map(c => ({
+      beh: c === 'v' ? WATERFALL : c === '=' ? 0x70 : 0x15,
+      isWater: c !== '=', overWater: c === '=',
+    }));
+    const world = buildFieldRelief(1, cells.length, cells);
+    for (let z = 3; z <= 8; z += 0.25) {
+      expect(fieldLiftAt(world, 0.5, z)).toBeCloseTo(fallRise(3));
+    }
+    expect(fieldLiftAt(world, 0.5, 0)).toBeCloseTo(fallRise(2) + fallRise(3));
+    expect(fieldLiftAt(world, 0.5, 11)).toBe(0);
+  });
 });

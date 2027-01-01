@@ -24,3 +24,44 @@ export function wallFrame(x: number, y: number, z: number, nx: number, nz: numbe
   return (u: number, v: number, d: number): P =>
     [x + nz * u + nx * d, y + v, z - nx * u + nz * d];
 }
+
+export type Frame = (u: number, v: number, d: number) => P;
+
+export function block(s: Surface, p: Frame, l: number, b: number, back: number,
+  r: number, h: number, front: number, ink: Ink) {
+  const a = p(l,b,front), c = p(r,b,front), d = p(r,b,back), e = p(l,b,back);
+  const f = p(l,h,front), g = p(r,h,front), j = p(r,h,back), k = p(l,h,back);
+  strip(s, a,c,g,f, ink, 0.64, 0.92);
+  strip(s, c,d,j,g, ink, 0.63, 0.86);
+  strip(s, d,e,k,j, ink, 0.64, 0.92);
+  strip(s, e,a,f,k, ink, 0.63, 0.86);
+  strip(s, f,g,j,k, ink, 1.08, 1.08);
+  strip(s, e,d,c,a, ink, 0.48, 0.48);
+}
+
+// Tapered round timber, rails and bindings. Construct a ring normal to
+// the actual axis so the cross section stays round on sloping spans.
+export function pole(s: Surface, a: P, b: P, ra: number, rb: number, ink: Ink, sides = 6, caps = true) {
+  const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], len = Math.hypot(dx, dy, dz);
+  if (len < 1e-6) return;
+  const x = dx/len, y = dy/len, z = dz/len;
+  const span = Math.hypot(x, z);
+  const ux = span > 1e-6 ? z/span : 1, uz = span > 1e-6 ? -x/span : 0;
+  const vx = y * uz, vy = z * ux - x * uz, vz = -y * ux;
+  const ring = (i: number, center: P, radius: number): P => {
+    const th = (i + 0.5) * 2 * Math.PI / sides;
+    const u = Math.cos(th)*radius, v = Math.sin(th)*radius;
+    return [center[0]+ux*u+vx*v, center[1]+vy*v, center[2]+uz*u+vz*v];
+  };
+  let left = ring(0,a,ra), right = ring(0,b,rb);
+  for (let i=1; i<=sides; i++) {
+    const l = ring(i,a,ra), r = ring(i,b,rb);
+    strip(s, left,l,r,right, ink, 0.88, 1.04);
+    if (caps) {
+      triangle(s, left,a,l, ink, 1, 0.77, 1);
+      triangle(s, right,r,b, ink, 1.12, 1.12, 0.82);
+    }
+    left = l;
+    right = r;
+  }
+}

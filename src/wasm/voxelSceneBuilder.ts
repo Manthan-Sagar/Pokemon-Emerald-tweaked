@@ -66,6 +66,8 @@ import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
 import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
 import { emitPassage } from './fieldPassage';
+import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, type Deck, type FieldFloors } from './fieldDecks';
+import { emitDeck } from './fieldDeckGeometry';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
 import type { WasmMemoryViews } from './types';
@@ -151,6 +153,8 @@ export interface SceneCell {
   isDoor: boolean;
   isSolid: boolean;
   isBridgeDeck: boolean;
+  deck?: Deck;
+  overWater?: boolean;
 }
 
 export type HybridPropRole =
@@ -219,6 +223,7 @@ export interface BuiltVoxelScene {
   isUnderwater: boolean;
   propPlacements?: PropPlacement[];
   relief?: FieldRelief;
+  floors?: FieldFloors;
   stylized?: StylizedSurfaceBuffers;
 }
 
@@ -1940,10 +1945,12 @@ export function buildVoxelScene(
 
       const attr = mt === 0x03ff ? 0 : getMetatileAttr(views, mt, cellPrimaryAttrs, cellSecondaryAttrs);
       const beh = mt === 0x03ff ? MB_SECRET_BASE_WALL : attr & 0xff;
-      const isWater = isSurfaceWater(beh);
+      const style = emitStylized && isOutdoor
+        ? deckStyle(seamStrip?.secondaryKey ?? tileset.secondaryKey, mt, beh, elev, col) : undefined;
+      const isWater = isSurfaceWater(beh) || (emitStylized && isOutdoor && isBridgeShadow(beh, elev));
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
-      const isBridgeDeck = isBridgeBehavior(beh);
+      const isBridgeDeck = !!style || isBridgeBehavior(beh);
       const surfaceY = isUnderwater && emitStylized ? 0 : resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
 
       let kind: CellKind = 'floor';
@@ -1957,6 +1964,8 @@ export function buildVoxelScene(
         kind = 'door';
       } else if (isWater) {
         kind = 'water';
+      } else if (style) {
+        kind = 'floor';
       } else if (beh === MB_LONG_GRASS) {
         kind = 'longGrass';
       } else if (beh === MB_TALL_GRASS || beh === MB_ASHGRASS) {
@@ -2160,6 +2169,7 @@ export function buildVoxelScene(
         isDoor,
         isSolid,
         isBridgeDeck,
+        deck: style ? { style, dx: 0, dz: 0 } : undefined,
       };
     }
   }
@@ -3046,6 +3056,13 @@ export function buildVoxelScene(
     }
   }
 
+  if (styled && isOutdoor) {
+    for (const c of cells) {
+      if (c.isWater || c.kind === 'seaRock') c.surfaceY = -0.09;
+    }
+    resolveDecks(cells, w);
+  }
+
   // 1) Build terrain floor, water banks, grass tufts, flowers, ceilings & non-building props
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -3060,10 +3077,24 @@ export function buildVoxelScene(
       else if (c.isSolid) minimap[z * w + x] = 1;
       else minimap[z * w + x] = 0;
 
+      if (styled && c.deck) {
+        emitDeck(styled.wall, cells, w, x, z);
+        if (c.overWater) {
+          const [u0, v0, u1, v1] = mtUv(defaultWaterMt < 0 ? c.mt : defaultWaterMt);
+          water.quad(x, -0.09, z+1, u0,v1,1,0, x+1, -0.09, z+1, u1,v1,1,0,
+            x+1, -0.09, z, u1,v0,1,0, x, -0.09, z, u0,v0,1,0, 0,1,0);
+        } else {
+          styled.grass.quad(x,0,z+1,0.84, x+1,0,z+1,0.84, x+1,0,z,0.84, x,0,z,0.84,
+            0,1,0, 0.38,0.63,0.19,0.36);
+        }
+        // A full riser here would close off the passage beneath the deck.
+        continue;
+      }
+
       // Submerged maps use water behaviors for surfacing. The player is
       // already below the waterline, so the visible floor is the seabed.
       if (c.isWater && !(styled && isUnderwater)) {
-        const needsBank = (nc: SceneCell) => !nc.isWater && nc.kind !== 'seaRock';
+        const needsBank = (nc: SceneCell) => !nc.isWater && !nc.overWater && nc.kind !== 'seaRock';
         if (c.beh === MB_WATERFALL && styled) {
           // The shared height field below raises both banks and the pool at
           // the head of the fall. Only the exposed lip and foot carry foam.
@@ -4434,6 +4465,7 @@ export function buildVoxelScene(
 
   return {
     relief,
+    floors: stylizedOut ? fieldFloors(w, cells) : undefined,
     solid: sOut.buf,
     solidCount: sOut.count,
     cutout: cOut.buf,

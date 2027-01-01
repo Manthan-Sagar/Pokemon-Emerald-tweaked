@@ -1,6 +1,7 @@
 // A corner belongs to all adjacent tiles. Sharing its height keeps the top
 // pool, the falling sheet, and the riverbank together at every camera angle.
-type Cell = { beh: number; isWater: boolean; kind?: string };
+type Cell = { beh: number; isWater: boolean; kind?: string; overWater?: boolean };
+const poolCell = (c?: Cell) => !!c && (c.isWater || c.overWater || c.kind === 'seaRock') && c.beh !== WATERFALL;
 export interface FieldRelief {
   width: number;
   height: number;
@@ -31,7 +32,7 @@ export function buildFieldRelief(width: number, height: number, cells: readonly 
   for (let i = 0; i < cells.length; i++) {
     const c = cells[i];
     if (c.beh !== WATERFALL) {
-      if (c.isWater || c.kind === 'seaRock') poolTile(i, 0);
+      if (poolCell(c)) poolTile(i, 0);
       continue;
     }
     if (i >= width && cells[i - width].beh === WATERFALL) continue;
@@ -43,12 +44,16 @@ export function buildFieldRelief(width: number, height: number, cells: readonly 
     else falls.push({ x, endX: x + 1, z, endZ, lift: fallRise(endZ - z) });
   }
 
-  for (const { x, endX, z, endZ, lift } of falls) {
+  // Falls flow south. Work upstream so the base of an upper fall can sit
+  // on the raised pool of the next one, including beneath a bridge.
+  for (const { x, endX, z, endZ, lift } of falls.reverse()) {
+    let base = 0;
+    for (let col = x; col <= endX; col++) base = Math.max(base, rise[endZ * stride + col]);
     // Only the connected upstream pool is lifted. A lake beside a waterfall
     // or an ocean around an island must not turn into a sloping plane.
     pool.clear();
     const visit = (i: number) => {
-      if ((cells[i]?.isWater || cells[i]?.kind === 'seaRock') && cells[i].beh !== WATERFALL) pool.add(i);
+      if (poolCell(cells[i])) pool.add(i);
     };
     for (let col = x; col < endX; col++) visit((z - 1) * width + col);
     let wrapsAround = false;
@@ -58,9 +63,9 @@ export function buildFieldRelief(width: number, height: number, cells: readonly 
       if (i % width !== width - 1) visit(i + 1);
       visit(i - width); visit(i + width);
     }
-    if (!wrapsAround) for (const i of pool) poolTile(i, lift);
+    if (!wrapsAround) for (const i of pool) poolTile(i, base + lift);
     for (let row = z; row <= endZ; row++) {
-      const heightHere = lift * (endZ - row) / (endZ - z);
+      const heightHere = base + lift * (endZ - row) / (endZ - z);
       for (let col = x; col <= endX; col++) pin(row * stride + col, heightHere);
     }
   }
