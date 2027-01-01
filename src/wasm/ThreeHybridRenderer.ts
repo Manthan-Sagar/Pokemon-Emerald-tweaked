@@ -1207,7 +1207,7 @@ export class ThreeHybridRenderer {
       Math.min(1, sunColor[1] * 1.02),
       sunColor[2] * 0.96,
     );
-    this.sunLight.intensity = meta.isOutdoor ? 1.72 : meta.isCave ? 0.35 * ambScale : 0.92;
+    this.sunLight.intensity = meta.isOutdoor ? 1.72 : meta.isUnderwater ? 1.18 : meta.isCave ? 0.35 * ambScale : 0.92;
     this.sunLight.castShadow = meta.isOutdoor;
 
     if (meta.isCave && !meta.isUnderwater) {
@@ -1218,6 +1218,7 @@ export class ThreeHybridRenderer {
       this.caveLight.intensity = 0;
     }
 
+    this.fieldLighting.time.value = params.timeSec;
     this.waterMat.uniforms.uTime.value = params.timeSec;
     this.waterMat.uniforms.uSkyHorizon.value.setRGB(skyBot[0], skyBot[1], skyBot[2]);
     this.waterMat.uniforms.uSkyZenith.value.setRGB(skyTop[0], skyTop[1], skyTop[2]);

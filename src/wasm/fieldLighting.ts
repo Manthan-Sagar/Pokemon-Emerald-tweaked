@@ -32,18 +32,21 @@ export function contactMap({ width, height, minimap }: Field) {
 export class FieldLighting {
   private readonly mask = { value: null as THREE.DataTexture | null };
   private readonly field = { value: new THREE.Vector3() };
+  readonly time = { value: 0 };
 
   constructor(materials: StylizedMaterialSet['materials']) {
     for (const material of Object.values(materials)) {
       material.onBeforeCompile = shader => {
         shader.uniforms.uFieldMask = this.mask;
         shader.uniforms.uField = this.field;
+        shader.uniforms.uFieldTime = this.time;
         shader.vertexShader = 'varying vec4 vField;\n' + shader.vertexShader.replace(
           '#include <begin_vertex>', '#include <begin_vertex>\n vField = vec4(position, normal.y);');
         shader.fragmentShader = `
           varying vec4 vField;
           uniform sampler2D uFieldMask;
           uniform vec3 uField;
+          uniform float uFieldTime;
         ` + shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
           vec2 grid = vField.xz;
@@ -53,7 +56,21 @@ export class FieldLighting {
           float floorWeight = smoothstep(0.55,0.95,vField.w);
           float wallBase = (1.0-smoothstep(0.0,0.45,vField.y))*(1.0-abs(vField.w));
           diffuseColor.rgb *= 1.0-vec3(0.68,0.59,0.46)*contact*max(floorWeight,wallBase);
-          if (uField.z > 1.5) {
+          if (uField.z < -0.5) {
+            // Project two drifting caustic patterns across both the bottom
+            // and the sides of the reef. World coordinates keep the light
+            // anchored in the water when the player moves their head.
+            float t = uFieldTime * 0.66;
+            vec2 q = (grid + vField.y * vec2(0.41, 0.67)) * 3.7;
+            q += vec2(sin(q.y * 0.72 + t), cos(q.x * 0.84 - t)) * 0.81;
+            vec2 beams = sin(q + vec2(t, -t * 0.74)) + cos(q.yx * 1.14 + t * 0.38);
+            float light = 1.0 - smoothstep(0.03, 0.42, min(abs(beams.x), abs(beams.y)));
+            float reach = 1.0 - smoothstep(3.0, 10.5, distance(vField.xyz, cameraPosition));
+            float sun = 0.5 + 0.5 * sin(0.53 * q.x - 0.41 * q.y + t);
+            diffuseColor.rgb *= vec3(0.82, 0.95, 1.07) * (0.85 + 0.23 * sun);
+            totalEmissiveRadiance += vec3(0.081, 0.26, 0.27) * reach * (0.22 + 0.78 * sun)
+              * (0.17 + 0.83 * light) * (0.30 + 0.70 * floorWeight) * (1.0 - 0.76 * contact);
+          } else if (uField.z > 1.5) {
             // Timber boards, cross beams and a warm circular glass shade.
             vec2 local = mod(grid, 4.0)-2.0;
             float radius = length(local);
@@ -98,7 +115,7 @@ export class FieldLighting {
     this.dispose();
     this.mask.value = contactMap(scene);
     this.field.value.set(1/scene.width,1/scene.height,
-      scene.isOutdoor || scene.isCave || scene.isUnderwater ? 0 : scene.residential ? 2 : 1);
+      scene.isUnderwater ? -1 : scene.isOutdoor || scene.isCave ? 0 : scene.residential ? 2 : 1);
   }
 
   dispose() {

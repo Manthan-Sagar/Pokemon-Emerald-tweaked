@@ -1022,9 +1022,9 @@ export class FirstPersonRenderer {
         playerBeh === MB_PUDDLE ||
         playerBeh === MB_WATERFALL;
       const playerElev = playerCell ? (views.u16[(mapPtr >>> 1) + gz * width + gx] >> 12) & 0x0f : 3;
-      const targetCamY =
-        resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge) +
-        EYE_HEIGHT;
+      const diving = mapType === 5 && this.webgl.usesStylizedMaterials?.();
+      const targetCamY = diving ? EYE_HEIGHT :
+        resolveSurfaceY(playerElev, isPlayerWater, isOutdoor, mapType === 4 || mapType === 5, isPlayerBridge) + EYE_HEIGHT;
       if (snap || Math.abs(targetCamY - this.camY) > 1.2) {
         this.camY = targetCamY;
       } else {
@@ -1036,7 +1036,7 @@ export class FirstPersonRenderer {
       // A single shallow dip per tile returns to rest with zero slope. There
       // is no accumulated phase to unwind after a long walk or a pause.
       const stride = Math.hypot(this.camX % 1 - 0.5, this.camZ % 1 - 0.5);
-      const bobY = isPlayerWater ? 0 : -0.021 * Math.sin(Math.PI * stride) ** 2;
+      const bobY = isPlayerWater || diving ? 0 : -0.021 * Math.sin(Math.PI * stride) ** 2;
 
       this.webgl.render(
         {

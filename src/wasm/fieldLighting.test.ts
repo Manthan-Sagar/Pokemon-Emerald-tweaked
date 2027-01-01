@@ -26,3 +26,14 @@ it('releases each contact texture once, even on repeated disposal', () => {
   expect(first).toHaveBeenCalledTimes(1);
   expect(second).toHaveBeenCalledTimes(1);
 });
+
+it('turns off underwater illumination on the next surface, cave or indoor scene', () => {
+  const lighting = new FieldLighting({} as ConstructorParameters<typeof FieldLighting>[0]);
+  lighting.update({ ...room, isUnderwater: true, isCave: true });
+  expect(lighting['field'].value.z).toBe(-1);
+  for (const next of [{ ...room, isOutdoor: true }, { ...room, isCave: true }, room]) {
+    lighting.update(next);
+    expect(lighting['field'].value.z).toBeGreaterThanOrEqual(0);
+  }
+  lighting.dispose();
+});

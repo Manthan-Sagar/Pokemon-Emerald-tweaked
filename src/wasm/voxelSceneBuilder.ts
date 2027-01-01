@@ -64,6 +64,7 @@ import {
 } from './indoorIceFeatures';
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
+import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -1958,7 +1959,7 @@ export function buildVoxelScene(
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
       const isBridgeDeck = isBridgeBehavior(beh);
-      const surfaceY = resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
+      const surfaceY = isUnderwater && emitStylized ? 0 : resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
 
       let kind: CellKind = 'floor';
       let propHeight = 0;
@@ -2560,8 +2561,8 @@ export function buildVoxelScene(
     ];
   };
   const classifyGroundStyle = (mt: number): StylizedSurfaceKey => {
-    if (isCave && !isUnderwater) return 'sand';
-    if (isCave) return 'cliff';
+    if (isUnderwater && tileset.secondaryKey === 'inside_ship') return 'interiorFloor';
+    if (isCave) return 'sand';
     if (!isOutdoor) return 'interiorFloor';
     const st = getStats(mt);
     if (st.greenness > 6) return 'grass';
@@ -3074,8 +3075,9 @@ export function buildVoxelScene(
       else if (c.isSolid) minimap[z * w + x] = 1;
       else minimap[z * w + x] = 0;
 
-      // Ground quad
-      if (c.isWater) {
+      // Submerged maps use water behaviors for surfacing. The player is
+      // already below the waterline, so the visible floor is the seabed.
+      if (c.isWater && !(styled && isUnderwater)) {
         if (c.beh === MB_WATERFALL) {
           emitWaterfallCell(water, atlas, cells, w, h, x, z, c);
         } else {
@@ -3198,10 +3200,11 @@ export function buildVoxelScene(
       const ao01 = cornerAo(x, z + 1);
       const groundStyleKey = styled ? (gIceState !== null ? 'ice' : classifyGroundStyle(gMt)) : null;
       const iceGroundTint = gIceState !== null ? getWalkableIceTint(gIceState, isCave) : null;
-      const groundTint = !styled ? null : iceGroundTint
+      const groundTint: Paint | null = !styled ? null : iceGroundTint
         ? ([iceGroundTint[0], iceGroundTint[1], iceGroundTint[2]] as [number, number, number])
-        : isCave && !isUnderwater
-          ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
+        : isUnderwater ? (secKey === 'inside_ship' ? [0.36, 0.53, 0.60]
+          : c.isWater ? [0.51, 0.77, 0.68] : [0.38, 0.63, 0.56])
+        : isCave ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
       if (styled && walkableIceSink && gIceState !== null) {
         emitWalkableIceTile(
           walkableIceSink,
@@ -3346,9 +3349,27 @@ export function buildVoxelScene(
         }
       }
 
-      // Underwater swaying seaweed/kelp tufts
-      if (isUnderwater && (c.beh === MB_SEAWEED || c.beh === MB_SEAWEED_NO_SURFACING)) {
-        addCrossTuft(cutout, x + 0.5, z + 0.5, 0.36, 0.82, c.mt, 0.24, ySurf - 0.02);
+      if (isUnderwater && c.mt !== 0x03ff) {
+        const kelp = c.beh === MB_SEAWEED || c.beh === MB_SEAWEED_NO_SURFACING;
+        if (styled && !c.isSolid && !isWarpBeh(c.beh)) {
+          const seed = tileHash(x, z);
+          if (kelp) {
+            emitKelp(styled.wall, x + 0.5, ySurf, z + 0.5, seed, 0.56 + 0.34 * seed);
+          } else if (seed < 0.62) {
+            // Keep the center of each swimming lane clear.
+            for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+              if (x + dx < 0 || x + dx >= w || z + dz < 0 || z + dz >= h) continue;
+              if (cells[(z + dz) * w + x + dx]?.kind !== 'indoorWall') continue;
+              const px = x + 0.5 + dx * 0.30, pz = z + 0.5 + dz * 0.30;
+              const hue = tileHash(x + 71, z - 54);
+              if (seed < 0.28) emitCoral(styled.wall, px, ySurf, pz, hue);
+              else emitKelp(styled.wall, px, ySurf, pz, hue, 0.38 + 0.53 * hue);
+              break;
+            }
+          }
+        } else if (!styled && kelp) {
+          addCrossTuft(cutout, x + 0.5, z + 0.5, 0.36, 0.82, c.mt, 0.24, ySurf - 0.02);
+        }
       }
 
       // Vertical cave ladder rungs & glowing exit apertures on interior/cave arrow warps
@@ -3822,7 +3843,7 @@ export function buildVoxelScene(
           if (open(x - 1, z)) emitPanelWall(styled.wall, x, z, x, z + 1, -1, 0, wallH, tint);
           continue;
         }
-        if ((panel || c.mt === 0x03ff || (tileset.secondaryKey === 'inside_of_truck' && c.mt >= 0x220 && c.mt <= 0x224)) && indoorSiding) {
+        if (!(styled && isCave) && (panel || c.mt === 0x03ff || (tileset.secondaryKey === 'inside_of_truck' && c.mt >= 0x220 && c.mt <= 0x224)) && indoorSiding) {
           // Clean warm plaster / cargo wall enclosure with crisp baseboard + crown molding (no black void bands)
           const [tu0, tv0, tu1, tv1] = pxUv(indoorSiding.trim[0], indoorSiding.trim[1], indoorSiding.trim[2]);
           const trimUv: [number, number] = [(tu0 + tu1) * 0.5, (tv0 + tv1) * 0.5];
@@ -3848,9 +3869,13 @@ export function buildVoxelScene(
         const aoTop = 0.98;
         const aoBot = 0.82;
         const emitIndoorFace = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => {
-          if (styled && isCave && !isUnderwater) {
+          if (styled && isUnderwater && secKey === 'inside_ship') {
+            emitHullPlate(styled.wall, (x0 + x1) / 2, (z0 + z1) / 2, nx, nz, wallH, (nx ? z : x) % 2 === 0);
+            return;
+          }
+          if (styled && isCave) {
             emitRockFace(styled.cliff, x0, z0, x1, z1, nx, nz, wallH,
-              caveTint(c.mt === 0x03ff ? defaultFloor : c.mt, [0.225, 0.205, 0.295]));
+              isUnderwater ? [0.13, 0.39, 0.42] : caveTint(c.mt === 0x03ff ? defaultFloor : c.mt, [0.225, 0.205, 0.295]));
             return;
           }
           if (styled && (masonry || isCave || tileset.secondaryKey === 'rustboro_gym' || tileset.secondaryKey === 'dewford_gym' || c.mt === 0x03ff)) {

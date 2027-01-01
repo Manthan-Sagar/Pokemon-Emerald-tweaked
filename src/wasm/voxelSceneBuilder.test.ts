@@ -618,6 +618,38 @@ function makeWaterfallScene(
   return buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
 }
 
+describe('submerged fields', () => {
+  const build = (type: number, secondaryKey: string) => {
+    const { views, mapPtr } = makeMap(4, 4, [
+      { x: 1, z: 0, mt: 0x3ff }, { x: 2, z: 0, mt: 0x3ff },
+      { x: 1, z: 1, mt: 0x10, col: 0 }, { x: 2, z: 1, mt: 0x11, col: 0 },
+    ]);
+    const tileset = { ...makeSyntheticTileset(), secondaryKey, primaryAttrs: 256 };
+    views.u16[128 + 0x10] = 0x12;
+    views.u16[128 + 0x11] = 0x22;
+    return buildVoxelScene(views, mapPtr, 4, 4, type, tileset, makeSyntheticAtlas(), null, null, null, true);
+  };
+
+  it('uses a sandy bottom and modeled seaweed below water while retaining surface water on land', () => {
+    const reef = build(5, 'underwater');
+    expect(reef.waterCount).toBe(0);
+    expect(reef.cutoutCount).toBe(0);
+    expect(reef.stylized!.counts.sand).toBeGreaterThanOrEqual(14 * 6);
+    expect(reef.stylized!.counts.wall).toBeGreaterThan(100);
+    expect(reef.stylized!.buffers.wall.every(Number.isFinite)).toBe(true);
+    const dry = build(4, 'test');
+    expect(dry.waterCount).toBeGreaterThan(0);
+  });
+
+  it('lines wrecks with portholes instead of the open reef material', () => {
+    const wreck = build(5, 'inside_ship');
+    expect(wreck.waterCount).toBe(0);
+    expect(wreck.stylized!.counts.interiorFloor).toBeGreaterThanOrEqual(14 * 6);
+    expect(wreck.stylized!.counts.wall).toBeGreaterThan(build(5, 'underwater').stylized!.counts.wall);
+    expect(wreck.stylized!.buffers.wall.every(Number.isFinite)).toBe(true);
+  });
+});
+
 describe('waterfall geometry', () => {
   it('emits vertical +Z water curtain quads and bottom pool water for a single MB_WATERFALL tile', () => {
     const waterfallMt = 0x160;
