@@ -1043,9 +1043,13 @@ describe('volcanic trail cliff and entrance classification', () => {
     // Diagonal ledge emits all four vertical side faces (north/south/east/west) in stylized cliff bucket.
     const cliffBuf = scene.stylized!.buffers.cliff;
     const ledgeNormals = new Set<string>();
-    for (let i = 0; i < cliffBuf.length; i += STYLED_FLOATS) {
-      const [x, y, z, nx, ny, nz] = cliffBuf.subarray(i, i + 6);
-      if (x >= 3 && x <= 4 && z >= 2 && z <= 3 && y <= 0.421 && Math.abs(ny) < 0.1) {
+    // The neighboring bank shares vertices on the boundary. Select only
+    // triangles wholly inside the ledge footprint and height range.
+    for (let i = 0; i < cliffBuf.length; i += STYLED_FLOATS * 3) {
+      const [, , , nx, ny, nz] = cliffBuf.subarray(i, i + 6);
+      if (Math.abs(ny) < 0.1 && [i,i+STYLED_FLOATS,i+2*STYLED_FLOATS].every(j =>
+        cliffBuf[j] >= 3 && cliffBuf[j] <= 4 && cliffBuf[j+2] >= 2 && cliffBuf[j+2] <= 3 &&
+        cliffBuf[j+1] >= 0 && cliffBuf[j+1] <= 0.421)) {
         ledgeNormals.add(`${nx},${nz}`);
       }
     }

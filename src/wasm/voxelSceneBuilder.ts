@@ -69,6 +69,7 @@ import { emitPassage } from './fieldPassage';
 import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type Deck, type FieldFloors } from './fieldDecks';
 import { emitDeck } from './fieldDeckGeometry';
 import { emitTreehouse } from './fieldTreehouses';
+import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
 import type { WasmMemoryViews } from './types';
@@ -1853,6 +1854,7 @@ export function buildVoxelScene(
   skipPropRoles?: ReadonlySet<HybridPropRole> | null,
   emitStylized = false,
   occupiedIndoorActors?: readonly IndoorActorCell[] | null,
+  climate: 'ash' | 'sand' | 'normal' = 'normal',
 ): BuiltVoxelScene {
   const isUnderwater = mapType === 5;
   const isCave = mapType === 4 || isUnderwater;
@@ -3083,6 +3085,9 @@ export function buildVoxelScene(
     resolveDecks(cells, w);
   }
 
+  const drawCliff = styled && isOutdoor ? cliffBuilder(cells, w, h, tileHash,
+    isCoastalBiome, climate === 'sand' || isDesertBiome, climate === 'ash') : null;
+
   // 1) Build terrain floor, water banks, grass tufts, flowers, ceilings & non-building props
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -3348,7 +3353,10 @@ export function buildVoxelScene(
           const nc = nx >= 0 && nz >= 0 && nx < w && nz < h ? cells[nz * w + nx] : null;
           const nY = nc ? nc.surfaceY : (c.isBridgeDeck ? -0.09 : 0);
           if (ySurf - nY > 0.04) {
-            if (styled && groundTint) {
+            if (styled && isOutdoor) {
+              terrace(styled.cliff, x0, z0, x1, z1, nY, ySurf, groundStyleKey === 'grass',
+                groundStyleKey === 'sand', isCoastalBiome);
+            } else if (styled && groundTint) {
               const rKey: StylizedSurfaceKey = c.isBridgeDeck ? 'wall' : 'cliff';
               styled[rKey].quad(x0, nY, z0, 0.68, x1, nY, z1, 0.68, x1, ySurf, z1, 0.92, x0, ySurf, z0, 0.92, rnx, 0, rnz, groundTint[0], groundTint[1], groundTint[2], 0.45);
             } else {
@@ -3630,25 +3638,12 @@ export function buildVoxelScene(
           addTexturedBox(solid, x + 0.18, 0.48, z + 0.18, x + 0.82, 0.74, z + 0.82, c.mt, 0.82, 1.02);
         }
       } else if (c.kind === 'cliff') {
-        // 45-degree sloped rock embankment facing open neighbor or south!
+        // The atlas-only renderer retains its original wedge profile.
         const [ru0, rv0, ru1, rv1] = mtUv(c.mt);
         const openS = z + 1 >= h || cells[(z + 1) * w + x].kind !== 'cliff';
         const hCliff = 1.06;
-        if (styled) {
-          const [cr, cg, cb] = sampleLinTint(c.mt, 1.05);
-          if (openS) {
-            styled.cliff.quad(x, 0, z + 1, 0.7, x + 1, 0, z + 1, 0.7, x + 1, hCliff, z + 0.15, 1, x, hCliff, z + 0.15, 1, 0, 0.65, 0.76, cr, cg, cb, 0.45);
-            styled.cliff.quad(x, hCliff, z + 0.15, 1, x + 1, hCliff, z + 0.15, 1, x + 1, hCliff, z, 1, x, hCliff, z, 1, 0, 1, 0, cr, cg, cb, 0.45);
-            styled.cliff.quad(x + 1, 0, z, 0.65, x, 0, z, 0.65, x, hCliff, z, 0.94, x + 1, hCliff, z, 0.94, 0, 0, -1, cr, cg, cb, 0.45);
-            styled.cliff.quad(x, 0, z, 0.68, x, 0, z + 1, 0.68, x, hCliff, z + 0.15, 0.94, x, hCliff, z, 0.94, -1, 0, 0, cr, cg, cb, 0.45);
-            styled.cliff.quad(x + 1, 0, z + 1, 0.68, x + 1, 0, z, 0.68, x + 1, hCliff, z, 0.94, x + 1, hCliff, z + 0.15, 0.94, 1, 0, 0, cr, cg, cb, 0.45);
-          } else {
-            styled.cliff.quad(x, 0, z + 1, 0.7, x + 1, 0, z + 1, 0.7, x + 1, hCliff, z + 1, 1, x, hCliff, z + 1, 1, 0, 0, 1, cr, cg, cb, 0.45);
-            styled.cliff.quad(x + 1, 0, z, 0.68, x, 0, z, 0.68, x, hCliff, z, 0.96, x + 1, hCliff, z, 0.96, 0, 0, -1, cr, cg, cb, 0.45);
-            styled.cliff.quad(x + 1, 0, z + 1, 0.7, x + 1, 0, z, 0.7, x + 1, hCliff, z, 0.98, x + 1, hCliff, z + 1, 0.98, 1, 0, 0, cr, cg, cb, 0.45);
-            styled.cliff.quad(x, 0, z, 0.7, x, 0, z + 1, 0.7, x, hCliff, z + 1, 0.98, x, hCliff, z, 0.98, -1, 0, 0, cr, cg, cb, 0.45);
-            styled.cliff.quad(x, hCliff, z + 1, 1, x + 1, hCliff, z + 1, 1, x + 1, hCliff, z, 1, x, hCliff, z, 1, 0, 1, 0, cr, cg, cb, 0.45);
-          }
+        if (styled && drawCliff) {
+          drawCliff(styled.cliff, styled.grass, x, z, sampleLinTint(c.mt, 1.12));
         } else if (openS) {
           solid.quad(
             x, 0, z + 1, ru0, rv1, 0.66, 0,

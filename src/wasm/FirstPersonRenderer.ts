@@ -3,6 +3,7 @@ import { FieldLook } from './fieldLook';
 import { isSurfaceWater } from './fieldSurface';
 import { fieldLiftAt, type FieldRelief } from './fieldRelief';
 import { deckPitch, floorAt, type FieldFloors } from './fieldDecks';
+import { WEATHER_SANDSTORM, WEATHER_VOLCANIC_ASH } from './voxelWeather';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -872,7 +873,8 @@ export class FirstPersonRenderer {
     try {
       const tileset = this.tilesetRegistry.resolve(exports, views, mapLayoutPtr);
       const isOutdoor = mapType !== 8 && mapType !== 9 && mapType !== 4 && mapType !== 5;
-      const sceneKey = `${mapKey}:${mapPtr}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}`;
+      const climate = weather === WEATHER_SANDSTORM ? 'sand' : weather === WEATHER_VOLCANIC_ASH ? 'ash' : 'normal';
+      const sceneKey = `${mapKey}:${mapPtr}:${width}x${height}:${tileset.primaryPtr}:${tileset.secondaryPtr}:${mapType}:${climate}`;
       const mapStart = mapPtr >>> 1;
       const mapBlocks = views.u16.subarray(mapStart, mapStart + width * height);
       const shouldCheckAnim = this.frameCounter % 10 === 1;
@@ -930,6 +932,7 @@ export class FirstPersonRenderer {
           skipRoles,
           this.webgl.usesStylizedMaterials?.() ?? false,
           solidIndoorActors.cells.length > 0 ? solidIndoorActors.cells : null,
+          climate,
         );
         this.webgl.uploadScene(built);
         this.sceneCells = built.minimap;

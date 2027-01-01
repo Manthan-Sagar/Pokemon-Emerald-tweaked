@@ -5,17 +5,17 @@ export interface Surface {
   tri(...v: number[]): void;
 }
 
-export function triangle(s: Surface, a: P, b: P, c: P, shade: Ink, l = 1, m = 1, h = 1) {
+export function triangle(s: Surface, a: P, b: P, c: P, shade: Ink, l = 1, m = 1, h = 1, uv = 0) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
   const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
   const len = Math.hypot(x, y, z);
-  if (len > 0.000001) s.tri(...a, l, ...b, m, ...c, h, x / len, y / len, z / len, ...shade, 0);
+  if (len > 0.000001) s.tri(...a, l, ...b, m, ...c, h, x / len, y / len, z / len, ...shade, uv);
 }
 
-export function strip(s: Surface, a: P, b: P, c: P, d: P, tint: Ink, base = 1, top = 1) {
-  triangle(s, a, b, c, tint, base, base, top);
-  triangle(s, a, c, d, tint, base, top, top);
+export function strip(s: Surface, a: P, b: P, c: P, d: P, tint: Ink, base = 1, top = 1, uv = 0) {
+  triangle(s, a, b, c, tint, base, base, top, uv);
+  triangle(s, a, c, d, tint, base, top, top, uv);
 }
 
 // Positive depth points out of a wall. Looking at the face, positive u

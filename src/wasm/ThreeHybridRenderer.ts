@@ -916,7 +916,7 @@ export class ThreeHybridRenderer {
     const batches = new Map<string, PropPlacement[]>();
     for (const p of placements) {
       if (!this.assetTemplates.has(p.role)) continue;
-      const key = isStylizedTreeRole(p.role) || isFieldPlant(p.role)
+      const key = isStylizedTreeRole(p.role) || isFieldPlant(p.role) || p.role === 'rock'
         ? `${p.role}:${Math.floor(p.x / 12)}:${Math.floor(p.z / 12)}` : p.role;
       let list = batches.get(key);
       if (!list) {
@@ -949,6 +949,16 @@ export class ThreeHybridRenderer {
             this.instDummy.rotation.set(0, plant.yaw, 0);
             this.instDummy.scale.set(plant.width * p.scale, plant.height * p.scale, plant.width * p.scale);
             inst.setColorAt(i, plant.tint);
+          } else if (role === 'rock') {
+            // Vary the exposed height and silhouette without shifting the
+            // collision footprint. Bury the tilted base below the waterline.
+            const a = Math.sin(p.cellX * 12.81 + p.cellZ * 7.43);
+            const b = Math.cos(p.cellX * 5.8 - p.cellZ * 13.79);
+            this.instDummy.position.y -= p.height < 0.7 ? 0.115 : 0.076;
+            this.instDummy.rotation.set(0.13 * b,p.yaw,0.11 * a,'YXZ');
+            this.instDummy.scale.set(p.scale * (1.01 + 0.14 * a),
+              p.height / tpl.spec.targetHeight * (0.93 + 0.26 * b), p.scale * (0.99 - 0.12 * a));
+            inst.setColorAt(i,new THREE.Color(1 + a*0.11, 1 + b*0.04, 0.92 - a*0.09));
           } else {
             this.instDummy.rotation.set(0, p.yaw, 0);
             this.instDummy.scale.setScalar(p.scale);
