@@ -72,6 +72,8 @@ import { emitTreehouse } from './fieldTreehouses';
 import { emitIndoorFlight, indoorFlight } from './fieldStairs';
 import { emitFurniture, locateFurniture } from './fieldFurniture';
 import { emitFitting, fitting } from './fieldInteriors';
+import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
+import { wallFrame } from './fieldGeometry';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -2077,7 +2079,8 @@ export function buildVoxelScene(
         } else if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
           kind = 'prop';
           propHeight = mt === 0x266 ? 1.24 : 0.605;
-        } else if (officeDesk || behaviorProp === 'counter') {
+        } else if (officeDesk || behaviorProp === 'counter' ||
+            emitStylized && !cellIsForeign && tileset.secondaryKey==='shop' && col && retailCorner(mt)) {
           kind = 'prop';
           propKind = 'counter';
           propHeight = officeDesk ? 0.37 : 0.56;
@@ -3812,6 +3815,17 @@ export function buildVoxelScene(
           continue;
         }
         const resolvedProp = c.propKind ?? classifyPropBehavior(c.beh);
+        if (styled && !isCave && c.col && !isForeignTile[z*w+x]) {
+          if (resolvedProp==='bookshelf' && (secKey==='shop' || secKey==='pokemon_center' ||
+              secKey==='generic_building' || secKey==='pokemon_fan_club')) {
+            shelf(styled.wall,x,ySurf,z,c.mt,c.beh===0xe5);
+            continue;
+          }
+          if (resolvedProp==='counter' && (secKey==='shop'||secKey==='pokemon_center')) {
+            counter(styled.wall,cells,w,x,ySurf,z,secKey);
+            continue;
+          }
+        }
         const hybridRole: HybridPropRole | null =
           resolvedProp === 'bookshelf'
             ? 'bookshelf'
@@ -3926,6 +3940,10 @@ export function buildVoxelScene(
               nx, nz, wallH, [0.94, 0.81, 0.59]);
             if (nz===1 && c.fitting) {
               emitFitting(styled.wall,x,ySurf,z,c.fitting,accent);
+            } else if (nz===1 && secKey==='pokemon_center' && c.mt===0x252) {
+              servicePanel(styled.wall,wallFrame(cx,0,cz,nx,nz),accent);
+            } else if (nz===1 && secKey==='shop' && c.mt===0x244) {
+              displayProducts(styled.wall,wallFrame(cx,0,cz,nx,nz));
             } else if (nz===1 && secKey==='brendans_mays_house' && c.mt===0x226) {
               emitRoomBay(styled.wall,cx,cz,nx,nz,'window',accent);
             } else if (neighbor.beh === warp) {
