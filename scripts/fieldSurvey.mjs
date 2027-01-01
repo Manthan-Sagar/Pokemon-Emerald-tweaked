@@ -16,13 +16,13 @@ function fieldTargets(pattern, spots) {
     const { width, height } = layout;
     const blocks = read(layout.blockdata_filepath);
     if (spots.length) {
-      return spots.filter(spot => spot.name === name).map(({ x, y }) => {
+      return spots.filter(spot => spot.name === name).map(({ x, y, walk }) => {
         if (!Number.isInteger(x) || x < 0 || x >= Math.min(128, width) ||
             !Number.isInteger(y) || y < 0 || y >= Math.min(128, height)) {
           throw new Error('Invalid field coordinates for ' + name);
         }
         const open = !(blocks.readUInt16LE((y * width + x) * 2) & 0xc00);
-        return { name, mapGroup, mapNum, x, y, open, entry: 'spot', label: name + '.' + x + '-' + y };
+        return { name, mapGroup, mapNum, x, y, open, walk, entry: 'spot', label: name + '.' + x + '-' + y };
       });
     }
     // These rooms can automatically walk north on entry, ignoring collision.
@@ -186,7 +186,34 @@ async function installSurvey(hasDetail) {
     check('basement', 8, 1);
     return crackedPng;
   }
-  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired, walkViews, turnsOnly) => {
+  // Approach a multi-level crossing from an ordinary tile. Entering the
+  // crossing directly cannot establish which elevation the actor retains.
+  function walkLine(e, walk, record) {
+    const dir = walk[0], steps = Number(walk.slice(1));
+    const [target,dx,dz] = { N:[2,0,-1], E:[4,1,0], S:[1,0,1], W:[3,-1,0] }[dir];
+    for (let i=0; i<3 && e.GetPlayerFacingDirection() !== target; i++) {
+      key('keydown','ArrowRight');
+      key('keyup','ArrowRight');
+      host.runFrames(18);
+      host.renderFrame();
+    }
+    if (e.GetPlayerFacingDirection() !== target) return 'heading';
+    const start = host.getState();
+    record('approach');
+    for (let i=1; i<=steps; i++) {
+      key('keydown','ArrowUp');
+      try { host.runFrames(12); } finally { key('keyup','ArrowUp'); }
+      host.runFrames(14);
+      host.renderFrame();
+      record('walk'+i);
+      const state = host.getState();
+      if (!host.isFirstPersonActive()) return 'lost-field-at-'+i;
+      if (state.mapGroup !== start.mapGroup || state.mapNum !== start.mapNum) return 'transition-at-'+i;
+      if (state.objectX !== start.objectX+dx*i || state.objectY !== start.objectY+dz*i) return 'step-'+i;
+    }
+    return null;
+  }
+  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck, walk }, paired, walkViews, turnsOnly) => {
     reload = true;
     const e = window.pokeemerald.instance.exports;
     e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
@@ -233,12 +260,14 @@ async function installSurvey(hasDetail) {
       const camera = Number(e.gFieldCamera.value);
       const ram = new DataView(e.memory.buffer);
       views.push({ label, active, facing: e.GetPlayerFacingDirection(),
+        elevation: ram.getUint8(Number(e.gObjectEvents.value) + state.objectEventId * 0x24 + 11) & 15,
+        eye: fp.webgl?.camera?.position.toArray(),
         cell: [state.objectX, state.objectY], position: [fp.camX, fp.camY, fp.camZ], yaw: fp.camYaw,
         step: [ram.getInt32(camera + 16, true), ram.getInt32(camera + 20, true)] });
       if (active) frames[label] = canvas.toDataURL('image/png').split(',')[1];
     } : null;
-    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : turnsOnly ? 'look-around' : tryStep(e, current, record);
-    let turnFailure = null;
+    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : walk ? 'crossing' : turnsOnly ? 'look-around' : tryStep(e, current, record);
+    let turnFailure = walk ? (locked ? 'locked' : walkLine(e,walk,record)) : null;
     if (movement === 'walked' && record) {
       for (const { active, cell, position, step } of views) {
         if (!active) { turnFailure = 'lost-field-during-step'; break; }
@@ -281,13 +310,14 @@ async function installSurvey(hasDetail) {
 
 export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
   const spots = process.argv.filter(a => a.startsWith('--spot=')).map(arg => {
-    const [name, x, y] = arg.slice(7).split(',');
-    return { name, x: Number(x), y: Number(y) };
+    const [name, x, y, walk] = arg.slice(7).split(',');
+    if (walk && !/^[NESW]([1-9]|1[0-9]|20)$/.test(walk)) throw new Error('Use a direction and 1-20 tiles, e.g. E6');
+    return { name, x: Number(x), y: Number(y), walk };
   });
   const targets = fieldTargets(pattern, spots);
   if (spots.length !== 0 && spots.length !== targets.length) throw new Error('Unknown or filtered survey spot');
   const turnsOnly = process.argv.includes('--turn-views');
-  const walkViews = turnsOnly || process.argv.includes('--walk-views');
+  const walkViews = turnsOnly || process.argv.includes('--walk-views') || spots.some(s => s.walk);
   if (process.argv.includes('--ice-check')) {
     const ice = targets.find(target => target.name === 'SootopolisCity_Gym_1F');
     if (!ice) throw new Error('Include SootopolisCity_Gym_1F for --ice-check');

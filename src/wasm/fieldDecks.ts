@@ -42,6 +42,16 @@ export function isBridgeShadow(b: number, e: number) {
 
 export function resolveDecks(cells: DeckCell[], width: number) {
   const at = (x: number, z: number) => x >= 0 && x < width ? cells[x + z * width] : undefined;
+  // Medium pond bridges use a plain elevated approach before the first
+  // marked plank. Reserve it at both ends before deriving either grade.
+  for (let i = 0; i < cells.length; i++) {
+    const edge = cells[i];
+    if (edge.deck?.style !== 'span' || (edge.beh !== 0x7a && edge.beh !== 0x7b)) continue;
+    const approach = at(i % width + (edge.beh === 0x7a ? -1 : 1), Math.floor(i / width));
+    if (approach && !approach.col && approach.beh === 0 && approach.elev === 4 && !approach.deck) {
+      approach.deck = { style: 'span', dx: 0, dz: 0 };
+    }
+  }
   for (let i = 0; i < cells.length; i++) {
     const c = cells[i], deck = c.deck;
     if (!deck) continue;
@@ -57,17 +67,20 @@ export function resolveDecks(cells: DeckCell[], width: number) {
         c.surfaceY = SPAN_HEIGHT * (c.mt === 0x245 ? 0.75 : 0.25);
         break;
       case 'span': {
-        c.overWater = c.elev === 15;
+        // A pair of pass-through boards above the walking trail use a
+        // ground-level path instead of a water channel.
+        c.overWater = c.elev === 15 && !(c.beh === 0 && (c.mt === 0x213 || c.mt === 0x21b));
         // Leave the navigable water at full clearance. The two shore
         // tiles at either end form a ramp down to the adjoining path.
-        if (c.overWater) break;
+        if (c.elev === 15) break;
         for (const dir of [-1, 1]) {
           const distance = at(x + dir, z)?.deck?.style !== 'span' ? 1
             : at(x + 2 * dir, z)?.deck?.style !== 'span' ? 2 : 0;
           if (!distance) continue;
           const shore = at(x + dir * distance, z);
           const base = shore?.surfaceY ?? 0;
-          const grade = (SPAN_HEIGHT - base) / 2;
+          const length = distance === 1 && at(x-dir,z)?.elev === 15 ? 1 : 2;
+          const grade = (SPAN_HEIGHT - base) / length;
           deck.dx = -dir * grade;
           c.surfaceY = base + (distance - 0.5) * grade;
           break;

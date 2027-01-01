@@ -57,4 +57,19 @@ describe('multi-level field crossings', () => {
     const f = fieldFloors(1,list);
     for (let j=0; j<=46; j++) expect(floorAt(f,0.5,1+j/16,4)).toBeCloseTo(SPAN_HEIGHT*(1-j/48));
   });
+
+  it('uses the elevated plain tiles beside both short pond ramps and preserves the trail beneath planks', () => {
+    const row = [cell(1,0,0),cell(1,0,4),cell(0x2fb,0x7a,4),cell(0x285,0x72,15),
+      cell(0x286,0x72,15),cell(0x2fc,0x7b,4),cell(1,0,4),cell(1,0,0)];
+    resolveDecks(row,row.length);
+    const f = fieldFloors(row.length,row);
+    for (let x=1; x<row.length; x++) {
+      expect(floorAt(f,x-1e-6,0.5,4)).toBeCloseTo(floorAt(f,x,0.5,4)!,5);
+    }
+    expect(floorAt(f,1.5,0.5,4)).toBeCloseTo(SPAN_HEIGHT/4);
+    expect(floorAt(f,6.5,0.5,4)).toBeCloseTo(SPAN_HEIGHT/4);
+    const land = [cell(0x213,0,15),cell(0x21b,0,15)];
+    resolveDecks(land,1);
+    expect(floorAt(fieldFloors(1,land),0.5,0.5,3)).toBe(0);
+  });
 });

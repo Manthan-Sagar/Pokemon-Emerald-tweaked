@@ -4,11 +4,11 @@
 
 The user wants a polished first-person world across the full existing game. Keep the original view switchable with V or View. The art reference is the warm, colorful, modeled look of the 3DS Hoenn games. Use original geometry and materials. Work solo, commit small changes locally, keep updates brief. Show actual in-game views from several places. The user rejected repeated campaign testing and single-room screenshots as proof of a visual overhaul.
 
-**Incomplete.** The browser runs a WASM game with a hybrid Three.js field renderer. Battles and special callbacks can still use native 2D. Segmented inputs reached postgame, mostly in 2D. No continuous first-person clear, full visual coverage or hardware release validation. Do not spend another session replaying the League to judge art.
+**First person applies to exploration only.** Keep battles, menus and special screens in native 2D. The user explicitly rejected the battle overlay. Commit `339187d` removed it. Make changes to the existing WASM host and original Three.js field art. Segmented inputs reached postgame, mostly in 2D. Visual review and device testing remain incomplete.
 
-**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state. Latest renderer checkpoint here is `c412c43`.
+**Start in** `src/main.ts` → `src/wasm/EmeraldWasmHost.ts` → `FirstPersonRenderer.ts` → `ThreeHybridRenderer.ts`. The older `src/App.ts` prototype and its tests do not exercise this path. Run `git status --short` and `git log -5 --oneline` for live state.
 
-**Next visual work.** Look at Route101's exposed map edges and repeated trees, GraniteCave_1F's flat rock turns and fixtures still using flat art. Compare matching positions and turns in multiple locations. Check doors, actor visibility and collision. Keep the 2D fallback working.
+**Current checks.** Local survey folders are under `%LOCALAPPDATA%/T3CampaignQA/basics/field-solo/`. Compare matching positions, turns and walk frames. Watch for missing passages, flat actor sprites and facades, room fixtures, cave corners and cliffs. Keep ordinary controls, collision and the 2D fallback working.
 
 Stop reading here for routine work. Details below replace the need to reload the long chat.
 
@@ -23,6 +23,11 @@ Stop reading here for routine work. Details below replace the need to reload the
 | Other paths | VoxelWebGLRenderer.ts, voxelWeather.ts | Check the reported backend before tuning shaders. The independent WebGL path has separate materials. |
 
 ## Recent evidence
+
+- The initial field survey loaded 516 of 518 targets. Union Room and the Pike challenge require special sessions. Isolated entry can trigger scripts or load into a wall. Read the review flags and inspect the images.
+- `dde1a25` and `24dc8c1` extend the horizon and add vegetation. `3945928` tracks partial steps. `8337de0`, `cff0f25`, `cf9dbd8` and `8c50e96` cover reefs, water, sloped falls and submerged exits.
+- `06e9e92` and `ed90d70` draw separate bridge levels, connect cabin landings and align the live camera with the actor's floor. In the `trails1` browser check, both Fortree routes passed through the same grid cell. The elevated walk kept eye height 2.18, the trail below kept 0.72. The Route 110 underpass also stayed at 0.72.
+- The `trails2` run crossed the south Route 120 bridge both ways. Add `--spot=Route120,21,67,E13 --spot=Route120,34,68,W13` to a survey for 13 steps each way. Use `--spot=FortreeCity,30,13,S3 --spot=FortreeCity,29,14,E5` to test both levels. For individual spots without a path, use `--turn-views` for four directions or `--walk-views` for a step and turns.
 
 - `4e990ac` blends adjacent meadow colors and gives homes timber ceilings and round lamps. `728c214` adds drag-to-look across the 3D field. Releasing the pointer returns the camera to the unchanged game heading. Add `--look` to the checkpoint command for a 90-degree mouse drag and pitch test. Real touch hardware remains untested.
 - `c412c43` fixes lounge tables, potted plants and a black perimeter triangle exposed by the drag test. Local comparisons live at `%LOCALAPPDATA%/T3CampaignQA/basics/visual-review/index.html`. The 20-map run preceded the final corner fix. A separate lobby drag verified that fix.
