@@ -127,3 +127,23 @@ export function floorAt(f: FieldFloors | undefined, x: number, z: number, elevat
   if (elevation > 0 && elevation < 4 && Number.isFinite(lanes[k+2])) return lanes[k+2];
   return f.surface[index] + (x - tx - 0.5) * lanes[k] + (z - tz - 0.5) * lanes[k+1];
 }
+
+// Interpolate grades at tile centers. Start looking up half a tile before
+// the first step and ease out at the crest. Turning across a slope returns
+// to horizontal without adjusting the field's movement or interaction axis.
+export function deckPitch(f: FieldFloors | undefined, x: number, z: number, yaw: number) {
+  if (!f?.crossings) return 0;
+  const ix = Math.floor(x-0.5), iz = Math.floor(z-0.5);
+  const fx = x-0.5-ix, fz = z-0.5-iz;
+  let dx = 0, dz = 0;
+  for (let v=0; v<2; v++) for (let u=0; u<2; u++) {
+    if (ix+u < 0 || ix+u >= f.width || iz+v < 0) continue;
+    const k = 3 * (ix+u + (iz+v) * f.width);
+    if (!Number.isFinite(f.crossings[k])) continue;
+    const weight = (u ? fx : 1-fx) * (v ? fz : 1-fz);
+    dx += f.crossings[k] * weight;
+    dz += f.crossings[k+1] * weight;
+  }
+  const grade = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+  return Math.max(-0.22, Math.min(0.34, Math.atan(grade)*0.54));
+}

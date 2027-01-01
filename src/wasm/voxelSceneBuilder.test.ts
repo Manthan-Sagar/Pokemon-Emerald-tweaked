@@ -6,6 +6,7 @@ import { blendMeadowCorners, buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } fro
 import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
 import { isSlateportBeachPropTile, isSlateportParasolTile } from './beachProps';
 import { fallRise, fieldLiftAt } from './fieldRelief';
+import { floorAt, SPAN_HEIGHT } from './fieldDecks';
 
 it('shares meadow edge colors across both triangles without tinting elevated tiles', () => {
   const s = STYLED_FLOATS;
@@ -120,6 +121,30 @@ it('joins the river to one continuous waterfall at the same height the camera fo
   expect(falling).toBe(3 * 6);
   views.u16[128 + 13] = 0x15;
   expect(build().relief).toBeUndefined();
+});
+
+it('attaches an elevated cabin to its landing without repurposing a different tileset door', () => {
+  const { views, mapPtr } = makeMap(5, 6, [
+    ...[0x224,0x22c,0x234].flatMap((base, z) => [0,1,2].map(u => ({
+      x: 1+u, z, mt: base+u, col: z === 2 && u === 1 ? 0 : 1,
+    }))),
+    { x: 2, z: 3, mt: 0x23d, col: 0 },
+  ]);
+  views.u16[128+0x35] = 0x60;
+  views.u16[128+0x3d] = 0x0a;
+  views.u16[(mapPtr >>> 1)+17] |= 4 << 12;
+  const build = (secondaryKey: string) => buildVoxelScene(views,mapPtr,5,6,1,
+    { ...makeSyntheticTileset(), secondaryKey, secondaryAttrs: 256 },makeSyntheticAtlas(),null,null,null,true);
+  const cabin = build('fortree');
+  expect(floorAt(cabin.floors,2.5,2.5,0)).toBeCloseTo(SPAN_HEIGHT);
+  expect(floorAt(cabin.floors,2.5,3.5,4)).toBeCloseTo(SPAN_HEIGHT);
+  expect([...cabin.minimap.slice(11,14)]).toEqual([4,5,4]);
+  expect(cabin.minimap[17]).toBe(0);
+  const wall = cabin.stylized!.buffers.wall;
+  let top = 0;
+  for (let i=1; i<wall.length; i+=STYLED_FLOATS) top = Math.max(top,wall[i]);
+  expect(top).toBeGreaterThan(SPAN_HEIGHT+2);
+  expect(floorAt(build('test').floors,2.5,2.5,0)).toBe(0);
 });
 
 it('keeps lobby furniture within solid tiles and below the ceiling', () => {

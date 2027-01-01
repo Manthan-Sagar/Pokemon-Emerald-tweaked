@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deckStyle, fieldFloors, floorAt, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type DeckCell } from './fieldDecks';
+import { deckPitch, deckStyle, fieldFloors, floorAt, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type DeckCell } from './fieldDecks';
 import { emitDeck } from './fieldDeckGeometry';
 
 function cell(mt: number, beh: number, elev: number, key = 'fortree'): DeckCell {
@@ -21,6 +21,11 @@ describe('multi-level field crossings', () => {
     expect(floorAt(f,4.5,0.5,1)).toBeCloseTo(-0.09);
     expect(floorAt(f,3.5,0.5,0)).toBeCloseTo(SPAN_HEIGHT);
     expect(floorAt(f,1.5,0.5,4)).toBeCloseTo(SPAN_HEIGHT/4);
+    expect(deckPitch(f,1.5,0.5,0)).toBeGreaterThan(0.29);
+    expect(deckPitch(f,1.5,0.5,Math.PI)).toBeLessThan(-0.18);
+    expect(deckPitch(f,1.5,0.5,Math.PI/2)).toBeCloseTo(0);
+    expect(deckPitch(f,3.5,0.5,0)).toBe(0);
+    expect(deckPitch(f,0.75,0.5,0)).toBeLessThan(deckPitch(f,1,0.5,0));
     expect(floorAt(f,8,0.5,3)).toBeUndefined();
     expect(floorAt(f,0.5,-0.2,3)).toBeUndefined();
   });

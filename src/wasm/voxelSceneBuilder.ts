@@ -66,8 +66,9 @@ import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
 import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
 import { emitPassage } from './fieldPassage';
-import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, type Deck, type FieldFloors } from './fieldDecks';
+import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type Deck, type FieldFloors } from './fieldDecks';
 import { emitDeck } from './fieldDeckGeometry';
+import { emitTreehouse } from './fieldTreehouses';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
 import type { WasmMemoryViews } from './types';
@@ -155,6 +156,7 @@ export interface SceneCell {
   isBridgeDeck: boolean;
   deck?: Deck;
   overWater?: boolean;
+  treehouse?: boolean;
 }
 
 export type HybridPropRole =
@@ -2174,6 +2176,24 @@ export function buildVoxelScene(
     }
   }
 
+  if (emitStylized && isOutdoor && tileset.secondaryKey === 'fortree') {
+    // Reserve only the three blocked rows behind an elevated front door.
+    // A nearby canopy or a similarly numbered tile in a seam is unrelated.
+    for (let z=2; z<h-1; z++) for (let x=1; x<w-1; x++) {
+      const i = z*w+x;
+      if (isForeignTile[i] || !cells[i].isDoor || cells[i].mt !== 0x235 ||
+          cells[i+w].deck?.style !== 'landing' || cells[i-w].mt !== 0x22d) continue;
+      for (let v=0; v<=2; v++) for (let u=-1; u<=1; u++) {
+        const c = cells[i-v*w+u];
+        if (!c.col && !c.isDoor) continue;
+        c.kind = 'floor';
+        c.treehouse = true;
+        c.isSolid = true;
+        c.surfaceY = SPAN_HEIGHT;
+      }
+    }
+  }
+
   // Reclassify outdoor water-surface ripples (e.g. Route 103 0x150/151/158/159) and coastal sea boulders
   // (e.g. 0x164/165/16c/16d/175/176/17d/17e) so ocean rocks never extrude into vertical blue-water cliff walls.
   let defaultWaterMt = -1;
@@ -3072,13 +3092,17 @@ export function buildVoxelScene(
       if (c.isDoor || c.kind === 'warp' || c.beh === MB_WATER_SOUTH_ARROW_WARP) minimap[z * w + x] = 5;
       else if (c.isWater) minimap[z * w + x] = 2;
       else if (c.kind === 'tree' || c.kind === 'treePart') minimap[z * w + x] = 3;
-      else if (c.buildingId >= 0) minimap[z * w + x] = 4;
+      else if (c.buildingId >= 0 || c.treehouse) minimap[z * w + x] = 4;
       else if (c.kind === 'grass' || c.kind === 'longGrass') minimap[z * w + x] = 6;
       else if (c.isSolid) minimap[z * w + x] = 1;
       else minimap[z * w + x] = 0;
 
-      if (styled && c.deck) {
-        emitDeck(styled.wall, cells, w, x, z);
+      if (styled && (c.deck || c.treehouse)) {
+        if (c.deck) emitDeck(styled.wall, cells, w, x, z);
+        else if (c.isDoor) {
+          emitTreehouse(styled.wall, x+0.5, z+1, tileHash(x,z));
+          addSoftShadow(shadows, x+0.5, 0.01, z-0.5, 1.63, 1.45, 0.47);
+        }
         if (c.overWater) {
           const [u0, v0, u1, v1] = mtUv(defaultWaterMt < 0 ? c.mt : defaultWaterMt);
           water.quad(x, -0.09, z+1, u0,v1,1,0, x+1, -0.09, z+1, u1,v1,1,0,

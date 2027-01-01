@@ -2,7 +2,7 @@ import { readS16, readU32 } from './gbaBios';
 import { FieldLook } from './fieldLook';
 import { isSurfaceWater } from './fieldSurface';
 import { fieldLiftAt, type FieldRelief } from './fieldRelief';
-import { floorAt, type FieldFloors } from './fieldDecks';
+import { deckPitch, floorAt, type FieldFloors } from './fieldDecks';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -1033,7 +1033,7 @@ export class FirstPersonRenderer {
           camY: this.camY + bobY + fieldLiftAt(this.relief, framed.x, framed.z),
           camZ: framed.z,
           camYaw: this.camYaw + this.look.yaw,
-          lookPitch: this.look.pitch,
+          lookPitch: this.look.pitch + deckPitch(this.floors, this.camX, this.camZ, this.camYaw + this.look.yaw),
           timeSec,
           weather,
           isFlashCave,
