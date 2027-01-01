@@ -723,6 +723,19 @@ describe('ThreeHybridRenderer resource cleanup', () => {
     // Only PROF_BIRCH uses the billboard shadow buffer (1 * 6 = 6 vertices)
     expect(renderer['dynShadowGeo'].drawRange.count).toBe(6);
 
+    // Same tile during a scripted handoff or test warp. Don't leave the
+    // character's hands on screen or permanently remove their rig.
+    renderer.render({...idleFrame,camX:4.5,camZ:5.5,timeSec:0.1},sprites);
+    expect(renderer['villagerLibrary'].getActiveCount()).toBe(0);
+    expect(renderer['billboardGeo'].drawRange.count).toBe(12);
+    renderer.render({...idleFrame,camX:5.5,camZ:5.5,timeSec:0.2},sprites);
+    expect(renderer['villagerLibrary'].getActiveCount()).toBe(1);
+    renderer.render({...idleFrame,camX:6.5,camZ:5.5,timeSec:0.3},sprites);
+    expect(renderer['billboardGeo'].drawRange.count).toBe(6);
+    expect(renderer['dynShadowGeo'].drawRange.count).toBe(0);
+    renderer.render({...idleFrame,camX:6.5,camZ:5.5,camY:2.2,timeSec:0.4},sprites);
+    expect(renderer['billboardGeo'].drawRange.count).toBe(12);
+
     const tpl = renderer['villagerLibrary'].getTemplate(14)!;
     const faceDispose = vi.spyOn(tpl.faceGeo, 'dispose');
 

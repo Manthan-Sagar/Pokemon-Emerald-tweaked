@@ -1266,6 +1266,10 @@ export class ThreeHybridRenderer {
       const spY = (floorAt(meta.floors, sp.wx, sp.wz, sp.elevation) ??
         resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave)) +
         fieldLiftAt(meta.relief, sp.wx, sp.wz);
+      // A scripted overlap can put the lens inside a character. Clipping
+      // just the near face leaves isolated hands and hair across the view.
+      const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
+      if (spDist < 0.3 && params.camY > spY && params.camY < spY+1.42) continue;
       if (
         this.villagerLibrary.syncAndAnimate(
           sp,
@@ -1279,7 +1283,6 @@ export class ThreeHybridRenderer {
         continue;
       }
 
-      const spDist = Math.hypot(sp.wx - params.camX, sp.wz - params.camZ);
       const spScale = computeBillboardScale(spDist);
       const halfW = sp.width * SPRITE_PX_SCALE * 0.5 * spScale;
       const hWorld = sp.height * SPRITE_PX_SCALE * spScale;
