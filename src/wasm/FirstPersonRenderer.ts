@@ -1,5 +1,6 @@
 import { readS16, readU32 } from './gbaBios';
 import { FieldLook } from './fieldLook';
+import { isSurfaceWater } from './fieldSurface';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -45,14 +46,6 @@ const MB_LONG_GRASS = 0x03;
 const MB_DEEP_SAND = 0x06;
 const MB_SHORT_GRASS = 0x07;
 const MB_CAVE = 0x08;
-const MB_POND_WATER = 0x10;
-const MB_INTERIOR_DEEP_WATER = 0x11;
-const MB_DEEP_WATER = 0x12;
-const MB_WATERFALL = 0x13;
-const MB_SOOTOPOLIS_DEEP_WATER = 0x14;
-const MB_OCEAN_WATER = 0x15;
-const MB_PUDDLE = 0x16;
-const MB_SHALLOW_WATER = 0x17;
 const MB_ICE = 0x20;
 const MB_SAND = 0x21;
 const MB_ASHGRASS = 0x24;
@@ -323,16 +316,7 @@ export function classifyMetatile(
     return { kind: 'grass', height: 0.24, isWarp: false };
   }
 
-  if (
-    behavior === MB_POND_WATER ||
-    behavior === MB_OCEAN_WATER ||
-    behavior === MB_DEEP_WATER ||
-    behavior === MB_INTERIOR_DEEP_WATER ||
-    behavior === MB_SOOTOPOLIS_DEEP_WATER ||
-    behavior === MB_SHALLOW_WATER ||
-    behavior === MB_PUDDLE ||
-    behavior === MB_WATERFALL
-  ) {
+  if (isSurfaceWater(behavior)) {
     return { kind: 'water', height: 0, isWarp: false };
   }
 
@@ -1012,15 +996,7 @@ export class FirstPersonRenderer {
         : { x: this.camX, z: renderCamZ };
       const playerBeh = playerCell?.beh ?? 0;
       const isPlayerBridge = playerBeh === 0x70 || playerBeh === 0x78 || playerBeh === 0x7f;
-      const isPlayerWater =
-        playerBeh === MB_POND_WATER ||
-        playerBeh === MB_OCEAN_WATER ||
-        playerBeh === MB_DEEP_WATER ||
-        playerBeh === MB_INTERIOR_DEEP_WATER ||
-        playerBeh === MB_SOOTOPOLIS_DEEP_WATER ||
-        playerBeh === MB_SHALLOW_WATER ||
-        playerBeh === MB_PUDDLE ||
-        playerBeh === MB_WATERFALL;
+      const isPlayerWater = isSurfaceWater(playerBeh);
       const playerElev = playerCell ? (views.u16[(mapPtr >>> 1) + gz * width + gx] >> 12) & 0x0f : 3;
       const diving = mapType === 5 && this.webgl.usesStylizedMaterials?.();
       const targetCamY = diving ? EYE_HEIGHT :

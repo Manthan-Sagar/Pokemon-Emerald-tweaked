@@ -618,6 +618,27 @@ function makeWaterfallScene(
   return buildVoxelScene(views, mapPtr, w, h, 0, tileset, atlas);
 }
 
+it('joins all four current directions to deep water and marks only the exposed banks', () => {
+  const kinds = [0x50, 0x51, 0x52, 0x53, 0x12];
+  const { views, mapPtr } = makeMap(7, 3, kinds.map((mt, i) => ({ x: i + 1, z: 1, mt, col: 0 })));
+  const tileset = { ...makeSyntheticTileset(), primaryAttrs: 256 };
+  for (const b of kinds) views.u16[128 + b] = b;
+  const build = (styled: boolean) =>
+    buildVoxelScene(views, mapPtr, 7, 3, 3, tileset, makeSyntheticAtlas(), null, null, null, styled);
+  const scene = build(true);
+  expect(scene.waterCount).toBe(30);
+  const tags = [1 + 7 * 8, 2 + 3 * 8, 3 + 3 * 8, 4 + 3 * 8, 5 + 11 * 8];
+  for (let i = 0; i < scene.waterCount; i++) {
+    const tile = Math.floor(i / 6);
+    expect(scene.minimap[8 + tile]).toBe(2);
+    expect(scene.water[i * VERTEX_FLOATS + 1]).toBeCloseTo(-0.09);
+    expect(scene.water[i * VERTEX_FLOATS + 9]).toBe(tags[tile]);
+  }
+  const fallback = build(false);
+  expect(fallback.waterCount).toBe(30);
+  for (let i = 0; i < fallback.waterCount; i++) expect(fallback.water[i * VERTEX_FLOATS + 9]).toBe(0);
+});
+
 describe('submerged fields', () => {
   const build = (type: number, secondaryKey: string) => {
     const { views, mapPtr } = makeMap(4, 4, [

@@ -65,6 +65,7 @@ import {
 import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
 import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
+import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -76,14 +77,7 @@ export const STYLED_FLOATS = 11;
 const MB_SECRET_BASE_WALL = 0x01;
 const MB_TALL_GRASS = 0x02;
 const MB_LONG_GRASS = 0x03;
-const MB_POND_WATER = 0x10;
-const MB_INTERIOR_DEEP_WATER = 0x11;
-const MB_DEEP_WATER = 0x12;
 const MB_WATERFALL = 0x13;
-const MB_SOOTOPOLIS_DEEP_WATER = 0x14;
-const MB_OCEAN_WATER = 0x15;
-const MB_PUDDLE = 0x16;
-const MB_SHALLOW_WATER = 0x17;
 const MB_MOUNTAIN_TOP = 0x0c;
 const MB_ASHGRASS = 0x24;
 const MB_SEAWEED = 0x22;
@@ -809,19 +803,6 @@ function readGrid(views: WasmMemoryViews, ptr: number, w: number, h: number, x: 
   if (x < 0 || z < 0 || x >= w || z >= h || ptr === 0) return 0x03ff;
   const idx = (ptr >>> 1) + z * w + x;
   return idx < views.u16.length ? views.u16[idx] : 0x03ff;
-}
-
-function isWaterBeh(b: number): boolean {
-  return (
-    b === MB_POND_WATER ||
-    b === MB_OCEAN_WATER ||
-    b === MB_DEEP_WATER ||
-    b === MB_INTERIOR_DEEP_WATER ||
-    b === MB_SOOTOPOLIS_DEEP_WATER ||
-    b === MB_SHALLOW_WATER ||
-    b === MB_PUDDLE ||
-    b === MB_WATERFALL
-  );
 }
 
 function isDoorBeh(b: number): boolean {
@@ -1927,7 +1908,7 @@ export function buildVoxelScene(
         if (bmt !== 0x03ff) {
           const bAttr = getMetatileAttr(views, bmt, tileset.primaryAttrs, tileset.secondaryAttrs);
           const isBorderFloor =
-            isWaterBeh(bAttr & 0xff) ||
+            isSurfaceWater(bAttr & 0xff) ||
             GENERAL_SURFACE.has(bmt) ||
             (outRule !== null && outRule.floor === bmt);
           mt = bmt;
@@ -1955,7 +1936,7 @@ export function buildVoxelScene(
 
       const attr = mt === 0x03ff ? 0 : getMetatileAttr(views, mt, cellPrimaryAttrs, cellSecondaryAttrs);
       const beh = mt === 0x03ff ? MB_SECRET_BASE_WALL : attr & 0xff;
-      const isWater = isWaterBeh(beh);
+      const isWater = isSurfaceWater(beh);
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
       const isBridgeDeck = isBridgeBehavior(beh);
@@ -3078,22 +3059,27 @@ export function buildVoxelScene(
       // Submerged maps use water behaviors for surfacing. The player is
       // already below the waterline, so the visible floor is the seabed.
       if (c.isWater && !(styled && isUnderwater)) {
+        const needsBank = (nc: SceneCell) => !nc.isWater && nc.kind !== 'seaRock';
         if (c.beh === MB_WATERFALL) {
           emitWaterfallCell(water, atlas, cells, w, h, x, z, c);
         } else {
           const [u0, v0, u1, v1] = mtUv(c.mt);
+          const banks = (z > 0 && needsBank(cells[(z - 1) * w + x]) ? 1 : 0)
+            | (z + 1 < h && needsBank(cells[(z + 1) * w + x]) ? 2 : 0)
+            | (x > 0 && needsBank(cells[z * w + x - 1]) ? 4 : 0)
+            | (x + 1 < w && needsBank(cells[z * w + x + 1]) ? 8 : 0);
+          const tag = styled ? waterTag(c.beh, banks) : 0;
           water.quad(
-            x, -0.09, z + 1, u0, v1, 1, 0,
-            x + 1, -0.09, z + 1, u1, v1, 1, 0,
-            x + 1, -0.09, z, u1, v0, 1, 0,
-            x, -0.09, z, u0, v0, 1, 0,
+            x, -0.09, z + 1, u0, v1, 1, tag,
+            x + 1, -0.09, z + 1, u1, v1, 1, tag,
+            x + 1, -0.09, z, u1, v0, 1, tag,
+            x, -0.09, z, u0, v0, 1, tag,
             0, 1, 0,
           );
         }
         // Subtle shoreline side walls wherever water meets dry land (skip seaRock, which already sits over water)
         const bankMt = defaultFloor;
         const [bu0, bv0, bu1, bv1] = mtUv(bankMt);
-        const needsBank = (nc: SceneCell) => !nc.isWater && nc.kind !== 'seaRock';
         if (styled) {
           const bankKey: StylizedSurfaceKey = isCave ? 'cliff' : 'sand';
           const [br, bg, bb] = sampleLinTint(bankMt, 0.96);
@@ -3130,11 +3116,12 @@ export function buildVoxelScene(
         // Render clean flat water underneath (no floating grass lip) + low earthy stepped coastal boulder
         const underWaterMt = defaultWaterMt >= 0 ? defaultWaterMt : c.floorMt;
         const [wu0, wv0, wu1, wv1] = mtUv(underWaterMt);
+        const ring = styled ? BOULDER_FOAM : 0;
         water.quad(
-          x, -0.09, z + 1, wu0, wv1, 1, 0,
-          x + 1, -0.09, z + 1, wu1, wv1, 1, 0,
-          x + 1, -0.09, z, wu1, wv0, 1, 0,
-          x, -0.09, z, wu0, wv0, 1, 0,
+          x, -0.09, z + 1, wu0, wv1, 1, ring,
+          x + 1, -0.09, z + 1, wu1, wv1, 1, ring,
+          x + 1, -0.09, z, wu1, wv0, 1, ring,
+          x, -0.09, z, wu0, wv0, 1, ring,
           0, 1, 0,
         );
         const wm = analyzeWaterTilePixels(atlas, c.mt);

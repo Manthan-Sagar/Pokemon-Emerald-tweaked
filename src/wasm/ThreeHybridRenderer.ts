@@ -171,6 +171,7 @@ function buildBufferGeometryFromInterleaved(
   const uv = new Float32Array(vertCount * 2);
   const col = new Float32Array(vertCount * 3);
   const aoAttr = new Float32Array(vertCount);
+  const waterAttr = clampAo ? null : new Float32Array(vertCount);
 
   for (let i = 0; i < vertCount; i++) {
     const o = i * VERTEX_FLOATS;
@@ -184,6 +185,7 @@ function buildBufferGeometryFromInterleaved(
     uv[i * 2 + 1] = interleaved[o + 7];
     const ao = interleaved[o + 8];
     aoAttr[i] = ao;
+    if (waterAttr) waterAttr[i] = interleaved[o + 9];
     const shade = clampAo ? Math.max(0.45, Math.min(1.06, ao)) : ao;
     col[i * 3] = shade;
     col[i * 3 + 1] = shade;
@@ -195,6 +197,7 @@ function buildBufferGeometryFromInterleaved(
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('aAo', new THREE.BufferAttribute(aoAttr, 1));
+  if (waterAttr) geo.setAttribute('aWaterTag', new THREE.BufferAttribute(waterAttr, 1));
   geo.computeBoundingSphere();
   return geo;
 }

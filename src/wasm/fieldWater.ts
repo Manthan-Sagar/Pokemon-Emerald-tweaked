@@ -6,6 +6,8 @@
 
 export const FIELD_WATER_VS = /* glsl */ `
 attribute float aAo;
+attribute float aWaterTag;
+varying float vWaterTag;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec2 vUv;
@@ -16,6 +18,7 @@ void main() {
   vNormal = normalize(mat3(modelMatrix) * normal);
   vUv = uv;
   vAo = aAo;
+  vWaterTag = aWaterTag;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
@@ -28,6 +31,7 @@ uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uTime;
+varying float vWaterTag;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec2 vUv;
@@ -197,6 +201,43 @@ void main() {
     float crest = smoothstep(0.90, 0.99, ripple) * smoothstep(0.3, 0.89, (w1 + w2) * 0.5)
       * (1.0 - smoothstep(4.0, 14.0, dist)) * 0.44;
     col = mix(baseWater, refl, fresnel * 0.46) + vec3(0.94, 0.99, 1.0) * (crest + spec);
+
+    // Low bits encode the surface. The crest travels in the same world
+    // direction as the current, including when seen from the opposite bank.
+    float tag = floor(vWaterTag + 0.5);
+    float kind = mod(tag, 8.0);
+    float nearWave = 1.0 - smoothstep(4.0, 13.0, dist);
+    if (kind >= 1.0 && kind <= 4.0) {
+      vec2 dir = kind < 2.5 ? vec2(kind < 1.5 ? 1.0 : -1.0, 0.0)
+                            : vec2(0.0, kind < 3.5 ? -1.0 : 1.0);
+      vec2 path = vec2(dot(vWorldPos.xz, dir), dot(vWorldPos.xz, vec2(-dir.y, dir.x)));
+      float crossWave = sin(path.y * 8.0 + 0.32 * w1);
+      float along = path.x - uTime * 1.28;
+      float sweep = cos((along + 0.112 * crossWave + 0.025 * w2) * 9.7);
+      float streak = vnoise(vec2(along * 2.2, path.y * 16.0 + 0.48 * w1));
+      float shoal = smoothstep(0.68, 0.98, sweep) * smoothstep(0.32, 0.73, streak);
+      col = mix(col, vec3(0.055, 0.27, 0.60), 0.58);
+      col += vec3(0.065, 0.115, 0.15) * (sweep * 0.5 + 0.5) * nearWave;
+      col = mix(col, vec3(0.78, 0.96, 1.0), nearWave * (0.80 * shoal + 0.28 * smoothstep(0.72, 0.88, streak)));
+    } else if (kind == 5.0) {
+      // The calm dark patch is the visual cue for a diveable pool.
+      col = mix(col, vec3(0.018, 0.115, 0.41), 0.73 - 0.15 * fresnel);
+      col += vec3(0.25, 0.52, 0.62) * (crest + 0.035 * w2);
+    }
+    if ((tag >= 8.0 || kind == 6.0) && nearWave > 0.0) {
+      vec2 tile = fract(vWorldPos.xz);
+      vec4 dry = mod(floor(tag / vec4(8.0, 16.0, 32.0, 64.0)), 2.0);
+      vec4 edges = mix(vec4(1.0), vec4(tile.y, 1.0 - tile.y, tile.x, 1.0 - tile.x), dry);
+      float shore = min(min(edges.x, edges.y), min(edges.z, edges.w));
+      if (kind == 6.0) {
+        shore = length(tile - 0.5) - 0.31;
+        col *= 0.68 + 0.32 * smoothstep(-0.07, 0.19, shore);
+      }
+      float sea = vnoise(vWorldPos.xz * 9.5 + vec2(0.44, -0.32) * uTime);
+      float rim = abs(shore - 0.051 - 0.022 * w1 - 0.051 * (sea - 0.5));
+      float foam = (1.0 - smoothstep(0.014, 0.05, rim)) * (0.35 + 0.59 * sea);
+      col = mix(col, vec3(0.83, 0.98, 0.97), nearWave * foam);
+    }
 
     // Waterfall lips, crest bevels, and bottom splash aprons use rounded scalloped shaded foam.
     if (vAo > 1.12) {
