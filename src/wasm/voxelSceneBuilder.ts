@@ -75,6 +75,7 @@ import { emitFitting, fitting } from './fieldInteriors';
 import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
 import { wallFrame } from './fieldGeometry';
 import { identifyBuildings, type BuildingLot } from './fieldBuildings';
+import { architecture, chimney, houseFront, publicBay, publicEntry, residential as homeStyle, roofFeature } from './fieldArchitecture';
 import { board, outlook, publicAccent, publicStyle, publicWall } from './fieldPublicRooms';
 import { emitMosaic, gate, hallPlan, hallWall, recordConsole } from './fieldHalls';
 import { cliffBuilder, terrace } from './fieldCliffs';
@@ -4180,9 +4181,12 @@ export function buildVoxelScene(
     const baseY = b.lot?.base ?? 0;
     const pieces = baseY && styled ? [solid, shadows, styled.wall, styled.stone, styled.roof]
       .map(buf => ({ buf, start:buf.len, stride:buf instanceof StyledBuf ? STYLED_FLOATS : VERTEX_FLOATS })) : [];
-    const wallTop = 1.56;
-    const ridgeRise = styled ? Math.min(1.36, 0.77 + b.roofRows * 0.18)
-      : Math.min(1.08, Math.max(0.72, b.roofRows * 0.36));
+    const scheme = b.lot ? architecture(b.lot.style,b.minX*31+b.minZ*13) : null;
+    const isHouse = scheme && homeStyle(scheme.style);
+    const entrances = b.tiles.filter(t=>cells[t.z*w+t.x].isDoor);
+    const wallTop = scheme?.height ?? 1.56;
+    const ridgeRise = scheme?.rise ?? (styled ? Math.min(1.36, 0.77 + b.roofRows * 0.18)
+      : Math.min(1.08, Math.max(0.72, b.roofRows * 0.36)));
     const eave = styled ? 0.225 : 0.16;
 
     // Collect non-door wall metatiles for this building and derive clean painted siding + trim colors
@@ -4223,38 +4227,50 @@ export function buildVoxelScene(
     // Use one glaze across the whole roof. Per-tile averaging otherwise turns
     // highlight and outline pixels into unrelated panels of muddy paint.
     const roofColor = getStats(sampleRoofMt);
-    const glaze: Paint = roofColor.b > roofColor.r + 12 ? [0.09, 0.46, 0.72]
+    const glaze: Paint = scheme?.roof ?? (roofColor.b > roofColor.r + 12 ? [0.09, 0.46, 0.72]
       : roofColor.g > roofColor.r + 18 ? [0.09, 0.51, 0.38]
       : roofColor.g > roofColor.b + 35 && roofColor.r - roofColor.g < 50
-        ? [0.98, 0.49, 0.07] : [0.9, 0.19, 0.085];
+        ? [0.98, 0.49, 0.07] : [0.9, 0.19, 0.085]);
     const base = samplePxLin(siding);
-    const paint: Paint = [0.55 + base[0] * 0.45, 0.46 + base[1] * 0.49, 0.32 + base[2] * 0.51];
-    const entrance = b.tiles.some(t => cells[t.z * w + t.x].isDoor);
+    const paint: Paint = scheme?.plaster ?? [0.55 + base[0] * 0.45, 0.46 + base[1] * 0.49, 0.32 + base[2] * 0.51];
+    const entrance = entrances.length>0;
     const facade = (cx: number, cz: number, nx: number, nz: number, door: boolean,
       window: boolean, left: boolean, right: boolean) => {
       if (!styled) return;
       const wall = styled.wall;
       const x0 = cx - nz * 0.5, x1 = cx + nz * 0.5, z0 = cz + nx * 0.5, z1 = cz - nx * 0.5;
-      wall.quad(x0, 0, z0, 0.62, x1, 0, z1, 0.62, x1, 1.17, z1, 1, x0, 1.17, z0, 1,
-        nx, 0, nz, ...paint, 0.68);
-      wall.quad(x0, 1.17, z0, 1, x1, 1.17, z1, 1, x1, wallTop, z1, 0.49, x0, wallTop, z0, 0.49,
-        nx, 0, nz, ...paint, 0.68);
-      const beam: Paint = [0.41, 0.24, 0.14];
+      const topLit = wallTop - 0.39;
+      const sidingScale = scheme && (!isHouse || scheme.style==='island') ? 0 : 0.68;
+      const surface = scheme?.style==='brick' ? styled.stone : wall;
+      const tileScale = surface===wall ? sidingScale : 0.94;
+      surface.quad(x0, 0, z0, 0.62, x1, 0, z1, 0.62, x1, topLit, z1, 1, x0, topLit, z0, 1,
+        nx, 0, nz, ...paint, tileScale);
+      surface.quad(x0, topLit, z0, 1, x1, topLit, z1, 1, x1, wallTop, z1, 0.49, x0, wallTop, z0, 0.49,
+        nx, 0, nz, ...paint, tileScale);
+      const beam: Paint = scheme?.trim ?? [0.41, 0.24, 0.14];
       const ivory: Paint = [1, 0.9, 0.67];
       const molding = (l: number, r: number, y: number, top: number, depth: number, color: Paint) =>
         facadeBox(wall, cx, cz, nx, nz, l, r, y, top, depth, color);
-      molding(-0.5, 0.5, 1.396, 1.49, 0.075, beam);
-      if (left) molding(-0.5, -0.405, 0.16, 1.396, 0.041, beam);
-      if (right) molding(0.405, 0.5, 0.16, 1.396, 0.041, beam);
-      if (door) {
-        emitPorch(wall, cx, cz, glaze);
-      } else {
+      const header = wallTop-0.164;
+      molding(-0.5, 0.5, header, wallTop-0.07, 0.075, beam);
+      if (left) molding(-0.5, -0.405, 0.16, header, 0.041, beam);
+      if (right) molding(0.405, 0.5, 0.16, header, 0.041, beam);
+      if (!door) {
         styled.stone.quad(x0 + nx * 0.02, 0, z0 + nz * 0.02, 0.49, x1 + nx * 0.02, 0, z1 + nz * 0.02, 0.49,
           x1 + nx * 0.02, 0.175, z1 + nz * 0.02, 0.86, x0 + nx * 0.02, 0.175, z0 + nz * 0.02, 0.86,
           nx, 0, nz, 0.46, 0.39, 0.31, 0.68);
         molding(-0.5, 0.5, 0.16, 0.205, 0.052, ivory);
-        if (window) emitBayWindow(wall, cx, cz, nx, nz);
       }
+      if (scheme && isHouse) {
+        if (door || window || nz===1) {
+          houseFront(wall,wallFrame(cx,0,cz,nx,nz),scheme,door,window,Math.floor(cx+cz));
+        }
+      } else if (scheme) {
+        const nearest = entrances.reduce((n,t)=>Math.min(n,Math.abs(t.x+0.5-cx)),Infinity);
+        publicBay(wall,wallFrame(cx,0,cz,nx,nz),scheme,nz===1,door,nearest,
+          Math.floor(cx+cz),left||right,window);
+      } else if (door) emitPorch(wall,cx,cz,glaze);
+      else if (window) emitBayWindow(wall,cx,cz,nx,nz);
     };
 
     for (let z = b.minZ; z <= b.maxZ; z++) {
@@ -4266,7 +4282,8 @@ export function buildVoxelScene(
           const front = !hasCell(x, z + 1), back = !hasCell(x, z - 1);
           const west = !hasCell(x - 1, z), east = !hasCell(x + 1, z);
           const bay = b.maxX - b.minX >= 2 && (x === b.minX + 1 || x === b.maxX - 1);
-          if (front) facade(x + 0.5, z + 1, 0, 1, cc.isDoor, entrance && (bay || west || east), west, east);
+          const pane = isHouse && b.lot ? west || east || Math.abs(x-b.lot.door%w)===2 : bay || west || east;
+          if (front) facade(x + 0.5, z + 1, 0, 1, cc.isDoor, entrance && pane, west, east);
           if (back) facade(x + 0.5, z, 0, -1, false, bay, east, west);
           if (east) facade(x + 1, z + 0.5, 1, 0, false, z === sideWindowZ, front, back);
           if (west) facade(x, z + 0.5, -1, 0, false, z === sideWindowZ, back, front);
@@ -4327,6 +4344,18 @@ export function buildVoxelScene(
       }
     }
 
+    // Keep double-width doors together. The centre handle and the canopy
+    // belong to a single opening even when both tiles are usable warps.
+    if (styled && scheme && !isHouse) {
+      const atDoor=(x:number,z:number)=>hasCell(x,z) && cells[z*w+x].isDoor && !hasCell(x,z+1);
+      for (const {x,z} of entrances) {
+        if (!atDoor(x,z) || atDoor(x-1,z)) continue;
+        let end=x+1;
+        while (atDoor(end,z)) end++;
+        publicEntry(styled.wall,wallFrame((x+end)/2,0,z+1,0,1),scheme,end-x);
+      }
+    }
+
     // Each contiguous column has its own pitch. Neighbouring columns with
     // the same span share a ridge, leaving open lanes and courtyards uncovered.
     const spans = [];
@@ -4345,6 +4374,19 @@ export function buildVoxelScene(
     }
     const yEave = wallTop - 0.06;
     const yRidge = wallTop + ridgeRise;
+    if (styled && scheme && b.lot && (scheme.style==='garden' || scheme.style==='lodge' || scheme.style==='cottage')) {
+      const flue = b.lot.door%w <= (b.minX+b.maxX)/2 ? b.maxX : b.minX;
+      const run=spans.find(t=>t.x===flue && t.last-t.first>=1);
+      if (run) chimney(styled.wall,wallFrame(flue+0.5,0,(run.first+run.last+1)/2,0,1),yRidge);
+    }
+    if (styled && scheme && entrance && b.maxX-b.minX>=2) {
+      const cx = (b.minX+b.maxX+1)/2;
+      const run=spans.find(t=>t.x===Math.floor(cx) && t.last-t.first>=2);
+      if (run) {
+        const mid=(run.first+run.last+1)/2;
+        roofFeature(styled.wall,wallFrame(cx,yRidge,mid,0,1),scheme,b.maxX-b.minX+1);
+      }
+    }
 
     for (const { x, first, last, west, east } of spans) {
       const zStart = first - eave;
