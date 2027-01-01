@@ -39,6 +39,35 @@ export function block(s: Surface, p: Frame, l: number, b: number, back: number,
   strip(s, e,d,c,a, ink, 0.48, 0.48);
 }
 
+// Rounded outline with a narrow bevel catching the light around the top.
+// Radius and bevel are local distances, so wide and short pieces can join.
+export function rounded(s: Surface, p: Frame, l: number, b: number, back: number,
+  r: number, h: number, front: number, radius: number, ink: Ink, bevel = 0.012) {
+  const size = Math.min(radius,(r-l)*0.49,(front-back)*0.49);
+  const lip = Math.min(bevel,size*0.91,(h-b)*0.5);
+  const ring = (v: number, rad: number): P[] => {
+    const pts: P[] = [];
+    for (const u of [0,1,2,3]) {
+      const x = u===0 || u===3 ? r-size : l+size;
+      const z = u<2 ? front-size : back+size;
+      for (let i=0; i<=2; i++) {
+        const t = (u*2+i)*Math.PI/4;
+        pts.push(p(x+Math.cos(t)*rad, v, z+Math.sin(t)*rad));
+      }
+    }
+    return pts;
+  };
+  const foot = ring(b,size), rim = ring(h-lip,size), top = ring(h,size-lip);
+  const low = p((l+r)/2,b,(front+back)/2), high = p((l+r)/2,h,(front+back)/2);
+  for (let i=0; i<12; i++) {
+    const j = (i+1)%12;
+    strip(s,foot[j],foot[i],rim[i],rim[j],ink,0.67,0.96);
+    strip(s,rim[j],rim[i],top[i],top[j],ink,1.04,1.16);
+    triangle(s,high,top[j],top[i],ink,1.08,1.08,1.08);
+    triangle(s,low,foot[i],foot[j],ink,0.51,0.51,0.51);
+  }
+}
+
 // Tapered round timber, rails and bindings. Construct a ring normal to
 // the actual axis so the cross section stays round on sloping spans.
 export function pole(s: Surface, a: P, b: P, ra: number, rb: number, ink: Ink, sides = 6, caps = true) {

@@ -70,6 +70,7 @@ import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type
 import { emitDeck } from './fieldDeckGeometry';
 import { emitTreehouse } from './fieldTreehouses';
 import { emitIndoorFlight, indoorFlight } from './fieldStairs';
+import { emitFurniture, locateFurniture } from './fieldFurniture';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -1956,7 +1957,11 @@ export function buildVoxelScene(
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
       const isBridgeDeck = !!style || isBridgeBehavior(beh);
-      const surfaceY = isUnderwater && emitStylized ? 0 : resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
+      // The elevated side pixels of a bed cover walkable floor on both sides.
+      const bedEdge = tileset.secondaryKey === 'brendans_mays_house' && !col &&
+        (mt===0x28b || mt===0x28d || mt===0x290 || mt===0x292);
+      const surfaceY = emitStylized && (isUnderwater || bedEdge) ? 0
+        : resolveSurfaceY(elev, isWater, isOutdoor, isCave, isBridgeDeck);
 
       let kind: CellKind = 'floor';
       let propHeight = 0;
@@ -2179,6 +2184,15 @@ export function buildVoxelScene(
         deck: style ? { style, dx: 0, dz: 0 } : undefined,
       };
     }
+  }
+
+  const furniture = emitStylized && !isOutdoor && !isCave && !isUnderwater
+    ? locateFurniture(cells, w, tileset.secondaryKey, isForeignTile) : undefined;
+  if (furniture) for (const i of furniture.keys()) {
+    const c = cells[i];
+    c.kind = 'prop';
+    c.propHeight = 0.48;
+    c.isSolid = true;
   }
 
   if (emitStylized && isOutdoor && tileset.secondaryKey === 'fortree') {
@@ -3756,6 +3770,15 @@ export function buildVoxelScene(
         addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.64, 0.64, 0.34);
         addTexturedBox(solid, x + 0.02, ySurf + 0.06, z + 0.06, x + 0.98, ySurf + 1.28, z + 0.94, c.mt, 0.78, 1.0);
       } else if (c.kind === 'prop') {
+        const fixture = furniture?.get(z*w+x);
+        if (styled && fixture) {
+          if (fixture.start === z*w+x) {
+            const {width,depth} = fixture;
+            emitFurniture(styled.wall,x,ySurf,z,fixture);
+            addSoftShadow(shadows,x+width/2,ySurf+0.013,z+depth/2,width*0.66,depth*0.66,0.53);
+          }
+          continue;
+        }
         addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.54, 0.54, 0.24);
         if (styled && secKey === 'pokemon_center' && !isForeignTile[z*w+x] && c.col && loungePiece(c.mt)) {
           emitLoungePiece(styled.interiorFloor,x,ySurf,z,c.mt);
