@@ -1,7 +1,7 @@
 import { block, pole, rounded, strip, triangle, wallFrame, type Frame, type Ink, type Surface } from './fieldGeometry';
 import { brass, cream, honey, oak, walnut } from './fieldJoinery';
 
-type Piece = 'tea' | 'linen' | 'book' | 'pine' | 'long' | 'bed' | 'roseBed' | 'work' | 'desk' | 'lectern';
+type Piece = 'tea' | 'linen' | 'book' | 'pine' | 'long' | 'bed' | 'roseBed' | 'work' | 'desk' | 'lectern' | 'computer' | 'station';
 type Pattern = [Piece, number[][]];
 type Cell = { mt: number; col: number; isWater: boolean; isDoor: boolean; kind: string };
 export interface Fixture { piece: Piece; width: number; depth: number; start: number }
@@ -28,6 +28,10 @@ const layouts: Record<string, Pattern[]> = {
     ['long',[[0x2e8,0x2ea],[0x2f0,0x2f2]]], ['bed',[[0x25a,0x25b],[0x262,0x263]]],
   ],
   lab: [['work',[[0x260,0x261],[0x253,0x254],[0x28a,0x28b]]]],
+  facility: [
+    ['computer',[[0x3ab,0x3ac]]], ['station',[[0x3a5,0x3a6],[0x3ad,0x3ae]]],
+    ['computer',[[0x36b,0x36c]]], ['station',[[0x368,0x369],[0x370,0x371]]],
+  ],
   pokemon_day_care: [['linen',[[0x229,0x22a],[0x231,0x232]]]],
   pokemon_school: [['lectern',[[0x224,0x225]]], ['desk',[[0x20c]]], ['desk',[[0x20d]]], ['desk',[[0x20e]]]],
 };
@@ -121,7 +125,7 @@ export function emitFurniture(s: Surface, x: number, y: number, z: number, f: Fi
     bed(s,p,w,d,piece==='roseBed' ? coral : blue);
     return;
   }
-  const lab = piece==='work', small = piece==='desk' || piece==='lectern';
+  const lab = piece==='work' || piece==='computer'||piece==='station', small = piece==='desk' || piece==='lectern';
   const leg = lab || small ? iron : oak;
   for (const u of [-1,1]) for (const v of [-1,1]) {
     const a = (w-0.106)*u, b = (d-0.106)*v;
@@ -130,7 +134,19 @@ export function emitFurniture(s: Surface, x: number, y: number, z: number, f: Fi
   }
   block(s,p,-w+0.087,0.286,-d+0.09,w-0.087,0.428,d-0.09,leg);
   rounded(s,p,-w,0.385,-d,w,0.471,d,0.098,lab ? [0.68,0.79,0.81] : honey);
-  if (lab) {
+  if (piece==='computer'||piece==='station') {
+    const side = piece==='station'?1:-1;
+    for (const dir of piece==='station'?[1,-1]:[1]) {
+      const station = wallFrame(cx+0.46*side*dir,y,cz+(depth-1)*0.459*dir,0,dir);
+      terminal(s,station,0.471,false);
+      for (let i=0;i<3;i++) {
+        const u = dir*side*-0.455;
+        const h=0.471+i*0.041;
+        block(s,p,u-0.24,h,(depth-1)*dir*0.445-0.235,u+0.24,h+0.041,(depth-1)*dir*0.445+0.21,
+          [blue,white,jade][i]);
+      }
+    }
+  } else if (lab) {
     for (const dir of [-1,1]) {
       const frame = wallFrame(cx+0.42*dir,y,cz-0.846,dir,0);
       terminal(s,frame,0.471,false);

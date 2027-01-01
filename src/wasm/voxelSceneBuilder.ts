@@ -74,6 +74,7 @@ import { emitFurniture, locateFurniture } from './fieldFurniture';
 import { emitFitting, fitting } from './fieldInteriors';
 import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
 import { wallFrame } from './fieldGeometry';
+import { board, outlook, publicAccent, publicStyle, publicWall } from './fieldPublicRooms';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -503,8 +504,7 @@ function emitDistantGrove(buf: StyledBuf, x: number, y: number, z: number, size:
   crown(x + size * Math.cos(angle), z + size * Math.sin(angle), size * 0.79, size * 0.66, angle + 1.5);
 }
 
-// Only decorate the blank room perimeter. Interior partitions and furniture
-// retain their mapped surfaces. Exit signs share the actual warp direction.
+// Align the trim and handles with the warp direction, including wide exits.
 function emitRoomBay(
   buf: StyledBuf, cx: number, cz: number, nx: number, nz: number,
   kind: 'exit' | 'window' | 'shelf', accent: Paint, join: -1 | 0 | 1 = 0,
@@ -549,20 +549,7 @@ function emitRoomBay(
     }
     return;
   }
-  box(-0.43, 0.43, 0.84, 1.69, 0.035, oak);
-  box(-0.40, 0.40, 0.87, 1.66, 0.043, trim);
-  box(-0.36, 0.36, 0.91, 1.62, 0.051, [0.37, 0.8, 1]);
-  box(-0.36, 0.36, 0.91, 1.09, 0.055, [0.36, 0.68, 0.24]);
-  box(-0.016, 0.016, 0.9, 1.64, 0.062, trim);
-  box(-0.38, 0.38, 1.28, 1.31, 0.064, trim);
-  box(-0.47, 0.47, 0.81, 0.87, 0.12, oak);
-  box(-0.48, 0.48, 1.68, 1.72, 0.09, oak);
-  for (const side of [-1, 1]) {
-    const u = side * 0.391;
-    box(u - 0.07, u + 0.07, 0.89, 1.68, 0.085, accent);
-    box(u - 0.022, u + 0.022, 0.89, 1.68, 0.11, accent);
-    box(u - 0.076, u + 0.076, 1.11, 1.16, 0.118, trim);
-  }
+  outlook(buf,wallFrame(cx,0,cz,nx,nz),cx+cz,accent,true);
 }
 
 function emitPorch(buf: StyledBuf, cx: number, z: number, paint: Paint): void {
@@ -2076,6 +2063,14 @@ export function buildVoxelScene(
           kind = 'floor';
         } else if (emitStylized && tileset.secondaryKey==='brendans_mays_house' && !cellIsForeign && mt===0x216 && col) {
           kind = 'indoorWall';
+        } else if (emitStylized && !cellIsForeign && col && tileset.secondaryKey==='pokemon_school' &&
+                   mt>=0x230 && mt<=0x233) {
+          // The board's lower row is a partition rather than four desks.
+          kind = 'indoorWall';
+        } else if (emitStylized && !cellIsForeign && !col && !isWarp && !isCave &&
+                   (tileset.secondaryKey==='shop' || tileset.secondaryKey==='pokemon_center') && inRule?.props.has(mt)) {
+          // A machine or rack can overhang the aisle in the overhead art.
+          kind = 'floor';
         } else if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
           kind = 'prop';
           propHeight = mt === 0x266 ? 1.24 : 0.605;
@@ -2657,9 +2652,9 @@ export function buildVoxelScene(
   };
 
   const wallH = isCave ? 1.95 : isOutdoor ? 1.48 : 2.02;
-  const roomDecor = !isOutdoor && !isCave && ['brendans_mays_house', 'generic_building', 'seashore_house',
-    'pokemon_day_care', 'pokemon_school', 'lab', 'pokemon_center', 'shop'].includes(secKey);
+  const roomDecor = !isOutdoor && !isCave && secKey!=='inside_of_truck';
   const residential = roomDecor && ['brendans_mays_house', 'generic_building', 'seashore_house'].includes(secKey);
+  const style = roomDecor ? publicStyle(secKey) : undefined;
   const rugAt = (x: number, z: number) => {
     if (x < 0 || x >= w || z < 0 || z >= h) return false;
     const tile = cells[z * w + x];
@@ -2667,8 +2662,7 @@ export function buildVoxelScene(
     const { r, g, b } = getStats(tile.mt);
     return b > r + 14 || (r > g + 38 && b > g - 16);
   };
-  const accent: Paint = secKey === 'pokemon_center' ? [0.85, 0.18, 0.14]
-    : secKey === 'lab' || secKey === 'shop' ? [0.12, 0.4, 0.76] : [0.09, 0.53, 0.48];
+  const accent: Paint = style ? publicAccent(style) : [0.09, 0.53, 0.48];
   let ceilSumR = 0;
   let ceilSumG = 0;
   let ceilSumB = 0;
@@ -3821,7 +3815,7 @@ export function buildVoxelScene(
             shelf(styled.wall,x,ySurf,z,c.mt,c.beh===0xe5);
             continue;
           }
-          if (resolvedProp==='counter' && (secKey==='shop'||secKey==='pokemon_center')) {
+          if (resolvedProp==='counter' && (secKey==='shop'||secKey==='pokemon_center'||secKey==='facility' && c.beh===0x80)) {
             counter(styled.wall,cells,w,x,ySurf,z,secKey);
             continue;
           }
@@ -3929,21 +3923,29 @@ export function buildVoxelScene(
         // stretching that unused half of the tile up a full wall.
         const lobbyCorner = secKey === 'pokemon_center' && !isForeignTile[z*w+x] &&
           (c.mt === 0x228 || c.mt === 0x237) && c.col !== 0;
-        const panelRoom = !isForeignTile[z*w+x] && roomDecor && (c.beh === 0 || c.mt === 0x03ff || lobbyCorner);
+        // Keep interactive barriers, ice edges and puzzle artwork distinct.
+        const panelRoom = !isForeignTile[z*w+x] && roomDecor && (c.mt===0x03ff || lobbyCorner ||
+          c.beh===0 && (residential || style && style!=='gym' && secKey!=='battle_frontier'));
         if (styled && (panelRoom || c.fitting)) {
           if (!hasOpenNeighbor) continue;
           const bay = (nx: number, nz: number, warp: number) => {
             if (!open(x + nx, z + nz)) return;
             const neighbor = cells[(z + nz) * w + x + nx];
             const cx = x + 0.5 + 0.5 * nx, cz = z + 0.5 + 0.5 * nz;
-            emitPanelWall(styled.wall, cx - nz / 2, cz + nx / 2, cx + nz / 2, cz - nx / 2,
+            const slot = nx ? z : x;
+            const frame = wallFrame(cx,0,cz,nx,nz);
+            if (style) publicWall(styled.wall,frame,style,wallH,slot%3===0 && neighbor.beh!==warp);
+            else emitPanelWall(styled.wall, cx - nz / 2, cz + nx / 2, cx + nz / 2, cz - nx / 2,
               nx, nz, wallH, [0.94, 0.81, 0.59]);
             if (nz===1 && c.fitting) {
               emitFitting(styled.wall,x,ySurf,z,c.fitting,accent);
             } else if (nz===1 && secKey==='pokemon_center' && c.mt===0x252) {
-              servicePanel(styled.wall,wallFrame(cx,0,cz,nx,nz),accent);
+              servicePanel(styled.wall,frame,accent);
             } else if (nz===1 && secKey==='shop' && c.mt===0x244) {
-              displayProducts(styled.wall,wallFrame(cx,0,cz,nx,nz));
+              displayProducts(styled.wall,frame);
+            } else if (nz===1 && secKey==='pokemon_school' && c.mt===0x231 && x>=1 && x+2<w &&
+                       cells[z*w+x-1].mt===0x230 && cells[z*w+x+1].mt===0x232 && cells[z*w+x+2].mt===0x233) {
+              board(styled.wall,wallFrame(cx+0.5,0,cz,nx,nz));
             } else if (nz===1 && secKey==='brendans_mays_house' && c.mt===0x226) {
               emitRoomBay(styled.wall,cx,cz,nx,nz,'window',accent);
             } else if (neighbor.beh === warp) {
@@ -3956,10 +3958,13 @@ export function buildVoxelScene(
               const left = matches(-1), right = matches(1);
               const join = left && !right && !matches(-2) ? -1 : right && !left && !matches(2) ? 1 : 0;
               emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent, join);
-            } else if (c.mt === 0x03ff && neighbor.kind === 'floor') {
-              const slot = (nx ? z : x) % 6;
-              if (slot === 1 || slot === 4) emitRoomBay(styled.wall, cx, cz, nx, nz,
-                slot === 1 ? 'window' : 'shelf', accent);
+            } else if (neighbor.kind==='floor') {
+              if (style && style!=='gym' && (slot%6===1 || slot%6===2) &&
+                  (c.mt===0x03ff || nz===1 && (c.mt===0x390 || c.mt===0x391 || c.mt===0x211))) {
+                outlook(styled.wall,frame,slot,accent);
+              } else if (residential && (c.mt===0x03ff || nz===1) && (slot%6===1 || slot%6===4)) {
+                emitRoomBay(styled.wall,cx,cz,nx,nz,slot%6===1?'window':'shelf',accent);
+              }
             }
           };
           bay(0, -1, MB_SOUTH_ARROW_WARP);

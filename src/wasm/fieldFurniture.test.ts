@@ -40,16 +40,16 @@ describe('matched furniture footprints', () => {
     }
   });
 
-  it.each(['tea','pine','book','linen','bed','roseBed','long','work','desk','lectern'] as const)(
+  it.each(['tea','pine','book','linen','bed','roseBed','long','work','desk','lectern','computer','station'] as const)(
     'keeps %s geometry in the occupied cells with space to see across', piece => {
       const width = piece==='desk'||piece==='bed'||piece==='roseBed'?1:2;
-      const depth = piece==='work'?3:piece==='lectern'?1:width;
+      const depth = piece==='work'?3:piece==='lectern'||piece==='computer'?1:width;
       const vertices: number[][] = [];
       emitFurniture({tri:(...v)=>{vertices.push(v.slice(0,3),v.slice(4,7),v.slice(8,11));}},
         0,0,0,{piece,width,depth,start:0});
       expect(vertices.length).toBeGreaterThan(150);
       expect(vertices.every(([x,y,z])=>x>=0 && x<=width && z>=0 && z<=depth && y>=0)).toBe(true);
-      expect(Math.max(...vertices.map(v=>v[1]))).toBeLessThan(piece==='work'?0.98:0.76);
+      expect(Math.max(...vertices.map(v=>v[1]))).toBeLessThan(['work','station','computer'].includes(piece)?0.98:0.76);
     });
 });
 

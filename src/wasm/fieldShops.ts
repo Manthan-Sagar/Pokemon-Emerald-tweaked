@@ -106,7 +106,7 @@ export function counter(s: Surface, cells: CounterCell[], w: number, x: number, 
   const p = wallFrame(x+0.5,y,z+0.5,0,1);
   const h = center ? 0.365 : shop ? 0.455 : 0.403;
   const edge = (a:number) => Math.abs(a)===0.5 ? a : a+Math.sign(a)*0.048;
-  block(s,p,left,0,back,right,0.11,front,dark);
+  block(s,p,left,0,back,right,0.068,front,dark);
   block(s,p,left,0.068,back,right,h-0.064,front,center ? porcelain : frosted);
   block(s,p,edge(left),h-0.112,edge(back),edge(right),h-0.045,edge(front),accent);
   block(s,p,edge(left),h-0.045,edge(back),edge(right),h,edge(front),porcelain);
