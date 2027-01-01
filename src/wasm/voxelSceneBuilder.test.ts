@@ -147,6 +147,39 @@ it('attaches an elevated cabin to its landing without repurposing a different ti
   expect(floorAt(build('test').floors,2.5,2.5,0)).toBe(0);
 });
 
+it.each([
+  ['brendans_mays_house',0x211,0x60,1], ['brendans_mays_house',0x214,0x60,-1],
+  ['generic_building',0x20b,0x60,1], ['generic_building',0x219,0x60,-1],
+  ['pokemon_center',0x289,0x6a,1], ['pokemon_center',0x2a1,0x6b,-1],
+] as const)('opens the correct flight on a %s landing %i', (secondaryKey, mt, behavior, direction) => {
+  const {views,mapPtr} = makeMap(3,3,[{x:1,z:1,mt,col:0}]);
+  const tiles = {...makeSyntheticTileset(), secondaryKey, secondaryAttrs:256, primaryAttrs:512};
+  views.u16[128 + mt-512] = behavior;
+  const build = () => buildVoxelScene(views,mapPtr,3,3,8,tiles,makeSyntheticAtlas(),null,null,null,true);
+  const scene = build();
+  expect(scene.minimap[4]).toBe(5);
+  const treads = new Set<number>();
+  const wall = scene.stylized!.buffers.wall;
+  for (let i=0; i<wall.length; i+=STYLED_FLOATS) {
+    const [x,y,z,,ny] = wall.subarray(i,i+5);
+    if (ny < 0.99 || y*direction<0.06 || y*direction>0.8) continue;
+    const width = behavior===0x60 ? x : z;
+    if (Math.abs(width-1.5-0.397)<0.001) treads.add(Math.round(y*100));
+  }
+  expect(treads.size).toBeGreaterThanOrEqual(7);
+  for (const buf of [wall,scene.stylized!.buffers.interiorFloor]) {
+    for (let i=0; i<buf.length; i+=3*STYLED_FLOATS) {
+      // A regular quad across the tile would cover the descending steps.
+      const verts = [i,i+STYLED_FLOATS,i+2*STYLED_FLOATS];
+      if (!verts.every(j => buf[j+4] > 0.99 && buf[j+1]===0)) continue;
+      const x = verts.reduce((sum,j)=>sum+buf[j],0)/3, z = verts.reduce((sum,j)=>sum+buf[j+2],0)/3;
+      expect(x>1.2 && x<1.8 && z>1.2 && z<1.8).toBe(false);
+    }
+  }
+  views.u16[128 + mt-512] = 0;
+  expect(build().minimap[4]).toBe(0);
+});
+
 it('keeps lobby furniture within solid tiles and below the ceiling', () => {
   const {views,mapPtr} = makeMap(5,4,[
     {x:1,z:1,mt:0x23d},{x:2,z:1,mt:0x23e},

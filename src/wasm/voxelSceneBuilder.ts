@@ -69,6 +69,7 @@ import { emitPassage } from './fieldPassage';
 import { deckStyle, fieldFloors, isBridgeShadow, resolveDecks, SPAN_HEIGHT, type Deck, type FieldFloors } from './fieldDecks';
 import { emitDeck } from './fieldDeckGeometry';
 import { emitTreehouse } from './fieldTreehouses';
+import { emitIndoorFlight, indoorFlight } from './fieldStairs';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -2055,7 +2056,9 @@ export function buildVoxelScene(
         // blocks movement, but the person seated across it must remain visible.
         const officeDesk = tileset.secondaryKey === 'facility' && col !== 0 &&
           ((mt >= 0x3b8 && mt <= 0x3bd) || (mt >= 0x3c0 && mt <= 0x3c5));
-        if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
+        if (emitStylized && !isCave && !cellIsForeign && (beh === MB_UP_ESCALATOR || beh === MB_DOWN_ESCALATOR)) {
+          kind = 'warp';
+        } else if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
           kind = 'prop';
           propHeight = mt === 0x266 ? 1.24 : 0.605;
         } else if (officeDesk || behaviorProp === 'counter') {
@@ -3264,7 +3267,12 @@ export function buildVoxelScene(
         : isUnderwater ? (c.beh === 0x19 || c.beh === MB_SEAWEED_NO_SURFACING
           ? [0.14, 0.32, 0.38] : secKey === 'inside_ship' ? [0.41, 0.62, 0.67] : [0.51, 0.77, 0.68])
         : isCave ? caveTint(gMt, [0.44, 0.305, 0.205]) : sampleLinTint(gMt, isOutdoor ? 1.18 : 1.08);
-      if (styled && walkableIceSink && gIceState !== null) {
+      const flight = styled && !isOutdoor && !isCave && !isForeignTile[z*w+x]
+        ? indoorFlight(secKey, c.mt, c.beh) : undefined;
+      if (styled && flight) {
+        // The flight owns its landing. A regular floor would cap a down staircase.
+        emitIndoorFlight(styled.wall, x, ySurf, z, flight, accent);
+      } else if (styled && walkableIceSink && gIceState !== null) {
         emitWalkableIceTile(
           walkableIceSink,
           gIceState,
@@ -3411,6 +3419,7 @@ export function buildVoxelScene(
         }
       }
 
+      if (flight) continue;
       if (isUnderwater && c.mt !== 0x03ff) {
         if (styled && (c.isDoor || c.beh === MB_WATER_SOUTH_ARROW_WARP)) {
           if (x === 0 || cells[z * w + x - 1].beh !== c.beh) {
@@ -3856,7 +3865,10 @@ export function buildVoxelScene(
         // stretching that unused half of the tile up a full wall.
         const lobbyCorner = secKey === 'pokemon_center' && !isForeignTile[z*w+x] &&
           (c.mt === 0x228 || c.mt === 0x237) && c.col !== 0;
-        if (styled && roomDecor && (c.mt === 0x03ff || lobbyCorner)) {
+        const stairTrim = !isForeignTile[z*w+x] && (secKey === 'brendans_mays_house'
+          && c.mt >= 0x208 && c.mt <= 0x215 || secKey === 'generic_building'
+          && (c.mt === 0x21a || c.mt === 0x21c || c.mt === 0x3e6 || c.mt === 0x3e7));
+        if (styled && roomDecor && (c.mt === 0x03ff || lobbyCorner || stairTrim)) {
           if (!hasOpenNeighbor) continue;
           const bay = (nx: number, nz: number, warp: number) => {
             if (!open(x + nx, z + nz)) return;
@@ -3874,7 +3886,7 @@ export function buildVoxelScene(
               const left = matches(-1), right = matches(1);
               const join = left && !right && !matches(-2) ? -1 : right && !left && !matches(2) ? 1 : 0;
               emitRoomBay(styled.wall, cx, cz, nx, nz, 'exit', accent, join);
-            } else if (!lobbyCorner && neighbor.kind === 'floor') {
+            } else if (c.mt === 0x03ff && neighbor.kind === 'floor') {
               const slot = (nx ? z : x) % 6;
               if (slot === 1 || slot === 4) emitRoomBay(styled.wall, cx, cz, nx, nz,
                 slot === 1 ? 'window' : 'shelf', accent);
