@@ -1,6 +1,7 @@
 import { readS16, readU32 } from './gbaBios';
 import { FieldLook } from './fieldLook';
 import { isSurfaceWater } from './fieldSurface';
+import { fieldLiftAt, type FieldRelief } from './fieldRelief';
 import {
   ATLAS_SIZE,
   SPRITE_ATLAS_H,
@@ -432,6 +433,7 @@ export class FirstPersonRenderer {
   private lastSolidActorKey = '';
   private lastMapBlocks = new Uint16Array(0);
   private sceneCells: Uint8Array = new Uint8Array(0);
+  private relief?: FieldRelief;
   private lastAtlasSig = 0;
   private lastSpriteHash = 0;
   private lastBg0Hash = 0;
@@ -620,6 +622,7 @@ export class FirstPersonRenderer {
 
   resetCamera(): void {
     this.look.reset();
+    this.relief = undefined;
     this.initialized = false;
     this.lastCameraTimeMs = null;
     this.camY = EYE_HEIGHT;
@@ -927,6 +930,7 @@ export class FirstPersonRenderer {
         );
         this.webgl.uploadScene(built);
         this.sceneCells = built.minimap;
+        this.relief = built.relief;
         this.lastSceneKey = sceneKey;
         this.lastSolidActorKey = solidIndoorActors.key;
         this.lastAssetRoleCount = assetRoleCount;
@@ -1017,7 +1021,7 @@ export class FirstPersonRenderer {
       this.webgl.render(
         {
           camX: framed.x,
-          camY: this.camY + bobY,
+          camY: this.camY + bobY + fieldLiftAt(this.relief, framed.x, framed.z),
           camZ: framed.z,
           camYaw: this.camYaw + this.look.yaw,
           lookPitch: this.look.pitch,

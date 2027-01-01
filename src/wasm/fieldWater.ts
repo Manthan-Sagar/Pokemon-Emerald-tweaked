@@ -75,7 +75,7 @@ void main() {
   float alpha = 0.88;
   float dist = length(vWorldPos - cameraPosition);
 
-  if (abs(baseN.y) < 0.76) {
+  if (vWaterTag < -0.5 || abs(baseN.y) < 0.76) {
     // World-space lateral coordinate stays seamless across vertical and horizontal tiles.
     float isSide = smoothstep(0.45, 0.85, abs(baseN.x));
     float s = abs(baseN.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
@@ -223,6 +223,14 @@ void main() {
       // The calm dark patch is the visual cue for a diveable pool.
       col = mix(col, vec3(0.018, 0.115, 0.41), 0.73 - 0.15 * fresnel);
       col += vec3(0.25, 0.52, 0.62) * (crest + 0.035 * w2);
+    } else if (kind == 7.0) {
+      // Pale, wet tidal flats remain distinct from surfable water. A thin
+      // sheet of reflected sky washes across the sand with each wave.
+      float wet = smoothstep(-0.42, 0.73, w1 * 0.71 + w2 * 0.32);
+      float grain = vnoise(vWorldPos.xz * 15.0);
+      vec3 sand = vec3(0.89, 0.79, 0.55) * (0.91 + 0.12 * grain);
+      vec3 wash = mix(sand, vec3(0.57, 0.78, 0.77), 0.35 + wet * 0.39);
+      col = mix(wash, refl, fresnel * 0.26) + vec3(0.8, 0.93, 0.94) * (0.61 * crest + spec);
     }
     if ((tag >= 8.0 || kind == 6.0) && nearWave > 0.0) {
       vec2 tile = fract(vWorldPos.xz);

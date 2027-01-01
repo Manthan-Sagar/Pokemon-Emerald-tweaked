@@ -4,7 +4,7 @@ import { hasSceneDetail } from './frameQuality.mjs';
 
 // Isolated renderer QA only. Warp in a disposable browser profile, never
 // modify the input save, and never report a directly loaded scene as progress.
-function fieldTargets(pattern) {
+function fieldTargets(pattern, spots) {
   const read = file => fs.readFileSync(path.join('pokeemerald', file));
   const groups = JSON.parse(read('data/maps/map_groups.json'));
   const { layouts } = JSON.parse(read('data/layouts/layouts.json'));
@@ -15,6 +15,16 @@ function fieldTargets(pattern) {
     const layout = layouts.find(item => item.id === map.layout);
     const { width, height } = layout;
     const blocks = read(layout.blockdata_filepath);
+    if (spots.length) {
+      return spots.filter(spot => spot.name === name).map(({ x, y }) => {
+        if (!Number.isInteger(x) || x < 0 || x >= Math.min(128, width) ||
+            !Number.isInteger(y) || y < 0 || y >= Math.min(128, height)) {
+          throw new Error('Invalid field coordinates for ' + name);
+        }
+        const open = !(blocks.readUInt16LE((y * width + x) * 2) & 0xc00);
+        return { name, mapGroup, mapNum, x, y, open, entry: 'spot', label: name + '.' + x + '-' + y };
+      });
+    }
     // These rooms can automatically walk north on entry, ignoring collision.
     // Their normal starting point is warp 0. The Hall of Fame has a separate
     // scripted destination in the preceding room, distinct from its exit.
@@ -176,7 +186,7 @@ async function installSurvey(hasDetail) {
     check('basement', 8, 1);
     return crackedPng;
   }
-  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired, walkViews) => {
+  window.inspectField = ({ mapGroup, mapNum, x, y, iceCheck }, paired, walkViews, turnsOnly) => {
     reload = true;
     const e = window.pokeemerald.instance.exports;
     e.SetWarpDestination(mapGroup, mapNum, -1, x, y);
@@ -227,7 +237,7 @@ async function installSurvey(hasDetail) {
         step: [ram.getInt32(camera + 16, true), ram.getInt32(camera + 20, true)] });
       if (active) frames[label] = canvas.toDataURL('image/png').split(',')[1];
     } : null;
-    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : tryStep(e, current, record);
+    const movement = iceCheck ? 'ice-fall' : locked ? 'locked' : turnsOnly ? 'look-around' : tryStep(e, current, record);
     let turnFailure = null;
     if (movement === 'walked' && record) {
       for (const { active, cell, position, step } of views) {
@@ -239,7 +249,7 @@ async function installSurvey(hasDetail) {
         }
       }
     }
-    if (record && !iceCheck && !locked && ['no-clear-side', 'occupied', 'walked'].includes(movement)) {
+    if (record && !iceCheck && !locked && ['no-clear-side', 'occupied', 'walked', 'look-around'].includes(movement)) {
       const start = host.getState();
       let facing = e.GetPlayerFacingDirection();
       for (let i = 1; i <= 4; i++) {
@@ -270,8 +280,14 @@ async function installSurvey(hasDetail) {
 }
 
 export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
-  const targets = fieldTargets(pattern);
-  const walkViews = process.argv.includes('--walk-views');
+  const spots = process.argv.filter(a => a.startsWith('--spot=')).map(arg => {
+    const [name, x, y] = arg.slice(7).split(',');
+    return { name, x: Number(x), y: Number(y) };
+  });
+  const targets = fieldTargets(pattern, spots);
+  if (spots.length !== 0 && spots.length !== targets.length) throw new Error('Unknown or filtered survey spot');
+  const turnsOnly = process.argv.includes('--turn-views');
+  const walkViews = turnsOnly || process.argv.includes('--walk-views');
   if (process.argv.includes('--ice-check')) {
     const ice = targets.find(target => target.name === 'SootopolisCity_Gym_1F');
     if (!ice) throw new Error('Include SootopolisCity_Gym_1F for --ice-check');
@@ -305,19 +321,20 @@ export async function runFieldSurvey(evalJs, output, pattern, paired = false) {
     attempted++;
     try {
       await evalJs('window.prepareField()', 15000);
-      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ', ' + paired + ', ' + walkViews + ')',
+      sample = await evalJs('window.inspectField(' + JSON.stringify(target) + ', ' + paired + ', ' + walkViews + ', ' + turnsOnly + ')',
         walkViews ? 60000 : 15000);
     } catch (err) {
       sample = { failure: err.message };
     }
     const { png, nativePng, crackedPng, frames, ...metrics } = sample;
-    for (const [label, image] of Object.entries(frames ?? {})) {
-      fs.writeFileSync(path.join(directory, target.name + '.' + label + '.png'), Buffer.from(image, 'base64'));
+    const label = target.label ?? target.name;
+    for (const [view, image] of Object.entries(frames ?? {})) {
+      fs.writeFileSync(path.join(directory, label + '.' + view + '.png'), Buffer.from(image, 'base64'));
     }
-    if (crackedPng) fs.writeFileSync(path.join(directory, target.name + '.cracked.png'), Buffer.from(crackedPng, 'base64'));
+    if (crackedPng) fs.writeFileSync(path.join(directory, label + '.cracked.png'), Buffer.from(crackedPng, 'base64'));
     if (metrics.movement) movements[metrics.movement] = (movements[metrics.movement] ?? 0) + 1;
-    if (png) fs.writeFileSync(path.join(directory, target.name + '.png'), Buffer.from(png, 'base64'));
-    if (nativePng) fs.writeFileSync(path.join(directory, target.name + '.native.png'), Buffer.from(nativePng, 'base64'));
+    if (png) fs.writeFileSync(path.join(directory, label + '.png'), Buffer.from(png, 'base64'));
+    if (nativePng) fs.writeFileSync(path.join(directory, label + '.native.png'), Buffer.from(nativePng, 'base64'));
     if (metrics.visible && !metrics.error) rendered++;
     if (['wrong-direction', 'turn-moved', 'blocked'].includes(metrics.movement)) metrics.failure ??= metrics.movement;
     if (metrics.failure) failures.push({ name: target.name, reason: metrics.failure });

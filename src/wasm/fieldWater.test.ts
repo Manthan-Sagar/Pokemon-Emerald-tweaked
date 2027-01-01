@@ -10,8 +10,9 @@ function expectBalancedDelimiters(source: string): void {
     else if (ch === ')') parens--;
     else if (ch === '{') braces++;
     else if (ch === '}') braces--;
-    expect(parens).toBeGreaterThanOrEqual(0);
-    expect(braces).toBeGreaterThanOrEqual(0);
+    // Stop on the first unmatched closer. Building two assertion objects
+    // for every source character dominated the time of this shader test.
+    if (parens < 0 || braces < 0) throw new Error('Unmatched closing ' + ch);
   }
   expect(parens).toBe(0);
   expect(braces).toBe(0);
@@ -58,7 +59,7 @@ describe('FIELD_WATER shaders contract and GLSL ES 1.00 hygiene', () => {
   });
 
   it('uses seamless world-space downward waterfall flow without periodic barcode stripes', () => {
-    const marker = 'if (abs(baseN.y) < 0.76) {';
+    const marker = 'if (vWaterTag < -0.5 || abs(baseN.y) < 0.76) {';
     const elseMarker = '} else {';
     const start = FIELD_WATER_FS.indexOf(marker);
     const end = FIELD_WATER_FS.indexOf(elseMarker, start);

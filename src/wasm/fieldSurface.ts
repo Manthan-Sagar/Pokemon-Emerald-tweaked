@@ -10,10 +10,11 @@ export function canDiveThrough(behavior: number) {
 }
 
 // The last vertex lane has no wind displacement on water. Its low three
-// bits select still water, E/W/N/S current, deep water or a boulder ring.
+// bits select still water, E/W/N/S current, deep water, foam or shallows.
 // Remaining bits mark dry neighbors N/S/W/E for a thin breaking wave.
 export function waterTag(behavior: number, banks: number) {
-  const type = behavior >= 0x50 && behavior <= 0x53 ? behavior - 0x50 + 1 : canDiveThrough(behavior) ? 5 : 0;
+  const type = behavior >= 0x50 && behavior <= 0x53 ? behavior - 0x50 + 1
+    : canDiveThrough(behavior) ? 5 : behavior === 0x16 || behavior === 0x17 ? 7 : 0;
   return type + 8 * banks;
 }
 

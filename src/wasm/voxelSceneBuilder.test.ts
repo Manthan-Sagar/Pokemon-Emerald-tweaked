@@ -5,6 +5,7 @@ import type { WasmMemoryViews } from './types';
 import { blendMeadowCorners, buildVoxelScene, STYLED_FLOATS, VERTEX_FLOATS } from './voxelSceneBuilder';
 import { CONNECTION_WEST, type SeamTilesetStrip } from './voxelConnections';
 import { isSlateportBeachPropTile, isSlateportParasolTile } from './beachProps';
+import { fallRise, fieldLiftAt } from './fieldRelief';
 
 it('shares meadow edge colors across both triangles without tinting elevated tiles', () => {
   const s = STYLED_FLOATS;
@@ -97,6 +98,29 @@ function makeMap(
   }
   return { views, mapPtr };
 }
+
+it('joins the river to one continuous waterfall at the same height the camera follows', () => {
+  const { views, mapPtr } = makeMap(3, 5, [0, 1, 2, 3, 4].map(z =>
+    ({ x: 1, z, mt: z === 0 || z === 4 ? 12 : 13, col: 0 })));
+  const tiles = { ...makeSyntheticTileset(), primaryAttrs: 256 };
+  views.u16[128 + 12] = 0x15;
+  views.u16[128 + 13] = 0x13;
+  const build = () => buildVoxelScene(views, mapPtr, 3, 5, 3, tiles, makeSyntheticAtlas(), null, null, null, true);
+  const scene = build();
+  expect(scene.relief).toBeDefined();
+  let falling = 0;
+  for (let i = 0; i < scene.water.length; i += VERTEX_FLOATS) {
+    const x = scene.water[i], z = scene.water[i + 2];
+    if (scene.water[i + 9] !== -1) continue;
+    expect(scene.water[i + 1]).toBeCloseTo(fieldLiftAt(scene.relief, x, z) - 0.09, 5);
+    expect(scene.water[i + 1]).toBeCloseTo(fallRise(3) * (4 - z) / 3 - 0.09, 5);
+    expect(scene.water[i + 5]).toBeGreaterThan(0);
+    falling++;
+  }
+  expect(falling).toBe(3 * 6);
+  views.u16[128 + 13] = 0x15;
+  expect(build().relief).toBeUndefined();
+});
 
 it('keeps lobby furniture within solid tiles and below the ceiling', () => {
   const {views,mapPtr} = makeMap(5,4,[

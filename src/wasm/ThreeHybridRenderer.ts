@@ -1,5 +1,6 @@
 import { FIELD_SKY } from './fieldSky';
 import { FieldLighting } from './fieldLighting';
+import { fieldLiftAt, type FieldRelief } from './fieldRelief';
 import { buildGallery, galleryMaterial } from './gallery';
 import { FIELD_WATER_FS, FIELD_WATER_VS } from './fieldWater';
 import { composeHybridSkyShader, computeSkyHorizonFog } from './hybridSkyFog';
@@ -112,6 +113,7 @@ interface PropAssetTemplate {
 }
 
 interface SceneMeta {
+  relief?: FieldRelief;
   width: number;
   height: number;
   minimap: Uint8Array;
@@ -616,7 +618,9 @@ export class ThreeHybridRenderer {
       },
       vertexShader: FIELD_WATER_VS,
       fragmentShader: FIELD_WATER_FS,
-      transparent: true,
+      // There is no underwater geometry backing surface maps. The water
+      // must occlude the far bank, especially when looking up a waterfall.
+      transparent: false,
       side: THREE.DoubleSide,
       depthWrite: true,
     });
@@ -1067,6 +1071,7 @@ export class ThreeHybridRenderer {
     this.lastVillagerTimeSec = null;
 
     this.sceneMeta = {
+      relief: scene.relief,
       width: scene.width,
       height: scene.height,
       minimap: scene.minimap,
@@ -1245,7 +1250,8 @@ export class ThreeHybridRenderer {
 
     for (let i = 0; i < spriteCount; i++) {
       const sp = sprites[i];
-      const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave);
+      const spY = resolveSurfaceY(sp.elevation, false, meta.isOutdoor, meta.isCave) +
+        fieldLiftAt(meta.relief, sp.wx, sp.wz);
       if (
         this.villagerLibrary.syncAndAnimate(
           sp,

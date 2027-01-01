@@ -66,6 +66,7 @@ import type { StylizedSurfaceKey } from './stylizedMaterials';
 import { emitFieldHorizon } from './fieldHorizon';
 import { emitCoral, emitHullPlate, emitKelp } from './fieldReef';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
+import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
 import type { WasmMemoryViews } from './types';
 
 // Interleaved vertex format: [x, y, z, nx, ny, nz, u, v, ao, wind]
@@ -77,7 +78,6 @@ export const STYLED_FLOATS = 11;
 const MB_SECRET_BASE_WALL = 0x01;
 const MB_TALL_GRASS = 0x02;
 const MB_LONG_GRASS = 0x03;
-const MB_WATERFALL = 0x13;
 const MB_MOUNTAIN_TOP = 0x0c;
 const MB_ASHGRASS = 0x24;
 const MB_SEAWEED = 0x22;
@@ -216,6 +216,7 @@ export interface BuiltVoxelScene {
   isCave: boolean;
   isUnderwater: boolean;
   propPlacements?: PropPlacement[];
+  relief?: FieldRelief;
   stylized?: StylizedSurfaceBuffers;
 }
 
@@ -3060,7 +3061,15 @@ export function buildVoxelScene(
       // already below the waterline, so the visible floor is the seabed.
       if (c.isWater && !(styled && isUnderwater)) {
         const needsBank = (nc: SceneCell) => !nc.isWater && nc.kind !== 'seaRock';
-        if (c.beh === MB_WATERFALL) {
+        if (c.beh === MB_WATERFALL && styled) {
+          // The shared height field below raises both banks and the pool at
+          // the head of the fall. Only the exposed lip and foot carry foam.
+          const top = z === 0 || cells[(z - 1) * w + x].beh !== MB_WATERFALL ? 1.32 : 1;
+          const bottom = z + 1 === h || cells[(z + 1) * w + x].beh !== MB_WATERFALL ? 1.37 : 1;
+          const [u0, v0, u1, v1] = mtUv(c.mt);
+          water.quad(x, -0.09, z + 1, u0, v1, bottom, -1, x + 1, -0.09, z + 1, u1, v1, bottom, -1,
+            x + 1, -0.09, z, u1, v0, top, -1, x, -0.09, z, u0, v0, top, -1, 0, 1, 0);
+        } else if (c.beh === MB_WATERFALL) {
           emitWaterfallCell(water, atlas, cells, w, h, x, z, c);
         } else {
           const [u0, v0, u1, v1] = mtUv(c.mt);
@@ -4402,7 +4411,15 @@ export function buildVoxelScene(
     };
   }
 
+  const relief = stylizedOut && !isUnderwater ? buildFieldRelief(w, h, cells) : undefined;
+  if (relief && stylizedOut) {
+    for (const buf of [sOut.buf, cOut.buf, wOut.buf, shOut.buf]) liftMesh(relief, buf, VERTEX_FLOATS);
+    for (const buf of Object.values(stylizedOut.buffers)) liftMesh(relief, buf, STYLED_FLOATS);
+    for (const p of propPlacements) p.y += fieldLiftAt(relief, p.x, p.z);
+  }
+
   return {
+    relief,
     solid: sOut.buf,
     solidCount: sOut.count,
     cutout: cOut.buf,
