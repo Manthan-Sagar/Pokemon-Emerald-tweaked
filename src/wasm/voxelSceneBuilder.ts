@@ -75,7 +75,7 @@ import { emitFitting, fitting } from './fieldInteriors';
 import { counter, displayProducts, retailCorner, servicePanel, shelf } from './fieldShops';
 import { wallFrame } from './fieldGeometry';
 import { board, outlook, publicAccent, publicStyle, publicWall } from './fieldPublicRooms';
-import { emitMosaic, gate, hallPlan, hallWall } from './fieldHalls';
+import { emitMosaic, gate, hallPlan, hallWall, recordConsole } from './fieldHalls';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -2199,9 +2199,12 @@ export function buildVoxelScene(
   }
 
   const hall = emitStylized && !isOutdoor && !isCave ? hallPlan(cells,w,tileset.secondaryKey) : undefined;
-  if (hall) for (const c of cells) {
+  if (hall) for (let i=0;i<cells.length;i++) {
+    const c=cells[i];
     // The stepped border of the central hall is one continuous wall.
-    if (c.col && c.kind==='prop') c.kind='indoorWall';
+    const consoleTile = hall.archive && Math.floor(i/w)===hall.front && Math.abs(i%w-hall.center)<=1;
+    if (consoleTile) c.kind='prop';
+    else if (c.col && c.kind==='prop') c.kind='indoorWall';
   }
   const furniture = emitStylized && !isOutdoor && !isCave && !isUnderwater
     ? locateFurniture(cells, w, tileset.secondaryKey, isForeignTile) : undefined;
@@ -2659,7 +2662,10 @@ export function buildVoxelScene(
   };
 
   const wallH = hall?.height ?? (isCave ? 1.95 : isOutdoor ? 1.48 : 2.02);
-  if (styled && hall) emitMosaic(styled.interiorFloor,hall);
+  if (styled && hall) {
+    emitMosaic(styled.interiorFloor,hall);
+    if (hall.archive) recordConsole(styled.wall,hall);
+  }
   const roomDecor = !isOutdoor && !isCave && secKey!=='inside_of_truck';
   const residential = roomDecor && ['brendans_mays_house', 'generic_building', 'seashore_house'].includes(secKey);
   const style = roomDecor ? publicStyle(secKey) : undefined;
@@ -3460,7 +3466,7 @@ export function buildVoxelScene(
         }
       }
 
-      if (flight) continue;
+      if (flight || (hall?.archive && z===hall.front && Math.abs(x-hall.center)<=1)) continue;
       if (isUnderwater && c.mt !== 0x03ff) {
         if (styled && (c.isDoor || c.beh === MB_WATER_SOUTH_ARROW_WARP)) {
           if (x === 0 || cells[z * w + x - 1].beh !== c.beh) {
@@ -3933,7 +3939,11 @@ export function buildVoxelScene(
             // The inner trim must not protrude into an open passage.
             if (nz===1 && x===hall.center && z===hall.front-1 && cells[(z+1)*w+x].isDoor) return;
             const p = wallFrame(x+0.5+nx*0.5,0,z+0.5+nz*0.5,nx,nz);
-            if (x===hall.center && z===hall.front && nz===1) gate(styled.wall,p,hall,false);
+            if (hall.archive && z===hall.front-1 && nz===1 && Math.abs(x-hall.center)<=1) {
+              // Keep the wall behind the screen free of sconces.
+              styled.wall.quad(x,0,z+1,1, x+1,0,z+1,1, x+1,wallH,z+1,1, x,wallH,z+1,1,
+                0,0,1,0.105,0.083,0.234,0);
+            } else if (x===hall.center && z===hall.front && nz===1) gate(styled.wall,p,hall,false);
             else if (c.mt===0x20e && nz===-1) gate(styled.wall,p,hall,false);
             else hallWall(styled.wall,p,hall,nx?z:x,!nx);
           };

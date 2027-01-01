@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emitMosaic, gate, hallPlan, hallWall } from './fieldHalls';
+import { emitMosaic, gate, hallPlan, hallWall, recordConsole } from './fieldHalls';
 import { wallFrame } from './fieldGeometry';
 
 const plan = (mt: number, open = false) => {
@@ -10,6 +10,20 @@ const plan = (mt: number, open = false) => {
 };
 
 describe('ceremonial interiors',()=>{
+  it('requires the whole console and keeps its control surface below a standing eye',()=>{
+    const cells = Array.from({length:15},()=>({mt:0x2f6,col:1,isDoor:false}));
+    cells[2].mt=0x2ea;
+    cells[7].mt=0x2f2;
+    cells[8].mt=0x2f3;
+    expect(hallPlan(cells,5,'cable_club')).toBeUndefined();
+    cells[6].mt=0x2f1;
+    const hall=hallPlan(cells,5,'cable_club')!;
+    expect(hall.archive).toBe(true);
+    const p:number[][]=[];
+    recordConsole({tri:(...args)=>{for(const j of [0,4,8]) p.push(args.slice(j,j+3));}},hall);
+    expect(p.every(([x,y,z])=>x>=1 && x<=4 && y>=0 && y<=hall.height && z>=1 && z<=2)).toBe(true);
+    expect(p.filter(([, ,z])=>z>1.33).every(([,y])=>y<0.61)).toBe(true);
+  });
   it('uses the same finish on both sides of the gate state change',()=>{
     const colors = new Set<string>();
     for(const mt of [0x212,0x242,0x272,0x2a2,0x33e]) {

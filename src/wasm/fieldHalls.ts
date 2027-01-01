@@ -1,4 +1,4 @@
-import { block, pole, strip, triangle, wallFrame, type Frame, type Ink, type Surface } from './fieldGeometry';
+import { block, pole, rounded, strip, triangle, wallFrame, type Frame, type Ink, type Surface } from './fieldGeometry';
 
 const stone: Ink = [0.9,0.765,0.51];
 const gold: Ink = [1.23,0.667,0.148];
@@ -12,6 +12,7 @@ export interface Hall {
   glow: Ink;
   height: number;
   corridor: boolean;
+  archive?: boolean;
   center: number;
   front: number;
   end: number;
@@ -22,6 +23,16 @@ type Cell = { mt: number; col: number; isDoor: boolean };
 // Pick up the room's floor family rather than the mutable gate. The game
 // changes the opening tile after a victory while the rest of the hall stays.
 export function hallPlan(cells: Cell[], w: number, key: string): Hall | undefined {
+  // The record console shares a tileset with several unrelated rooms.
+  // Match both rows so a single panel or desk cannot claim the room.
+  if (key==='cable_club') {
+    const desk = cells.findIndex((c,i)=> c.mt===0x2f2 && i%w>0 && i%w<w-1 &&
+      cells[i-1]?.mt===0x2f1 && cells[i+1]?.mt===0x2f3 && cells[i-w]?.mt===0x2ea);
+    if (desk<0) return;
+    const front = Math.floor(desk/w);
+    return {color:[0.163,0.085,0.441],glow:[0.28,1.633,1.904],corridor:false,archive:true,
+      height:3.205,front,center:desk%w,end:front+10};
+  }
   if (key!=='elite_four') return;
   const gate = cells.findIndex(c=> (c.mt===0x20a || c.mt===0x326) && c.col ||
     (c.mt===0x345 || c.mt===0x347) && c.isDoor);
@@ -135,6 +146,39 @@ export function gate(s: Surface, p: Frame, plan: Hall, open: boolean) {
   block(s,p,-0.552,1.587,0,0.552,1.622,0.133,gold);
   diamond(s,p,1.672,0,0.161,0.201,0.206,gold);
   diamond(s,p,1.672,0,0.112,0.151,0.207,glow);
+}
+
+// The final room is a field map until the native recording sequence takes
+// over. The platform stays below the lens for the last scripted step.
+export function recordConsole(s:Surface, plan:Hall) {
+  const p = wallFrame(plan.center+0.5,0,plan.front,0,1);
+  rounded(s,p,-1.452,0,0.042,1.452,0.368,0.977,0.252,slate);
+  rounded(s,p,-1.462,0.286,0.036,1.462,0.34,0.988,0.256,gold);
+  rounded(s,p,-1.376,0.366,0.081,1.376,0.417,0.909,0.228,stone);
+  rounded(s,p,-1.197,0.416,0.166,1.197,0.448,0.817,0.14,midnight);
+  for (let i=0;i<6;i++) {
+    const u = (i-2.5)*0.364;
+    for (const [a,b,ra,rb,ink] of [[0.446,0.491,0.165,0.154,bronze],[0.491,0.534,0.138,0.117,gold],
+      [0.534,0.578,0.113,0.084,plan.glow]] as const) {
+      pole(s,p(u,a,0.506),p(u,b,0.506),ra,rb,ink,10);
+    }
+    block(s,p,u-0.037,0.175,0.978,u+0.037,0.215,0.986,plan.glow);
+  }
+  block(s,p,-1.458,0.453,0.012,1.458,2.463,0.233,slate);
+  block(s,p,-1.392,0.536,0.229,1.392,2.393,0.254,gold);
+  block(s,p,-1.35,0.583,0.251,1.35,2.337,0.269,midnight);
+  // A single compass rose, with lights for the occupied pedestals below.
+  for (let i=0;i<16;i++) {
+    const tip = (a:number,r:number,d:number) => p(r*Math.cos(a*Math.PI/8),1.426+r*Math.sin(a*Math.PI/8),d);
+    strip(s,tip(i,0.644,0.27),tip(i,0.676,0.27),tip(i+1,0.676,0.27),tip(i+1,0.644,0.27),gold);
+    triangle(s,tip(i-0.5,0.19,0.271),tip(i,i%2?0.381:0.556,0.271),tip(i+0.5,0.19,0.271),i%2?gold:plan.glow);
+  }
+  pole(s,p(0,1.426,0.269),p(0,1.426,0.295),0.195,0.157,glass,12);
+  for (const side of [-1,1]) for (let i=0;i<3;i++) {
+    const v = 1.426+(i-1)*0.357;
+    diamond(s,p,v,side*1.036,0.151,0.162,0.275,bronze);
+    diamond(s,p,v,side*1.036,0.101,0.118,0.278,plan.glow);
+  }
 }
 
 // A mosaic set into the central floor. Its outer ring remains three tiles
