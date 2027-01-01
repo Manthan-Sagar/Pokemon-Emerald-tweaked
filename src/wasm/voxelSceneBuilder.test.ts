@@ -180,6 +180,23 @@ it.each([
   expect(build().minimap[4]).toBe(0);
 });
 
+it('recesses the wall clock one cell without changing its interaction or opening a through path', () => {
+  const tiles = {...makeSyntheticTileset(),secondaryKey:'brendans_mays_house'};
+  for (const backing of [false,true]) {
+    const {views,mapPtr} = makeMap(3,3,[{x:1,z:1,mt:0x28f},{x:1,z:0,mt:0x287,col:backing?1:0}]);
+    const scene = buildVoxelScene(views,mapPtr,3,3,8,tiles,makeSyntheticAtlas(),null,null,null,true);
+    const buf = scene.stylized!.buffers.wall;
+    const points = [];
+    for (let i=0;i<buf.length;i+=STYLED_FLOATS) {
+      if (buf[i+8]>1 && buf[i+9]>1 && buf[i+10]>0.95) points.push(buf[i+2]);
+    }
+    expect(points.length).toBeGreaterThan(10);
+    expect(Math.max(...points)).toBeCloseTo((backing?1:2)+0.105);
+    expect(scene.minimap[4]).toBe(1);
+    expect(scene.minimap[7]).toBe(0);
+  }
+});
+
 it('keeps lobby furniture within solid tiles and below the ceiling', () => {
   const {views,mapPtr} = makeMap(5,4,[
     {x:1,z:1,mt:0x23d},{x:2,z:1,mt:0x23e},

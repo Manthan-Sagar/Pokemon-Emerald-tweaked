@@ -71,6 +71,7 @@ import { emitDeck } from './fieldDeckGeometry';
 import { emitTreehouse } from './fieldTreehouses';
 import { emitIndoorFlight, indoorFlight } from './fieldStairs';
 import { emitFurniture, locateFurniture } from './fieldFurniture';
+import { emitFitting, fitting } from './fieldInteriors';
 import { cliffBuilder, terrace } from './fieldCliffs';
 import { BOULDER_FOAM, isSurfaceWater, waterTag } from './fieldSurface';
 import { buildFieldRelief, fieldLiftAt, liftMesh, WATERFALL as MB_WATERFALL, type FieldRelief } from './fieldRelief';
@@ -160,6 +161,7 @@ export interface SceneCell {
   deck?: Deck;
   overWater?: boolean;
   treehouse?: boolean;
+  fitting?: ReturnType<typeof fitting>;
 }
 
 export type HybridPropRole =
@@ -1956,6 +1958,8 @@ export function buildVoxelScene(
       const isWater = isSurfaceWater(beh) || (emitStylized && isOutdoor && isBridgeShadow(beh, elev));
       const isDoor = isDoorBeh(beh);
       const isWarp = isWarpBeh(beh);
+      const fixture = emitStylized && !isOutdoor && !isCave && !cellIsForeign && col && !isWarp && mt!==0x3ff
+        ? fitting(tileset.secondaryKey,mt,beh) : undefined;
       const isBridgeDeck = !!style || isBridgeBehavior(beh);
       // The elevated side pixels of a bed cover walkable floor on both sides.
       const bedEdge = tileset.secondaryKey === 'brendans_mays_house' && !col &&
@@ -2063,6 +2067,13 @@ export function buildVoxelScene(
           ((mt >= 0x3b8 && mt <= 0x3bd) || (mt >= 0x3c0 && mt <= 0x3c5));
         if (emitStylized && !isCave && !cellIsForeign && (beh === MB_UP_ESCALATOR || beh === MB_DOWN_ESCALATOR)) {
           kind = 'warp';
+        } else if (fixture) {
+          kind = fixture==='chart' || fixture==='clock' ? 'indoorWall' : 'prop';
+          propHeight = 0.55;
+        } else if (emitStylized && tileset.secondaryKey==='brendans_mays_house' && !cellIsForeign && mt===0x242 && !col) {
+          kind = 'floor';
+        } else if (emitStylized && tileset.secondaryKey==='brendans_mays_house' && !cellIsForeign && mt===0x216 && col) {
+          kind = 'indoorWall';
         } else if (emitStylized && tileset.secondaryKey === 'pokemon_center' && !cellIsForeign && col && loungePiece(mt)) {
           kind = 'prop';
           propHeight = mt === 0x266 ? 1.24 : 0.605;
@@ -2181,6 +2192,7 @@ export function buildVoxelScene(
         isDoor,
         isSolid,
         isBridgeDeck,
+        fitting: fixture,
         deck: style ? { style, dx: 0, dz: 0 } : undefined,
       };
     }
@@ -2188,6 +2200,15 @@ export function buildVoxelScene(
 
   const furniture = emitStylized && !isOutdoor && !isCave && !isUnderwater
     ? locateFurniture(cells, w, tileset.secondaryKey, isForeignTile) : undefined;
+  if (emitStylized && !isOutdoor && !isCave) {
+    // Use the back row of a two-deep partition for wall fixtures so the
+    // full face fits at interaction distance. Keep isolated partitions closed.
+    for (let i=w; i<cells.length; i++) {
+      const c=cells[i];
+      if ((c.fitting==='clock' || c.fitting==='chart') && cells[i-w].kind==='indoorWall' &&
+          cells[i+w]?.col===0 && !cells[i-w].fitting) c.kind='prop';
+    }
+  }
   if (furniture) for (const i of furniture.keys()) {
     const c = cells[i];
     c.kind = 'prop';
@@ -3770,6 +3791,12 @@ export function buildVoxelScene(
         addSoftShadow(shadows, x + 0.5, ySurf + 0.01, z + 0.5, 0.64, 0.64, 0.34);
         addTexturedBox(solid, x + 0.02, ySurf + 0.06, z + 0.06, x + 0.98, ySurf + 1.28, z + 0.94, c.mt, 0.78, 1.0);
       } else if (c.kind === 'prop') {
+        if (styled && c.fitting) {
+          const hung = c.fitting==='chart'||c.fitting==='clock';
+          emitFitting(styled.wall,x,ySurf,hung ? z-1 : z,c.fitting,accent);
+          if (!hung) addSoftShadow(shadows,x+0.5,ySurf+0.012,z+0.5,0.646,0.54,0.42);
+          continue;
+        }
         const fixture = furniture?.get(z*w+x);
         if (styled && fixture) {
           if (fixture.start === z*w+x) {
@@ -3888,10 +3915,8 @@ export function buildVoxelScene(
         // stretching that unused half of the tile up a full wall.
         const lobbyCorner = secKey === 'pokemon_center' && !isForeignTile[z*w+x] &&
           (c.mt === 0x228 || c.mt === 0x237) && c.col !== 0;
-        const stairTrim = !isForeignTile[z*w+x] && (secKey === 'brendans_mays_house'
-          && c.mt >= 0x208 && c.mt <= 0x215 || secKey === 'generic_building'
-          && (c.mt === 0x21a || c.mt === 0x21c || c.mt === 0x3e6 || c.mt === 0x3e7));
-        if (styled && roomDecor && (c.mt === 0x03ff || lobbyCorner || stairTrim)) {
+        const panelRoom = !isForeignTile[z*w+x] && roomDecor && (c.beh === 0 || c.mt === 0x03ff || lobbyCorner);
+        if (styled && (panelRoom || c.fitting)) {
           if (!hasOpenNeighbor) continue;
           const bay = (nx: number, nz: number, warp: number) => {
             if (!open(x + nx, z + nz)) return;
@@ -3899,7 +3924,11 @@ export function buildVoxelScene(
             const cx = x + 0.5 + 0.5 * nx, cz = z + 0.5 + 0.5 * nz;
             emitPanelWall(styled.wall, cx - nz / 2, cz + nx / 2, cx + nz / 2, cz - nx / 2,
               nx, nz, wallH, [0.94, 0.81, 0.59]);
-            if (neighbor.beh === warp) {
+            if (nz===1 && c.fitting) {
+              emitFitting(styled.wall,x,ySurf,z,c.fitting,accent);
+            } else if (nz===1 && secKey==='brendans_mays_house' && c.mt===0x226) {
+              emitRoomBay(styled.wall,cx,cz,nx,nz,'window',accent);
+            } else if (neighbor.beh === warp) {
               // Join two consecutive exit tiles along the local wall tangent.
               const matches = (offset: number) => {
                 const bx = x + nz * offset, bz = z - nx * offset;
